@@ -825,11 +825,6 @@ function mbArmAnswerScreen(row) {
   row.phase = 'screen';
   row._mbListen = { voiceRun: 0, silenceMs: 0, heardVoice: false, tape: false, beepMs: 0, samples: 0, t0: Date.now() };
   if (typeof mbStopRingback === 'function') mbStopRingback();
-  // Canlı görüşmede asla bekleme ekranına dönme (kartı silip "Bağlanıyor"a atıyordu)
-  const agentLive = dialerStatus === 'on_call' || !!_liveCallId;
-  if (!agentLive && typeof mbPaintOutboundWaitConnecting === 'function') {
-    mbPaintOutboundWaitConnecting();
-  }
   mbTickAnswerScreen(row);
 }
 
@@ -872,21 +867,13 @@ function mbTickAnswerScreen(row) {
     }
   }
   const age = Date.now() - listen.t0;
+  // Karar bitmeden personele yok. Sessizlik, geç ses veya uzun bant havuzda kapanır.
   if (listen.tape && age >= 5600) {
     mbRejectScreened(row, 'machine');
     return;
   }
-  if (!listen.heardVoice && listen.samples > 4 && age >= 3200) {
-    mbBridgeAnswered(row);
-    return;
-  }
-  if (!listen.samples && age >= 1700) {
-    mbBridgeAnswered(row);
-    return;
-  }
   if (age >= 7000) {
-    if (listen.tape) mbRejectScreened(row, 'machine');
-    else mbBridgeAnswered(row);
+    mbRejectScreened(row, (listen.tape || listen.beepMs >= 200) ? 'machine' : 'phone_off');
     return;
   }
   row._mbScreenTimer = setTimeout(() => mbTickAnswerScreen(row), step);
