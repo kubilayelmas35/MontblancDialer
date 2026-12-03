@@ -298,6 +298,12 @@ function mbIntegEmpty() {
     sip_ext_user: '',
     sip_ext_pass: '',
     sip_register: '0',
+    amd_on: '0',
+    amd_trunk: '',
+    amd_ami_host: '',
+    amd_ami_port: '5038',
+    amd_ami_user: '',
+    amd_ami_secret: '',
   };
 }
 
@@ -309,6 +315,8 @@ function mbNormalizeFirmIntegrations(raw) {
   out.sip_port = out.sip_port || '5060';
   out.sip_transport = ['tcp', 'tls', 'udp'].includes(out.sip_transport) ? out.sip_transport : 'udp';
   out.sip_register = out.sip_register === '1' || out.sip_register === 'true' ? '1' : '0';
+  out.amd_on = out.amd_on === '1' || out.amd_on === 'true' ? '1' : '0';
+  out.amd_ami_port = out.amd_ami_port || '5038';
   return out;
 }
 
@@ -350,6 +358,8 @@ function mbApplyFirmIntegrationsLocal(cfg, connect) {
   window.__mbSipExtUser = line.sip_ext_user;
   window.__mbSipExtPass = line.sip_ext_pass;
   window.__mbSipRegister = line.sip_register === '1';
+  window.__mbServerAmd = line.voice_provider === 'sip' && line.amd_on === '1'
+    && !!line.amd_ami_host && !!line.amd_ami_user && !!line.amd_ami_secret && !!line.amd_trunk;
   if (line.google_key) {
     _googleApiKey = line.google_key;
     try { localStorage.setItem('mb_google_key', line.google_key); } catch (e) {}

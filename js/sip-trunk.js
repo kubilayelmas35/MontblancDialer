@@ -332,6 +332,11 @@ function mbSipConnect(attempt) {
       const session = data?.session;
       if (!session) return;
       if (data.originator === 'remote') {
+        const leg = String(session.request?.getHeader?.('X-MB-Leg') || '').trim();
+        if (leg) {
+          mbTakeServerAmdCall(session, leg);
+          return;
+        }
         const from = String(session.remote_identity?.uri?.user || session.remote_identity?.display_name || '');
         const call = mbWrapSipSession(session, 'inbound', from);
         call.state = 'ringing';
@@ -352,7 +357,168 @@ function mbSipConnect(attempt) {
   }
 }
 
+let _mbAmdPoll = null;
+
+async function mbAmdEdge(action, payload) {
+  const headers = typeof mbAuthHeaders === 'function' ? mbAuthHeaders() : { 'Content-Type': 'application/json' };
+  const res = await fetch(`${SB_URL}/functions/v1/sip-amd`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ action, ...(payload || {}) }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || (body && body.error && action !== 'ping')) throw new Error(body.error || 'amd');
+  return body;
+}
+
+function mbEnsureAmdPoll() {
+  if (_mbAmdPoll) return;
+  _mbAmdPoll = setInterval(() => { void mbPollServerAmd(); }, 1200);
+}
+
+function mbFinishServerAmd(row, status) {
+  if (!row || row.serverDone || row.phase === 'live') return;
+  row.serverDone = true;
+  if (typeof _hopper !== 'undefined') _hopper = _hopper.filter((r) => r !== row);
+  if (row.serverId) void mbAmdEdge('ack', { id: row.serverId }).catch(() => {});
+  const map = { voicemail: 'voicemail', phone_off: 'phone_off', busy: 'busy', unused: 'unused', stuck: 'stuck' };
+  if (typeof mbCloseMiss === 'function') mbCloseMiss(row, map[status] || 'no_answer');
+  if (typeof mbRefreshHopperUi === 'function') mbRefreshHopperUi();
+}
+
+async function mbPollServerAmd() {
+  const rows = (typeof _hopper !== 'undefined' ? _hopper : []).filter((r) => r.server);
+  if (!rows.length) return;
+  let body;
+  try { body = await mbAmdEdge('poll', {}); } catch { return; }
+  const legs = new Map((body.legs || []).map((leg) => [String(leg.id), leg]));
+  rows.forEach((row) => {
+    if (row.serverDone || row.phase === 'live') return;
+    const age = Date.now() - (row.serverAt || 0);
+    const leg = row.serverId ? legs.get(String(row.serverId)) : null;
+    if (!leg) {
+      if (row.serverId && age > 90000) mbFinishServerAmd(row, 'no_answer');
+      return;
+    }
+    const status = String(leg.status || '');
+    if (status === 'human') {
+      row.phase = 'hold';
+      row.answeredAt = row.answeredAt || Date.now();
+      row.serverReady = true;
+      if (age > 100000) mbFinishServerAmd(row, 'stuck');
+      return;
+    }
+    if (status === 'bridged') {
+      if (!row.serverBridgedAt) row.serverBridgedAt = Date.now();
+      if (row.phase !== 'live' && Date.now() - row.serverBridgedAt > 25000) mbFinishServerAmd(row, 'no_answer');
+      return;
+    }
+    if (['voicemail', 'phone_off', 'busy', 'no_answer', 'unused', 'gone', 'stuck'].includes(status)) {
+      mbFinishServerAmd(row, status === 'gone' ? 'no_answer' : status);
+    }
+  });
+  const waiting = (typeof _hopper !== 'undefined' ? _hopper : [])
+    .filter((r) => r.server && r.serverReady && r.phase === 'hold' && !r.serverDone)
+    .sort((a, b) => (Number(a.answeredAt) || 0) - (Number(b.answeredAt) || 0));
+  const busy = typeof _agentBusy === 'function' && _agentBusy();
+  const live = typeof _liveCallId !== 'undefined' && _liveCallId;
+  const next = waiting[0];
+  if (!busy && !live && next && !next.serverBridgeSent) {
+    next.serverBridgeSent = true;
+    mbAmdEdge('bridge', { id: next.serverId }).catch((e) => {
+      const msg = String(e?.message || '');
+      if (/channel|no such|not found/i.test(msg)) mbFinishServerAmd(next, 'stuck');
+      else next.serverBridgeSent = false;
+    });
+  }
+}
+
+function mbServerAmdPlace(destination, callerNumber, contact, work) {
+  const digits = String(destination || '').replace(/\D/g, '');
+  const call = {
+    id: 'amd-' + Date.now() + '-' + Math.random().toString(16).slice(2),
+    state: 'ringing',
+    server: true,
+    options: { destinationNumber: digits },
+    hangup() {
+      this.state = 'hangup';
+      this.sipEndedAt = Date.now();
+      if (this.serverId) void mbAmdEdge('drop', { id: this.serverId }).catch(() => {});
+    },
+  };
+  const row = typeof _rememberHopper === 'function' ? _rememberHopper(call, contact, digits, work !== 'auto') : null;
+  if (row) {
+    row.server = true;
+    row.phase = 'dialing';
+    row.serverAt = Date.now();
+    row.call = call;
+  }
+  mbEnsureAmdPoll();
+  void mbAmdEdge('start', {
+    dest: digits,
+    caller: callerNumber || '',
+    contact_id: contact?.id || '',
+  }).then((body) => {
+    call.serverId = body.id;
+    call.serverToken = body.token;
+    if (call.state === 'hangup') {
+      void mbAmdEdge('drop', { id: body.id }).catch(() => {});
+      return;
+    }
+    if (row) {
+      row.serverId = body.id;
+      row.serverToken = body.token;
+      row.phase = 'ringing';
+    }
+    if (typeof mbRefreshHopperUi === 'function') mbRefreshHopperUi();
+  }).catch((e) => {
+    if (row && typeof _hopper !== 'undefined') _hopper = _hopper.filter((r) => r !== row);
+    if (contact && typeof mbReleaseUnanswered === 'function') mbReleaseUnanswered(contact, 'no_answer');
+    if (typeof toast === 'function') toast('Sunucu araması çıkmadı: ' + (e?.message || ''), 'err', 3200);
+  });
+}
+
+function mbTakeServerAmdCall(session, leg) {
+  const token = String(leg || '').trim();
+  const row = (typeof _hopper !== 'undefined' ? _hopper : []).find((r) => r.server && r.serverToken === token);
+  if (!row) {
+    try { session.terminate(); } catch (e) {}
+    return;
+  }
+  const call = mbWrapSipSession(session, 'outbound', row.dest || '');
+  call.__mbServerHuman = true;
+  call.__mbManual = !!row.manual;
+  call.id = row.id;
+  if (row.contact) call.__mbContact = row.contact;
+  row.call = call;
+  row.serverBridgeSent = true;
+  try {
+    session.answer({
+      mediaConstraints: { audio: true, video: false },
+      pcConfig: mbSipPcConfig(),
+    });
+  } catch (e) {}
+}
+
+async function mbAmdPing() {
+  try {
+    const body = await mbAmdEdge('ping', {});
+    if (typeof toast === 'function') toast(body.ok ? 'AMI hazır' : ('AMI yok: ' + (body.error || '')), body.ok ? 'ok' : 'err', 2800);
+  } catch (e) {
+    if (typeof toast === 'function') toast('AMI yok: ' + (e?.message || ''), 'err', 3200);
+  }
+}
+
 function mbSipMakeCall(destination, callerNumber, contact, work) {
+  if (window.__mbServerAmd) {
+    if (!_sipUa || !telnyxReady) {
+      _outboundDialPending = false;
+      if (typeof toast === 'function') toast(typeof t === 'function' ? t('dial.no_line') : 'Hat bağlantısı yok', 'err');
+      return;
+    }
+    mbServerAmdPlace(destination, callerNumber, contact, work);
+    return;
+  }
   if (!_sipUa || !telnyxReady) {
     _outboundDialPending = false;
     if (typeof toast === 'function') toast(typeof t === 'function' ? t('dial.no_line') : 'Hat bağlantısı yok', 'err');

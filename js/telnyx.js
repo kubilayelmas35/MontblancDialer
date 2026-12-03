@@ -1299,6 +1299,7 @@ function mbTakeHeldCall() {
   while (held.length) {
     const row = held.shift();
     if (!row) break;
+    if (row.server) continue;
     // Önce açıp sonra kapatan / ölü hold → personele verme, tıkanık
     if (!row.contact || !mbCallStillUp(row.call) || mbCallIsDead(row.call) || mbBusyLine(row.call) || mbPhoneOff(row.call) || row.call?.amd_result === 'machine') {
       mbDropDeadHold(row, 'pre_bridge');
@@ -1459,7 +1460,7 @@ function mbReleaseUnanswered(contact, status) {
 
 function mbPruneDeadHopperRows() {
   const dead = _hopper.filter((r) => {
-    if (!r || r.id === _liveCallId || r.phase === 'live') return false;
+    if (!r || r.server || r.id === _liveCallId || r.phase === 'live') return false;
     if (!r.call) return true;
     // Hold dahil: müşteri müzikte kapatmışsa tıkanığa düşsün, personele kalmasın
     return !mbCallStillUp(r.call) || mbCallIsDead(r.call);
@@ -1741,6 +1742,10 @@ function mbOnHopperCall(call) {
       _setHoldButton(false);
       _pauseLiveAudio(false);
       _attachLiveAudio(row.call);
+      return;
+    }
+    if (call.__mbServerHuman) {
+      mbConnectHopperRow(row);
       return;
     }
     if (row.phase === 'hold') return;

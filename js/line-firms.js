@@ -305,6 +305,17 @@ function mbLineFirmBody(firm) {
           <input type="checkbox" id="line-sip-register" ${integ.sip_register === '1' ? 'checked' : ''}>
           <span>${mbLineEsc(mbLineT('line.sip.register', 'REGISTER zorunlu'))}</span>
         </label>
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;margin:6px 0 4px;">
+          <input type="checkbox" id="line-amd-on" ${integ.amd_on === '1' ? 'checked' : ''}>
+          <span>${mbLineEsc(mbLineT('line.amd.on', 'Sunucuda ele (kapalı hat ve telesekreter)'))}</span>
+        </label>
+        <div style="font-size:11px;color:var(--text-3);margin-bottom:8px;">${mbLineEsc(mbLineT('line.amd.hint', 'Asterisk müşteriyi açar. Personel hattı yalnız insan kararından sonra çalar. mb-amd.conf yüklü ve AMI 5038 açık olmalı.'))}</div>
+        <div class="form-row"><label class="form-label">${mbLineEsc(mbLineT('line.amd.host', 'AMI sunucu'))}</label><input class="form-input" id="line-amd-host" autocomplete="off" placeholder="157.90.32.149" value="${mbLineEsc(integ.amd_ami_host || '')}"></div>
+        <div class="form-row"><label class="form-label">${mbLineEsc(mbLineT('line.amd.port', 'AMI port'))}</label><input class="form-input" id="line-amd-port" autocomplete="off" placeholder="5038" value="${mbLineEsc(integ.amd_ami_port || '5038')}"></div>
+        <div class="form-row"><label class="form-label">${mbLineEsc(mbLineT('line.amd.user', 'AMI kullanıcı'))}</label><input class="form-input" id="line-amd-user" autocomplete="off" value="${mbLineEsc(integ.amd_ami_user || '')}"></div>
+        <div class="form-row"><label class="form-label">${mbLineEsc(mbLineT('line.amd.secret', 'AMI şifre'))}</label>${mbLinePassField('line-amd-secret', integ.amd_ami_secret, superView)}</div>
+        <div class="form-row"><label class="form-label">${mbLineEsc(mbLineT('line.amd.trunk', 'PJSIP trunk adı'))}</label><input class="form-input" id="line-amd-trunk" autocomplete="off" placeholder="sipgate" value="${mbLineEsc(integ.amd_trunk || '')}"></div>
+        <button type="button" class="btn btn-ghost btn-sm" style="align-self:flex-start;margin-bottom:8px;" onclick="mbAmdPing()">${mbLineEsc(mbLineT('line.amd.ping', 'AMI dene'))}</button>
       </div>
       <div class="form-row">
         <label class="form-label">${mbLineEsc(mbLineT('line.rec', 'Ses kaydı'))}</label>
@@ -584,6 +595,12 @@ async function mbSaveLineFirm(firmId) {
         sip_ext_user: read('line-sip-ext-user') || prev.sip_ext_user,
         sip_ext_pass: read('line-sip-ext-pass') || prev.sip_ext_pass,
         sip_register: document.getElementById('line-sip-register')?.checked ? '1' : '0',
+        amd_on: document.getElementById('line-amd-on')?.checked ? '1' : '0',
+        amd_ami_host: read('line-amd-host') || prev.amd_ami_host,
+        amd_ami_port: read('line-amd-port') || prev.amd_ami_port || '5038',
+        amd_ami_user: read('line-amd-user') || prev.amd_ami_user,
+        amd_ami_secret: read('line-amd-secret') || prev.amd_ami_secret,
+        amd_trunk: read('line-amd-trunk') || prev.amd_trunk,
       });
       if (voiceProvider === 'sip') settings.recording_source = 'supabase';
       const draft = mbReadLineNumberDraft();
@@ -635,7 +652,12 @@ async function mbSaveLineFirm(firmId) {
       } else if (!wantTelnyx && armed && armed.ok === false && armed.error === 'profile') {
         toast(mbLineT('line.rec.supabase_warn', 'Telnyx kaydı kapatılamadı'), 'warn');
       }
-      if (String(firmId) === String(currentUser?.firm_id || '')) window._mbRecordingSource = settings.recording_source;
+      if (String(firmId) === String(currentUser?.firm_id || '')) {
+        window._mbRecordingSource = settings.recording_source;
+        const line = settings.integrations || {};
+        window.__mbServerAmd = line.voice_provider === 'sip' && line.amd_on === '1'
+          && !!line.amd_ami_host && !!line.amd_ami_user && !!line.amd_ami_secret && !!line.amd_trunk;
+      }
     } else {
       await sb(`firms?id=eq.${firmId}`, {
         method: 'PATCH',
