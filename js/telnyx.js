@@ -640,7 +640,7 @@ function mbPhoneOff(call) {
   if (q850 === 19 || q850 === 18 || q850 === 17 || q850 === 21 || q850 === 102) return false;
   if (sip === 480 || sip === 503) return true;
   if ([20, 34, 38, 41, 42, 47].includes(q850)) return true;
-  return /SUBSCRIBER[_\s-]*ABSENT|TEMPORARY[_\s-]*FAILURE|NORMAL[_\s-]*TEMPORARY|NO[_\s-]*CIRCUIT|SWITCH[_\s-]*CONGEST|NETWORK[_\s-]*OUT[_\s-]*OF[_\s-]*ORDER|RESOURCE[_\s-]*UNAVAILABLE|(^|[^A-Z])UNAVAILABLE([^A-Z]|$)/.test(text);
+  return /SUBSCRIBER[_\s-]*ABSENT|TEMPORARY[_\s-]*FAILURE|NORMAL[_\s-]*TEMPORARY|NO[_\s-]*CIRCUIT|SWITCH[_\s-]*CONGEST|NETWORK[_\s-]*OUT[_\s-]*OF[_\s-]*ORDER|RESOURCE[_\s-]*UNAVAILABLE|NOT[_\s-]*REACHABLE|POWER[_\s-]*OFF|SWITCHED[_\s-]*OFF|OUT[_\s-]*OF[_\s-]*REACH|NICHT[_\s-]*ERREICHBAR|AUSGESCHALTET|(^|[^A-Z])UNAVAILABLE([^A-Z]|$)/.test(text);
 }
 
 function mbScreenMissOn() {
@@ -663,6 +663,76 @@ function mbClearAnswerScreen(row) {
     row._mbScreenTimer = null;
   }
   row._mbScreenArm = false;
+  if (row.call) mbStopScreenAnalyser(row.call);
+}
+
+function mbScreenSample(call) {
+  if (!call) return null;
+  const remote = typeof mbCallRemoteStream === 'function' ? mbCallRemoteStream(call) : null;
+  if (!remote) return null;
+  try {
+    if (!call.__mbScreenAn) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      const ctx = new Ctx();
+      const src = ctx.createMediaStreamSource(remote);
+      const an = ctx.createAnalyser();
+      an.fftSize = 1024;
+      src.connect(an);
+      call.__mbScreenAn = an;
+      call.__mbScreenCtx = ctx;
+      call.__mbScreenTime = new Uint8Array(an.fftSize);
+      call.__mbScreenFreq = new Uint8Array(an.frequencyBinCount);
+      if (typeof ctx.resume === 'function') void ctx.resume();
+    }
+    const an = call.__mbScreenAn;
+    const time = call.__mbScreenTime;
+    const freq = call.__mbScreenFreq;
+    an.getByteTimeDomainData(time);
+    let sum = 0;
+    for (let i = 0; i < time.length; i++) {
+      const v = (time[i] - 128) / 128;
+      sum += v * v;
+    }
+    const rms = Math.sqrt(sum / time.length);
+    an.getByteFrequencyData(freq);
+    const rate = an.context?.sampleRate || call.__mbScreenCtx?.sampleRate || 48000;
+    const hzPerBin = rate / an.fftSize;
+    let peak = 0;
+    let band = 0;
+    let n = 0;
+    for (let i = 0; i < freq.length; i++) {
+      const hz = i * hzPerBin;
+      if (hz < 650 || hz > 1500) continue;
+      n += 1;
+      band += freq[i];
+      if (freq[i] > peak) peak = freq[i];
+    }
+    const mean = n ? band / n : 0;
+    const beep = rms > 0.025 && peak > 190 && peak > mean * 3.2;
+    return { rms, beep };
+  } catch (e) {
+    return null;
+  }
+}
+
+function mbStopScreenAnalyser(call) {
+  if (!call || !call.__mbScreenCtx) return;
+  try { call.__mbScreenCtx.close(); } catch (e) {}
+  call.__mbScreenCtx = null;
+  call.__mbScreenAn = null;
+}
+
+function mbNoteScreenTape(row) {
+  const listen = row?._mbListen;
+  if (!listen || row.amd === 'machine' || row.call?.amd_result === 'machine' || row._mbTape) return;
+  if ((listen.beepMs || 0) >= 250) {
+    row.amd = 'machine';
+    if (row.call) row.call.amd_result = 'machine';
+    return;
+  }
+  // Anons bitip hat düştü → kapalı. Uzun bant (biz kesene kadar) telesekreter sayılır.
+  if (listen.tape) row._mbTape = 'phone_off';
 }
 
 function mbSipSessionAlive(call) {
@@ -694,13 +764,26 @@ function mbCallStillUp(call) {
 }
 
 function mbRejectScreened(row, why) {
-  mbClearAnswerScreen(row);
-  if (why) {
-    if (why === 'machine') {
-      row.amd = 'machine';
-      if (row.call) row.call.amd_result = 'machine';
+  if (!row) return;
+  if (why === 'machine') {
+    row.amd = 'machine';
+    if (row.call) row.call.amd_result = 'machine';
+  } else if (why === 'phone_off') {
+    row._mbTape = 'phone_off';
+  }
+  const call = row.call;
+  if (call) {
+    call.__mbLocalKeep = false;
+    if (window._mbLocalRecCall === call) {
+      window._mbLocalRecCall = null;
+      window._mbLocalRecBlob = null;
+      window._mbLocalRecUrl = '';
+    }
+    if (call.__mbLocalRec && call.__mbLocalRec.state !== 'inactive') {
+      try { call.__mbLocalRec.stop(); } catch (e) {}
     }
   }
+  mbClearAnswerScreen(row);
   try { row.call?.hangup(); } catch (e) {}
 }
 
@@ -715,6 +798,7 @@ function mbBridgeAnswered(row) {
   }
   if (_agentBusy() && row.id !== _liveCallId) {
     row.phase = 'hold';
+    row._mbScreened = false;
     row.answeredAt = row.answeredAt || call?.sipAnsweredAt || Date.now();
     if (typeof mbStartHoldMusic === 'function') void mbStartHoldMusic(call, row.contact);
     try { call.hold(); } catch (e) {}
@@ -724,6 +808,7 @@ function mbBridgeAnswered(row) {
   }
   row.answeredAt = row.answeredAt || call?.sipAnsweredAt || Date.now();
   if (!callStart) callStart = Date.now();
+  row._mbScreened = false;
   mbConnectHopperRow(row);
 }
 
@@ -732,27 +817,79 @@ function mbArmAnswerScreen(row) {
   const call = row.call;
   if (!mbCallStillUp(call)) return;
   if (mbScreenMissOn() && (call?.amd_result === 'machine' || mbBusyLine(call) || mbPhoneOff(call))) {
-    mbRejectScreened(row, call?.amd_result === 'machine' ? 'machine' : '');
+    mbRejectScreened(row, call?.amd_result === 'machine' ? 'machine' : (mbPhoneOff(call) ? 'phone_off' : ''));
     return;
   }
   row._mbScreenArm = true;
+  row._mbScreened = true;
   row.phase = 'screen';
+  row._mbListen = { voiceRun: 0, silenceMs: 0, heardVoice: false, tape: false, beepMs: 0, samples: 0, t0: Date.now() };
   if (typeof mbStopRingback === 'function') mbStopRingback();
   // Canlı görüşmede asla bekleme ekranına dönme (kartı silip "Bağlanıyor"a atıyordu)
   const agentLive = dialerStatus === 'on_call' || !!_liveCallId;
   if (!agentLive && typeof mbPaintOutboundWaitConnecting === 'function') {
     mbPaintOutboundWaitConnecting();
   }
-  const waitMs = row.manual ? 800 : 1200;
-  row._mbScreenTimer = setTimeout(() => {
-    row._mbScreenTimer = null;
-    if (!_hopper.includes(row)) return;
-    if (mbScreenMissOn() && (row.call?.amd_result === 'machine' || mbBusyLine(row.call) || mbPhoneOff(row.call))) {
-      mbRejectScreened(row, row.call?.amd_result === 'machine' ? 'machine' : '');
+  mbTickAnswerScreen(row);
+}
+
+function mbTickAnswerScreen(row) {
+  if (!row || !_hopper.includes(row) || row.phase === 'live' || row.phase === 'hold') return;
+  const call = row.call;
+  if (!mbCallStillUp(call)) return;
+  if (call?.amd_result === 'machine' || row.amd === 'machine') {
+    mbRejectScreened(row, 'machine');
+    return;
+  }
+  if (mbBusyLine(call) || mbPhoneOff(call)) {
+    mbRejectScreened(row, mbPhoneOff(call) ? 'phone_off' : '');
+    return;
+  }
+  const listen = row._mbListen || (row._mbListen = { voiceRun: 0, silenceMs: 0, heardVoice: false, tape: false, beepMs: 0, samples: 0, t0: Date.now() });
+  const step = 100;
+  const sample = mbScreenSample(call);
+  if (sample) {
+    listen.samples += 1;
+    if (sample.beep) listen.beepMs += step;
+    else listen.beepMs = 0;
+    if (listen.beepMs >= 250) {
+      mbRejectScreened(row, 'machine');
       return;
     }
+    if (sample.rms >= 0.035) {
+      listen.heardVoice = true;
+      listen.voiceRun += step;
+      listen.silenceMs = 0;
+      if (listen.voiceRun >= 1400) listen.tape = true;
+    } else {
+      listen.silenceMs += step;
+      // Kısa "alo" + duraklama → kişi. Uzun kesintisiz bant (anons / telesekreter) bağlanmaz.
+      if (!listen.tape && listen.heardVoice && listen.voiceRun >= 240 && listen.voiceRun <= 1300 && listen.silenceMs >= 340) {
+        mbBridgeAnswered(row);
+        return;
+      }
+      if (listen.silenceMs >= 340) listen.voiceRun = 0;
+    }
+  }
+  const age = Date.now() - listen.t0;
+  if (listen.tape && age >= 5600) {
+    mbRejectScreened(row, 'machine');
+    return;
+  }
+  if (!listen.heardVoice && listen.samples > 4 && age >= 3200) {
     mbBridgeAnswered(row);
-  }, waitMs);
+    return;
+  }
+  if (!listen.samples && age >= 1700) {
+    mbBridgeAnswered(row);
+    return;
+  }
+  if (age >= 7000) {
+    if (listen.tape) mbRejectScreened(row, 'machine');
+    else mbBridgeAnswered(row);
+    return;
+  }
+  row._mbScreenTimer = setTimeout(() => mbTickAnswerScreen(row), step);
 }
 
 function mbContinueAfterScreen() {
@@ -780,7 +917,8 @@ function mbContinueAfterScreen() {
 
 function mbPoolEndStatus(row) {
   const call = row?.call;
-  if (String(call?.amd_result || row?.amd || '') === 'machine') return 'voicemail';
+  if (String(call?.amd_result || row?.amd || '') === 'machine' || row?._mbTape === 'machine') return 'voicemail';
+  if (row?._mbTape === 'phone_off') return 'phone_off';
   if (mbUnusedNumber(call)) return 'unused';
   if (row?.phase === 'hold') return 'stuck';
   if (mbBusyLine(call)) return 'busy';
@@ -1621,7 +1759,7 @@ function mbOnHopperCall(call) {
     if (row.phase === 'hold') return;
     if (row.phase === 'screen' || row._mbScreenArm) return;
     if (mbScreenMissOn() && (call.amd_result === 'machine' || mbBusyLine(call) || mbPhoneOff(call))) {
-      mbRejectScreened(row, call.amd_result === 'machine' ? 'machine' : '');
+      mbRejectScreened(row, call.amd_result === 'machine' ? 'machine' : (mbPhoneOff(call) ? 'phone_off' : ''));
       return;
     }
     // Kişisiz aktif hat → beyaz ekran riski; tutma
@@ -1631,22 +1769,15 @@ function mbOnHopperCall(call) {
       try { call.hangup(); } catch (e) {}
       return;
     }
-    // Temsilci zaten canlıdaysa ikinci hat: eleme UI'sına dokunma, müzikte bekle
-    if (_agentBusy() && row.id !== _liveCallId) {
-      row.phase = 'hold';
-      if (typeof mbStartHoldMusic === 'function') void mbStartHoldMusic(call, row.contact);
-      try { call.hold(); } catch (e) {}
-      if (typeof mbRefreshHopperUi === 'function') mbRefreshHopperUi();
-      if (typeof mbSyncPool === 'function') mbSyncPool();
-      return;
-    }
+    // Kapalı / telesekreter elemesi hold'dan önce — anons müziğe düşmesin
     mbArmAnswerScreen(row);
     return;
   }
   if (dead) {
     if (!call.sipEndedAt) call.sipEndedAt = Date.now();
-    mbClearAnswerScreen(row);
     const wasScreening = row.phase === 'screen';
+    if (wasScreening) mbNoteScreenTape(row);
+    mbClearAnswerScreen(row);
     const wasLive = !wasScreening && (row.id === _liveCallId || row.phase === 'live') && !mbFarEndMissed(row);
     const dest = row.dest || mbCallDigits(call);
     _hopper = _hopper.filter((r) => {

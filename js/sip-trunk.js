@@ -135,7 +135,22 @@ function mbWrapSipSession(session, direction, dest) {
     });
   });
 
-  session.on('progress', () => bump('ringing'));
+  session.on('progress', (e) => {
+    const resp = e?.response;
+    if (resp) mbSipStampFail(call, { message: resp, cause: '' });
+    const off = typeof mbPhoneOff === 'function' && mbPhoneOff(call);
+    const busy = typeof mbBusyLine === 'function' && mbBusyLine(call);
+    if (off || busy) {
+      try { session.terminate(); } catch (err) {}
+      return;
+    }
+    const code = Number(call.sipCode || 0);
+    if (code === 100 || code === 180 || code === 183) {
+      call.sipCode = 0;
+      call.sip_code = 0;
+    }
+    bump('ringing');
+  });
   session.on('accepted', () => {
     if (!call.sipAnsweredAt) call.sipAnsweredAt = Date.now();
     bump('active');
