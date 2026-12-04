@@ -336,7 +336,8 @@ function mbSipConnect(attempt) {
       const session = data?.session;
       if (!session) return;
       if (data.originator === 'remote') {
-        const leg = String(session.request?.getHeader?.('X-MB-Leg') || '').trim();
+        const req = data.request || session._request || session.request;
+        const leg = String(req?.getHeader?.('X-MB-Leg') || '').trim();
         if (leg) {
           mbTakeServerAmdCall(session, leg);
           return;
