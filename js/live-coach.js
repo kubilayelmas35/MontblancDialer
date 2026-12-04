@@ -193,21 +193,6 @@ async function mbCoachCall(agentId, role) {
       : 'Bu SIP görüşmesi. Eski Telnyx dinlemesi bu hatta yok; kartı açtım.', 'warn', 4200);
     return;
   }
-  const fid = s.firm_id || currentUser?.firm_id;
-  const line = typeof mbLoadFirmIntegrations === 'function' ? await mbLoadFirmIntegrations(fid) : null;
-  if (!line?.telnyx_api_key || !line?.sip_connection_id || !line?.sip_username) {
-    toast(de ? 'Firmenleitung ist unvollständig' : 'Firma hat ayarı eksik', 'warn');
-    return;
-  }
-  let from = '';
-  if (s.campaign_id) {
-    const camps = await sb(`campaigns?id=eq.${s.campaign_id}&select=telnyx_did&limit=1`).catch(() => []);
-    from = String(camps?.[0]?.telnyx_did || '').trim();
-  }
-  if (!from) {
-    toast(de ? 'Kampagne hat keine Leitung' : 'Kampanyanın hattı yok', 'warn');
-    return;
-  }
   if (window._mbCoachCall) {
     try { window._mbCoachCall.hangup(); } catch (e) {}
     window._mbCoachCall = null;
@@ -215,32 +200,28 @@ async function mbCoachCall(agentId, role) {
   window._mbCoachExpect = { role, until: Date.now() + 20000 };
   const label = role === 'monitor' ? (de ? 'Hören' : 'Dinle') : role === 'whisper' ? (de ? 'Flüstern' : 'Fısılda') : (de ? 'Beitreten' : 'Katıl');
   toast(de ? `${label} wird verbunden…` : `${label} bağlanıyor…`, 'ok', 2200);
-  let res;
+  let out = null;
   try {
-    res = await fetch('https://api.telnyx.com/v2/calls', {
+    const res = await fetch(`${SB_URL}/functions/v1/sip-amd`, {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${line.telnyx_api_key}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        connection_id: line.sip_connection_id,
-        to: `sip:${line.sip_username}@sip.telnyx.com`,
-        from,
-        supervise_call_control_id: s.telnyx_call_control_id,
-        supervisor_role: role,
-        custom_headers: [{ name: 'X-MB-Supervisor', value: String(currentUser.id) }],
-      }),
+      headers: { ...mbAuthHeaders(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'coach', agent_id: agentId, role }),
     });
+    out = await res.json().catch(() => null);
   } catch (e) {
     window._mbCoachExpect = null;
     toast(de ? 'Leitung nicht erreichbar' : 'Hat servisine ulaşılamadı', 'err');
     return;
   }
-  if (!res.ok) {
-    window._mbCoachExpect = null;
-    let detail = '';
-    try { detail = (await res.json())?.errors?.[0]?.detail || ''; } catch (e) {}
+  if (out?.ok) return;
+  window._mbCoachExpect = null;
+  const err = String(out?.error || '');
+  if (err === 'line') {
+    toast(de ? 'Firmenleitung ist unvollständig' : 'Firma hat ayarı eksik', 'warn');
+  } else if (err === 'did') {
+    toast(de ? 'Kampagne hat keine Leitung' : 'Kampanyanın hattı yok', 'warn');
+  } else {
+    const detail = String(out?.detail || '');
     toast((de ? 'Beitritt fehlgeschlagen' : 'Katılım olmadı') + (detail ? `: ${detail}` : ''), 'err', 4200);
   }
 }

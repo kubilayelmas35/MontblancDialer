@@ -2,7 +2,7 @@ async function getFirmWallet(fid) {
   const firmId = fid || getActiveFirmId() || currentUser?.firm_id;
   if (!firmId) return { balance: 0, reserved_balance: 0, available: 0 };
   try {
-    const firms = await sb(`firms?id=eq.${firmId}&select=id,balance,reserved_balance,settings`);
+    const firms = await sb(`firms?id=eq.${firmId}&select=id,balance,reserved_balance,settings:settings_public`);
     const f = firms?.[0] || {};
     const balance = Number(f.balance || 0);
     const reserved = Number(f.reserved_balance || 0);
@@ -41,7 +41,7 @@ async function getFirmCurrency(fid) {
   const firmId = fid || getActiveFirmId() || currentUser?.firm_id;
   if (!firmId) return 'EUR';
   try {
-    const rows = await sb(`firms?id=eq.${firmId}&select=currency,settings`);
+    const rows = await sb(`firms?id=eq.${firmId}&select=currency,settings:settings_public`);
     const f = rows?.[0] || {};
     return normalizeCurrency(f.currency || f.settings?.currency || f.settings?.payroll?.currency || 'EUR');
   } catch (_) {
@@ -161,7 +161,7 @@ function mbCallEuros(phone, seconds, rates) {
 }
 
 async function mbLoadBillFirm(firmId) {
-  const rows = await sb(`firms?id=eq.${firmId}&select=id,name,balance,reserved_balance,currency,settings`);
+  const rows = await sb(`firms?id=eq.${firmId}&select=id,name,balance,reserved_balance,currency,settings:settings_public`);
   const firm = rows?.[0];
   if (!firm) return null;
   const settings = firm.settings && typeof firm.settings === 'object' ? firm.settings : {};
@@ -195,7 +195,7 @@ async function mbDebitFirm(firmId, amount) {
     const rows = await sb(`firms?id=eq.${firmId}&select=balance`);
     const cur = Number(rows?.[0]?.balance || 0);
     const next = Math.round((cur - take) * 100) / 100;
-    const updated = await sb(`firms?id=eq.${firmId}&balance=eq.${cur}`, {
+    const updated = await sb(`firms?id=eq.${firmId}&balance=eq.${cur}&select=balance`, {
       method: 'PATCH',
       prefer: 'return=representation',
       body: JSON.stringify({ balance: next }),
@@ -256,7 +256,7 @@ async function mbSettleUnbilled(firmId) {
 }
 
 async function mbChargeMonthlyFee(firmId) {
-  const rows = await sb(`firms?id=eq.${firmId}&select=settings`);
+  const rows = await sb(`firms?id=eq.${firmId}&select=settings:settings_public`);
   const settings = rows?.[0]?.settings && typeof rows[0].settings === 'object' ? rows[0].settings : {};
   const billing = settings.billing && typeof settings.billing === 'object' ? settings.billing : {};
   const plan = mbBillPlan(billing);

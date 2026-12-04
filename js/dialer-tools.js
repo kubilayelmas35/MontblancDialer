@@ -280,6 +280,7 @@ function loadApiSettings() {
 }
 
 let _mbIntegFirmId = null;
+var MB_SAVED_SECRET = '__mb_saved__';
 
 function mbIntegEmpty() {
   return {
@@ -318,12 +319,12 @@ function mbNormalizeFirmIntegrations(raw) {
 
 async function mbLoadFirmIntegrations(firmId) {
   if (!firmId || typeof sb !== 'function') return mbIntegEmpty();
-  const rows = await sb(`firms?id=eq.${firmId}&select=settings`).catch(() => []);
+  const rows = await sb(`firms?id=eq.${firmId}&select=settings:settings_public`).catch(() => []);
   return mbNormalizeFirmIntegrations(rows?.[0]?.settings?.integrations);
 }
 
 async function mbSaveFirmIntegrations(firmId, patch) {
-  const rows = await sb(`firms?id=eq.${firmId}&select=settings`);
+  const rows = await sb(`firms?id=eq.${firmId}&select=settings:settings_public`);
   const existing = rows?.[0]?.settings || {};
   const integrations = mbNormalizeFirmIntegrations({ ...(existing.integrations || {}), ...(patch || {}) });
   await sb(`firms?id=eq.${firmId}`, {
@@ -352,7 +353,7 @@ function mbApplyFirmIntegrationsLocal(cfg, connect) {
   window.__mbSipTransport = line.sip_transport;
   window.__mbSipWss = line.sip_wss;
   window.__mbSipExtUser = line.sip_ext_user;
-  window.__mbSipExtPass = line.sip_ext_pass;
+  window.__mbSipExtPass = line.sip_ext_pass === MB_SAVED_SECRET ? '' : line.sip_ext_pass;
   const ownExt = String(typeof currentUser !== 'undefined' ? currentUser?.sip_extension || '' : '').trim();
   const ownPass = String(typeof currentUser !== 'undefined' ? currentUser?.sip_secret || '' : '').trim();
   if (ownExt && ownPass) {
@@ -368,27 +369,44 @@ function mbApplyFirmIntegrationsLocal(cfg, connect) {
   if (line.tomtom_key) {
     try { localStorage.setItem('mb_tomtom_key', line.tomtom_key); } catch (e) {}
   }
-  if (line.telnyx_api_key) {
-    try { localStorage.setItem('mb-telnyx-key', line.telnyx_api_key); } catch (e) {}
-  }
+  try { localStorage.removeItem('mb-telnyx-key'); } catch (e) {}
   if (line.sip_connection_id) {
     try { localStorage.setItem('mb-conn-id', line.sip_connection_id); } catch (e) {}
   }
   if (line.sip_username) {
     try { localStorage.setItem('mb-sip-user', line.sip_username); } catch (e) {}
   }
-  if (line.sip_password) window.__mbSipPass = line.sip_password;
+  window.__mbSipPass = line.sip_password === MB_SAVED_SECRET ? '' : line.sip_password;
   try { localStorage.removeItem('mb-sip-pass'); } catch (e) {}
   const canTelnyx = line.voice_provider === 'telnyx' && line.sip_username && line.sip_password;
   const canSip = line.voice_provider === 'sip' && line.sip_host && line.sip_ext_user && line.sip_ext_pass && line.sip_wss;
   if (connect && (canTelnyx || canSip) && typeof sendToRTC === 'function') {
     if (typeof updateConnectionStatus === 'function') updateConnectionStatus('connecting');
-    setTimeout(() => {
-      if (line.voice_provider === 'sip') sendToRTC('MB_CONNECT', {});
-      else sendToRTC('MB_CONNECT', { sipUser: line.sip_username, sipPass: line.sip_password });
+    setTimeout(async () => {
+      const creds = await mbLineLoginSecrets(line);
+      if (line.voice_provider === 'sip') {
+        if (!window.__mbSipExtPass) window.__mbSipExtPass = creds.sip_ext_pass || '';
+        sendToRTC('MB_CONNECT', {});
+      } else {
+        if (creds.sip_password) window.__mbSipPass = creds.sip_password;
+        sendToRTC('MB_CONNECT', { sipUser: line.sip_username, sipPass: window.__mbSipPass || '' });
+      }
     }, 600);
   }
   return line;
+}
+
+async function mbLineLoginSecrets(line) {
+  const needSip = line.voice_provider === 'sip' && !window.__mbSipExtPass;
+  const needTelnyx = line.voice_provider !== 'sip' && !window.__mbSipPass;
+  if (!needSip && !needTelnyx) return {};
+  try {
+    const firm = typeof currentUser !== 'undefined' ? currentUser?.firm_id || null : null;
+    const out = await sb('rpc/mb_line_login', { method: 'POST', body: JSON.stringify({ p_firm: firm }) });
+    return out && typeof out === 'object' ? out : {};
+  } catch (e) {
+    return {};
+  }
 }
 
 async function mbBootFirmIntegrations() {
@@ -433,7 +451,10 @@ function mbFillIntegForms(cfg) {
   const line = mbNormalizeFirmIntegrations(cfg);
   const set = (id, value) => {
     const el = document.getElementById(id);
-    if (el) el.value = value || '';
+    if (!el) return;
+    const saved = value === MB_SAVED_SECRET;
+    el.value = saved ? '' : value || '';
+    if (saved) el.placeholder = '•••••• kayıtlı';
   };
   set('s-google-key', line.google_key);
   set('s-tomtom-key', line.tomtom_key || (typeof DEFAULT_TOMTOM_KEY !== 'undefined' ? DEFAULT_TOMTOM_KEY : ''));
@@ -475,11 +496,11 @@ async function saveFirmFxApi(fid) {
   const provider = sel.value || 'frankfurter';
   const urlEl = document.getElementById('line-fx-url') || document.getElementById('s-fx-url');
   const keyEl = document.getElementById('line-fx-key') || document.getElementById('s-fx-key');
-  const firmsPeek = await sb(`firms?id=eq.${fid}&select=settings`);
+  const firmsPeek = await sb(`firms?id=eq.${fid}&select=settings:settings_public`);
   const prevPayroll = firmsPeek?.[0]?.settings?.payroll || {};
   const url = urlEl?.value?.trim() || prevPayroll.fx_api_url || '';
   const key = keyEl?.value?.trim() || prevPayroll.fx_api_key || '';
-  const firms = await sb(`firms?id=eq.${fid}&select=settings`);
+  const firms = await sb(`firms?id=eq.${fid}&select=settings:settings_public`);
   const settings = { ...(firms?.[0]?.settings || {}) };
   settings.payroll = { ...(settings.payroll || {}), fx_api_provider: provider, fx_api_url: url, fx_api_key: key };
   await sb(`firms?id=eq.${fid}`, { method: 'PATCH', prefer: 'return=minimal', body: JSON.stringify({ settings }) });
@@ -535,7 +556,7 @@ async function loadFirmAppointmentGoals() {
   const fid = currentUser?.firm_id;
   if (!fid || typeof sb !== 'function') return;
   try {
-    const rows = await sb(`firms?id=eq.${fid}&select=settings`);
+    const rows = await sb(`firms?id=eq.${fid}&select=settings:settings_public`);
     const g = rows?.[0]?.settings?.goals;
     if (!g || g.daily == null) return;
     applyGoalNumbers(g.daily, g.weekly, g.monthly);
@@ -563,7 +584,7 @@ async function loadGoalSettingsForm() {
   _goalFirmId = fid;
   let g = {};
   if (fid) {
-    const rows = await sb(`firms?id=eq.${fid}&select=settings`).catch(() => []);
+    const rows = await sb(`firms?id=eq.${fid}&select=settings:settings_public`).catch(() => []);
     g = rows?.[0]?.settings?.goals || {};
   }
   const daily = document.getElementById('s-daily-goal');
@@ -585,7 +606,7 @@ async function saveGoalSettings() {
   if (!fid) { toast(t('goal.need'), 'err'); return; }
   const nums = readGoalInputs();
   try {
-    const rows = await sb(`firms?id=eq.${fid}&select=settings`);
+    const rows = await sb(`firms?id=eq.${fid}&select=settings:settings_public`);
     const settings = rows?.[0]?.settings && typeof rows[0].settings === 'object' ? rows[0].settings : {};
     await sb(`firms?id=eq.${fid}`, {
       method: 'PATCH',
@@ -706,7 +727,7 @@ async function loadFirmDialerSettingsCache() {
     return window._firmDialerSettings;
   }
   try {
-    const rows = await sb(`firms?id=eq.${currentUser.firm_id}&select=settings`);
+    const rows = await sb(`firms?id=eq.${currentUser.firm_id}&select=settings:settings_public`);
     const d = rows?.[0]?.settings?.dialer || {};
     window._firmDialerSettings = _normalizeFirmDialerSettings(d);
   } catch (e) {
@@ -1621,7 +1642,7 @@ async function saveIncomingCallsSettings() {
     return;
   }
   try {
-    const rows = await sb(`firms?id=eq.${currentUser.firm_id}&select=settings`);
+    const rows = await sb(`firms?id=eq.${currentUser.firm_id}&select=settings:settings_public`);
     const oldSettings = rows?.[0]?.settings || {};
     const oldDialer = oldSettings.dialer || {};
     const locked = !oldDialer.incoming_super_enabled;

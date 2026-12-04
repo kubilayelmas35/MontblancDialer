@@ -57,7 +57,7 @@ async function getFirmFieldSettings(fid) {
   if (!fid) return defaultFirmFieldSettings();
   if (_fieldSettingsCache[fid]) return _fieldSettingsCache[fid];
   try {
-    const r = await sb(`firms?id=eq.${fid}&select=settings`);
+    const r = await sb(`firms?id=eq.${fid}&select=settings:settings_public`);
     const merged = { ...defaultFirmFieldSettings(), ...(r?.[0]?.settings?.fieldService || {}) };
     if (!Array.isArray(merged.result_options)) merged.result_options = defaultFirmFieldSettings().result_options;
     if (!Array.isArray(merged.document_requirements)) merged.document_requirements = [];

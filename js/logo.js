@@ -373,8 +373,8 @@ async function mbLogoBootRemote() {
   try {
     const fid = currentUser.firm_id;
     const path = fid
-      ? `firms?id=eq.${fid}&select=settings`
-      : 'firms?select=settings&limit=1';
+      ? `firms?id=eq.${fid}&select=settings:settings_public`
+      : 'firms?select=settings:settings_public&limit=1';
     const rows = await sb(path);
     logo = rows?.[0]?.settings?.logo || null;
   } catch (e) {
@@ -395,7 +395,7 @@ async function mbSaveLogoSettings() {
   try { localStorage.setItem('mb_logo', JSON.stringify(cfg)); } catch (e) {}
   if (typeof sb !== 'function') return;
   try {
-    const firms = await sb('firms?select=id,settings');
+    const firms = await sb('firms?select=id,settings:settings_public');
     for (const firm of firms || []) {
       if (!firm?.id) continue;
       const prev = firm.settings && typeof firm.settings === 'object' ? firm.settings : {};

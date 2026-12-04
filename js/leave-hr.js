@@ -206,7 +206,7 @@ async function _userMapByIds(ids) {
 }
 
 async function getHrSettings(fid) {
-  const rows = await sb(`firms?id=eq.${fid}&select=settings`).catch(() => []);
+  const rows = await sb(`firms?id=eq.${fid}&select=settings:settings_public`).catch(() => []);
   const hr = rows?.[0]?.settings?.hr;
   return mergeHr(hr);
 }
@@ -320,7 +320,7 @@ async function saveHrSettings() {
   const fid = _leaveFirmId();
   if (!fid || !isLeaveAdmin()) return;
   try {
-    const firms = await sb(`firms?id=eq.${fid}&select=settings`);
+    const firms = await sb(`firms?id=eq.${fid}&select=settings:settings_public`);
     const settings = { ...(firms?.[0]?.settings || {}) };
     settings.hr = _leaveReadHrForm();
     await sb(`firms?id=eq.${fid}`, {

@@ -401,7 +401,7 @@ async function loadAgents() {
       sb(`campaigns?select=id,name,firm_id,settings${ff}&order=name.asc`),
       sb(`agent_sessions?select=agent_id,status,campaign_id,last_seen,updated_at${ff}`),
       agentFetchCounts(ff),
-      sb(fid ? `firms?id=eq.${fid}&select=id,settings` : 'firms?select=id,settings').catch(() => []),
+      sb(fid ? `firms?id=eq.${fid}&select=id,settings:settings_public` : 'firms?select=id,settings:settings_public').catch(() => []),
       sb(fid
         ? `customers?firm_id=eq.${fid}&is_active=eq.true&select=id,name,code,firm_id&order=name.asc`
         : 'customers?is_active=eq.true&select=id,name,code,firm_id&order=name.asc&limit=400').catch(() => []),
@@ -531,7 +531,7 @@ async function canManageFieldAgents(targetFirmId) {
   const fid = targetFirmId || currentUser?.firm_id;
   if (!fid) return false;
   try {
-    const firms = await sb(`firms?id=eq.${fid}&select=settings`);
+    const firms = await sb(`firms?id=eq.${fid}&select=settings:settings_public`);
     return !!firms?.[0]?.settings?.fieldService?.can_manage_agents;
   } catch (e) {
     return false;
@@ -937,7 +937,7 @@ async function loadFirmsPage() {
   el.innerHTML = `<div class="firm-none">${escapeHtml(t('firm.loading'))}</div>`;
   try {
     const [firms, users] = await Promise.all([
-      sb('firms?select=*&order=created_at.asc'),
+      sb('firms?select=id,name,slug,plan,is_active,created_at,balance,currency,reserved_balance,settings:settings_public&order=created_at.asc'),
       sb('users?select=id,firm_id,name,email,role,is_active,payroll_category_id,payroll_category_months&order=name.asc'),
     ]);
     window._firmsPageData = { firms: firms || [], users: users || [] };
@@ -1066,7 +1066,7 @@ ${logs ? `<div class="firm-fee-log"><b>${escapeHtml(firmSay('firm.fee.log', 'Kay
 }
 
 async function firmPatchBilling(firmId, patch, logRows) {
-  const firms = await sb(`firms?id=eq.${firmId}&select=settings`);
+  const firms = await sb(`firms?id=eq.${firmId}&select=settings:settings_public`);
   const settings = firms?.[0]?.settings && typeof firms[0].settings === 'object' ? firms[0].settings : {};
   const prev = settings.billing && typeof settings.billing === 'object' ? settings.billing : {};
   const fee_log = Array.isArray(prev.fee_log) ? prev.fee_log.slice(-80) : [];
@@ -1523,7 +1523,7 @@ async function saveFirmBilling(firmId) {
     billingblock: Math.max(1, parseInt(row.dataset.block, 10) || 1),
   })).filter((r) => r.prefix);
   try {
-    const firms = await sb(`firms?id=eq.${firmId}&select=settings`);
+    const firms = await sb(`firms?id=eq.${firmId}&select=settings:settings_public`);
     const settings = firms?.[0]?.settings && typeof firms[0].settings === 'object' ? firms[0].settings : {};
     const prev = settings.billing && typeof settings.billing === 'object' ? settings.billing : {};
     await sb(`firms?id=eq.${firmId}`, {
@@ -1681,7 +1681,7 @@ async function saveBalance(firmId) {
   const note = document.getElementById('bal-note')?.value.trim() || '';
   if (!Number.isFinite(newBal)) { toast(t('firm.bal.need'), 'err'); return; }
   try {
-    const firms = await sb(`firms?id=eq.${firmId}&select=balance,currency,settings`);
+    const firms = await sb(`firms?id=eq.${firmId}&select=balance,currency,settings:settings_public`);
     const row = firms?.[0] || {};
     const currency = typeof normalizeCurrency === 'function' ? normalizeCurrency(row.currency) : (row.currency || 'EUR');
     const oldBal = Math.round(Number(row.balance || 0) * 100) / 100;
@@ -1725,7 +1725,7 @@ function openFirmModal() {
 async function editFirm(id) {
   firmEditId = id;
   try {
-    const rows = await sb(`firms?id=eq.${id}&select=name,slug,plan,currency,settings`);
+    const rows = await sb(`firms?id=eq.${id}&select=name,slug,plan,currency,settings:settings_public`);
     const f = rows?.[0] || {};
     document.getElementById('firm-modal-title').textContent = 'Firma Düzenle';
     document.getElementById('firm-name').value = f.name || '';
@@ -1754,7 +1754,7 @@ async function saveFirm() {
   if (!name||!slug) { toast('Ad ve slug zorunlu','err'); return; }
   try {
     if (firmEditId) {
-      const rows = await sb(`firms?id=eq.${firmEditId}&select=settings`).catch(() => []);
+      const rows = await sb(`firms?id=eq.${firmEditId}&select=settings:settings_public`).catch(() => []);
       const oldSettings = rows?.[0]?.settings || {};
       const oldDialer = oldSettings.dialer || {};
       const incomingSuper = document.getElementById('firm-incoming-super')?.checked;
@@ -1926,7 +1926,7 @@ async function loadRolesPage() {
   let rolePermOverrides = {};
   let rolePermSettings = {};
   try {
-    const firms = await sb(`firms?id=eq.${targetFirmId}&select=settings`);
+    const firms = await sb(`firms?id=eq.${targetFirmId}&select=settings:settings_public`);
     customRoles = firms?.[0]?.settings?.custom_roles || [];
     rolePermOverrides = firms?.[0]?.settings?.role_permissions || {};
     rolePermSettings = firms?.[0]?.settings || {};
@@ -1977,7 +1977,7 @@ async function openAddRoleModal() {
   const label = name.charAt(0).toUpperCase() + name.slice(1);
   try {
     const fid = document.getElementById('roles-firm-select')?.value || getActiveFirmId() || currentUser.firm_id;
-    const firms = await sb(`firms?id=eq.${fid}&select=settings`);
+    const firms = await sb(`firms?id=eq.${fid}&select=settings:settings_public`);
     const existing = firms?.[0]?.settings || {};
     const roles = existing.custom_roles || [];
     if (roles.find(r=>r.key===key)||BUILTIN_ROLES.find(r=>r.key===key)) { toast('Bu rol adı zaten var','warn'); return; }
@@ -1993,7 +1993,7 @@ async function toggleRolePerm(roleKey, pageKey, enabled) {
   if (!_canEditRoleForCurrentUser(roleKey)) { toast('Bu rolü düzenleyemezsiniz', 'warn'); return; }
   try {
     const fid = document.getElementById('roles-firm-select')?.value || getActiveFirmId() || currentUser.firm_id;
-    const firms = await sb(`firms?id=eq.${fid}&select=settings`);
+    const firms = await sb(`firms?id=eq.${fid}&select=settings:settings_public`);
     const existing = firms?.[0]?.settings || {};
     const roles = existing.custom_roles || [];
     const role = roles.find(r=>r.key===roleKey);
@@ -2029,7 +2029,7 @@ async function deleteCustomRole(roleKey) {
   if (!(await mbConfirm('Bu rolü silmek istediğinize emin misiniz?', 'Rol Sil'))) return;
   try {
     const fid = document.getElementById('roles-firm-select')?.value || getActiveFirmId() || currentUser.firm_id;
-    const firms = await sb(`firms?id=eq.${fid}&select=settings`);
+    const firms = await sb(`firms?id=eq.${fid}&select=settings:settings_public`);
     const existing = firms?.[0]?.settings || {};
     const roles = (existing.custom_roles||[]).filter(r=>r.key!==roleKey);
     await sb(`firms?id=eq.${fid}`,{method:'PATCH',prefer:'return=minimal',
@@ -2044,7 +2044,7 @@ async function openRolePermModal(roleKey) {
   const fid = document.getElementById('roles-firm-select')?.value || getActiveFirmId() || currentUser.firm_id;
   if (!fid) { toast('Önce firma seçin', 'warn'); return; }
   try {
-    const firms = await sb(`firms?id=eq.${fid}&select=settings`);
+    const firms = await sb(`firms?id=eq.${fid}&select=settings:settings_public`);
     const settings = firms?.[0]?.settings || {};
     const roleOverrides = settings.role_permissions || {};
     const customRoles = settings.custom_roles || [];
@@ -2091,7 +2091,7 @@ async function saveRolePermModal(roleKey, fid) {
   const selected = ALL_PAGES.filter(p => document.getElementById(`rpm-${p.key}`)?.checked).map(p => p.key);
   if (!selected.length) { toast('En az bir izin seçin', 'warn'); return; }
   try {
-    const firms = await sb(`firms?id=eq.${fid}&select=settings`);
+    const firms = await sb(`firms?id=eq.${fid}&select=settings:settings_public`);
     const settings = firms?.[0]?.settings || {};
     const roles = settings.custom_roles || [];
     const custom = roles.find(r => r.key === roleKey);
@@ -2150,7 +2150,7 @@ async function refreshUserPagePerms() {
   applySidebarPermVisibility();
   try {
     if (!currentUser?.firm_id) return;
-    const firms = await sb(`firms?id=eq.${currentUser.firm_id}&select=settings`);
+    const firms = await sb(`firms?id=eq.${currentUser.firm_id}&select=settings:settings_public`);
     const st = firms?.[0]?.settings || {};
     const ov = st.role_permissions?.[role];
     if (Array.isArray(ov)) list = mbMergeStoredPerms([...ov], role, st);

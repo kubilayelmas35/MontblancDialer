@@ -156,7 +156,7 @@ async function mbClearCampHoldMusic() {
 }
 
 async function mbPatchFirmHoldMusic(firmId, url, off) {
-  const rows = await sb(`firms?id=eq.${firmId}&select=settings`);
+  const rows = await sb(`firms?id=eq.${firmId}&select=settings:settings_public`);
   const settings = { ...(rows?.[0]?.settings || {}) };
   const prev = String(settings.hold_music_url || '');
   if (off) {
@@ -291,7 +291,7 @@ async function mbFirmHoldMusicUrl(firmId) {
   if (!id || typeof sb !== 'function') return '';
   const cache = window._mbHoldMusicFirm;
   if (cache && cache.id === id && Date.now() - cache.at < 60000) return cache.url || '';
-  const rows = await sb(`firms?id=eq.${id}&select=settings`).catch(() => []);
+  const rows = await sb(`firms?id=eq.${id}&select=settings:settings_public`).catch(() => []);
   if (rows?.[0]?.settings?.hold_music_off === true) {
     window._mbHoldMusicFirm = { id, url: '', at: Date.now() };
     return '';

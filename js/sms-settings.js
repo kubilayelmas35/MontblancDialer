@@ -34,7 +34,7 @@ async function onSmsSettingsFirmChange() {
 async function _renderSmsSettingsForm() {
   const fid = _smsSettingsFirmId;
   if (!fid) return;
-  const firms = await sb(`firms?id=eq.${fid}&select=settings`).catch(() => []);
+  const firms = await sb(`firms?id=eq.${fid}&select=settings:settings_public`).catch(() => []);
   const cfg = firms?.[0]?.settings?.sms_reminder || {};
   _smsCachedConfig = cfg;
 
@@ -44,7 +44,11 @@ async function _renderSmsSettingsForm() {
   const tplEl = document.getElementById('sms-template');
 
   if (chk) chk.checked = cfg.enabled === true;
-  if (keyEl) keyEl.value = cfg.telnyx_api_key || '';
+  if (keyEl) {
+    const saved = cfg.telnyx_api_key === '__mb_saved__';
+    keyEl.value = saved ? '' : cfg.telnyx_api_key || '';
+    keyEl.placeholder = saved ? '•••••• kayıtlı' : '';
+  }
   if (fromEl) fromEl.value = cfg.from_number || '';
   if (tplEl) tplEl.value = cfg.template || 'Sayin {isim}, randevunuz {tarih} tarihinde saat {saat} icin onaylandi. Iyi gunler, Montblanc CS.';
 }
@@ -60,7 +64,7 @@ async function saveSmsSettings() {
   const fromNum = document.getElementById('sms-from-number')?.value.trim() || '';
   const template = document.getElementById('sms-template')?.value.trim() || '';
 
-  const firms = await sb(`firms?id=eq.${fid}&select=settings`).catch(() => []);
+  const firms = await sb(`firms?id=eq.${fid}&select=settings:settings_public`).catch(() => []);
   const existing = firms?.[0]?.settings || {};
 
   const updated = { ...existing, sms_reminder: { enabled, telnyx_api_key: apiKey, from_number: fromNum, template } };
@@ -76,7 +80,7 @@ async function _getSmsConfig() {
   if (_smsCachedConfig) return _smsCachedConfig;
   const fid = currentUser?.firm_id;
   if (!fid) return null;
-  const firms = await sb(`firms?id=eq.${fid}&select=settings`).catch(() => []);
+  const firms = await sb(`firms?id=eq.${fid}&select=settings:settings_public`).catch(() => []);
   const settings = firms?.[0]?.settings || {};
   const cfg = { ...(settings.sms_reminder || {}) };
   const numbers = typeof mbLineNumbersFromSettings === 'function' ? mbLineNumbersFromSettings(settings) : [];

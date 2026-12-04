@@ -1068,7 +1068,7 @@ async function tourRemember(entry) {
   if (!firmId || typeof sb !== 'function') return;
   const clock = tourClock();
   const hm = `${String(Math.floor(clock.mins / 60)).padStart(2, '0')}:${String(clock.mins % 60).padStart(2, '0')}`;
-  const firms = await sb(`firms?id=eq.${firmId}&select=settings`).catch(() => []);
+  const firms = await sb(`firms?id=eq.${firmId}&select=settings:settings_public`).catch(() => []);
   const existing = firms?.[0]?.settings || {};
   const prev = existing.tour && typeof existing.tour === 'object' ? existing.tour : {};
   const gunluk = prev.gunluk && prev.gunluk.day === clock.ymd ? prev.gunluk : { day: clock.ymd, lines: [] };
@@ -1176,7 +1176,7 @@ async function tourLoadSettings() {
   }
   let gunluk = null;
   if (typeof sb === 'function' && firmId) {
-    const firms = await sb(`firms?id=eq.${firmId}&select=settings`).catch(() => []);
+    const firms = await sb(`firms?id=eq.${firmId}&select=settings:settings_public`).catch(() => []);
     const tk = firms?.[0]?.settings?.default_takvim;
     _tourAltaSlot = !tk || tk.altaYeniSlot !== false;
     const firmTour = firms?.[0]?.settings?.tour;
@@ -1233,7 +1233,7 @@ async function tourSaveWatch() {
   const userId = tourUserId();
   if (!firmId || !userId || typeof sb !== 'function') return;
   const pref = tourPref();
-  const firms = await sb(`firms?id=eq.${firmId}&select=settings`).catch(() => []);
+  const firms = await sb(`firms?id=eq.${firmId}&select=settings:settings_public`).catch(() => []);
   const existing = firms?.[0]?.settings || {};
   const prev = existing.tour && typeof existing.tour === 'object' ? existing.tour : {};
   const mine = !prev.watch || !prev.watch.userId || prev.watch.userId === userId;
@@ -1274,7 +1274,7 @@ async function tourSaveWatch() {
 async function tourSaveLock() {
   const firmId = tourFirmId();
   if (!firmId || typeof sb !== 'function') return;
-  const firms = await sb(`firms?id=eq.${firmId}&select=settings`).catch(() => []);
+  const firms = await sb(`firms?id=eq.${firmId}&select=settings:settings_public`).catch(() => []);
   const existing = firms?.[0]?.settings || {};
   const prev = existing.tour && typeof existing.tour === 'object' ? existing.tour : {};
   const lock = {};
@@ -1574,7 +1574,7 @@ async function tourBuild() {
   }
   const fromTop = tourAddDays(clock.ymd, -180);
   const load = () => Promise.all([
-    sb(`firms?id=eq.${firmId}&select=settings`),
+    sb(`firms?id=eq.${firmId}&select=settings:settings_public`),
     sb(`campaigns?firm_id=eq.${firmId}&select=id,name,active_for_agents&order=name.asc&limit=200`),
     mbFetchAll(`takvim_slots?firm_id=eq.${firmId}&tarih=gte.${start}&tarih=lte.${end}&gun_kapali=eq.false&select=id,campaign_id,tarih,baslangic_saat,durum,appointment_id&order=tarih.asc,id.asc`),
     mbFetchAll(`appointments?firm_id=eq.${firmId}&termin_tarih=gte.${start}T00:00:00&termin_tarih=lte.${end}T23:59:59&durum=not.in.(iptal,basarisiz)&select=id,campaign_id,plz,termin_tarih&order=termin_tarih.asc,id.asc`),
@@ -2124,7 +2124,7 @@ async function tourSaveFirmGeri(picked) {
   const firmId = tourFirmId();
   const userId = tourUserId();
   if (!firmId || typeof sb !== 'function') return;
-  const firms = await sb(`firms?id=eq.${firmId}&select=settings`).catch(() => []);
+  const firms = await sb(`firms?id=eq.${firmId}&select=settings:settings_public`).catch(() => []);
   const existing = firms?.[0]?.settings || {};
   const prev = existing.tour && typeof existing.tour === 'object' ? existing.tour : {};
   const watch = prev.watch && typeof prev.watch === 'object' ? { ...prev.watch } : null;
@@ -2144,7 +2144,7 @@ async function tourAltaSlot(el) {
     if (el) el.checked = _tourAltaSlot;
     return;
   }
-  const firms = await sb(`firms?id=eq.${firmId}&select=settings`).catch(() => []);
+  const firms = await sb(`firms?id=eq.${firmId}&select=settings:settings_public`).catch(() => []);
   const existing = firms?.[0]?.settings || {};
   const prev = existing.default_takvim && typeof existing.default_takvim === 'object' ? existing.default_takvim : {};
   const next = { ...prev, altaYeniSlot: on };

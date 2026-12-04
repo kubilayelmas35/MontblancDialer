@@ -286,7 +286,7 @@ async function firmAltaOpensSlot(firmId) {
   if (!firmId || typeof sb !== 'function') return true;
   const cached = window._firmDefaultTakvimByFirm?.[firmId];
   if (cached && cached.altaYeniSlot !== undefined) return cached.altaYeniSlot !== false;
-  const rows = await sb(`firms?id=eq.${firmId}&select=settings`).catch(() => []);
+  const rows = await sb(`firms?id=eq.${firmId}&select=settings:settings_public`).catch(() => []);
   const raw = rows?.[0]?.settings?.default_takvim;
   if (!raw || raw.altaYeniSlot === undefined) return true;
   window._firmDefaultTakvimByFirm = window._firmDefaultTakvimByFirm || {};
@@ -1358,7 +1358,7 @@ async function _renderMesaiGrid() {
   // Firma settings'ini yükle (admin izin kontrolü için)
   if (!_mesaiFirmSettings) {
     try {
-      const firms = await sb(`firms?id=eq.${firmId}&select=settings`);
+      const firms = await sb(`firms?id=eq.${firmId}&select=settings:settings_public`);
       _mesaiFirmSettings = firms?.[0]?.settings || {};
     } catch(e) { _mesaiFirmSettings = {}; }
   }
@@ -1412,7 +1412,7 @@ async function saveAdminMesaiPermission() {
   if (!firmId) { toast('Önce firma seçin', 'err'); return; }
   const perm = !!document.getElementById('mesai-admin-perm-chk')?.checked;
   try {
-    const firms = await sb(`firms?id=eq.${firmId}&select=id,settings`);
+    const firms = await sb(`firms?id=eq.${firmId}&select=id,settings:settings_public`);
     const firm  = firms?.[0];
     if (!firm) throw new Error('Firma bulunamadı');
     const newSettings = { ...(firm.settings||{}), admin_can_edit_mesai: perm };
@@ -1486,7 +1486,7 @@ async function _renderCallHoursForm() {
 
   let ch = {};
   try {
-    const firms = await sb(`firms?id=eq.${firmId}&select=settings`);
+    const firms = await sb(`firms?id=eq.${firmId}&select=settings:settings_public`);
     ch = firms?.[0]?.settings?.call_hours || {};
   } catch(e) {}
 
@@ -1574,7 +1574,7 @@ async function saveCallHoursSettings() {
   };
 
   try {
-    const firms = await sb(`firms?id=eq.${firmId}&select=id,settings`);
+    const firms = await sb(`firms?id=eq.${firmId}&select=id,settings:settings_public`);
     const firm  = firms?.[0];
     if (!firm) throw new Error('Firma bulunamadı');
     const newSettings = { ...(firm.settings||{}), call_hours: ch };
@@ -1595,7 +1595,7 @@ async function loadFirmCallHours() {
   const firmId = currentUser?.firm_id;
   if (!firmId) return;
   try {
-    const firms = await sb(`firms?id=eq.${firmId}&select=settings`);
+    const firms = await sb(`firms?id=eq.${firmId}&select=settings:settings_public`);
     _callHours = firms?.[0]?.settings?.call_hours || null;
   } catch(e) { _callHours = null; }
 }
@@ -1626,7 +1626,7 @@ async function loadDefaultTakvimFirmCard() {
   await ensureFirmTakvimDefaultsLoaded(fid);
   let raw = {};
   try {
-    const rows = await sb(`firms?id=eq.${fid}&select=settings`);
+    const rows = await sb(`firms?id=eq.${fid}&select=settings:settings_public`);
     raw = rows?.[0]?.settings?.default_takvim && typeof rows[0].settings.default_takvim === 'object' ? rows[0].settings.default_takvim : {};
   } catch (_) {}
   const cfg = mergeTakvimSettings(raw);
@@ -1717,7 +1717,7 @@ async function saveDefaultTakvimFirmSettings() {
   const maxSlots = parseInt(document.getElementById('fdt-max-slots')?.value || '5', 10);
   const confirm_new_slot = !!document.getElementById('fdt-confirm-slot')?.checked;
   try {
-    const firms = await sb(`firms?id=eq.${fid}&select=settings`);
+    const firms = await sb(`firms?id=eq.${fid}&select=settings:settings_public`);
     const existing = firms?.[0]?.settings || {};
     const prevTk = existing.default_takvim && typeof existing.default_takvim === 'object' ? existing.default_takvim : {};
     const altaBox = document.getElementById('fdt-alta-slot');
@@ -1950,7 +1950,7 @@ async function mesaiPlanLoadFirm(fid) {
   if (typeof ensureFirmTakvimDefaultsLoaded === 'function') await ensureFirmTakvimDefaultsLoaded(fid);
   let raw = null;
   try {
-    const rows = await sb(`firms?id=eq.${fid}&select=settings`);
+    const rows = await sb(`firms?id=eq.${fid}&select=settings:settings_public`);
     raw = rows?.[0]?.settings?.mesai_plan || null;
   } catch (e) {}
   _mesaiPlanTz = typeof opsMesaiTzOf === 'function' ? opsMesaiTzOf(raw) : 'Europe/Berlin';
@@ -2015,7 +2015,7 @@ async function saveMesaiPlan() {
     plan[gun] = { off: !!day.off, start, end, breaks };
   }
   try {
-    const firms = await sb(`firms?id=eq.${fid}&select=settings`);
+    const firms = await sb(`firms?id=eq.${fid}&select=settings:settings_public`);
     const existing = firms?.[0]?.settings || {};
     await sb(`firms?id=eq.${fid}`, {
       method: 'PATCH',
@@ -2213,7 +2213,7 @@ async function iaEnsureCreates(answers, firmId) {
   }
   const fresh = Object.entries(answers.durum || {}).filter(([, ans]) => ans.pick === '__create__');
   if (fresh.length) {
-    const firms = await sb(`firms?id=eq.${firmId}&select=settings`);
+    const firms = await sb(`firms?id=eq.${firmId}&select=settings:settings_public`);
     const existing = firms?.[0]?.settings || {};
     const rows = Array.isArray(existing.appointment_results) && existing.appointment_results.length
       ? existing.appointment_results.slice()

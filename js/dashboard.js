@@ -209,7 +209,7 @@ async function mbTodayAiSpend(fid) {
   const lte = typeof mbInstantLte === 'function' ? mbInstantLte(today) : `${today}T23:59:59`;
   const [logs, firms] = await Promise.all([
     mbFetchAll(`call_logs?select=id,duration_sec,cost_usd&firm_id=eq.${fid}&started_at=gte.${gte}&started_at=lte.${lte}&or=(work_type.eq.ai_sales,work_type.eq.ai_qc,ai_staff_id.not.is.null)&order=started_at.asc`).catch(() => []),
-    sb(`firms?id=eq.${fid}&select=settings`).catch(() => []),
+    sb(`firms?id=eq.${fid}&select=settings:settings_public`).catch(() => []),
   ]);
   let cost = 0;
   let sec = 0;
@@ -283,7 +283,7 @@ ${hold}
     if (todayEl && seq === window._tbBalSeq) todayEl.textContent = money(0);
   });
   if (!window._tbBalPlan && fid) {
-    sb(`firms?id=eq.${fid}&select=settings`).then((rows) => {
+    sb(`firms?id=eq.${fid}&select=settings:settings_public`).then((rows) => {
       window._tbBalPlan = rows?.[0]?.settings?.billing || {};
       if (seq === window._tbBalSeq && !pop.hidden) mbFillBalPop(pop);
     }).catch(() => {});
@@ -2719,7 +2719,7 @@ async function statsPaintDetail(logs, fid) {
   }).join('');
   let costRows = `<tr><td colspan="4">${statsEsc(t('stats.cost_empty'))}</td></tr>`;
   if (fid) {
-    const firms = await sb(`firms?id=eq.${fid}&select=settings,currency`).catch(() => []);
+    const firms = await sb(`firms?id=eq.${fid}&select=settings:settings_public,currency`).catch(() => []);
     const firm = firms?.[0] || {};
     const rates = firm.settings?.billing?.rates;
     const cur = typeof normalizeCurrency === 'function' ? normalizeCurrency(firm.currency) : (firm.currency || 'EUR');
@@ -3164,8 +3164,8 @@ async function loadCallHistory() {
     }
     _chLabelMap = await statsOutcomeLabels(campFilter ? [campFilter] : logs.map((l) => l.campaign_id));
     const rateFirms = fid
-      ? ((await sb(`firms?id=eq.${fid}&select=id,settings`).catch(() => [])) || [])
-      : ((await sb('firms?select=id,settings&limit=200').catch(() => [])) || []);
+      ? ((await sb(`firms?id=eq.${fid}&select=id,settings:settings_public`).catch(() => [])) || [])
+      : ((await sb('firms?select=id,settings:settings_public&limit=200').catch(() => [])) || []);
     const ratesByFirm = {};
     rateFirms.forEach((firm) => { ratesByFirm[firm.id] = firm?.settings?.billing?.rates || []; });
     if (gen !== _chLoadGen) return;

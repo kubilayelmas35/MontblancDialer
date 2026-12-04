@@ -343,7 +343,7 @@ async function opsLoadDirective() {
   const fid = opsFirmId();
   if (!fid || typeof sb !== 'function' || !currentUser) return;
   try {
-    const rows = await sb(`firms?id=eq.${fid}&select=settings`);
+    const rows = await sb(`firms?id=eq.${fid}&select=settings:settings_public`);
     const raw = rows?.[0]?.settings?.work_directive || {};
     const nextAt = raw.at || '';
     const prevAt = _opsDirective.at;
@@ -787,7 +787,7 @@ async function opsEnsureNotifFirmForm() {
   if (fid && typeof sb === 'function' && _opsNotifFirmLoaded !== fid) {
     _opsNotifFirmLoaded = fid;
     try {
-      const rows = await sb(`firms?id=eq.${fid}&select=settings`);
+      const rows = await sb(`firms?id=eq.${fid}&select=settings:settings_public`);
       opsReadAlerts(rows?.[0]?.settings?.ops_alerts);
     } catch (e) {
       _opsNotifFirmLoaded = '';
@@ -1187,7 +1187,7 @@ async function opsSaveNotifSettings() {
     sounds: opsCollectSounds(card),
   };
   try {
-    const firms = await sb(`firms?id=eq.${fid}&select=settings`);
+    const firms = await sb(`firms?id=eq.${fid}&select=settings:settings_public`);
     const existing = firms?.[0]?.settings || {};
     await sb(`firms?id=eq.${fid}`, {
       method: 'PATCH',
@@ -1207,7 +1207,7 @@ async function opsNotifyWorkCamps(panel) {
   if (!fid) { toast(opsSay('ops.panel.needfirm', 'Önce firma seçin'), 'warn'); return; }
   const ids = [...panel.querySelectorAll('input[type="checkbox"]:checked')].map((el) => el.value).filter(Boolean);
   try {
-    const firms = await sb(`firms?id=eq.${fid}&select=settings`);
+    const firms = await sb(`firms?id=eq.${fid}&select=settings:settings_public`);
     const existing = firms?.[0]?.settings || {};
     const work_directive = {
       ids,
@@ -2702,7 +2702,7 @@ async function opsLoadMesai() {
     return;
   }
   try {
-    const rows = await sb(`firms?id=eq.${fid}&select=settings`);
+    const rows = await sb(`firms?id=eq.${fid}&select=settings:settings_public`);
     const raw = rows?.[0]?.settings?.mesai_plan;
     _opsMesaiPlan = opsNormalizeMesaiPlan(raw);
     _opsMesaiTz = opsMesaiTzOf(raw);

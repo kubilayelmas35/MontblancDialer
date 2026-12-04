@@ -62,7 +62,7 @@ async function mbLineRules(firmId) {
   const id = String(firmId || '');
   if (!id) return { local: new Set() };
   if (_lineRuleCache.has(id)) return _lineRuleCache.get(id);
-  const rows = typeof sb === 'function' ? await sb(`firms?id=eq.${id}&select=settings`).catch(() => []) : [];
+  const rows = typeof sb === 'function' ? await sb(`firms?id=eq.${id}&select=settings:settings_public`).catch(() => []) : [];
   const pack = { local: new Set(mbLineLocalNumbers(rows?.[0]?.settings)) };
   _lineRuleCache.set(id, pack);
   return pack;
@@ -153,9 +153,14 @@ async function mbFillAmiForm(firmId) {
   if (pass) pass.placeholder = cfg.has_secret ? mbLineT('line.amd.secret_set', 'Kayıtlı — değiştirmek için yaz') : '';
 }
 
+function mbLineSecretAttrs(value) {
+  if (value === '__mb_saved__') return `value="" placeholder="${mbLineEsc(mbLineT('line.secret_saved', '•••••• kayıtlı — değiştirmek için yazın'))}"`;
+  return `value="${mbLineEsc(value || '')}"`;
+}
+
 function mbLinePassField(id, value, reveal) {
-  const input = `<input type="password" class="form-input" id="${id}" autocomplete="new-password" value="${mbLineEsc(value || '')}">`;
-  if (!reveal) return input;
+  const input = `<input type="password" class="form-input" id="${id}" autocomplete="new-password" ${mbLineSecretAttrs(value)}>`;
+  if (!reveal || value === '__mb_saved__') return input;
   const label = mbLineT('line.sip.show', 'Şifreyi göster');
   return `<div class="pass-reveal">${input}<button type="button" class="pass-reveal__btn" onclick="mbTogglePassReveal('${id}', this)" aria-label="${mbLineEsc(label)}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>`;
 }
@@ -196,7 +201,7 @@ async function mbLoadLineFirms() {
   if (!superView && !firmAdmin) return;
   const gen = ++_lineLoadGen;
   box.innerHTML = `<div style="font-size:12px;color:var(--text-3);padding:8px;">${mbLineEsc(mbLineT('line.loading', 'Yükleniyor…'))}</div>`;
-  let rows = await sb('firms?select=id,name,settings&order=name.asc').catch(() => []) || [];
+  let rows = await sb('firms?select=id,name,settings:settings_public&order=name.asc').catch(() => []) || [];
   if (gen !== _lineLoadGen) return;
   if (!superView) {
     const mine = String(currentUser?.firm_id || '');
@@ -271,8 +276,8 @@ function mbLineFirmBody(firm) {
   </div>`;
   const secret = superView ? `<div class="line-firm-block">
       <div class="form-label">${mbLineEsc(mbLineT('line.api', 'API anahtarları'))}</div>
-      <div class="form-row"><label class="form-label">${mbLineEsc(mbLineT('line.telnyx', 'Telnyx API Key'))}</label><input type="password" class="form-input" id="line-telnyx" autocomplete="new-password" value="${mbLineEsc(integ.telnyx_api_key || '')}"></div>
-      <div class="form-row"><label class="form-label">${mbLineEsc(mbLineT('line.eleven', 'ElevenLabs API Key'))}</label><input type="password" class="form-input" id="line-eleven" autocomplete="new-password" value="${mbLineEsc(integ.elevenlabs_api_key || '')}"></div>
+      <div class="form-row"><label class="form-label">${mbLineEsc(mbLineT('line.telnyx', 'Telnyx API Key'))}</label><input type="password" class="form-input" id="line-telnyx" autocomplete="new-password" ${mbLineSecretAttrs(integ.telnyx_api_key)}></div>
+      <div class="form-row"><label class="form-label">${mbLineEsc(mbLineT('line.eleven', 'ElevenLabs API Key'))}</label><input type="password" class="form-input" id="line-eleven" autocomplete="new-password" ${mbLineSecretAttrs(integ.elevenlabs_api_key)}></div>
       <div class="form-row"><label class="form-label">${mbLineEsc(mbLineT('line.google', 'Google Maps API Key'))}</label><input class="form-input" id="line-google" autocomplete="off" value="${mbLineEsc(integ.google_key || '')}"></div>
       <div class="form-row"><label class="form-label">${mbLineEsc(mbLineT('line.tomtom', 'TomTom API Key'))}</label><input class="form-input" id="line-tomtom" autocomplete="off" value="${mbLineEsc(integ.tomtom_key || '')}"></div>
       <div class="form-row">
@@ -299,7 +304,7 @@ function mbLineFirmBody(firm) {
       <div data-voice-panel="telnyx" ${integ.voice_provider === 'sip' ? 'hidden' : ''}>
         <div class="form-row"><label class="form-label">${mbLineEsc(mbLineT('line.conn', 'SIP Connection ID'))}</label><input class="form-input" id="line-conn" autocomplete="off" value="${mbLineEsc(integ.sip_connection_id || '')}"></div>
         <div class="form-row"><label class="form-label">${mbLineEsc(mbLineT('line.user', 'SIP Username'))}</label><input class="form-input" id="line-sip-user" autocomplete="off" value="${mbLineEsc(integ.sip_username || '')}"></div>
-        <div class="form-row"><label class="form-label">${mbLineEsc(mbLineT('line.pass', 'SIP Password'))}</label><input type="password" class="form-input" id="line-sip-pass" autocomplete="new-password" value="${mbLineEsc(integ.sip_password || '')}"></div>
+        <div class="form-row"><label class="form-label">${mbLineEsc(mbLineT('line.pass', 'SIP Password'))}</label><input type="password" class="form-input" id="line-sip-pass" autocomplete="new-password" ${mbLineSecretAttrs(integ.sip_password)}></div>
       </div>
       <div data-voice-panel="sip" ${integ.voice_provider === 'sip' ? '' : 'hidden'}>
         <div style="font-size:11px;color:var(--text-3);margin-bottom:8px;">${mbLineEsc(mbLineT('line.sip.hint', 'Bu kullanıcı dialer’ın kendi sunucusuna girişidir. Sağlayıcının SIP hesabı sunucuda kayıtlıdır ve bu forma yazılmaz.'))}</div>
@@ -427,7 +432,7 @@ async function mbFillNoiseAgents(firmId) {
   const box = document.getElementById('line-noise-agents');
   const sw = document.getElementById('line-noise-on');
   if (!box || box.hidden || (sw && !sw.checked) || !firmId || typeof sb !== 'function') return;
-  const rows = await sb(`firms?id=eq.${firmId}&select=settings`).catch(() => []);
+  const rows = await sb(`firms?id=eq.${firmId}&select=settings:settings_public`).catch(() => []);
   const list = Array.isArray(rows?.[0]?.settings?.noise_agents) ? rows[0].settings.noise_agents.map(String) : null;
   const users = await sb(`users?firm_id=eq.${firmId}&is_active=eq.true&select=id,name,role&order=name.asc`).catch(() => []);
   if (box.hidden || (document.getElementById('line-noise-on') && !document.getElementById('line-noise-on').checked)) return;
@@ -442,7 +447,7 @@ async function mbFillNoiseAgents(firmId) {
 async function mbSaveNoiseGrant(firmId) {
   if (typeof mbCanSetHoldMusic === 'function' && !mbCanSetHoldMusic(firmId)) return;
   try {
-    const rows = await sb(`firms?id=eq.${firmId}&select=settings`);
+    const rows = await sb(`firms?id=eq.${firmId}&select=settings:settings_public`);
     const settings = { ...(rows?.[0]?.settings || {}) };
     if (typeof mbIsSuperAdmin === 'function' && mbIsSuperAdmin()) {
       settings.noise_advanced = !!document.getElementById('line-noise-on')?.checked;
@@ -571,7 +576,7 @@ async function mbSaveLineFirm(firmId) {
   }
   _lineSaving = true;
   try {
-    const freshRows = await sb(`firms?id=eq.${firmId}&select=settings`);
+    const freshRows = await sb(`firms?id=eq.${firmId}&select=settings:settings_public`);
     const settings = { ...(freshRows?.[0]?.settings || {}) };
     const superView = typeof mbIsSuperAdmin === 'function' && mbIsSuperAdmin();
     const read = (id) => document.getElementById(id)?.value.trim() || '';
@@ -715,7 +720,7 @@ async function mbSaveLineFirm(firmId) {
 
 async function mbFirmLinePack(firmId) {
   if (!firmId || typeof sb !== 'function') return { numbers: [], def: '' };
-  const rows = await sb(`firms?id=eq.${firmId}&select=settings`).catch(() => []);
+  const rows = await sb(`firms?id=eq.${firmId}&select=settings:settings_public`).catch(() => []);
   const settings = rows?.[0]?.settings || {};
   return { numbers: mbLineNumbersFromSettings(settings), def: mbLineDefaultFromSettings(settings) };
 }

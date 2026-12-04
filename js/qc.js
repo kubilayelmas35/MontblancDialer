@@ -132,7 +132,7 @@ function qcAgentScopeLabel(user) {
 
 async function qcCommitUserScope(firmId, userId, spec) {
   if (!firmId || !userId || typeof sb !== 'function') return;
-  const firms = await sb(`firms?id=eq.${firmId}&select=settings`);
+  const firms = await sb(`firms?id=eq.${firmId}&select=settings:settings_public`);
   const existing = firms?.[0]?.settings || {};
   const scope = { ...(existing.qc_customer_scope || {}) };
   const jobSee = { ...(existing.qc_job_see || {}) };
@@ -176,7 +176,7 @@ async function loadQcScopeSettings() {
   const [users, customers, firms] = await Promise.all([
     sb(`users?firm_id=eq.${fid}&role=eq.qc&select=id,name,email&order=name.asc`).catch(() => []),
     sb(`customers?firm_id=eq.${fid}&is_active=eq.true&select=id,name,code&order=name.asc`).catch(() => []),
-    sb(`firms?id=eq.${fid}&select=settings`).catch(() => []),
+    sb(`firms?id=eq.${fid}&select=settings:settings_public`).catch(() => []),
   ]);
   const scope = firms?.[0]?.settings?.qc_customer_scope || {};
   const jobSee = firms?.[0]?.settings?.qc_job_see || {};
@@ -197,7 +197,7 @@ async function saveQcScopeSettings() {
   const list = document.getElementById('qc-scope-list');
   if (!fid || !list) { toast(t('qc.scope.needfirm'), 'warn'); return; }
   try {
-    const firms = await sb(`firms?id=eq.${fid}&select=settings`);
+    const firms = await sb(`firms?id=eq.${fid}&select=settings:settings_public`);
     const existing = firms?.[0]?.settings || {};
     const scope = { ...(existing.qc_customer_scope || {}) };
     const jobSee = { ...(existing.qc_job_see || {}) };
@@ -230,7 +230,7 @@ async function qcFillAgentScope(userId, firmId) {
   host.innerHTML = `<div style="font-size:12px;color:var(--text-3);">${_uiEsc(t('ui.loading'))}</div>`;
   const [customers, firms] = await Promise.all([
     sb(`customers?firm_id=eq.${firmId}&is_active=eq.true&select=id,name,code&order=name.asc`).catch(() => []),
-    sb(`firms?id=eq.${firmId}&select=settings`).catch(() => []),
+    sb(`firms?id=eq.${firmId}&select=settings:settings_public`).catch(() => []),
   ]);
   const scope = firms?.[0]?.settings?.qc_customer_scope || {};
   const jobSee = firms?.[0]?.settings?.qc_job_see || {};
@@ -270,7 +270,7 @@ async function loadQcData() {
     if (to && typeof mbInstantLte === 'function') dateQ += `&termin_tarih=lte.${mbInstantLte(to)}`;
     let scopeIds = null;
     if (String(currentUser?.role || '') === 'qc' && fid) {
-      const firms = await sb(`firms?id=eq.${fid}&select=settings`).catch(() => []);
+      const firms = await sb(`firms?id=eq.${fid}&select=settings:settings_public`).catch(() => []);
       scopeIds = qcRestrictedIds(firms?.[0]?.settings?.qc_customer_scope, currentUser.id);
     }
     const scopeQ = scopeIds?.length ? `&customer_id=in.(${scopeIds.join(',')})` : '';

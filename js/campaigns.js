@@ -84,7 +84,7 @@ function syncDidVisibility() {
 
 async function firmOutboundDid(firmId) {
   if (!firmId) return '';
-  const rows = await sb(`firms?id=eq.${firmId}&select=settings`).catch(() => []);
+  const rows = await sb(`firms?id=eq.${firmId}&select=settings:settings_public`).catch(() => []);
   const settings = rows?.[0]?.settings || {};
   if (typeof mbLineDefaultFromSettings === 'function') {
     const picked = mbLineDefaultFromSettings(settings);

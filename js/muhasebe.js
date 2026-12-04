@@ -302,7 +302,7 @@ async function loadFirmPayrollRules(fid, force = false) {
     if (rows?.length) rules = rows[0];
   } catch (e) {}
   try {
-    const firms = await sb(`firms?id=eq.${fid}&select=settings`);
+    const firms = await sb(`firms?id=eq.${fid}&select=settings:settings_public`);
     firmPayroll = firms?.[0]?.settings?.payroll || null;
   } catch (e) {}
   if (!rules) rules = firmPayroll;
@@ -707,7 +707,7 @@ async function savePayrollRules() {
     console.warn('payroll_rules table fallback:', e.message);
   }
   try {
-    const firms = await sb(`firms?id=eq.${fid}&select=settings`);
+    const firms = await sb(`firms?id=eq.${fid}&select=settings:settings_public`);
     const settings = { ...(firms?.[0]?.settings || {}) };
     settings.payroll = { ...defaultPayrollRules(), ...rules };
     await sb(`firms?id=eq.${fid}`, { method: 'PATCH', prefer: 'return=minimal', body: JSON.stringify({ settings }) });
@@ -1070,7 +1070,7 @@ async function _mFetchMonthlyData(fid, ym, year, monthBounds) {
     sb(`leave_requests?firm_id=eq.${fid}&status=eq.approved&date_from=lte.${monthBounds.end}&date_to=gte.${monthBounds.start}&select=user_id,days_used,kind,date_from,date_to`).catch(() => []),
     sb(`user_leave_entitlements?year=eq.${year}&select=user_id,extra_days_granted`).catch(() => []),
     sb(`late_arrivals?firm_id=eq.${fid}&day_date=gte.${monthBounds.start}&day_date=lte.${monthBounds.end}&select=user_id,minutes_late`).catch(() => []),
-    sb(`firms?id=eq.${fid}&select=settings`).catch(() => []),
+    sb(`firms?id=eq.${fid}&select=settings:settings_public`).catch(() => []),
   ]);
   const hr = mergeHr?.(firmRows?.[0]?.settings?.hr) || defaultHrSettings();
   return { ovr: ovr || [], adj: adj || [], monthly: monthly || [], appts: appts || [], leaveReqs: leaveReqs || [], ents: ents || [], lates: lates || [], hr };

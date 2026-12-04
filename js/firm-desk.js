@@ -43,7 +43,7 @@ async function loadFirmDesk() {
   }
   if (typeof mbKickBilling === 'function') mbKickBilling(fid);
   try { await window._mbBillKick?.[fid]; } catch (e) {}
-  const rows = await sb(`firms?id=eq.${fid}&select=id,name,balance,reserved_balance,currency,settings`).catch(() => []);
+  const rows = await sb(`firms?id=eq.${fid}&select=id,name,balance,reserved_balance,currency,settings:settings_public`).catch(() => []);
   const firm = rows?.[0];
   if (!firm) {
     host.innerHTML = `<div class="firmdesk-note">${mbFirmDeskSay('firm.load_fail', 'Yüklenemedi')}</div>`;

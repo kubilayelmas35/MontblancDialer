@@ -8,7 +8,7 @@ async function loadJobMarketQcQueue() {
     return;
   }
   if (String(currentUser?.role || '') === 'qc' && currentUser?.firm_id) {
-    const firms = await sb(`firms?id=eq.${currentUser.firm_id}&select=settings`).catch(() => []);
+    const firms = await sb(`firms?id=eq.${currentUser.firm_id}&select=settings:settings_public`).catch(() => []);
     const see = firms?.[0]?.settings?.qc_job_see || {};
     if (see[currentUser.id] === false) {
       if (card) card.style.display = 'none';

@@ -40,7 +40,7 @@ async function getFirmChatSettings(fid) {
   if (!fid) return defaultFirmChatSettings();
   if (_firmChatSettingsCache[fid]) return _firmChatSettingsCache[fid];
   try {
-    const r = await sb(`firms?id=eq.${fid}&select=settings`);
+    const r = await sb(`firms?id=eq.${fid}&select=settings:settings_public`);
     const raw = r?.[0]?.settings?.chat || {};
     const merged = { ...defaultFirmChatSettings(), ...raw };
     if (!Array.isArray(merged.hidden_from_picker_ids)) merged.hidden_from_picker_ids = [];

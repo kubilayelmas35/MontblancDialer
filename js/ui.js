@@ -535,7 +535,7 @@ async function loadFirmAppointmentResults(fid, force = false) {
   if (!force && window._apptResultsByFirm[firmId]) return window._apptResultsByFirm[firmId];
   let settings = {};
   try {
-    const firms = await sb(`firms?id=eq.${firmId}&select=settings`);
+    const firms = await sb(`firms?id=eq.${firmId}&select=settings:settings_public`);
     settings = firms?.[0]?.settings || {};
   } catch (e) {}
   const raw = Array.isArray(settings?.appointment_results) ? settings.appointment_results : [];
@@ -786,7 +786,7 @@ async function saveAppointmentResultsSettings() {
   const parsed = readAppointmentResultRows();
   if (!parsed.length) { toast('En az bir sonuç girin', 'err'); return; }
   try {
-    const firms = await sb(`firms?id=eq.${fid}&select=settings`);
+    const firms = await sb(`firms?id=eq.${fid}&select=settings:settings_public`);
     const existing = firms?.[0]?.settings || {};
     const prevTk = existing.default_takvim && typeof existing.default_takvim === 'object' ? existing.default_takvim : {};
     const bos = readBosSlotColor();

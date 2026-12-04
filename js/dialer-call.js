@@ -956,7 +956,7 @@ async function mbRefreshNoisePolicy() {
     mbPaintMicFilters();
     return;
   }
-  const rows = await sb(`firms?id=eq.${firmId}&select=settings`).catch(() => []);
+  const rows = await sb(`firms?id=eq.${firmId}&select=settings:settings_public`).catch(() => []);
   const settings = rows?.[0]?.settings || {};
   const advanced = settings.noise_advanced === true;
   const list = Array.isArray(settings.noise_agents) ? settings.noise_agents.map(String) : null;

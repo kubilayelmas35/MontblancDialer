@@ -292,6 +292,51 @@ Deno.serve(async (req) => {
   const { data: firm } = await admin.from('firms').select('settings').eq('id', firmId).maybeSingle();
   const integ = (firm?.settings?.integrations || {}) as Record<string, string>;
   const agentExt = clean(integ.sip_ext_user, 40);
+
+  if (action === 'coach') {
+    if (!['qc', 'firm_admin', 'admin', 'super_admin'].includes(String(user.role || ''))) return json({ error: 'role' }, 403);
+    const role = String(body.role || '');
+    const agentId = String(body.agent_id || '');
+    if (!['monitor', 'whisper', 'barge'].includes(role) || !uuidRe.test(agentId) || agentId === user.id) return json({ error: 'input' }, 400);
+    const { data: rows } = await admin.from('agent_sessions')
+      .select('firm_id, campaign_id, status, telnyx_call_control_id')
+      .eq('agent_id', agentId)
+      .limit(1);
+    const s = rows?.[0];
+    if (!s || String(s.firm_id || '') !== firmId) return json({ error: 'session' }, 404);
+    const ccid = String(s.telnyx_call_control_id || '');
+    if (!ccid || ccid.startsWith('sip:')) return json({ error: 'call' }, 409);
+    const apiKey = String(integ.telnyx_api_key || '').trim();
+    const connId = String(integ.sip_connection_id || '').trim();
+    const sipUser = String(integ.sip_username || '').trim();
+    if (!apiKey || !connId || !sipUser) return json({ error: 'line' }, 400);
+    let from = '';
+    if (s.campaign_id) {
+      const { data: camp } = await admin.from('campaigns').select('telnyx_did, firm_id').eq('id', s.campaign_id).maybeSingle();
+      if (String(camp?.firm_id || '') === firmId) from = String(camp?.telnyx_did || '').trim();
+    }
+    if (!from) return json({ error: 'did' }, 400);
+    const res = await fetch('https://api.telnyx.com/v2/calls', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        connection_id: connId,
+        to: `sip:${sipUser}@sip.telnyx.com`,
+        from,
+        supervise_call_control_id: ccid,
+        supervisor_role: role,
+        custom_headers: [{ name: 'X-MB-Supervisor', value: String(user.id) }],
+      }),
+    }).catch(() => null);
+    if (!res) return json({ error: 'telnyx' }, 502);
+    if (!res.ok) {
+      let detail = '';
+      try { detail = String((await res.json())?.errors?.[0]?.detail || ''); } catch { detail = ''; }
+      return json({ error: 'telnyx', detail: detail.slice(0, 200) }, 200);
+    }
+    return json({ ok: true });
+  }
+
   const ami = await loadAmi(admin, firmId);
   if (!ami) return json({ error: 'ami' }, 400);
   const trunk = ami.trunk;

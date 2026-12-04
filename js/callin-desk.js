@@ -280,7 +280,7 @@ async function callinDeskLoadStats() {
     sb(aiQ).catch(() => []),
     sb(huQ).catch(() => []),
     sb(weekQ).catch(() => []),
-    sb(`firms?id=eq.${firmId}&select=settings`).catch(() => []),
+    sb(`firms?id=eq.${firmId}&select=settings:settings_public`).catch(() => []),
     sb(`campaigns?firm_id=eq.${firmId}&select=id,name&order=name.asc`).catch(() => []),
   ]);
   const settings = firmRows?.[0]?.settings || window._aiFirmSettings?.[firmId] || {};

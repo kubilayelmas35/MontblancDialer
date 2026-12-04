@@ -289,7 +289,7 @@ async function renderFieldSettingsForm() {
   if (!fid) return;
   let settings = defaultFieldSettings();
   try {
-    const firms = await sb(`firms?id=eq.${fid}&select=settings`);
+    const firms = await sb(`firms?id=eq.${fid}&select=settings:settings_public`);
     settings = { ...defaultFieldSettings(), ...(firms?.[0]?.settings?.fieldService || {}) };
   } catch (e) {}
   _fieldSettingsDraft = {
@@ -352,7 +352,7 @@ async function saveFieldSettings() {
   }
 
   try {
-    const firms = await sb(`firms?id=eq.${fid}&select=settings`);
+    const firms = await sb(`firms?id=eq.${fid}&select=settings:settings_public`);
     const existing = firms?.[0]?.settings || {};
     const prevService = existing.fieldService || {};
     const fieldService = {

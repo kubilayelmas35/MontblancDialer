@@ -519,7 +519,7 @@ async function mbCacheAiStaff(firmId, force) {
   if (!force && window._aiStaffByFirm[firmId] && window._aiFirmSettings[firmId] && Date.now() - at < 45000) {
     return window._aiStaffByFirm[firmId];
   }
-  const rows = await sb(`firms?id=eq.${firmId}&select=settings`).catch(() => []);
+  const rows = await sb(`firms?id=eq.${firmId}&select=settings:settings_public`).catch(() => []);
   const settings = rows?.[0]?.settings || {};
   window._aiFirmSettings[firmId] = settings;
   const list = mbAiStaffList(settings);
@@ -749,10 +749,10 @@ async function mbLoadAiStaff(tab) {
   _aiDesk = { gen, firms: [], camps: [], results: [], settings: {}, staff: [], view: wantRun ? 'run' : 'staff', loading: true };
   const superView = typeof mbIsSuperAdmin === 'function' && mbIsSuperAdmin();
   let firms = [];
-  if (superView) firms = await sb('firms?select=id,name,settings&order=name.asc').catch(() => []) || [];
+  if (superView) firms = await sb('firms?select=id,name,settings:settings_public&order=name.asc').catch(() => []) || [];
   else {
     const mine = String(currentUser?.firm_id || '');
-    if (mine) firms = await sb(`firms?id=eq.${mine}&select=id,name,settings`).catch(() => []) || [];
+    if (mine) firms = await sb(`firms?id=eq.${mine}&select=id,name,settings:settings_public`).catch(() => []) || [];
   }
   if (!_aiDesk || _aiDesk.gen !== gen) return;
   _aiDesk.firms = firms;
@@ -1840,7 +1840,7 @@ async function mbAiPersistRun() {
   if (!_aiDesk || !_aiFirmId || _aiRunSaving || typeof sb !== 'function') return;
   _aiRunSaving = true;
   try {
-    const rows = await sb(`firms?id=eq.${_aiFirmId}&select=settings`);
+    const rows = await sb(`firms?id=eq.${_aiFirmId}&select=settings:settings_public`);
     const settings = { ...(rows?.[0]?.settings || {}) };
     const prev = mbAiStaffList(settings);
     const byId = new Map((_aiDesk.staff || []).map((row) => [row.id, row]));
@@ -1884,7 +1884,7 @@ async function mbAiPickRunMode(mode) {
   }
   if (mbAiRunMode(_aiDesk.settings) === want) return;
   try {
-    const rows = await sb(`firms?id=eq.${_aiFirmId}&select=settings`);
+    const rows = await sb(`firms?id=eq.${_aiFirmId}&select=settings:settings_public`);
     const settings = { ...(rows?.[0]?.settings || {}) };
     settings.ai = { ...(settings.ai || {}), run_mode: want, run_allow: mbAiRunAllow(settings) };
     await sb(`firms?id=eq.${_aiFirmId}`, {
@@ -3259,7 +3259,7 @@ async function mbSaveAiStaff() {
     qc_after: ['now', '5', '15', '30'].includes(String(draft.qc_after || '')) ? String(draft.qc_after) : 'off',
   };
   try {
-    const rows = await sb(`firms?id=eq.${_aiFirmId}&select=settings`);
+    const rows = await sb(`firms?id=eq.${_aiFirmId}&select=settings:settings_public`);
     const settings = { ...(rows?.[0]?.settings || {}) };
     const prevAi = settings.ai && typeof settings.ai === 'object' ? settings.ai : {};
     settings.ai = {
@@ -3341,7 +3341,7 @@ async function mbAiSetRunning(staffId, on, firmId) {
   const prevFirm = _aiFirmId;
   _aiFirmId = String(fid);
   try {
-    const rows = await sb(`firms?id=eq.${fid}&select=settings`).catch(() => []) || [];
+    const rows = await sb(`firms?id=eq.${fid}&select=settings:settings_public`).catch(() => []) || [];
     const settings = { ...(rows[0]?.settings || {}) };
     const list = mbAiStaffList(settings);
     const hit = list.find((row) => String(row.id) === String(staffId));

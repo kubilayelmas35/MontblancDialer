@@ -259,7 +259,7 @@ async function loadSpendPage() {
   const firmId = document.getElementById('spend-firm')?.value || '';
   const firmQ = firmId ? `&firm_id=eq.${firmId}` : '';
   try {
-    const firms = await sb('firms?select=id,name,settings,currency&order=name.asc');
+    const firms = await sb('firms?select=id,name,settings:settings_public,currency&order=name.asc');
     _spendFirms = firms || [];
     spendFillFirms();
     const q = `call_logs?select=id,started_at,phone,duration_sec,cost_usd,firm_id,recording_url&started_at=gte.${range.gte}&started_at=lte.${range.lte}${firmQ}&order=started_at.desc`;

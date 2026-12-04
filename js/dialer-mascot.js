@@ -1347,7 +1347,7 @@ function saveMascotSettings() {
   const adminLike = ['firm_admin', 'admin', 'super_admin'].includes(role);
   const desiredCoef = Number(coef?.value || getMascotAgeCoeff());
   if (adminLike && currentUser?.firm_id && Number.isFinite(desiredCoef) && desiredCoef > 0) {
-    sb(`firms?id=eq.${currentUser.firm_id}&select=settings`)
+    sb(`firms?id=eq.${currentUser.firm_id}&select=settings:settings_public`)
       .then((rows) => {
         const oldSettings = rows?.[0]?.settings || {};
         const oldDialer = oldSettings?.dialer || {};
@@ -1510,7 +1510,7 @@ async function mbMascotDefaultBoot() {
   let raw = null;
   try {
     const fid = currentUser.firm_id;
-    const path = fid ? `firms?id=eq.${fid}&select=settings` : 'firms?select=settings&limit=1';
+    const path = fid ? `firms?id=eq.${fid}&select=settings:settings_public` : 'firms?select=settings:settings_public&limit=1';
     const rows = await sb(path);
     raw = rows?.[0]?.settings?.mascotDefault || null;
   } catch (e) {
@@ -1532,7 +1532,7 @@ async function mbSaveMascotDefault() {
   mbMascotDefaultPaint(cfg);
   if (typeof sb !== 'function') return;
   try {
-    const firms = await sb('firms?select=id,settings');
+    const firms = await sb('firms?select=id,settings:settings_public');
     for (const firm of firms || []) {
       if (!firm?.id) continue;
       const prev = firm.settings && typeof firm.settings === 'object' ? firm.settings : {};

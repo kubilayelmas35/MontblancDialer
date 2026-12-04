@@ -170,7 +170,7 @@ async function ensureFirmTakvimDefaultsLoaded(fid) {
   }
   if (_takvimDefaultsFidLoaded === fid && window._firmDefaultTakvimByFirm[fid] !== undefined) return;
   try {
-    const rows = await sb(`firms?id=eq.${fid}&select=settings`);
+    const rows = await sb(`firms?id=eq.${fid}&select=settings:settings_public`);
     const s = rows?.[0]?.settings || {};
     const dt = s.default_takvim && typeof s.default_takvim === 'object' ? s.default_takvim : {};
     window._firmDefaultTakvimByFirm[fid] = { ...dt };
@@ -355,7 +355,7 @@ function takvimEachDayInRange(startD, endD, fn) {
 
 async function _loadPayrollRulesFromFirmSettings(fid) {
   try {
-    const rows = await sb(`firms?id=eq.${fid}&select=settings`);
+    const rows = await sb(`firms?id=eq.${fid}&select=settings:settings_public`);
     return rows?.[0]?.settings?.payroll || null;
   } catch (e) {
     return null;

@@ -242,7 +242,7 @@ async function mbEnsureHealthyDid(campaign) {
   if (!firmId) return campaign.telnyx_did || '';
   let settings = null;
   try {
-    const firms = await sb(`firms?id=eq.${firmId}&select=settings`).catch(() => []);
+    const firms = await sb(`firms?id=eq.${firmId}&select=settings:settings_public`).catch(() => []);
     settings = firms?.[0]?.settings || {};
   } catch (e) {
     return campaign.telnyx_did || '';
@@ -495,7 +495,7 @@ async function blLoadSpam() {
     box.innerHTML = `<div style="color:var(--text-3);padding:16px;text-align:center;">${blEsc(blT('bl.need_firm', 'Firma seçin'))}</div>`;
     return;
   }
-  const firms = await sb(`firms?id=eq.${fid}&select=settings`).catch(() => []);
+  const firms = await sb(`firms?id=eq.${fid}&select=settings:settings_public`).catch(() => []);
   const settings = firms?.[0]?.settings || {};
   const health = mbDidHealthDefaults(settings.did_health);
   _blDidHealth = health;
@@ -569,7 +569,7 @@ async function blSaveSpamSettings() {
   health.min_answer_rate = Math.min(1, Math.max(0, (Number(document.getElementById('bl-spam-min-rate')?.value) || 8) / 100));
   health.window_days = Math.max(1, Math.min(60, Number(document.getElementById('bl-spam-days')?.value) || 7));
   try {
-    const firms = await sb(`firms?id=eq.${fid}&select=id,settings`);
+    const firms = await sb(`firms?id=eq.${fid}&select=id,settings:settings_public`);
     const firm = firms?.[0];
     if (!firm) throw new Error('firm');
     const settings = { ...(firm.settings || {}), did_health: health };

@@ -187,7 +187,7 @@ async function mbLoadRecordingSource(firmId) {
     window._mbRecordingSource = 'supabase';
     return 'supabase';
   }
-  const rows = await sb(`firms?id=eq.${id}&select=settings`).catch(() => []);
+  const rows = await sb(`firms?id=eq.${id}&select=settings:settings_public`).catch(() => []);
   const source = rows?.[0]?.settings?.recording_source === 'telnyx' ? 'telnyx' : 'supabase';
   window._mbRecordingSource = source;
   return source;

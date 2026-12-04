@@ -71,7 +71,7 @@ async function renderChatSettingsForm() {
 
   let settings = defaultChatSettingsForm();
   try {
-    const firms = await sb(`firms?id=eq.${fid}&select=settings`);
+    const firms = await sb(`firms?id=eq.${fid}&select=settings:settings_public`);
     const raw = firms?.[0]?.settings?.chat || {};
     settings = { ...defaultChatSettingsForm(), ...raw };
     if (!Array.isArray(settings.hidden_from_picker_ids)) settings.hidden_from_picker_ids = [];
@@ -133,7 +133,7 @@ async function saveChatSettings() {
   const isSuper = typeof mbIsSuperAdmin === 'function' && mbIsSuperAdmin();
   let firmAdminCanDmSuper = !!superChk?.checked;
   if (!isSuper) {
-    const firmsNow = await sb(`firms?id=eq.${fid}&select=settings`).catch(() => []);
+    const firmsNow = await sb(`firms?id=eq.${fid}&select=settings:settings_public`).catch(() => []);
     const prev = firmsNow?.[0]?.settings?.chat || {};
     firmAdminCanDmSuper = prev.firm_admin_can_dm_super !== false;
     const superIds = new Set(
@@ -151,7 +151,7 @@ async function saveChatSettings() {
   };
 
   try {
-    const firms = await sb(`firms?id=eq.${fid}&select=settings`);
+    const firms = await sb(`firms?id=eq.${fid}&select=settings:settings_public`);
     const existing = firms?.[0]?.settings || {};
     await sb(`firms?id=eq.${fid}`, {
       method: 'PATCH',

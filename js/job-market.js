@@ -74,7 +74,7 @@ async function applyJobFormDefaultsFromFirm() {
     ? (document.getElementById('jm-owner-firm')?.value || currentUser?.firm_id)
     : (getActiveFirmId() || currentUser?.firm_id);
   if (!ownerFirmId) return;
-  const rows = await sb(`firms?id=eq.${ownerFirmId}&select=settings`).catch(() => []);
+  const rows = await sb(`firms?id=eq.${ownerFirmId}&select=settings:settings_public`).catch(() => []);
   const s = rows?.[0]?.settings || {};
   const cur = String(s.currency || s.payroll_currency || s.payroll?.currency || s.fx?.default_currency || '').trim().toUpperCase();
   const sel = document.getElementById('jm-currency');
@@ -690,7 +690,7 @@ async function getJobPermissions(fid) {
   const firmId = fid || getActiveFirmId() || currentUser?.firm_id;
   if (!firmId) return defaultJobPermissions();
   if (_jobPermissionsCache[firmId]) return _jobPermissionsCache[firmId];
-  const rows = await sb(`firms?id=eq.${firmId}&select=settings`).catch(() => []);
+  const rows = await sb(`firms?id=eq.${firmId}&select=settings:settings_public`).catch(() => []);
   const perms = { ...defaultJobPermissions(), ...(rows?.[0]?.settings?.job_permissions || {}) };
   _jobPermissionsCache[firmId] = perms;
   return perms;
@@ -746,7 +746,7 @@ async function saveJobPermissionsSettings() {
     perms[el.getAttribute('data-jp-key')] = !!el.checked;
   });
   try {
-    const rows = await sb(`firms?id=eq.${fid}&select=settings`);
+    const rows = await sb(`firms?id=eq.${fid}&select=settings:settings_public`);
     const old = rows?.[0]?.settings || {};
     await sb(`firms?id=eq.${fid}`, {
       method: 'PATCH',

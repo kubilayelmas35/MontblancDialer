@@ -282,7 +282,7 @@ async function saveFieldCatalog() {
   const products = _fieldCatalogProducts.map((row, idx) => fieldNormalizeProduct(row, idx)).filter((row) => row.name).map((row) => ({ ...row, categoryId: known.has(row.categoryId) ? row.categoryId : '' }));
   const pdf = { ...defaultFieldPdf(), ..._fieldCatalogPdf };
   try {
-    const firms = await sb(`firms?id=eq.${fid}&select=settings`);
+    const firms = await sb(`firms?id=eq.${fid}&select=settings:settings_public`);
     const existing = firms?.[0]?.settings || {};
     const prev = existing.fieldService || {};
     const fieldService = {
@@ -362,7 +362,7 @@ function fieldCatalogStockDelta(previousLines, nextLines) {
 async function fieldCatalogApplyStock(fid, delta) {
   const ids = Object.keys(delta || {}).filter((id) => delta[id]);
   if (!fid || !ids.length) return true;
-  const firms = await sb(`firms?id=eq.${fid}&select=settings`);
+  const firms = await sb(`firms?id=eq.${fid}&select=settings:settings_public`);
   const existing = firms?.[0]?.settings || {};
   const prev = existing.fieldService || {};
   const products = (Array.isArray(prev.products) ? prev.products : []).map((row, idx) => fieldNormalizeProduct(row, idx));

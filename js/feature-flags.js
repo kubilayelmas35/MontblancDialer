@@ -31,7 +31,7 @@ async function getFirmFeatureFlags(fid, forceRefresh) {
   if (!fid) return defaultFeatureFlags();
   if (!forceRefresh && _featureFlagsCache[fid]) return _featureFlagsCache[fid];
   try {
-    const rows = await sb(`firms?id=eq.${fid}&select=settings`);
+    const rows = await sb(`firms?id=eq.${fid}&select=settings:settings_public`);
     const merged = { ...defaultFeatureFlags(), ...(rows?.[0]?.settings?.features || {}) };
     _featureFlagsCache[fid] = merged;
     return merged;
@@ -93,7 +93,7 @@ async function saveFeatureFlags() {
     flags[el.getAttribute('data-ff-key')] = !!el.checked;
   });
   try {
-    const rows = await sb(`firms?id=eq.${fid}&select=settings`);
+    const rows = await sb(`firms?id=eq.${fid}&select=settings:settings_public`);
     const old = rows?.[0]?.settings || {};
     await sb(`firms?id=eq.${fid}`, {
       method: 'PATCH',

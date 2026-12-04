@@ -596,7 +596,7 @@ async function repLoadQcResults(range) {
     const rows = await loadFirmAppointmentResults(range.fid).catch(() => []);
     return rows || [];
   }
-  const firms = (await sb('firms?select=id,settings&limit=200').catch(() => [])) || [];
+  const firms = (await sb('firms?select=id,settings:settings_public&limit=200').catch(() => [])) || [];
   const columns = [];
   const seen = new Set();
   firms.forEach((firm) => {
@@ -980,7 +980,7 @@ function repCreditShare(pct) {
 
 async function repCreditExtra(logs, range) {
   const firmQ = range.fid ? `id=eq.${range.fid}&` : '';
-  const firms = (await sb(`firms?${firmQ}select=id,name,settings,currency&limit=200`).catch(() => [])) || [];
+  const firms = (await sb(`firms?${firmQ}select=id,name,settings:settings_public,currency&limit=200`).catch(() => [])) || [];
   const byFirm = {};
   firms.forEach((firm) => { byFirm[firm.id] = firm; });
   const queues = {};
