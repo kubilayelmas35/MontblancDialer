@@ -1585,6 +1585,63 @@ function mbHopperBlocksNewDial() {
 }
 
 let _mbOwnSweepAt = 0;
+let _mbPoolBeatAt = 0;
+let _mbPoolBeatKey = '';
+let _mbPoolBeatFlight = null;
+let _mbPoolErrAt = 0;
+
+function mbPaintServerPool(body) {
+  const sub = document.querySelector('#cust-empty .cust-empty-sub');
+  if (!sub) return;
+  if (!sub.dataset.poolBase) sub.dataset.poolBase = sub.getAttribute('data-tr') || sub.textContent || '';
+  const dial = Number(body?.ringing) || 0;
+  const wait = Number(body?.waiting) || 0;
+  const quiet = typeof _liveCallId !== 'undefined' && _liveCallId;
+  const show = !quiet && (dialerStatus === 'ready' || dialerStatus === 'calling') && (dial > 0 || wait > 0);
+  if (!show) {
+    if (sub.dataset.poolOn) {
+      const base = typeof t === 'function' ? t('dial.wait_answer_sub') : sub.dataset.poolBase;
+      sub.textContent = base;
+      delete sub.dataset.poolOn;
+    }
+    return;
+  }
+  const tpl = typeof t === 'function' ? t('dial.pool_line') : 'Havuz: {dial} aranıyor · {wait} insan bekliyor';
+  sub.textContent = tpl.replace('{dial}', String(dial)).replace('{wait}', String(wait));
+  sub.dataset.poolOn = '1';
+}
+
+async function mbServerPoolBeat(status, campaigns) {
+  if (!window.__mbServerAmd || (typeof _testMode !== 'undefined' && _testMode) || window.__mbPoolSimulate) return;
+  if (window._mbDialerPreview) return;
+  if (typeof mbAmdEdge !== 'function') return;
+  const st = String(status || (typeof dialerStatus !== 'undefined' ? dialerStatus : 'offline') || 'offline');
+  const ids = (Array.isArray(campaigns) ? campaigns : (typeof getAutoDialCampaignIds === 'function' ? getAutoDialCampaignIds() : []))
+    .map((id) => String(id || ''))
+    .filter((id) => /^[0-9a-f-]{36}$/i.test(id));
+  const key = st + '|' + ids.join(',');
+  const now = Date.now();
+  if (_mbPoolBeatFlight) return _mbPoolBeatFlight;
+  if (key === _mbPoolBeatKey && now - _mbPoolBeatAt < 1800) return;
+  _mbPoolBeatKey = key;
+  _mbPoolBeatAt = now;
+  _mbPoolBeatFlight = (async () => {
+    try {
+      const body = await mbAmdEdge('pool', { status: st, campaigns: ids });
+      mbPaintServerPool(body);
+      if (body?.offer && typeof mbShowPoolOffer === 'function') mbShowPoolOffer(body.offer);
+      else if (typeof mbClearStalePoolOffer === 'function') mbClearStalePoolOffer('');
+    } catch (e) {
+      if (now - _mbPoolErrAt > 20000 && typeof toast === 'function') {
+        _mbPoolErrAt = Date.now();
+        toast('Havuz şu an çıkmıyor', 'err', 2400);
+      }
+    } finally {
+      _mbPoolBeatFlight = null;
+    }
+  })();
+  return _mbPoolBeatFlight;
+}
 
 async function mbSyncPool() {
   if (typeof mbPruneDeadHopperRows === 'function') mbPruneDeadHopperRows();
@@ -1600,7 +1657,20 @@ async function mbSyncPool() {
   if (window._mbDialerPreview) return;
   if (dialerStatus === 'ready') {
     if (_mbDueCbBusy) return;
-    if (await mbOpenDueCallback()) return;
+    if (await mbOpenDueCallback()) {
+      void mbServerPoolBeat(dialerStatus);
+      return;
+    }
+  }
+  if (window.__mbServerAmd && !_testMode && !window.__mbPoolSimulate && !window._mbDialerPreview) {
+    const autoOn = typeof _autoDial !== 'undefined' && _autoDial;
+    const ids = autoOn && typeof getAutoDialCampaignIds === 'function' ? getAutoDialCampaignIds() : [];
+    await mbServerPoolBeat(dialerStatus, ids);
+    if (ids.length && dialerStatus !== 'offline' && dialerStatus !== 'break') {
+      mbEnsurePoolTimer();
+      if (typeof mbRefreshHopperUi === 'function') mbRefreshHopperUi();
+      return;
+    }
   }
   if (_poolSyncing) return;
   if (dialerStatus === 'offline' || dialerStatus === 'break') return;
@@ -1918,5 +1988,10 @@ async function updateSessionInDB(status, extra = {}) {
       }
     }
     await upsertAgentSession(payload);
+    if (window.__mbServerAmd && !_testMode && typeof mbServerPoolBeat === 'function') {
+      const autoOn = typeof _autoDial !== 'undefined' && _autoDial;
+      const ids = autoOn && typeof getAutoDialCampaignIds === 'function' ? getAutoDialCampaignIds() : [];
+      void mbServerPoolBeat(status, ids);
+    }
   } catch(e) {}
 }

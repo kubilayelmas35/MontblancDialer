@@ -393,7 +393,7 @@ async function mbPollServerAmd() {
   try { body = await mbAmdEdge('poll', {}); } catch { return; }
   const legs = new Map((body.legs || []).map((leg) => [String(leg.id), leg]));
   rows.forEach((row) => {
-    if (row.serverDone || row.phase === 'live') return;
+    if (row.pool || row.serverDone || row.phase === 'live') return;
     const age = Date.now() - (row.serverAt || 0);
     const leg = row.serverId ? legs.get(String(row.serverId)) : null;
     if (!leg) {
@@ -478,15 +478,72 @@ function mbServerAmdPlace(destination, callerNumber, contact, work) {
   });
 }
 
+function mbShowPoolOffer(offer) {
+  if (!offer?.token || !offer?.contact || typeof _rememberHopper !== 'function') return;
+  const token = String(offer.token);
+  const existing = (typeof _hopper !== 'undefined' ? _hopper : []).find((r) => r.pool && r.serverToken === token);
+  if (existing) return;
+  const contact = offer.contact;
+  const call = {
+    id: 'pool-' + String(offer.id || token),
+    state: 'ringing',
+    server: true,
+    __mbPool: true,
+    __mbServerHuman: true,
+    __mbContact: contact,
+    hangup() { this.state = 'hangup'; },
+  };
+  const row = _rememberHopper(call, contact, offer.dest || contact.phone || '', false);
+  if (!row) return;
+  row.server = true;
+  row.pool = true;
+  row.serverToken = token;
+  row.serverId = offer.id || '';
+  row.phase = 'hold';
+  row.serverBridgeSent = true;
+  row.answeredAt = Date.now();
+  row.call = call;
+}
+
+function mbClearStalePoolOffer(token) {
+  if (typeof _hopper === 'undefined') return;
+  const keep = String(token || '');
+  _hopper = _hopper.filter((r) => {
+    if (!r?.pool) return true;
+    if (r.phase === 'live' || (typeof _liveCallId !== 'undefined' && r.id === _liveCallId)) return true;
+    if (keep && r.serverToken === keep) return true;
+    return false;
+  });
+}
+
 function mbTakeServerAmdCall(session, leg) {
   const token = String(leg || '').trim();
-  const row = (typeof _hopper !== 'undefined' ? _hopper : []).find((r) => r.server && r.serverToken === token);
-  if (!row) {
-    try { session.terminate(); } catch (e) {}
+  const known = (typeof _hopper !== 'undefined' ? _hopper : []).find((r) => r.server && r.serverToken === token);
+  if (!known) {
+    void mbAmdEdge('claim', { token }).then((body) => {
+      if (!body?.ok || !body.contact) {
+        try { session.terminate(); } catch (e) {}
+        return;
+      }
+      mbShowPoolOffer({ token, id: body.id, dest: body.dest, contact: body.contact });
+      const row = (typeof _hopper !== 'undefined' ? _hopper : []).find((r) => r.serverToken === token);
+      if (!row) {
+        try { session.terminate(); } catch (e) {}
+        return;
+      }
+      mbAnswerPoolLeg(session, row);
+    }).catch(() => {
+      try { session.terminate(); } catch (e) {}
+    });
     return;
   }
+  mbAnswerPoolLeg(session, known);
+}
+
+function mbAnswerPoolLeg(session, row) {
   const call = mbWrapSipSession(session, 'outbound', row.dest || '');
   call.__mbServerHuman = true;
+  call.__mbPool = !!row.pool;
   call.__mbManual = !!row.manual;
   call.id = row.id;
   if (row.contact) call.__mbContact = row.contact;

@@ -111,6 +111,79 @@ async function amiSend(host: string, port: number, user: string, secret: string,
   }
 }
 
+async function amiMany(host: string, port: number, user: string, secret: string, batches: string[][]) {
+  const conn = await Deno.connect({ hostname: host, port });
+  const enc = new TextEncoder();
+  const dec = new TextDecoder();
+  const reader = conn.readable.getReader();
+  let buf = '';
+  let closed = false;
+  const wake: Array<() => void> = [];
+  const pump = (async () => {
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value);
+        const pending = wake.splice(0);
+        pending.forEach((fn) => fn());
+      }
+    } catch { /* closed */ }
+    closed = true;
+    wake.splice(0).forEach((fn) => fn());
+  })();
+  const readUntil = async (marker: string, ms: number) => {
+    const deadline = Date.now() + ms;
+    while (!buf.includes(marker) && !closed && Date.now() < deadline) {
+      const left = Math.max(20, deadline - Date.now());
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, left);
+        wake.push(() => { clearTimeout(timer); resolve(); });
+      });
+    }
+    const at = buf.indexOf(marker);
+    if (at < 0) return '';
+    const packet = buf.slice(0, at + marker.length);
+    buf = buf.slice(at + marker.length);
+    return packet;
+  };
+  const frame = (rows: string[]) => enc.encode(rows.join(EOL) + EOL + EOL);
+  const out: Record<string, string>[] = [];
+  try {
+    await readUntil(LF, 4000);
+    buf = '';
+    await conn.write(frame(['Action: Login', `Username: ${user}`, `Secret: ${secret}`, 'Events: on']));
+    const login = amiPacket(await readUntil(EOL + EOL, 8000));
+    if (String(login.response || '').toLowerCase() !== 'success') {
+      throw new Error(login.message || 'ami-login');
+    }
+    for (const lines of batches) {
+      try {
+        await conn.write(frame(lines));
+        const res = amiPacket(await readUntil(EOL + EOL, 8000));
+        let channel = '';
+        if (lines.some((line) => line.startsWith('Action: Originate'))) {
+          const until = Date.now() + 1200;
+          while (Date.now() < until) {
+            const extra = amiPacket(await readUntil(EOL + EOL, 250));
+            if (extra.channel) channel = extra.channel;
+            if (String(extra.event || '').toLowerCase() === 'originateresponse') break;
+            if (!extra.event && !extra.response && !extra.channel) break;
+          }
+        }
+        out.push({ ...res, channel });
+      } catch (e) {
+        out.push({ response: 'Error', message: String((e as Error)?.message || 'ami') });
+      }
+    }
+    return out;
+  } finally {
+    try { await reader.cancel(); } catch { /* ignore */ }
+    try { conn.close(); } catch { /* ignore */ }
+    await pump.catch(() => undefined);
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'POST') return json({ error: 'method' }, 405);
@@ -128,7 +201,7 @@ Deno.serve(async (req) => {
   if (action === 'result') {
     const token = clean(body.token, 80);
     if (!/^[a-f0-9]{24,64}$/i.test(token)) return json({ error: 'token' }, 400);
-    const { data: row } = await admin.from('amd_legs').select('id,status').eq('token', token).maybeSingle();
+    const { data: row } = await admin.from('amd_legs').select('id,status,pool,logged,firm_id,campaign_id,contact_id,dest,created_at').eq('token', token).maybeSingle();
     if (!row?.id) return json({ ok: false }, 200);
     const incoming = clean(body.status, 20).toLowerCase();
     const allowed = new Set(['human', 'voicemail', 'phone_off', 'busy', 'no_answer', 'unused', 'gone', 'stuck']);
@@ -140,9 +213,23 @@ Deno.serve(async (req) => {
     if (terminal.has(current) && incoming !== 'gone') return json({ ok: true, status: current });
     let next = incoming;
     if (current === 'human' && (incoming === 'gone' || incoming === 'no_answer')) next = 'stuck';
-    const patch: Record<string, string> = { status: next };
+    const patch: Record<string, string | boolean | null> = { status: next };
     const channel = clean(body.channel, 160);
     if (channel && (next === 'human' || current === 'ringing')) patch.asterisk_channel = channel;
+    if (next === 'human' && current !== 'human') patch.human_at = new Date().toISOString();
+    const miss = new Set(['voicemail', 'phone_off', 'busy', 'no_answer', 'unused', 'stuck']);
+    if (row.pool && !row.logged && miss.has(next)) {
+      await admin.rpc('mb_pool_release', {
+        p_contact: row.contact_id,
+        p_status: next,
+        p_firm: row.firm_id,
+        p_campaign: row.campaign_id,
+        p_phone: row.dest,
+        p_started: row.created_at,
+      });
+      patch.logged = true;
+      if (next === 'stuck') patch.agent_id = null;
+    }
     await admin.from('amd_legs').update(patch).eq('id', row.id);
     return json({ ok: true, status: next });
   }
@@ -283,8 +370,107 @@ Deno.serve(async (req) => {
     } catch (e) {
       return json({ error: String((e as Error)?.message || 'ami') }, 502);
     }
-    await admin.from('amd_legs').update({ status: 'bridged' }).eq('id', id);
+    await admin.from('amd_legs').update({ status: 'bridged', bridged_at: new Date().toISOString() }).eq('id', id);
     return json({ ok: true });
+  }
+
+  if (action === 'claim') {
+    const legToken = clean(body.token, 80);
+    if (!/^[a-f0-9]{24,64}$/i.test(legToken)) return json({ ok: false });
+    const { data: leg } = await admin.from('amd_legs').select('id,token,dest,campaign_id,status,agent_id,contact_id,pool').eq('token', legToken).maybeSingle();
+    if (!leg?.pool || String(leg.agent_id) !== String(user.id)) return json({ ok: false });
+    if (!['human', 'bridged'].includes(String(leg.status))) return json({ ok: false });
+    const { data: contact } = leg.contact_id
+      ? await admin.from('contacts').select('*').eq('id', leg.contact_id).maybeSingle()
+      : { data: null };
+    return json({ ok: true, id: leg.id, token: leg.token, dest: leg.dest, campaign_id: leg.campaign_id, contact });
+  }
+
+  if (action === 'pool') {
+    const status = clean(body.status, 20).toLowerCase();
+    const camps = Array.isArray(body.campaigns)
+      ? body.campaigns.map((id) => String(id || '')).filter((id) => uuidRe.test(id))
+      : [];
+    const { data: plan, error } = await admin.rpc('mb_pool_plan', {
+      p_firm: firmId,
+      p_agent: user.id,
+      p_status: status || 'offline',
+      p_campaigns: camps,
+    });
+    if (error || !plan) return json({ error: 'db' }, 500);
+    const dial = Array.isArray(plan.dial) ? plan.dial as Record<string, string>[] : [];
+    const deliver = (Array.isArray(plan.deliver) ? plan.deliver as Record<string, string>[] : []).filter((row) => clean(row.channel, 160) && onlyDigits(String(row.extension || '')));
+    const hangup = (Array.isArray(plan.hangup) ? plan.hangup as Record<string, string>[] : []).filter((row) => clean(row.channel, 160));
+    const hook = `${Deno.env.get('SUPABASE_URL') || ''}/functions/v1/sip-amd`;
+    const key = Deno.env.get('SUPABASE_ANON_KEY') || '';
+    const batches: string[][] = [];
+    dial.forEach((row) => {
+      const dest = onlyDigits(String(row.dest || ''));
+      const caller = phoneText(String(row.caller || ''));
+      const legToken = clean(row.token, 80);
+      batches.push([
+        'Action: Originate',
+        `Channel: Local/${dest}@mb-screen`,
+        'Context: mb-wait',
+        'Exten: s',
+        'Priority: 1',
+        'Async: true',
+        'Timeout: 45000',
+        caller ? `CallerID: ${caller}` : 'CallerID: Montblanc',
+        `Variable: __MB_TOKEN=${legToken},__MB_HOOK=${hook},__MB_KEY=${key},__MB_TRUNK=${trunk},__MB_CALLER=${onlyDigits(caller)},__MB_DEST=${dest}`,
+        `ActionID: ${clean(row.id, 40)}`,
+      ]);
+    });
+    deliver.forEach((row) => {
+      batches.push(['Action: Redirect', `Channel: ${clean(row.channel, 160)}`, 'Context: mb-deliver', `Exten: ${onlyDigits(String(row.extension || ''))}`, 'Priority: 1']);
+    });
+    hangup.forEach((row) => {
+      batches.push(['Action: Hangup', `Channel: ${clean(row.channel, 160)}`]);
+    });
+    let results: Record<string, string>[] = [];
+    if (batches.length) {
+      try {
+        results = await amiMany(amiHost, amiPort, amiUser, amiSecret, batches);
+      } catch (e) {
+        return json({ ok: false, error: String((e as Error)?.message || 'ami'), offer: plan.offer || null, waiting: plan.waiting || 0, ringing: plan.ringing || 0 });
+      }
+    }
+    for (let i = 0; i < dial.length; i++) {
+      const row = dial[i];
+      const res = results[i] || {};
+      const ok = String(res.response || '').toLowerCase() === 'success';
+      if (!ok) {
+        const { data: killed } = await admin.from('amd_legs').update({ status: 'no_answer', logged: true }).eq('id', row.id).eq('status', 'queued').select('id');
+        if (killed?.length) {
+          await admin.rpc('mb_pool_release', {
+            p_contact: row.contact_id,
+            p_status: 'no_answer',
+            p_firm: firmId,
+            p_campaign: row.campaign_id,
+            p_phone: row.dest,
+            p_started: new Date().toISOString(),
+          });
+        }
+        continue;
+      }
+      const patch: Record<string, string> = { status: 'ringing' };
+      if (res.channel) patch.asterisk_channel = clean(res.channel, 160);
+      await admin.from('amd_legs').update(patch).eq('id', row.id);
+    }
+    deliver.forEach((row, index) => {
+      const res = results[dial.length + index] || {};
+      if (String(res.response || '').toLowerCase() !== 'success') return;
+      void admin.from('amd_legs').update({
+        status: 'bridged',
+        bridged_at: new Date().toISOString(),
+      }).eq('id', row.id);
+    });
+    return json({
+      ok: true,
+      offer: plan.offer || null,
+      waiting: plan.waiting || 0,
+      ringing: plan.ringing || 0,
+    });
   }
 
   return json({ error: 'action' }, 400);

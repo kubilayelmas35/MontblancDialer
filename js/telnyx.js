@@ -1051,7 +1051,17 @@ function mbSettleEmptyCalling() {
   if (typeof mbSweepOwnCalling === 'function') void mbSweepOwnCalling('no_answer');
 }
 
+function rowPool(call) {
+  if (!call || typeof _hopper === 'undefined') return false;
+  return _hopper.some((r) => r.pool && (r.call === call || r.id === call.id));
+}
+
 function mbUnansweredEnded(row) {
+  if (row?.pool && row.phase !== 'live' && row.id !== _liveCallId) {
+    _hopper = _hopper.filter((r) => r !== row);
+    if (typeof mbRefreshHopperUi === 'function') mbRefreshHopperUi();
+    return;
+  }
   const contact = row?.contact || null;
   const manualLeft = _hopper.some((r) => r.manual && (r.phase === 'dialing' || r.phase === 'ringing' || r.phase === 'live' || r.phase === 'hold'));
   const manual = !!row?.manual || (!manualLeft && !!window._mbManualAttempt);
@@ -1636,7 +1646,7 @@ function mbOnHopperCall(call) {
   if (waveDead || agentGone) {
     const answered = state === 'active' || state === 'held' || !!call.sipAnsweredAt;
     const who = call.__mbContact || null;
-    if (answered && who && !call.__mbStuckLogged) {
+    if (answered && who && !call.__mbStuckLogged && !call.__mbPool && !rowPool(call)) {
       call.__mbStuckLogged = true;
       if (typeof mbReleaseUnanswered === 'function') mbReleaseUnanswered(who, 'stuck');
       if (typeof mbDialTrace === 'function') mbDialTrace('release.stuck', { id: call.id, name: `${who.first_name || ''} ${who.last_name || ''}`.trim() });
