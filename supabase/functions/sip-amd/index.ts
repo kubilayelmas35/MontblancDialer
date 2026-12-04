@@ -202,12 +202,19 @@ Deno.serve(async (req) => {
     const { data: row } = await admin.from('amd_legs').select('id,status,pool,logged,firm_id,campaign_id,contact_id,dest,created_at').eq('token', token).maybeSingle();
     if (!row?.id) return json({ ok: false }, 200);
     const incoming = (clean(body.status, 20) || q('status', 20)).toLowerCase();
-    const allowed = new Set(['human', 'voicemail', 'phone_off', 'busy', 'no_answer', 'unused', 'gone', 'stuck']);
+    const allowed = new Set(['human', 'voicemail', 'phone_off', 'busy', 'no_answer', 'unused', 'gone', 'stuck', 'ended']);
     if (!allowed.has(incoming)) return json({ ok: false }, 200);
     if (incoming === 'gone') return json({ ok: true, status: String(row.status || 'ringing') });
     const current = String(row.status || 'ringing');
+    // Müşteri kanalı personelle konuştuktan sonra kapandı; sonucu personel yazar.
+    if (incoming === 'ended') {
+      if (current !== 'human' && current !== 'bridged') return json({ ok: true, status: current });
+      await admin.from('amd_legs').update({ status: 'done' }).eq('id', row.id).in('status', ['human', 'bridged']);
+      return json({ ok: true, status: 'done' });
+    }
     const humanWins = incoming === 'human' && ['queued', 'ringing', 'no_answer', 'unused'].includes(current);
-    if ((current === 'bridged' || current === 'done') && !humanWins) return json({ ok: true, status: current });
+    const leftBeforeTalk = incoming === 'stuck' && current === 'bridged';
+    if ((current === 'bridged' || current === 'done') && !humanWins && !leftBeforeTalk) return json({ ok: true, status: current });
     const terminal = new Set(['voicemail', 'phone_off', 'busy', 'no_answer', 'unused', 'stuck', 'gone', 'done']);
     if (terminal.has(current) && incoming !== 'gone' && !humanWins) return json({ ok: true, status: current });
     let next = incoming;
@@ -372,9 +379,11 @@ Deno.serve(async (req) => {
   if (action === 'bridge' || action === 'drop' || action === 'ack') {
     const id = String(body.id || '');
     if (!uuidRe.test(id)) return json({ error: 'id' }, 400);
-    const { data: leg } = await admin.from('amd_legs').select('id,status,asterisk_channel,agent_id').eq('id', id).maybeSingle();
+    const { data: leg } = await admin.from('amd_legs').select('id,status,asterisk_channel,agent_id,pool').eq('id', id).maybeSingle();
     if (!leg || String(leg.agent_id) !== String(user.id)) return json({ error: 'leg' }, 404);
     if (action === 'ack') {
+      // Havuzda kaçan çağrı kampanyaya yazılmış olur; "done" bu kaydı ezmemeli.
+      if (leg.pool && !['human', 'bridged'].includes(String(leg.status))) return json({ ok: true });
       await admin.from('amd_legs').update({ status: 'done' }).eq('id', id);
       return json({ ok: true });
     }

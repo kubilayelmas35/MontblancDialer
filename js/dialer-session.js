@@ -396,7 +396,7 @@ async function toggleReady() {
       if (typeof clearCustomerCard === 'function') clearCustomerCard();
     }
     if (_poolTimer) {
-      clearInterval(_poolTimer);
+      _poolTimer.stop();
       _poolTimer = null;
     }
     if (window.__mbServerAmd && !_testMode && !window.__mbPoolSimulate && typeof mbServerPoolBeat === 'function') {
@@ -1570,11 +1570,26 @@ async function mbPlacePoolCall(contact) {
   }
 }
 
+// Arka plandaki sekmede Chrome setInterval'i dakikada bire indirir; nabız kesilince sunucu
+// personeli kopmuş sayıp bekleyen müşteriyi kapatır. Worker zamanlayıcısı bu kısıtlamaya girmez.
+function mbStartTick(fn, ms) {
+  try {
+    const url = URL.createObjectURL(new Blob([`setInterval(() => postMessage(0), ${Number(ms) || 2000});`], { type: 'text/javascript' }));
+    const worker = new Worker(url);
+    URL.revokeObjectURL(url);
+    worker.onmessage = () => fn();
+    return { stop() { worker.terminate(); } };
+  } catch (e) {
+    const id = setInterval(fn, ms);
+    return { stop() { clearInterval(id); } };
+  }
+}
+
 function mbEnsurePoolTimer() {
   if (_poolTimer) return;
-  _poolTimer = setInterval(() => {
+  _poolTimer = mbStartTick(() => {
     if (dialerStatus === 'offline' || dialerStatus === 'break') {
-      clearInterval(_poolTimer);
+      if (_poolTimer) _poolTimer.stop();
       _poolTimer = null;
       return;
     }
