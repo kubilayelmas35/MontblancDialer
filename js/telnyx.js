@@ -1360,10 +1360,14 @@ function mbWriteAttemptLog(contact, outcome, row) {
   const answeredMs = Number(row?.answeredAt) || Number(row?.bridgedAt) || Number(row?.call?.sipAnsweredAt) || 0;
   const dialMs = Number(row?.dialAt) || Number(row?.startedAt) || (answeredMs ? answeredMs - Math.max(talk, 0) * 1000 : Date.now());
   const answeredIso = talk && answeredMs ? new Date(answeredMs).toISOString() : null;
+  // Tıkanık agent'a bağlanmadan düşer. Bir kişi de bağlı olsa beş de, sonuç kimseye yazılmaz.
+  const agentId = String(outcome || '') === 'stuck'
+    ? null
+    : ((typeof currentUser !== 'undefined' ? currentUser?.id : null) || null);
   const body = {
     campaign_id: (campId && typeof isValidUUID === 'function' && isValidUUID(campId)) ? campId : null,
     firm_id: firmId,
-    agent_id: (typeof currentUser !== 'undefined' ? currentUser?.id : null) || null,
+    agent_id: agentId,
     phone: phone || null,
     outcome: outcome || 'no_answer',
     notes: '',
