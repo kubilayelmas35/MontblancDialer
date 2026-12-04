@@ -365,11 +365,20 @@ let _mbAmdPoll = null;
 
 async function mbAmdEdge(action, payload) {
   const headers = typeof mbAuthHeaders === 'function' ? mbAuthHeaders() : { 'Content-Type': 'application/json' };
-  const res = await fetch(`${SB_URL}/functions/v1/sip-amd`, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({ action, ...(payload || {}) }),
-  });
+  // Takılan bir istek havuz nabzını durdurur; sunucu personeli kopmuş sayıp bekleyen müşteriyi kapatır.
+  const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), 10000) : null;
+  let res;
+  try {
+    res = await fetch(`${SB_URL}/functions/v1/sip-amd`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ action, ...(payload || {}) }),
+      signal: ctrl ? ctrl.signal : undefined,
+    });
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
   const body = await res.json().catch(() => ({}));
   if (!res.ok || (body && body.error && action !== 'ping')) throw new Error(body.error || 'amd');
   return body;

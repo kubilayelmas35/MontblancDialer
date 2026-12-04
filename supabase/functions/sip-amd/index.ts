@@ -487,16 +487,17 @@ Deno.serve(async (req) => {
       }
       const patch: Record<string, string> = { status: 'ringing' };
       if (res.channel) patch.asterisk_channel = clean(res.channel, 160);
-      await admin.from('amd_legs').update(patch).eq('id', row.id);
+      await admin.from('amd_legs').update(patch).eq('id', row.id).eq('status', 'queued');
     }
-    deliver.forEach((row, index) => {
+    // Beklenmeden dönülürse kayıt yazılmaz, planlayıcı her turda yeniden yönlendirir ve zil sürekli baştan başlar.
+    await Promise.all(deliver.map((row, index) => {
       const res = results[dial.length + index] || {};
-      if (String(res.response || '').toLowerCase() !== 'success') return;
-      void admin.from('amd_legs').update({
+      if (String(res.response || '').toLowerCase() !== 'success') return null;
+      return admin.from('amd_legs').update({
         status: 'bridged',
         bridged_at: new Date().toISOString(),
-      }).eq('id', row.id);
-    });
+      }).eq('id', row.id).eq('status', 'human');
+    }));
     return json({
       ok: true,
       offer: plan.offer || null,
