@@ -1,0 +1,6 @@
+[Unit]
+Description=Montblanc CDR billing push
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/sbin/mb-cdr-bill.py

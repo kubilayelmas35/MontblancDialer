@@ -258,6 +258,30 @@ Deno.serve(async (req) => {
     return json({ ok: true, items: out });
   }
 
+  if (action === 'cdr') {
+    const got = String(req.headers.get('x-mb-sync') || '');
+    const { data: auth } = await admin.from('sip_sync_auth').select('token').eq('id', 1).maybeSingle();
+    if (!auth?.token || got !== String(auth.token)) return json({ error: 'auth' }, 401);
+    const { data: amis } = await admin.from('firm_ami').select('trunk');
+    const trunks = (amis || []).map((row) => clean(row.trunk, 40)).filter((t) => /^[A-Za-z0-9_.-]{1,40}$/.test(t));
+    const list = Array.isArray(body.rows) ? (body.rows as Record<string, unknown>[]).slice(0, 500) : [];
+    const rows = list
+      .filter((row) => trunks.some((t) => clean(row.dstchannel, 160).startsWith(`PJSIP/${t}-`)))
+      .map((row) => ({
+        uniqueid: clean(row.uniqueid, 80),
+        dest: onlyDigits(clean(row.dest, 30)),
+        billsec: Math.max(0, Math.floor(Number(row.billsec) || 0)),
+        started: clean(row.started, 40),
+        token: clean(row.token, 80),
+        ext: clean(row.ext, 40),
+      }))
+      .filter((row) => row.uniqueid && row.billsec > 0);
+    if (!rows.length) return json({ ok: true, charged: 0, skipped: list.length, dup: 0 });
+    const { data, error } = await admin.rpc('mb_charge_cdr', { p_rows: rows });
+    if (error) return json({ error: 'db' }, 500);
+    return json({ ok: true, ...(data as Record<string, unknown>), ignored: list.length - rows.length });
+  }
+
   if (action === 'extensions') {
     const got = String(req.headers.get('x-mb-sync') || '');
     const { data: auth } = await admin.from('sip_sync_auth').select('token').eq('id', 1).maybeSingle();

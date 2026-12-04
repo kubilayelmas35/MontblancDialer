@@ -188,31 +188,6 @@ async function mbLoadBillFirm(firmId) {
   return firm;
 }
 
-async function mbDebitFirm(firmId, amount) {
-  const take = Math.round(Number(amount) * 100) / 100;
-  if (!(take > 0)) return null;
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    const rows = await sb(`firms?id=eq.${firmId}&select=balance`);
-    const cur = Number(rows?.[0]?.balance || 0);
-    const next = Math.round((cur - take) * 100) / 100;
-    const updated = await sb(`firms?id=eq.${firmId}&balance=eq.${cur}&select=balance`, {
-      method: 'PATCH',
-      prefer: 'return=representation',
-      body: JSON.stringify({ balance: next }),
-    });
-    if (Array.isArray(updated) && updated.length) return next;
-  }
-  const rows = await sb(`firms?id=eq.${firmId}&select=balance`);
-  const cur = Number(rows?.[0]?.balance || 0);
-  const next = Math.round((cur - take) * 100) / 100;
-  await sb(`firms?id=eq.${firmId}`, {
-    method: 'PATCH',
-    prefer: 'return=minimal',
-    body: JSON.stringify({ balance: next }),
-  });
-  return next;
-}
-
 async function mbChargeSavedCall(row, rates) {
   if (!row?.id) return 0;
   if (row.cost_usd != null && Number(row.cost_usd) > 0) return 0;
@@ -227,6 +202,7 @@ async function mbChargeSavedCall(row, rates) {
   return euros;
 }
 
+// Bakiye sunucuda Asterisk kaydıyla düşülür; burada yalnız raporlar için tahmini maliyet yazılır.
 async function mbSettleUnbilled(firmId) {
   const firm = await mbLoadBillFirm(firmId);
   if (!firm) return { n: 0, eur: 0 };
@@ -249,33 +225,7 @@ async function mbSettleUnbilled(firmId) {
     }
   }
   await Promise.all(Array.from({ length: 6 }, () => worker()));
-  eur = Math.round(eur * 100) / 100;
-  if (eur > 0) await mbDebitFirm(firmId, eur);
-  await mbChargeMonthlyFee(firmId);
-  return { n, eur };
-}
-
-async function mbChargeMonthlyFee(firmId) {
-  const rows = await sb(`firms?id=eq.${firmId}&select=settings:settings_public`);
-  const settings = rows?.[0]?.settings && typeof rows[0].settings === 'object' ? rows[0].settings : {};
-  const billing = settings.billing && typeof settings.billing === 'object' ? settings.billing : {};
-  const plan = mbBillPlan(billing);
-  const due = mbNextBill(plan);
-  const monthMap = billing.month_fees && typeof billing.month_fees === 'object' ? billing.month_fees : {};
-  const fee = monthMap[due.key] != null && monthMap[due.key] !== ''
-    ? Math.max(0, Number(monthMap[due.key]) || 0)
-    : plan.monthly_fee;
-  if (!(fee > 0)) return 0;
-  if (due.days !== 0) return 0;
-  if (plan.fee_months.includes(due.key)) return 0;
-  const feeMonths = plan.fee_months.concat(due.key).slice(-24);
-  await sb(`firms?id=eq.${firmId}`, {
-    method: 'PATCH',
-    prefer: 'return=minimal',
-    body: JSON.stringify({ settings: { ...settings, billing: { ...billing, fee_months: feeMonths, monthly_fee: plan.monthly_fee, bill_day: plan.bill_day, grace_days: plan.grace_days, rates_set: true } } }),
-  });
-  await mbDebitFirm(firmId, fee);
-  return fee;
+  return { n, eur: Math.round(eur * 100) / 100 };
 }
 
 function mbKickBilling(firmId) {
@@ -301,13 +251,10 @@ async function mbChargeCall(row) {
   const firm = await mbLoadBillFirm(firmId);
   const plan = mbBillPlan(firm?.settings?.billing);
   const euros = await mbChargeSavedCall(row, plan.rates);
-  if (euros > 0) {
-    await mbDebitFirm(firmId, euros);
-    if (String(window._tbBalFid || '') === String(firmId)) {
-      const wallet = await getFirmWallet(firmId);
-      window._tbBalWallet = wallet;
-      if (typeof mbPaintBalChip === 'function') mbPaintBalChip(Number(wallet.balance || 0), window._tbBalCur || 'EUR');
-    }
+  if (String(window._tbBalFid || '') === String(firmId)) {
+    const wallet = await getFirmWallet(firmId);
+    window._tbBalWallet = wallet;
+    if (typeof mbPaintBalChip === 'function') mbPaintBalChip(Number(wallet.balance || 0), window._tbBalCur || 'EUR');
   }
   return euros;
 }
