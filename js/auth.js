@@ -229,6 +229,8 @@ function mbApplyWhoami(me) {
   currentUser.name = me.name || currentUser.name;
   currentUser.email = me.email || currentUser.email;
   currentUser.firm_name = me.firm_name || currentUser.firm_name;
+  currentUser.sip_extension = me.sip_extension || currentUser.sip_extension || '';
+  if (me.sip_secret) currentUser.sip_secret = me.sip_secret;
   if (_baseUser && String(_baseUser.id) === String(currentUser.id)) {
     _baseUser.firm_id = currentUser.firm_id;
     _baseUser.role = currentUser.role;
@@ -237,7 +239,9 @@ function mbApplyWhoami(me) {
     _baseUser.session_token = currentUser.session_token || _baseUser.session_token;
     localStorage.setItem('mb_base_session', JSON.stringify(_baseUser));
   }
-  localStorage.setItem('mb_session', JSON.stringify(currentUser));
+  const sessionCopy = { ...currentUser };
+  delete sessionCopy.sip_secret;
+  localStorage.setItem('mb_session', JSON.stringify(sessionCopy));
   if (firmChanged) {
     const roleEl = document.getElementById('tb-urole');
     if (roleEl && currentUser.firm_name) {
@@ -590,7 +594,9 @@ async function onImpersonationFirmChange(applyFirm) {
 }
 
 function persistImpersonationState() {
-  localStorage.setItem('mb_session', JSON.stringify(currentUser));
+  const sessionCopy = { ...currentUser };
+  delete sessionCopy.sip_secret;
+  localStorage.setItem('mb_session', JSON.stringify(sessionCopy));
   if (_baseUser) localStorage.setItem('mb_base_session', JSON.stringify(_baseUser));
   if (_impersonation) localStorage.setItem('mb_impersonation', JSON.stringify(_impersonation));
   else localStorage.removeItem('mb_impersonation');

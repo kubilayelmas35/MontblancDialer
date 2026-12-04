@@ -147,6 +147,24 @@ Deno.serve(async (req) => {
     return json({ ok: true, status: next });
   }
 
+  if (action === 'extensions') {
+    const got = String(req.headers.get('x-mb-sync') || '');
+    const { data: auth } = await admin.from('sip_sync_auth').select('token').eq('id', 1).maybeSingle();
+    if (!auth?.token || got !== String(auth.token)) return json({ error: 'auth' }, 401);
+    const { data: rows } = await admin
+      .from('user_sip')
+      .select('extension,secret,users!inner(is_active,role)')
+      .eq('users.is_active', true);
+    const items = (rows || [])
+      .filter((row) => {
+        const linked = Array.isArray(row.users) ? row.users[0] : row.users;
+        return ['agent', 'qc', 'firm_admin', 'admin'].includes(String(linked?.role || ''));
+      })
+      .map((row) => ({ extension: String(row.extension || ''), secret: String(row.secret || '') }))
+      .filter((row) => row.extension && row.secret);
+    return json({ ok: true, items });
+  }
+
   const token = String(req.headers.get('x-mb-session') || '').trim();
   if (token.length < 32) return json({ error: 'auth' }, 401);
   const { data: sess } = await admin.from('app_sessions').select('user_id, expires_at').eq('token', token).maybeSingle();
@@ -250,14 +268,16 @@ Deno.serve(async (req) => {
       await admin.from('amd_legs').update({ status: 'done' }).eq('id', id);
       return json({ ok: true });
     }
-    if (!agentExt) return json({ error: 'ext' }, 400);
+    const { data: ownSip } = await admin.from('user_sip').select('extension').eq('user_id', user.id).maybeSingle();
+    const deliverExt = clean(ownSip?.extension, 20) || agentExt;
+    if (!deliverExt) return json({ error: 'ext' }, 400);
     if (String(leg.status) !== 'human') return json({ error: 'status' }, 409);
     try {
       await amiSend(amiHost, amiPort, amiUser, amiSecret, [
         'Action: Redirect',
         `Channel: ${channel}`,
         'Context: mb-deliver',
-        `Exten: ${agentExt}`,
+        `Exten: ${deliverExt}`,
         'Priority: 1',
       ]);
     } catch (e) {

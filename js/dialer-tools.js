@@ -357,6 +357,12 @@ function mbApplyFirmIntegrationsLocal(cfg, connect) {
   window.__mbSipWss = line.sip_wss;
   window.__mbSipExtUser = line.sip_ext_user;
   window.__mbSipExtPass = line.sip_ext_pass;
+  const ownExt = String(typeof currentUser !== 'undefined' ? currentUser?.sip_extension || '' : '').trim();
+  const ownPass = String(typeof currentUser !== 'undefined' ? currentUser?.sip_secret || '' : '').trim();
+  if (ownExt && ownPass) {
+    window.__mbSipExtUser = ownExt;
+    window.__mbSipExtPass = ownPass;
+  }
   window.__mbSipRegister = line.sip_register === '1';
   window.__mbServerAmd = line.voice_provider === 'sip' && line.amd_on === '1'
     && !!line.amd_ami_host && !!line.amd_ami_user && !!line.amd_ami_secret && !!line.amd_trunk;

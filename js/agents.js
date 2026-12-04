@@ -264,7 +264,7 @@ function agentCardMarkup(user) {
 <div class="agent-av-lg" style="background:${user.is_active === false ? 'var(--text-3)' : 'var(--accent)'};">${agentEsc(initial)}</div>
 <div class="agent-info-lg" style="flex:1;">
 <div class="name">${agentEsc(user.name || '')}</div>
-<div style="font-size:11px;color:var(--text-3);">${agentEsc(user.email || '')}</div>
+<div style="font-size:11px;color:var(--text-3);">${agentEsc(user.email || '')}${user.sip_extension ? ` · ${agentEsc(t('agent.ext'))} ${agentEsc(user.sip_extension)}` : ''}</div>
 <button type="button" class="agent-camps-hit" title="${agentEsc(t('agent.camp.title'))}" onclick="event.stopPropagation();openAgentCampaigns('${user.id}')">${agentEsc(camps)}</button>
 <div class="agent-today" title="${agentEsc(t('agent.today.hint'))}">${agentEsc(agentTodayLine(user))}</div>
 <button type="button" class="btn btn-ghost btn-sm" style="margin-top:6px;" onclick="event.stopPropagation();openAgentCampaigns('${user.id}')">${agentEsc(t('agent.campaigns'))}</button>
@@ -396,7 +396,7 @@ async function loadAgents() {
   try {
     const ff = getFirmFilter('&');
     const fid = typeof getActiveFirmId === 'function' ? getActiveFirmId() : '';
-    const [users, camps, sessions, counts, scopeFirms, scopeCustomers] = await Promise.all([
+    const [users, camps, sessions, counts, scopeFirms, scopeCustomers, sipRows] = await Promise.all([
       sb(`users?select=id,name,email,role,is_active,firm_id,payroll_category_id,payroll_category_months${ff}&role=in.(agent,qc,firm_admin,field_agent,super_admin)&order=name.asc`),
       sb(`campaigns?select=id,name,firm_id,settings${ff}&order=name.asc`),
       sb(`agent_sessions?select=agent_id,status,campaign_id,last_seen,updated_at${ff}`),
@@ -405,6 +405,7 @@ async function loadAgents() {
       sb(fid
         ? `customers?firm_id=eq.${fid}&is_active=eq.true&select=id,name,code,firm_id&order=name.asc`
         : 'customers?is_active=eq.true&select=id,name,code,firm_id&order=name.asc&limit=400').catch(() => []),
+      sb(`user_sip?select=user_id,extension${ff}`).catch(() => []),
     ]);
     if (gen !== _agentsLoadGen) return;
     window._agentCustomers = scopeCustomers || [];
@@ -426,7 +427,9 @@ async function loadAgents() {
       window._agentQcScopeByFirm[firm.id] = firm.settings?.qc_customer_scope || {};
       window._agentQcJobSeeByFirm[firm.id] = firm.settings?.qc_job_see || {};
     });
-    _agentUsers = users || [];
+    const extById = {};
+    (sipRows || []).forEach((row) => { if (row?.user_id) extById[row.user_id] = row.extension || ''; });
+    _agentUsers = (users || []).map((user) => ({ ...user, sip_extension: extById[user.id] || '' }));
     _agentCamps = (camps || []).slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'tr'));
     agentStoreSessions(sessions || []);
     _agentCallMap = counts.calls;
