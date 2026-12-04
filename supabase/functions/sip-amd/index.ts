@@ -15,16 +15,29 @@ function json(data: Record<string, unknown>, status = 200) {
   });
 }
 
+const CR = String.fromCharCode(13);
+const LF = String.fromCharCode(10);
+const EOL = CR + LF;
+
 function clean(value: unknown, max = 80) {
-  return String(value || '').replace(/[\r\n]/g, '').trim().slice(0, max);
+  return String(value || '').split(CR).join('').split(LF).join('').trim().slice(0, max);
+}
+
+function onlyDigits(value: string) {
+  return value.split('').filter((ch) => ch >= '0' && ch <= '9').join('');
+}
+
+function phoneText(value: string) {
+  return value.split('').filter((ch) => (ch >= '0' && ch <= '9') || ch === '+').join('');
 }
 
 function amiPacket(text: string) {
   const out: Record<string, string> = {};
-  String(text || '').split(/\r?\n/).forEach((line) => {
-    const i = line.indexOf(':');
+  String(text || '').split(LF).forEach((line) => {
+    const row = line.split(CR).join('');
+    const i = row.indexOf(':');
     if (i < 1) return;
-    out[line.slice(0, i).trim().toLowerCase()] = line.slice(i + 1).trim();
+    out[row.slice(0, i).trim().toLowerCase()] = row.slice(i + 1).trim();
   });
   return out;
 }
@@ -33,30 +46,49 @@ async function amiSend(host: string, port: number, user: string, secret: string,
   const conn = await Deno.connect({ hostname: host, port });
   const enc = new TextEncoder();
   const dec = new TextDecoder();
-  const readPacket = async (ms = 8000) => {
-    let buf = '';
-    const tmp = new Uint8Array(4096);
+  const reader = conn.readable.getReader();
+  let buf = '';
+  let closed = false;
+  const wake: Array<() => void> = [];
+  const pump = (async () => {
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value);
+        const pending = wake.splice(0);
+        pending.forEach((fn) => fn());
+      }
+    } catch { /* closed */ }
+    closed = true;
+    wake.splice(0).forEach((fn) => fn());
+  })();
+  const readUntil = async (marker: string, ms: number) => {
     const deadline = Date.now() + ms;
-    while (!buf.includes('\r\n\r\n') && Date.now() < deadline) {
-      const left = Math.max(50, deadline - Date.now());
-      const n = await Promise.race([
-        conn.read(tmp),
-        new Promise<null>((resolve) => setTimeout(() => resolve(null), left)),
-      ]);
-      if (n === null) break;
-      buf += dec.decode(tmp.subarray(0, n));
+    while (!buf.includes(marker) && !closed && Date.now() < deadline) {
+      const left = Math.max(20, deadline - Date.now());
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, left);
+        wake.push(() => { clearTimeout(timer); resolve(); });
+      });
     }
-    return buf;
+    const at = buf.indexOf(marker);
+    if (at < 0) return '';
+    const packet = buf.slice(0, at + marker.length);
+    buf = buf.slice(at + marker.length);
+    return packet;
   };
+  const frame = (rows: string[]) => enc.encode(rows.join(EOL) + EOL + EOL);
   try {
-    await readPacket();
-    await conn.write(enc.encode(`Action: Login\r\nUsername: ${user}\r\nSecret: ${secret}\r\nEvents: on\r\n\r\n`));
-    const login = amiPacket(await readPacket());
+    await readUntil(LF, 4000);
+    buf = '';
+    await conn.write(frame(['Action: Login', `Username: ${user}`, `Secret: ${secret}`, 'Events: on']));
+    const login = amiPacket(await readUntil(EOL + EOL, 8000));
     if (String(login.response || '').toLowerCase() !== 'success') {
       throw new Error(login.message || 'ami-login');
     }
-    await conn.write(enc.encode(`${lines.join('\r\n')}\r\n\r\n`));
-    const res = amiPacket(await readPacket());
+    await conn.write(frame(lines));
+    const res = amiPacket(await readUntil(EOL + EOL, 8000));
     if (String(res.response || '').toLowerCase() === 'error') {
       throw new Error(res.message || 'ami');
     }
@@ -64,7 +96,7 @@ async function amiSend(host: string, port: number, user: string, secret: string,
     if (lines.some((line) => line.startsWith('Action: Originate'))) {
       const until = Date.now() + 2500;
       while (Date.now() < until) {
-        const extra = amiPacket(await readPacket(400));
+        const extra = amiPacket(await readUntil(EOL + EOL, 400));
         const name = extra.channel || '';
         if (name) channel = name;
         if (String(extra.event || '').toLowerCase() === 'originateresponse') break;
@@ -73,7 +105,9 @@ async function amiSend(host: string, port: number, user: string, secret: string,
     }
     return { ...res, channel };
   } finally {
+    try { await reader.cancel(); } catch { /* ignore */ }
     try { conn.close(); } catch { /* ignore */ }
+    await pump.catch(() => undefined);
   }
 }
 
@@ -146,9 +180,9 @@ Deno.serve(async (req) => {
   }
 
   if (action === 'start') {
-    const dest = clean(body.dest, 20).replace(/\D/g, '');
+    const dest = onlyDigits(clean(body.dest, 20));
     if (dest.length < 8 || dest.length > 16) return json({ error: 'dest' }, 400);
-    const caller = clean(body.caller, 20).replace(/[^\d+]/g, '');
+    const caller = phoneText(clean(body.caller, 20));
     const contactId = uuidRe.test(String(body.contact_id || '')) ? String(body.contact_id) : null;
     const legToken = crypto.randomUUID().replace(/-/g, '');
     const hook = `${Deno.env.get('SUPABASE_URL') || ''}/functions/v1/sip-amd`;
@@ -173,7 +207,7 @@ Deno.serve(async (req) => {
         'Async: true',
         'Timeout: 45000',
         caller ? `CallerID: ${caller}` : 'CallerID: Montblanc',
-        `Variable: __MB_TOKEN=${legToken},__MB_HOOK=${hook},__MB_KEY=${key},__MB_TRUNK=${trunk},__MB_CALLER=${caller.replace(/^\+/, '')},__MB_DEST=${dest}`,
+        `Variable: __MB_TOKEN=${legToken},__MB_HOOK=${hook},__MB_KEY=${key},__MB_TRUNK=${trunk},__MB_CALLER=${onlyDigits(caller)},__MB_DEST=${dest}`,
         `ActionID: ${leg.id}`,
       ]);
     } catch (e) {
