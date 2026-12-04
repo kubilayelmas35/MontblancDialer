@@ -406,6 +406,16 @@ Deno.serve(async (req) => {
     return json({ ok: true });
   }
 
+  if (action === 'note') {
+    console.log('[pool-note]', JSON.stringify({
+      agent: String(user.id).slice(0, 8),
+      ev: clean(body.ev, 40),
+      tok: clean(body.token, 80).slice(0, 6),
+      info: clean(body.info, 200),
+    }));
+    return json({ ok: true });
+  }
+
   if (action === 'claim') {
     const legToken = clean(body.token, 80);
     if (!/^[a-f0-9]{24,64}$/i.test(legToken)) return json({ ok: false });

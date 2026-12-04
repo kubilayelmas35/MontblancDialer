@@ -530,31 +530,90 @@ function mbClearStalePoolOffer(token) {
   });
 }
 
-function mbTakeServerAmdCall(session, leg) {
-  const token = String(leg || '').trim();
-  const known = (typeof _hopper !== 'undefined' ? _hopper : []).find((r) => r.server && r.serverToken === token);
-  if (!known) {
-    void mbAmdEdge('claim', { token }).then((body) => {
-      if (!body?.ok || !body.contact) {
-        try { session.terminate(); } catch (e) {}
-        return;
-      }
-      mbShowPoolOffer({ token, id: body.id, dest: body.dest, contact: body.contact });
-      const row = (typeof _hopper !== 'undefined' ? _hopper : []).find((r) => r.serverToken === token);
-      if (!row) {
-        try { session.terminate(); } catch (e) {}
-        return;
-      }
-      mbAnswerPoolLeg(session, row);
-    }).catch(() => {
-      try { session.terminate(); } catch (e) {}
-    });
-    return;
-  }
-  mbAnswerPoolLeg(session, known);
+function mbPoolNote(ev, token, info) {
+  try { console.info('[MB-POOL]', ev, String(token || '').slice(0, 6), info || ''); } catch (e) {}
+  if (typeof mbDialTrace === 'function') mbDialTrace('pool.' + ev, { token: String(token || '').slice(0, 6), info: info || '' });
+  void mbAmdEdge('note', { ev, token: String(token || ''), info: String(info || '').slice(0, 200) }).catch(() => {});
 }
 
-function mbAnswerPoolLeg(session, row) {
+// JsSIP tüm ICE adaylarını bekler; bazı ağlarda bu 5-10 sn sürer ve müşteri kapatır.
+function mbFastIce(session, token) {
+  let done = false;
+  let timer = null;
+  session.on('icecandidate', (e) => {
+    if (done) return;
+    const line = String(e?.candidate?.candidate || '');
+    if (/ typ (srflx|relay) /.test(line)) {
+      done = true;
+      if (timer) clearTimeout(timer);
+      try { e.ready(); } catch (err) {}
+      return;
+    }
+    if (!timer) {
+      timer = setTimeout(() => {
+        if (done) return;
+        done = true;
+        mbPoolNote('ice_timeout', token, '');
+        try { e.ready(); } catch (err) {}
+      }, 1200);
+    }
+  });
+}
+
+function mbSipAnswerNow(session, token) {
+  if (session.__mbAnswered) return;
+  session.__mbAnswered = true;
+  try {
+    session.answer({
+      mediaConstraints: { audio: true, video: false },
+      pcConfig: mbSipPcConfig(),
+    });
+    mbPoolNote('answer', token, '');
+  } catch (e) {
+    mbPoolNote('answer_err', token, String(e?.message || e));
+  }
+}
+
+function mbTakeServerAmdCall(session, leg) {
+  const token = String(leg || '').trim();
+  const t0 = Date.now();
+  mbPoolNote('invite', token, `st=${typeof dialerStatus !== 'undefined' ? dialerStatus : ''}`);
+  mbFastIce(session, token);
+  session.on('accepted', () => mbPoolNote('accepted', token, `${Date.now() - t0}ms`));
+  session.on('failed', (e) => mbPoolNote('failed', token, `${e?.originator || ''} ${e?.cause || ''} ${Date.now() - t0}ms`));
+  session.on('ended', (e) => mbPoolNote('ended', token, `${e?.originator || ''} ${e?.cause || ''}`));
+  const known = (typeof _hopper !== 'undefined' ? _hopper : []).find((r) => r.server && r.serverToken === token);
+  if (known) {
+    mbAnswerPoolLeg(session, known, token);
+    return;
+  }
+  // Müşteri zaten hatta bekliyor; kart bilgisi gelene kadar açmayı geciktirme.
+  mbSipAnswerNow(session, token);
+  void mbAmdEdge('claim', { token }).then((body) => {
+    if (!body?.ok || !body.contact) {
+      mbPoolNote('claim_fail', token, JSON.stringify(body || {}).slice(0, 120));
+      try { session.terminate(); } catch (e) {}
+      return;
+    }
+    mbShowPoolOffer({ token, id: body.id, dest: body.dest, contact: body.contact });
+    const row = (typeof _hopper !== 'undefined' ? _hopper : []).find((r) => r.serverToken === token);
+    if (!row) {
+      mbPoolNote('no_row', token, '');
+      try { session.terminate(); } catch (e) {}
+      return;
+    }
+    mbAnswerPoolLeg(session, row, token);
+  }).catch((e) => {
+    mbPoolNote('claim_err', token, String(e?.message || e));
+    try { session.terminate(); } catch (err) {}
+  });
+}
+
+function mbAnswerPoolLeg(session, row, token) {
+  if (session.isEnded?.()) {
+    mbPoolNote('gone_before_wrap', token, '');
+    return;
+  }
   const call = mbWrapSipSession(session, 'outbound', row.dest || '');
   call.__mbServerHuman = true;
   call.__mbPool = !!row.pool;
@@ -563,12 +622,16 @@ function mbAnswerPoolLeg(session, row) {
   if (row.contact) call.__mbContact = row.contact;
   row.call = call;
   row.serverBridgeSent = true;
-  try {
-    session.answer({
-      mediaConstraints: { audio: true, video: false },
-      pcConfig: mbSipPcConfig(),
-    });
-  } catch (e) {}
+  if (!session.__mbAnswered) {
+    mbSipAnswerNow(session, token);
+    return;
+  }
+  // Açılış kayıt öncesi bitti; accepted olayı kaçtıysa bağlantıyı elle başlat.
+  if (session.isEstablished?.()) {
+    call.sipAnsweredAt = call.sipAnsweredAt || Date.now();
+    call.state = 'active';
+    if (typeof mbOnHopperCall === 'function') mbOnHopperCall(call);
+  }
 }
 
 async function mbAmdPing() {
