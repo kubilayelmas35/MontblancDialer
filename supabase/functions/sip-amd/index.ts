@@ -210,9 +210,10 @@ Deno.serve(async (req) => {
     if (!allowed.has(incoming)) return json({ ok: false }, 200);
     if (incoming === 'gone') return json({ ok: true, status: String(row.status || 'ringing') });
     const current = String(row.status || 'ringing');
-    if (current === 'bridged' || current === 'done') return json({ ok: true, status: current });
+    const humanWins = incoming === 'human' && ['queued', 'ringing', 'no_answer', 'unused'].includes(current);
+    if ((current === 'bridged' || current === 'done') && !humanWins) return json({ ok: true, status: current });
     const terminal = new Set(['voicemail', 'phone_off', 'busy', 'no_answer', 'unused', 'stuck', 'gone', 'done']);
-    if (terminal.has(current) && incoming !== 'gone') return json({ ok: true, status: current });
+    if (terminal.has(current) && incoming !== 'gone' && !humanWins) return json({ ok: true, status: current });
     let next = incoming;
     if (current === 'human' && (incoming === 'gone' || incoming === 'no_answer')) next = 'stuck';
     const patch: Record<string, string | boolean | null> = { status: next };
