@@ -42,8 +42,33 @@ function amiPacket(text: string) {
   return out;
 }
 
-async function amiSend(host: string, port: number, user: string, secret: string, lines: string[]) {
-  const conn = await Deno.connect({ hostname: host, port });
+type Ami = { host: string; port: number; user: string; secret: string; trunk: string; tls: boolean };
+
+// firms.settings personelce yazılabilir; bağlantı bilgisi yalnız servis rolünün okuduğu tablodan gelir.
+async function loadAmi(admin: ReturnType<typeof createClient>, firmId: string): Promise<Ami | null> {
+  const { data } = await admin.from('firm_ami').select('host,port,username,secret,trunk,tls').eq('firm_id', firmId).maybeSingle();
+  if (!data) return null;
+  const trunk = clean(data.trunk, 40);
+  const cfg: Ami = {
+    host: clean(data.host, 120),
+    port: Number(data.port) || 5039,
+    user: clean(data.username, 40),
+    secret: clean(data.secret, 80),
+    trunk: /^[A-Za-z0-9_.-]{1,40}$/.test(trunk) ? trunk : '',
+    tls: data.tls !== false,
+  };
+  return cfg.host && cfg.user && cfg.secret && cfg.trunk ? cfg : null;
+}
+
+async function amiSend(cfg: Ami, lines: string[]) {
+  const [res] = await amiMany(cfg, [lines]);
+  if (String(res?.response || '').toLowerCase() === 'error') throw new Error(res.message || 'ami');
+  return res || { channel: '' };
+}
+
+async function amiMany(cfg: Ami, batches: string[][]) {
+  const { host, port, user, secret } = cfg;
+  const conn = cfg.tls ? await Deno.connectTls({ hostname: host, port }) : await Deno.connect({ hostname: host, port });
   const enc = new TextEncoder();
   const dec = new TextDecoder();
   const reader = conn.readable.getReader();
@@ -80,72 +105,6 @@ async function amiSend(host: string, port: number, user: string, secret: string,
   };
   const frame = (rows: string[]) => enc.encode(rows.join(EOL) + EOL + EOL);
   // Olay paketi cevap sanılırsa çıkan arama başarısız yazılır ve havuz durmadan yeni numara çevirir.
-  const readResponse = async (ms: number) => {
-    const until = Date.now() + ms;
-    while (Date.now() < until && !closed) {
-      const pkt = amiPacket(await readUntil(EOL + EOL, Math.max(50, until - Date.now())));
-      if (pkt.response) return pkt;
-    }
-    return {} as Record<string, string>;
-  };
-  try {
-    await readUntil(LF, 4000);
-    buf = '';
-    await conn.write(frame(['Action: Login', `Username: ${user}`, `Secret: ${secret}`, 'Events: off']));
-    const login = await readResponse(8000);
-    if (String(login.response || '').toLowerCase() !== 'success') {
-      throw new Error(login.message || 'ami-login');
-    }
-    await conn.write(frame(lines));
-    const res = await readResponse(8000);
-    if (String(res.response || '').toLowerCase() === 'error') {
-      throw new Error(res.message || 'ami');
-    }
-    return { ...res, channel: '' };
-  } finally {
-    try { await reader.cancel(); } catch { /* ignore */ }
-    try { conn.close(); } catch { /* ignore */ }
-    await pump.catch(() => undefined);
-  }
-}
-
-async function amiMany(host: string, port: number, user: string, secret: string, batches: string[][]) {
-  const conn = await Deno.connect({ hostname: host, port });
-  const enc = new TextEncoder();
-  const dec = new TextDecoder();
-  const reader = conn.readable.getReader();
-  let buf = '';
-  let closed = false;
-  const wake: Array<() => void> = [];
-  const pump = (async () => {
-    try {
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buf += dec.decode(value);
-        const pending = wake.splice(0);
-        pending.forEach((fn) => fn());
-      }
-    } catch { /* closed */ }
-    closed = true;
-    wake.splice(0).forEach((fn) => fn());
-  })();
-  const readUntil = async (marker: string, ms: number) => {
-    const deadline = Date.now() + ms;
-    while (!buf.includes(marker) && !closed && Date.now() < deadline) {
-      const left = Math.max(20, deadline - Date.now());
-      await new Promise<void>((resolve) => {
-        const timer = setTimeout(resolve, left);
-        wake.push(() => { clearTimeout(timer); resolve(); });
-      });
-    }
-    const at = buf.indexOf(marker);
-    if (at < 0) return '';
-    const packet = buf.slice(0, at + marker.length);
-    buf = buf.slice(at + marker.length);
-    return packet;
-  };
-  const frame = (rows: string[]) => enc.encode(rows.join(EOL) + EOL + EOL);
   const readResponse = async (ms: number) => {
     const until = Date.now() + ms;
     while (Date.now() < until && !closed) {
@@ -199,13 +158,25 @@ Deno.serve(async (req) => {
   if (action === 'result') {
     const token = clean(body.token, 80) || q('token', 80);
     if (!/^[a-f0-9]{24,64}$/i.test(token)) return json({ error: 'token' }, 400);
-    const { data: row } = await admin.from('amd_legs').select('id,status,pool,logged,firm_id,campaign_id,contact_id,dest,created_at').eq('token', token).maybeSingle();
+    const { data: row } = await admin.from('amd_legs').select('id,status,pool,logged,firm_id,campaign_id,contact_id,dest,created_at,agent_id').eq('token', token).maybeSingle();
     if (!row?.id) return json({ ok: false }, 200);
     const incoming = (clean(body.status, 20) || q('status', 20)).toLowerCase();
-    const allowed = new Set(['human', 'voicemail', 'phone_off', 'busy', 'no_answer', 'unused', 'gone', 'stuck', 'ended']);
+    const allowed = new Set(['human', 'voicemail', 'phone_off', 'busy', 'no_answer', 'unused', 'gone', 'stuck', 'ended', 'requeue']);
     if (!allowed.has(incoming)) return json({ ok: false }, 200);
     if (incoming === 'gone') return json({ ok: true, status: String(row.status || 'ringing') });
     const current = String(row.status || 'ringing');
+    // Personel hattı açılmadı; müşteri beklemede kalır ve planlayıcı başka personele verir.
+    if (incoming === 'requeue') {
+      if (current !== 'bridged') return json({ ok: true, status: current });
+      const back: Record<string, string | null> = { status: 'human', agent_id: null, bridged_at: null };
+      const ch = (clean(body.channel, 160) || q('channel', 160)).split('~').join('/');
+      if (ch) back.asterisk_channel = ch;
+      await admin.from('amd_legs').update(back).eq('id', row.id).eq('status', 'bridged');
+      if (row.agent_id) {
+        await admin.from('pool_seats').update({ snooze_until: new Date(Date.now() + 30000).toISOString() }).eq('agent_id', row.agent_id);
+      }
+      return json({ ok: true, status: 'human' });
+    }
     // Müşteri kanalı personelle konuştuktan sonra kapandı; sonucu personel yazar.
     if (incoming === 'ended') {
       if (current !== 'human' && current !== 'bridged') return json({ ok: true, status: current });
@@ -258,19 +229,33 @@ Deno.serve(async (req) => {
     });
     let hung = 0;
     for (const [firm, channels] of byFirm) {
-      const { data: firmRow } = await admin.from('firms').select('settings').eq('id', firm).maybeSingle();
-      const integ = ((firmRow?.settings as { integrations?: Record<string, string> } | null)?.integrations || {}) as Record<string, string>;
-      const amiHost = clean(integ.amd_ami_host, 120);
-      const amiPort = Number(integ.amd_ami_port || 5038) || 5038;
-      const amiUser = clean(integ.amd_ami_user, 40);
-      const amiSecret = clean(integ.amd_ami_secret, 80);
-      if (!amiHost || !amiUser || !amiSecret) continue;
+      const cfg = await loadAmi(admin, firm);
+      if (!cfg) continue;
       try {
-        await amiMany(amiHost, amiPort, amiUser, amiSecret, channels.map((channel) => ['Action: Hangup', `Channel: ${channel}`]));
+        await amiMany(cfg, channels.map((channel) => ['Action: Hangup', `Channel: ${channel}`]));
         hung += channels.length;
       } catch { /* campaign row is already written */ }
     }
     return json({ ok: true, stuck: plan.stuck || 0, miss: plan.miss || 0, hung });
+  }
+
+  if (action === 'amicheck') {
+    const got = String(req.headers.get('x-mb-sync') || '');
+    const { data: auth } = await admin.from('sip_sync_auth').select('token').eq('id', 1).maybeSingle();
+    if (!auth?.token || got !== String(auth.token)) return json({ error: 'auth' }, 401);
+    const { data: rows } = await admin.from('firm_ami').select('firm_id');
+    const out: Record<string, unknown>[] = [];
+    for (const row of rows || []) {
+      const cfg = await loadAmi(admin, String(row.firm_id));
+      if (!cfg) { out.push({ firm: row.firm_id, ok: false, error: 'config' }); continue; }
+      try {
+        await amiSend(cfg, ['Action: Ping']);
+        out.push({ firm: row.firm_id, ok: true, port: cfg.port, tls: cfg.tls });
+      } catch (e) {
+        out.push({ firm: row.firm_id, ok: false, port: cfg.port, tls: cfg.tls, error: String((e as Error)?.message || 'ami').slice(0, 160) });
+      }
+    }
+    return json({ ok: true, items: out });
   }
 
   if (action === 'extensions') {
@@ -306,17 +291,14 @@ Deno.serve(async (req) => {
   if (!uuidRe.test(firmId)) return json({ error: 'firm' }, 400);
   const { data: firm } = await admin.from('firms').select('settings').eq('id', firmId).maybeSingle();
   const integ = (firm?.settings?.integrations || {}) as Record<string, string>;
-  const amiHost = clean(integ.amd_ami_host, 120);
-  const amiPort = Number(integ.amd_ami_port || 5038) || 5038;
-  const amiUser = clean(integ.amd_ami_user, 40);
-  const amiSecret = clean(integ.amd_ami_secret, 80);
-  const trunk = clean(integ.amd_trunk, 40);
   const agentExt = clean(integ.sip_ext_user, 40);
-  if (!amiHost || !amiUser || !amiSecret || !trunk) return json({ error: 'ami' }, 400);
+  const ami = await loadAmi(admin, firmId);
+  if (!ami) return json({ error: 'ami' }, 400);
+  const trunk = ami.trunk;
 
   if (action === 'ping') {
     try {
-      await amiSend(amiHost, amiPort, amiUser, amiSecret, ['Action: Ping']);
+      await amiSend(ami, ['Action: Ping']);
       return json({ ok: true });
     } catch (e) {
       return json({ ok: false, error: String((e as Error)?.message || 'ami') }, 200);
@@ -342,7 +324,7 @@ Deno.serve(async (req) => {
     if (error || !leg?.id) return json({ error: 'db' }, 500);
     let originated: { channel?: string } = {};
     try {
-      originated = await amiSend(amiHost, amiPort, amiUser, amiSecret, [
+      originated = await amiSend(ami, [
         'Action: Originate',
         `Channel: Local/${dest}@mb-screen`,
         'Context: mb-wait',
@@ -391,7 +373,7 @@ Deno.serve(async (req) => {
     if (!channel) return json({ error: 'channel' }, 409);
     if (action === 'drop') {
       try {
-        await amiSend(amiHost, amiPort, amiUser, amiSecret, ['Action: Hangup', `Channel: ${channel}`]);
+        await amiSend(ami, ['Action: Hangup', `Channel: ${channel}`]);
       } catch { /* kanal zaten inmiş olabilir */ }
       await admin.from('amd_legs').update({ status: 'done' }).eq('id', id);
       return json({ ok: true });
@@ -401,7 +383,7 @@ Deno.serve(async (req) => {
     if (!deliverExt) return json({ error: 'ext' }, 400);
     if (String(leg.status) !== 'human') return json({ error: 'status' }, 409);
     try {
-      await amiSend(amiHost, amiPort, amiUser, amiSecret, [
+      await amiSend(ami, [
         'Action: Redirect',
         `Channel: ${channel}`,
         'Context: mb-deliver',
@@ -481,7 +463,7 @@ Deno.serve(async (req) => {
     let results: Record<string, string>[] = [];
     if (batches.length) {
       try {
-        results = await amiMany(amiHost, amiPort, amiUser, amiSecret, batches);
+        results = await amiMany(ami, batches);
       } catch (e) {
         return json({ ok: false, error: String((e as Error)?.message || 'ami'), offer: plan.offer || null, waiting: plan.waiting || 0, ringing: plan.ringing || 0 });
       }

@@ -139,6 +139,20 @@ function mbLineConnected(settings) {
   return !!(String(line.sip_username || '').trim() && String(line.sip_password || '').trim());
 }
 
+async function mbFillAmiForm(firmId) {
+  const cfg = await sb('rpc/mb_get_firm_ami', { method: 'POST', body: JSON.stringify({ p_firm: firmId }) }).catch(() => null);
+  if (!cfg || String(_lineOpenId) !== String(firmId)) return;
+  const set = (id, value) => { const el = document.getElementById(id); if (el) el.value = value == null ? '' : String(value); };
+  set('line-amd-host', cfg.host);
+  set('line-amd-port', cfg.port || 5039);
+  set('line-amd-user', cfg.username);
+  set('line-amd-trunk', cfg.trunk);
+  const tls = document.getElementById('line-amd-tls');
+  if (tls) tls.checked = cfg.tls !== false;
+  const pass = document.getElementById('line-amd-secret');
+  if (pass) pass.placeholder = cfg.has_secret ? mbLineT('line.amd.secret_set', 'Kayıtlı — değiştirmek için yaz') : '';
+}
+
 function mbLinePassField(id, value, reveal) {
   const input = `<input type="password" class="form-input" id="${id}" autocomplete="new-password" value="${mbLineEsc(value || '')}">`;
   if (!reveal) return input;
@@ -220,6 +234,7 @@ function mbPaintLineList() {
   if (_lineOpenId && typeof mbFillFxForm === 'function' && typeof mbIsSuperAdmin === 'function' && mbIsSuperAdmin()) {
     mbFillFxForm(_lineOpenId);
   }
+  if (_lineOpenId && typeof mbIsSuperAdmin === 'function' && mbIsSuperAdmin()) void mbFillAmiForm(_lineOpenId);
   const noiseBox = document.getElementById('line-noise-agents');
   if (noiseBox && !noiseBox.hidden && _lineOpenId) void mbFillNoiseAgents(_lineOpenId);
   if (_lineOpenId && typeof mbToggleVoiceProviderFields === 'function') mbToggleVoiceProviderFields();
@@ -309,12 +324,16 @@ function mbLineFirmBody(firm) {
           <input type="checkbox" id="line-amd-on" ${integ.amd_on === '1' ? 'checked' : ''}>
           <span>${mbLineEsc(mbLineT('line.amd.on', 'Sunucuda ele (kapalı hat ve telesekreter)'))}</span>
         </label>
-        <div style="font-size:11px;color:var(--text-3);margin-bottom:8px;">${mbLineEsc(mbLineT('line.amd.hint', 'Asterisk müşteriyi açar. Personel hattı yalnız insan kararından sonra çalar. mb-amd.conf yüklü ve AMI 5038 açık olmalı.'))}</div>
-        <div class="form-row"><label class="form-label">${mbLineEsc(mbLineT('line.amd.host', 'AMI sunucu'))}</label><input class="form-input" id="line-amd-host" autocomplete="off" placeholder="157.90.32.149" value="${mbLineEsc(integ.amd_ami_host || '')}"></div>
-        <div class="form-row"><label class="form-label">${mbLineEsc(mbLineT('line.amd.port', 'AMI port'))}</label><input class="form-input" id="line-amd-port" autocomplete="off" placeholder="5038" value="${mbLineEsc(integ.amd_ami_port || '5038')}"></div>
-        <div class="form-row"><label class="form-label">${mbLineEsc(mbLineT('line.amd.user', 'AMI kullanıcı'))}</label><input class="form-input" id="line-amd-user" autocomplete="off" value="${mbLineEsc(integ.amd_ami_user || '')}"></div>
-        <div class="form-row"><label class="form-label">${mbLineEsc(mbLineT('line.amd.secret', 'AMI şifre'))}</label>${mbLinePassField('line-amd-secret', integ.amd_ami_secret, superView)}</div>
-        <div class="form-row"><label class="form-label">${mbLineEsc(mbLineT('line.amd.trunk', 'PJSIP trunk adı'))}</label><input class="form-input" id="line-amd-trunk" autocomplete="off" placeholder="sipgate" value="${mbLineEsc(integ.amd_trunk || '')}"></div>
+        <div style="font-size:11px;color:var(--text-3);margin-bottom:8px;">${mbLineEsc(mbLineT('line.amd.hint', 'Asterisk müşteriyi açar. Personel hattı yalnız insan kararından sonra çalar. mb-amd.conf yüklü ve AMI TLS 5039 açık olmalı.'))}</div>
+        <div class="form-row"><label class="form-label">${mbLineEsc(mbLineT('line.amd.host', 'AMI sunucu'))}</label><input class="form-input" id="line-amd-host" autocomplete="off" placeholder="157.90.32.149"></div>
+        <div class="form-row"><label class="form-label">${mbLineEsc(mbLineT('line.amd.port', 'AMI port'))}</label><input class="form-input" id="line-amd-port" autocomplete="off" placeholder="5039"></div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;margin:0 0 8px;">
+          <input type="checkbox" id="line-amd-tls" checked>
+          <span>${mbLineEsc(mbLineT('line.amd.tls', 'AMI TLS ile bağlan'))}</span>
+        </label>
+        <div class="form-row"><label class="form-label">${mbLineEsc(mbLineT('line.amd.user', 'AMI kullanıcı'))}</label><input class="form-input" id="line-amd-user" autocomplete="off"></div>
+        <div class="form-row"><label class="form-label">${mbLineEsc(mbLineT('line.amd.secret', 'AMI şifre'))}</label><input type="password" class="form-input" id="line-amd-secret" autocomplete="new-password"></div>
+        <div class="form-row"><label class="form-label">${mbLineEsc(mbLineT('line.amd.trunk', 'PJSIP trunk adı'))}</label><input class="form-input" id="line-amd-trunk" autocomplete="off" placeholder="sipgate"></div>
         <button type="button" class="btn btn-ghost btn-sm" style="align-self:flex-start;margin-bottom:8px;" onclick="mbAmdPing()">${mbLineEsc(mbLineT('line.amd.ping', 'AMI dene'))}</button>
       </div>
       <div class="form-row">
@@ -596,12 +615,23 @@ async function mbSaveLineFirm(firmId) {
         sip_ext_pass: read('line-sip-ext-pass') || prev.sip_ext_pass,
         sip_register: document.getElementById('line-sip-register')?.checked ? '1' : '0',
         amd_on: document.getElementById('line-amd-on')?.checked ? '1' : '0',
-        amd_ami_host: read('line-amd-host') || prev.amd_ami_host,
-        amd_ami_port: read('line-amd-port') || prev.amd_ami_port || '5038',
-        amd_ami_user: read('line-amd-user') || prev.amd_ami_user,
-        amd_ami_secret: read('line-amd-secret') || prev.amd_ami_secret,
-        amd_trunk: read('line-amd-trunk') || prev.amd_trunk,
       });
+      if (document.getElementById('line-amd-host')) {
+        const amiPort = Number(read('line-amd-port')) || 5039;
+        const ami = await sb('rpc/mb_set_firm_ami', {
+          method: 'POST',
+          body: JSON.stringify({
+            p_firm: firmId,
+            p_host: read('line-amd-host'),
+            p_port: amiPort,
+            p_username: read('line-amd-user'),
+            p_secret: read('line-amd-secret'),
+            p_trunk: read('line-amd-trunk'),
+            p_tls: !!document.getElementById('line-amd-tls')?.checked,
+          }),
+        });
+        settings.integrations.amd_ami_set = ami?.ready ? '1' : '0';
+      }
       if (voiceProvider === 'sip') settings.recording_source = 'supabase';
       const draft = mbReadLineNumberDraft();
       settings.line_numbers = draft.numbers;
@@ -655,8 +685,7 @@ async function mbSaveLineFirm(firmId) {
       if (String(firmId) === String(currentUser?.firm_id || '')) {
         window._mbRecordingSource = settings.recording_source;
         const line = settings.integrations || {};
-        window.__mbServerAmd = line.voice_provider === 'sip' && line.amd_on === '1'
-          && !!line.amd_ami_host && !!line.amd_ami_user && !!line.amd_ami_secret && !!line.amd_trunk;
+        window.__mbServerAmd = line.voice_provider === 'sip' && line.amd_on === '1' && line.amd_ami_set === '1';
       }
     } else {
       await sb(`firms?id=eq.${firmId}`, {
