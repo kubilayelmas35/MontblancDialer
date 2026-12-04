@@ -194,16 +194,18 @@ Deno.serve(async (req) => {
     { auth: { persistSession: false } },
   );
 
+  const url = new URL(req.url);
+  const q = (name: string, max: number) => clean(url.searchParams.get(name) || '', max);
   let body: Record<string, unknown> = {};
   try { body = await req.json(); } catch { body = {}; }
-  const action = clean(body.action, 20);
+  const action = clean(body.action, 20) || (q('status', 20) ? 'result' : '');
 
   if (action === 'result') {
-    const token = clean(body.token, 80);
+    const token = clean(body.token, 80) || q('token', 80);
     if (!/^[a-f0-9]{24,64}$/i.test(token)) return json({ error: 'token' }, 400);
     const { data: row } = await admin.from('amd_legs').select('id,status,pool,logged,firm_id,campaign_id,contact_id,dest,created_at').eq('token', token).maybeSingle();
     if (!row?.id) return json({ ok: false }, 200);
-    const incoming = clean(body.status, 20).toLowerCase();
+    const incoming = (clean(body.status, 20) || q('status', 20)).toLowerCase();
     const allowed = new Set(['human', 'voicemail', 'phone_off', 'busy', 'no_answer', 'unused', 'gone', 'stuck']);
     if (!allowed.has(incoming)) return json({ ok: false }, 200);
     if (incoming === 'gone') return json({ ok: true, status: String(row.status || 'ringing') });
@@ -214,7 +216,7 @@ Deno.serve(async (req) => {
     let next = incoming;
     if (current === 'human' && (incoming === 'gone' || incoming === 'no_answer')) next = 'stuck';
     const patch: Record<string, string | boolean | null> = { status: next };
-    const channel = clean(body.channel, 160);
+    const channel = (clean(body.channel, 160) || q('channel', 160)).split('~').join('/');
     if (channel && (next === 'human' || current === 'ringing')) patch.asterisk_channel = channel;
     if (next === 'human' && current !== 'human') patch.human_at = new Date().toISOString();
     const miss = new Set(['voicemail', 'phone_off', 'busy', 'no_answer', 'unused', 'stuck']);
