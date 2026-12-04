@@ -1,0 +1,13 @@
+/var/log/asterisk/*.log /var/log/asterisk/*_log {
+        daily
+        maxsize 50M
+        rotate 2
+        compress
+        delaycompress
+        missingok
+        notifempty
+        sharedscripts
+        postrotate
+                /usr/sbin/invoke-rc.d asterisk logger-reload > /dev/null 2> /dev/null
+        endscript
+}
