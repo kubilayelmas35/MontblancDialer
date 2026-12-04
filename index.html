@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="callin.one çağrı merkezi">
-<link rel="icon" href="favicon.svg?v=15.92" type="image/svg+xml">
+<link rel="icon" href="favicon.svg?v=15.93" type="image/svg+xml">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -15,20 +15,20 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/fill/style.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/styles.css?v=15.92">
-<link rel="stylesheet" href="css/styles-dialer.css?v=15.92">
-<link rel="stylesheet" href="css/styles-mascot.css?v=15.92">
-<link rel="stylesheet" href="css/styles-mascot-face.css?v=15.92">
-<link rel="stylesheet" href="css/styles-mascot-shape.css?v=15.92">
-<link rel="stylesheet" href="css/styles-dialer-call.css?v=15.92">
-<link rel="stylesheet" href="css/styles-pages.css?v=15.92">
-<link rel="stylesheet" href="css/styles-aurora.css?v=15.92">
-<link rel="stylesheet" href="css/styles-chat.css?v=15.92">
-<link rel="stylesheet" href="css/styles-pages-late.css?v=15.92">
-<link rel="stylesheet" href="css/styles-responsive.css?v=15.92">
+<link rel="stylesheet" href="css/styles.css?v=15.93">
+<link rel="stylesheet" href="css/styles-dialer.css?v=15.93">
+<link rel="stylesheet" href="css/styles-mascot.css?v=15.93">
+<link rel="stylesheet" href="css/styles-mascot-face.css?v=15.93">
+<link rel="stylesheet" href="css/styles-mascot-shape.css?v=15.93">
+<link rel="stylesheet" href="css/styles-dialer-call.css?v=15.93">
+<link rel="stylesheet" href="css/styles-pages.css?v=15.93">
+<link rel="stylesheet" href="css/styles-aurora.css?v=15.93">
+<link rel="stylesheet" href="css/styles-chat.css?v=15.93">
+<link rel="stylesheet" href="css/styles-pages-late.css?v=15.93">
+<link rel="stylesheet" href="css/styles-responsive.css?v=15.93">
 <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@telnyx/webrtc@2.22.16/lib/bundle.js"></script>
-<script defer src="vendor/jssip.min.js?v=15.92"></script>
+<script defer src="vendor/jssip.min.js?v=15.93"></script>
 </head>
 <body>
 <noscript><p>callin.one için JavaScript gerekir.</p></noscript>
@@ -101,7 +101,7 @@
 </div>
 </div>
 </div>
-<div class="login-version">v15.92 — 2026</div>
+<div class="login-version">v15.93 — 2026</div>
 </div>
 </div>
 <div id="app" style="display:none;">
@@ -521,7 +521,7 @@
 <input type="search" id="sb-nav-search" class="sb-nav-search" data-tr="Sayfa veya kişi" data-de="Seite oder Person" placeholder="Sayfa veya kişi" autocomplete="off" spellcheck="false" oninput="mbNavQuery(this.value)" onkeydown="mbNavSearchKey(event)" onfocus="mbPersonRecent()">
 <kbd class="sb-nav-kbd">Ctrl+K</kbd>
 </div>
-<div class="sb-ver">callin.one v15.92</div>
+<div class="sb-ver">callin.one v15.93</div>
 </div>
 </div>
 </nav>
@@ -3506,6 +3506,7 @@ Süper admin olarak yarışı görmek için üstten firma seçin.
 <button type="button" class="ops-firm-only" data-sub="live" onclick="opsNotifSub('live')" data-tr="Canlı" data-de="Live">Canlı</button>
 <button type="button" data-sub="cal" onclick="opsNotifSub('cal')" data-tr="Takvim" data-de="Kalender">Takvim</button>
 <button type="button" data-sub="qc" onclick="opsNotifSub('qc')" data-tr="Kalite kontrol" data-de="Qualitätskontrolle">Kalite kontrol</button>
+<button type="button" data-sub="mobile" onclick="opsNotifSub('mobile')" data-tr="Mobil" data-de="Mobil">Mobil</button>
 </div>
 <div class="ops-subpane" data-sub="wv">
 <div class="form-label" data-tr="Aranacaklar" data-de="Rückrufe">Aranacaklar</div>
@@ -3623,6 +3624,29 @@ Süper admin olarak yarışı görmek için üstten firma seçin.
 <div class="form-label" data-tr="Kalite kontrol sonuçları" data-de="QC-Ergebnisse">Kalite kontrol sonuçları</div>
 <p class="ops-camp-hint" data-tr="Her sonucun rengini sen seçersin. Gelen bildirim, saatiyle bildirim merkezinde durur." data-de="Du wählst die Farbe. Die Meldung steht mit Uhrzeit im Zentrum.">Her sonucun rengini sen seçersin. Gelen bildirim, saatiyle bildirim merkezinde durur.</p>
 <div class="ops-sound-list" id="ops-qc-rows"></div>
+</div>
+<div class="ops-subpane" data-sub="mobile" hidden>
+<div class="form-label" data-tr="Mobil bildirimler" data-de="Mobile Hinweise">Mobil bildirimler</div>
+<p class="ops-camp-hint" id="mb-mobile-hint" data-tr="Hesabına kaydedilir. Telefondaki callin.one uygulaması, kapalıyken de seçtiklerini bildirir." data-de="Wird im Konto gespeichert. Die callin.one-App auf dem Telefon meldet die Auswahl auch im geschlossenen Zustand.">Hesabına kaydedilir. Telefondaki callin.one uygulaması, kapalıyken de seçtiklerini bildirir.</p>
+<div class="form-label" data-tr="Olay bildirimleri" data-de="Ereignishinweise">Olay bildirimleri</div>
+<div class="ops-set-checks">
+<label><input type="checkbox" id="mb-m-pick" checked onchange="mbMobileSave()"> <span data-tr="Slot seçilince" data-de="Wenn ein Slot gewählt wird">Slot seçilince</span></label>
+<label><input type="checkbox" id="mb-m-book" checked onchange="mbMobileSave()"> <span data-tr="Randevu konulunca" data-de="Wenn ein Termin gespeichert wird">Randevu konulunca</span></label>
+<label><input type="checkbox" id="mb-m-drop" checked onchange="mbMobileSave()"> <span data-tr="Slot iptal edilince" data-de="Wenn eine Slotwahl aufgehoben wird">Slot iptal edilince</span></label>
+<label><input type="checkbox" id="mb-m-clear" checked onchange="mbMobileSave()"> <span data-tr="Randevu silinince" data-de="Wenn ein Termin gelöscht wird">Randevu silinince</span></label>
+<label><input type="checkbox" id="mb-m-move" checked onchange="mbMobileSave()"> <span data-tr="Saat değişince" data-de="Wenn die Uhrzeit sich ändert">Saat değişince</span></label>
+</div>
+<div class="form-label" data-tr="Kalıcı bildirim" data-de="Dauerhafte Mitteilung">Kalıcı bildirim</div>
+<p class="ops-camp-hint" data-tr="Telefonda sürekli durur ve sayılar yenilenir." data-de="Bleibt auf dem Telefon stehen und die Zahlen werden erneuert.">Telefonda sürekli durur ve sayılar yenilenir.</p>
+<div class="ops-set-checks">
+<label><input type="checkbox" id="mb-m-live" checked onchange="mbMobileSave()"> <span data-tr="Kaç kişi canlıda" data-de="Wie viele Personen live">Kaç kişi canlıda</span></label>
+<label><input type="checkbox" id="mb-m-calling" checked onchange="mbMobileSave()"> <span data-tr="Kaç kişi aramada" data-de="Wie viele Personen im Gespräch">Kaç kişi aramada</span></label>
+<label><input type="checkbox" id="mb-m-today" checked onchange="mbMobileSave()"> <span data-tr="Bugün kaç randevu yapıldı" data-de="Wie viele Termine heute">Bugün kaç randevu yapıldı</span></label>
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">
+<button type="button" class="btn btn-ghost btn-sm" id="mb-m-test" hidden onclick="mbMobileTest()" data-tr="Deneme bildirimi" data-de="Testmitteilung">Deneme bildirimi</button>
+<button type="button" class="btn btn-ghost btn-sm" id="mb-m-battery" hidden onclick="mbMobileBattery()" data-tr="Pil kısıtını aç" data-de="Akku-Limit öffnen">Pil kısıtını aç</button>
+</div>
 </div>
 <button type="button" class="btn btn-primary" onclick="opsSaveNotifSettings()" data-tr="Kaydet" data-de="Speichern">Kaydet</button>
 </div>
@@ -5693,79 +5717,80 @@ Duyuru metni burada görünecek
 <div id="notif-cats" class="notif-cats"></div>
 <div id="notification-center-list" class="notif-list"></div>
 </div>
-<script src="js/version.js?v=15.92"></script>
-<script src="js/i18n.js?v=15.92"></script>
-<script src="js/config.js?v=15.92"></script>
-<script src="js/state.js?v=15.92"></script>
-<script src="js/api.js?v=15.92"></script>
-<script src="js/access.js?v=15.92"></script>
-<script src="js/auth.js?v=15.92"></script>
-<script src="js/logo.js?v=15.92"></script>
-<script src="js/ui.js?v=15.92"></script>
-<script src="js/chat.js?v=15.92"></script>
-<script src="js/chat-settings.js?v=15.92"></script>
-<script src="js/field-settings.js?v=15.92"></script>
-<script src="js/audit.js?v=15.92"></script>
-<script src="js/feature-flags.js?v=15.92"></script>
-<script src="js/notification-center.js?v=15.92"></script>
+<script src="js/version.js?v=15.93"></script>
+<script src="js/i18n.js?v=15.93"></script>
+<script src="js/config.js?v=15.93"></script>
+<script src="js/state.js?v=15.93"></script>
+<script src="js/api.js?v=15.93"></script>
+<script src="js/access.js?v=15.93"></script>
+<script src="js/auth.js?v=15.93"></script>
+<script src="js/logo.js?v=15.93"></script>
+<script src="js/ui.js?v=15.93"></script>
+<script src="js/chat.js?v=15.93"></script>
+<script src="js/chat-settings.js?v=15.93"></script>
+<script src="js/field-settings.js?v=15.93"></script>
+<script src="js/audit.js?v=15.93"></script>
+<script src="js/feature-flags.js?v=15.93"></script>
+<script src="js/notification-center.js?v=15.93"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="js/wallet.js?v=15.92"></script>
-<script src="js/spend.js?v=15.92"></script>
-<script src="js/job-market.js?v=15.92"></script>
-<script src="js/qc-job-market.js?v=15.92"></script>
-<script src="js/export-admin.js?v=15.92"></script>
-<script src="js/export-termin.js?v=15.92"></script>
-<script src="js/randevular.js?v=15.92"></script>
-<script src="js/performance.js?v=15.92"></script>
-<script src="js/competition.js?v=15.92"></script>
-<script src="js/dashboard.js?v=15.92"></script>
-<script src="js/reports.js?v=15.92"></script>
-<script src="js/dashboard-brief.js?v=15.92"></script>
-<script src="js/campaigns.js?v=15.92"></script>
-<script src="js/campaigns-detail.js?v=15.92"></script>
-<script src="js/campaigns-queue.js?v=15.92"></script>
-<script src="js/queues-page.js?v=15.92"></script>
-<script src="js/contacts-upload.js?v=15.92"></script>
-<script src="js/geocon.js?v=15.92"></script>
-<script src="js/contacts.js?v=15.92"></script>
-<script src="js/contacts-drawer.js?v=15.92"></script>
-<script src="js/telnyx.js?v=15.92"></script>
-<script src="js/sip-trunk.js?v=15.92"></script>
-<script src="js/hold-music.js?v=15.92"></script>
-<script src="js/voice-orb.js?v=15.92"></script>
-<script src="js/dialer.js?v=15.92"></script>
-<script src="js/ops-alerts.js?v=15.92"></script>
-<script src="js/radius-tour.js?v=15.92"></script>
-<script src="js/dialer-mascot.js?v=15.92"></script>
-<script src="js/dialer-mascot-live.js?v=15.92"></script>
-<script src="js/ui-prefs.js?v=15.92"></script>
-<script src="js/dialer-session.js?v=15.92"></script>
-<script src="js/dialer-call.js?v=15.92"></script>
-<script src="js/dialer-tools.js?v=15.92"></script>
-<script src="js/appointments.js?v=15.92"></script>
-<script src="js/appointments-actions.js?v=15.92"></script>
-<script src="js/appointments-tools.js?v=15.92"></script>
-<script src="js/field.js?v=15.92"></script>
-<script src="js/field-quote.js?v=15.92"></script>
-<script src="js/field-catalog.js?v=15.92"></script>
-<script src="js/field-ops.js?v=15.92"></script>
-<script src="js/wiedervorlage.js?v=15.92"></script>
-<script src="js/blacklist.js?v=15.92"></script>
-<script src="js/qc.js?v=15.92"></script>
-<script src="js/supervisor.js?v=15.92"></script>
-<script src="js/live-coach.js?v=15.92"></script>
-<script src="js/sms-settings.js?v=15.92"></script>
-<script src="js/line-firms.js?v=15.92"></script>
-<script src="js/ai-staff.js?v=15.92"></script>
-<script src="js/callin-desk.js?v=15.92"></script>
-<script src="js/leave-hr.js?v=15.92"></script>
-<script src="js/attendance.js?v=15.92"></script>
-<script src="js/muhasebe.js?v=15.92"></script>
-<script src="js/muhasebe-books.js?v=15.92"></script>
-<script src="js/agent-self-performance.js?v=15.92"></script>
-<script src="js/agents.js?v=15.92"></script>
-<script src="js/firm-desk.js?v=15.92"></script>
-<script src="js/mimi-brain.js?v=15.92"></script>
+<script src="js/wallet.js?v=15.93"></script>
+<script src="js/spend.js?v=15.93"></script>
+<script src="js/job-market.js?v=15.93"></script>
+<script src="js/qc-job-market.js?v=15.93"></script>
+<script src="js/export-admin.js?v=15.93"></script>
+<script src="js/export-termin.js?v=15.93"></script>
+<script src="js/randevular.js?v=15.93"></script>
+<script src="js/performance.js?v=15.93"></script>
+<script src="js/competition.js?v=15.93"></script>
+<script src="js/dashboard.js?v=15.93"></script>
+<script src="js/reports.js?v=15.93"></script>
+<script src="js/dashboard-brief.js?v=15.93"></script>
+<script src="js/campaigns.js?v=15.93"></script>
+<script src="js/campaigns-detail.js?v=15.93"></script>
+<script src="js/campaigns-queue.js?v=15.93"></script>
+<script src="js/queues-page.js?v=15.93"></script>
+<script src="js/contacts-upload.js?v=15.93"></script>
+<script src="js/geocon.js?v=15.93"></script>
+<script src="js/contacts.js?v=15.93"></script>
+<script src="js/contacts-drawer.js?v=15.93"></script>
+<script src="js/telnyx.js?v=15.93"></script>
+<script src="js/sip-trunk.js?v=15.93"></script>
+<script src="js/hold-music.js?v=15.93"></script>
+<script src="js/voice-orb.js?v=15.93"></script>
+<script src="js/dialer.js?v=15.93"></script>
+<script src="js/ops-alerts.js?v=15.93"></script>
+<script src="js/radius-tour.js?v=15.93"></script>
+<script src="js/dialer-mascot.js?v=15.93"></script>
+<script src="js/dialer-mascot-live.js?v=15.93"></script>
+<script src="js/ui-prefs.js?v=15.93"></script>
+<script src="js/mobile-notif.js?v=15.93"></script>
+<script src="js/dialer-session.js?v=15.93"></script>
+<script src="js/dialer-call.js?v=15.93"></script>
+<script src="js/dialer-tools.js?v=15.93"></script>
+<script src="js/appointments.js?v=15.93"></script>
+<script src="js/appointments-actions.js?v=15.93"></script>
+<script src="js/appointments-tools.js?v=15.93"></script>
+<script src="js/field.js?v=15.93"></script>
+<script src="js/field-quote.js?v=15.93"></script>
+<script src="js/field-catalog.js?v=15.93"></script>
+<script src="js/field-ops.js?v=15.93"></script>
+<script src="js/wiedervorlage.js?v=15.93"></script>
+<script src="js/blacklist.js?v=15.93"></script>
+<script src="js/qc.js?v=15.93"></script>
+<script src="js/supervisor.js?v=15.93"></script>
+<script src="js/live-coach.js?v=15.93"></script>
+<script src="js/sms-settings.js?v=15.93"></script>
+<script src="js/line-firms.js?v=15.93"></script>
+<script src="js/ai-staff.js?v=15.93"></script>
+<script src="js/callin-desk.js?v=15.93"></script>
+<script src="js/leave-hr.js?v=15.93"></script>
+<script src="js/attendance.js?v=15.93"></script>
+<script src="js/muhasebe.js?v=15.93"></script>
+<script src="js/muhasebe-books.js?v=15.93"></script>
+<script src="js/agent-self-performance.js?v=15.93"></script>
+<script src="js/agents.js?v=15.93"></script>
+<script src="js/firm-desk.js?v=15.93"></script>
+<script src="js/mimi-brain.js?v=15.93"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   if (typeof mbApplyChartTheme === 'function') mbApplyChartTheme();

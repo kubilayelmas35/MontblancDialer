@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Callin" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:statusBarColor">#0B1736</item>
+        <item name="android:navigationBarColor">#0B1736</item>
+        <item name="android:windowBackground">#0B1736</item>
+        <item name="colorPrimary">#2563EB</item>
+        <item name="colorPrimaryDark">#0B1736</item>
+    </style>
+</resources>

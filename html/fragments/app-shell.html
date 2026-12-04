@@ -3400,6 +3400,7 @@ Süper admin olarak yarışı görmek için üstten firma seçin.
 <button type="button" class="ops-firm-only" data-sub="live" onclick="opsNotifSub('live')" data-tr="Canlı" data-de="Live">Canlı</button>
 <button type="button" data-sub="cal" onclick="opsNotifSub('cal')" data-tr="Takvim" data-de="Kalender">Takvim</button>
 <button type="button" data-sub="qc" onclick="opsNotifSub('qc')" data-tr="Kalite kontrol" data-de="Qualitätskontrolle">Kalite kontrol</button>
+<button type="button" data-sub="mobile" onclick="opsNotifSub('mobile')" data-tr="Mobil" data-de="Mobil">Mobil</button>
 </div>
 <div class="ops-subpane" data-sub="wv">
 <div class="form-label" data-tr="Aranacaklar" data-de="Rückrufe">Aranacaklar</div>
@@ -3517,6 +3518,29 @@ Süper admin olarak yarışı görmek için üstten firma seçin.
 <div class="form-label" data-tr="Kalite kontrol sonuçları" data-de="QC-Ergebnisse">Kalite kontrol sonuçları</div>
 <p class="ops-camp-hint" data-tr="Her sonucun rengini sen seçersin. Gelen bildirim, saatiyle bildirim merkezinde durur." data-de="Du wählst die Farbe. Die Meldung steht mit Uhrzeit im Zentrum.">Her sonucun rengini sen seçersin. Gelen bildirim, saatiyle bildirim merkezinde durur.</p>
 <div class="ops-sound-list" id="ops-qc-rows"></div>
+</div>
+<div class="ops-subpane" data-sub="mobile" hidden>
+<div class="form-label" data-tr="Mobil bildirimler" data-de="Mobile Hinweise">Mobil bildirimler</div>
+<p class="ops-camp-hint" id="mb-mobile-hint" data-tr="Hesabına kaydedilir. Telefondaki callin.one uygulaması, kapalıyken de seçtiklerini bildirir." data-de="Wird im Konto gespeichert. Die callin.one-App auf dem Telefon meldet die Auswahl auch im geschlossenen Zustand.">Hesabına kaydedilir. Telefondaki callin.one uygulaması, kapalıyken de seçtiklerini bildirir.</p>
+<div class="form-label" data-tr="Olay bildirimleri" data-de="Ereignishinweise">Olay bildirimleri</div>
+<div class="ops-set-checks">
+<label><input type="checkbox" id="mb-m-pick" checked onchange="mbMobileSave()"> <span data-tr="Slot seçilince" data-de="Wenn ein Slot gewählt wird">Slot seçilince</span></label>
+<label><input type="checkbox" id="mb-m-book" checked onchange="mbMobileSave()"> <span data-tr="Randevu konulunca" data-de="Wenn ein Termin gespeichert wird">Randevu konulunca</span></label>
+<label><input type="checkbox" id="mb-m-drop" checked onchange="mbMobileSave()"> <span data-tr="Slot iptal edilince" data-de="Wenn eine Slotwahl aufgehoben wird">Slot iptal edilince</span></label>
+<label><input type="checkbox" id="mb-m-clear" checked onchange="mbMobileSave()"> <span data-tr="Randevu silinince" data-de="Wenn ein Termin gelöscht wird">Randevu silinince</span></label>
+<label><input type="checkbox" id="mb-m-move" checked onchange="mbMobileSave()"> <span data-tr="Saat değişince" data-de="Wenn die Uhrzeit sich ändert">Saat değişince</span></label>
+</div>
+<div class="form-label" data-tr="Kalıcı bildirim" data-de="Dauerhafte Mitteilung">Kalıcı bildirim</div>
+<p class="ops-camp-hint" data-tr="Telefonda sürekli durur ve sayılar yenilenir." data-de="Bleibt auf dem Telefon stehen und die Zahlen werden erneuert.">Telefonda sürekli durur ve sayılar yenilenir.</p>
+<div class="ops-set-checks">
+<label><input type="checkbox" id="mb-m-live" checked onchange="mbMobileSave()"> <span data-tr="Kaç kişi canlıda" data-de="Wie viele Personen live">Kaç kişi canlıda</span></label>
+<label><input type="checkbox" id="mb-m-calling" checked onchange="mbMobileSave()"> <span data-tr="Kaç kişi aramada" data-de="Wie viele Personen im Gespräch">Kaç kişi aramada</span></label>
+<label><input type="checkbox" id="mb-m-today" checked onchange="mbMobileSave()"> <span data-tr="Bugün kaç randevu yapıldı" data-de="Wie viele Termine heute">Bugün kaç randevu yapıldı</span></label>
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">
+<button type="button" class="btn btn-ghost btn-sm" id="mb-m-test" hidden onclick="mbMobileTest()" data-tr="Deneme bildirimi" data-de="Testmitteilung">Deneme bildirimi</button>
+<button type="button" class="btn btn-ghost btn-sm" id="mb-m-battery" hidden onclick="mbMobileBattery()" data-tr="Pil kısıtını aç" data-de="Akku-Limit öffnen">Pil kısıtını aç</button>
+</div>
 </div>
 <button type="button" class="btn btn-primary" onclick="opsSaveNotifSettings()" data-tr="Kaydet" data-de="Speichern">Kaydet</button>
 </div>

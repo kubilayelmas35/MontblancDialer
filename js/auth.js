@@ -190,6 +190,7 @@ await _syncOwnAgentPresence('offline');
 localStorage.removeItem('mb_session');
 localStorage.removeItem('mb_base_session');
 localStorage.removeItem('mb_impersonation');
+if (typeof mbMobileClear === 'function') mbMobileClear();
 currentUser = null;
 _baseUser = null;
 _impersonation = null;

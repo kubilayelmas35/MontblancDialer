@@ -83,6 +83,7 @@ function mbCollectUiPrefs() {
     const nav = mbGetNavCustom();
     if (nav) prefs.nav = nav;
   }
+  if (typeof mbMobilePrefsForAccount === 'function') prefs.mobile_notif = mbMobilePrefsForAccount();
   return prefs;
 }
 
@@ -178,6 +179,9 @@ function mbApplyUiPrefs(remote) {
       mbSetNavCustom(remote.nav);
       if (typeof mbApplyNavOrder === 'function') mbApplyNavOrder();
       if (typeof mbRestoreSbGroups === 'function' && !document.getElementById('sidebar')?.classList.contains('is-nav-edit')) mbRestoreSbGroups();
+    }
+    if (remote.mobile_notif && typeof remote.mobile_notif === 'object' && typeof mbMobileApplyRemote === 'function') {
+      mbMobileApplyRemote(remote.mobile_notif);
     }
     if (remote.mascot && typeof remote.mascot === 'object' && typeof setMascotPref === 'function') {
       Object.entries(remote.mascot).forEach(([base, val]) => {
