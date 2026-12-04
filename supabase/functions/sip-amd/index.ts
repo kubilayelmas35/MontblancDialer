@@ -374,6 +374,46 @@ Deno.serve(async (req) => {
     }
   }
 
+  if (action === 'spy') {
+    if (!['qc', 'firm_admin', 'admin', 'super_admin'].includes(String(user.role || ''))) return json({ error: 'role' }, 403);
+    const role = String(body.role || '');
+    const agentId = String(body.agent_id || '');
+    if (!['monitor', 'whisper', 'barge'].includes(role) || !uuidRe.test(agentId) || agentId === user.id) return json({ error: 'input' }, 400);
+    const { data: target } = await admin.from('users').select('id, firm_id').eq('id', agentId).maybeSingle();
+    if (!target || String(target.firm_id || '') !== firmId) return json({ error: 'session' }, 404);
+    const { data: sips } = await admin.from('user_sip').select('user_id, extension').in('user_id', [agentId, String(user.id)]);
+    const extOf = (id: string) => {
+      const raw = clean((sips || []).find((r) => String(r.user_id) === id)?.extension, 40);
+      return /^[A-Za-z0-9_.-]{1,40}$/.test(raw) ? raw : '';
+    };
+    const spied = extOf(agentId);
+    const mine = extOf(String(user.id));
+    if (!spied) return json({ error: 'agent_ext' }, 400);
+    if (!mine) return json({ error: 'my_ext' }, 400);
+    if (spied === mine) return json({ error: 'input' }, 400);
+    // ChanSpy boş kanalda sonsuz bekler; personel görüşmede değilse yönetici hattı hiç çalmaz.
+    const dev = await amiSend(ami, ['Action: Getvar', `Variable: DEVICE_STATE(PJSIP/${spied})`]).catch(() => ({} as Record<string, string>));
+    const state = String(dev.value || '').toUpperCase();
+    if (state && !['INUSE', 'BUSY', 'ONHOLD', 'RINGINUSE'].includes(state)) return json({ error: 'idle', state }, 200);
+    const opt = role === 'whisper' ? 'w' : role === 'barge' ? 'B' : '';
+    try {
+      await amiSend(ami, [
+        'Action: Originate',
+        `Channel: Local/${mine}@mb-spy-ring`,
+        'Context: mb-spy',
+        'Exten: s',
+        'Priority: 1',
+        'Async: true',
+        'Timeout: 20000',
+        'CallerID: "Dinleme" <0>',
+        `Variable: __MB_SPY_EXT=${spied},__MB_SPY_OPT=${opt},__MB_SPY_ROLE=${role}`,
+      ]);
+    } catch (e) {
+      return json({ error: 'ami', detail: String((e as Error)?.message || '').slice(0, 120) }, 200);
+    }
+    return json({ ok: true });
+  }
+
   if (action === 'start') {
     const dest = onlyDigits(clean(body.dest, 20));
     if (dest.length < 8 || dest.length > 16) return json({ error: 'dest' }, 400);

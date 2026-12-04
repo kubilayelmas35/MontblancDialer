@@ -337,6 +337,11 @@ function mbSipConnect(attempt) {
       if (!session) return;
       if (data.originator === 'remote') {
         const req = data.request || session._request || session.request;
+        const spy = String(req?.getHeader?.('X-MB-Spy') || '').trim();
+        if (spy && typeof mbTakeSpyCall === 'function') {
+          mbTakeSpyCall(session, spy);
+          return;
+        }
         const leg = String(req?.getHeader?.('X-MB-Leg') || '').trim();
         if (leg) {
           mbTakeServerAmdCall(session, leg);

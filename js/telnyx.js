@@ -1666,7 +1666,8 @@ function mbOnHopperCall(call) {
       const role = call.__mbSupervisorRole;
       const de = typeof currentLang !== 'undefined' && currentLang === 'de';
       const label = role === 'whisper' ? (de ? 'Flüstern' : 'Fısıltı') : role === 'barge' ? (de ? 'Beigetreten' : 'Katıldın') : (de ? 'Zuhören' : 'Dinliyorsun');
-      if (typeof toast === 'function') toast(label, 'ok', 2200);
+      if (typeof toast === 'function' && !call.__mbCoachToasted) toast(label, 'ok', 2200);
+      call.__mbCoachToasted = true;
     }
     if (dead && window._mbCoachCall === call) window._mbCoachCall = null;
     return;

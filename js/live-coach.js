@@ -78,6 +78,7 @@ function mbToggleLiveMenu(ev, agentId) {
     ${item(say('Fısılda', 'Flüstern'), say('Yalnız temsilci duyar', 'Nur der Mitarbeiter hört'), `mbCoachCall('${aid}','whisper');`)}
     ${item(say('Katıl', 'Beitreten'), say('Çağrıya katıl', 'Anruf beitreten'), `mbCoachCall('${aid}','barge');`)}
     ${item(say('Göster', 'Zeigen'), say('Çağrıyı göster', 'Anruf zeigen'), `mbShowLiveCall('${aid}');`)}
+    ${window._mbCoachCall && window._mbCoachCall.__mbSpyAgent === aid ? item(say('Dinlemeyi bitir', 'Mithören beenden'), say('Dinleme hattını kapat', 'Mithören beenden'), 'mbCoachStop();') : ''}
     <div class="live-menu-gap"></div>` : '';
   const isAi = typeof _supIsAiAgent === 'function' && _supIsAiAgent(aid);
   const watched = mbLiveAiWatchGet(aid);
@@ -177,6 +178,10 @@ async function mbCoachCall(agentId, role) {
     toast(de ? 'Kein offenes Gespräch' : 'Açık görüşme yok', 'warn');
     return;
   }
+  if (typeof mbIsSipVoice === 'function' && mbIsSipVoice()) {
+    await mbSpyCall(agentId, role);
+    return;
+  }
   if (!s.telnyx_call_control_id) {
     await new Promise((resolve) => setTimeout(resolve, 900));
     const again = await sb(`agent_sessions?agent_id=eq.${agentId}&select=telnyx_call_control_id&limit=1`).catch(() => []);
@@ -184,13 +189,6 @@ async function mbCoachCall(agentId, role) {
   }
   if (!s.telnyx_call_control_id) {
     toast(de ? 'Die Leitung dieser Anrufs ist noch nicht bereit' : 'Bu çağrının hat kimliği henüz yok', 'warn');
-    return;
-  }
-  if (String(s.telnyx_call_control_id).startsWith('sip:')) {
-    await mbShowLiveCall(agentId);
-    toast(de
-      ? 'SIP-Gespräch. Telnyx-Mithören gibt es auf dieser Leitung nicht; die Karte ist offen.'
-      : 'Bu SIP görüşmesi. Eski Telnyx dinlemesi bu hatta yok; kartı açtım.', 'warn', 4200);
     return;
   }
   if (window._mbCoachCall) {
@@ -223,6 +221,77 @@ async function mbCoachCall(agentId, role) {
   } else {
     const detail = String(out?.detail || '');
     toast((de ? 'Beitritt fehlgeschlagen' : 'Katılım olmadı') + (detail ? `: ${detail}` : ''), 'err', 4200);
+  }
+}
+
+function mbCoachLabel(role) {
+  const de = typeof currentLang !== 'undefined' && currentLang === 'de';
+  if (role === 'whisper') return de ? 'Flüstern' : 'Fısıltı';
+  if (role === 'barge') return de ? 'Beigetreten' : 'Katıldın';
+  return de ? 'Zuhören' : 'Dinliyorsun';
+}
+
+// Asterisk ChanSpy: yöneticinin kendi hattı çalar; açık dinlemede mod tuşla değişir (4 dinle, 5 fısılda, 6 katıl).
+async function mbSpyCall(agentId, role) {
+  const de = typeof currentLang !== 'undefined' && currentLang === 'de';
+  const cur = window._mbCoachCall;
+  if (cur?.__mbSip && cur.__mbSpyAgent === String(agentId) && cur.state === 'active') {
+    const key = role === 'whisper' ? '5' : role === 'barge' ? '6' : '4';
+    try { cur.__mbSip.sendDTMF(key, { duration: 120 }); } catch (e) {}
+    cur.__mbSupervisorRole = role;
+    toast(mbCoachLabel(role), 'ok', 2200);
+    return;
+  }
+  if (cur) {
+    try { cur.hangup(); } catch (e) {}
+    window._mbCoachCall = null;
+  }
+  if (typeof telnyxReady !== 'undefined' && !telnyxReady) {
+    toast(de ? 'Deine Leitung ist nicht verbunden' : 'Önce kendi hattını bağla', 'warn');
+    return;
+  }
+  window._mbCoachExpect = { role, agentId: String(agentId), until: Date.now() + 20000 };
+  toast(de ? 'Verbinde…' : 'Bağlanıyor…', 'ok', 2200);
+  let out = null;
+  try {
+    out = await mbAmdEdge('spy', { agent_id: agentId, role });
+  } catch (e) {
+    out = { error: String(e?.message || 'ami') };
+  }
+  if (out?.ok) return;
+  window._mbCoachExpect = null;
+  const err = String(out?.error || '');
+  const msg = {
+    idle: de ? 'Mitarbeiter ist gerade nicht im Gespräch' : 'Temsilci şu an görüşmede değil',
+    agent_ext: de ? 'Mitarbeiter hat keine Durchwahl' : 'Temsilcinin dahili hattı yok',
+    my_ext: de ? 'Du hast keine eigene Durchwahl' : 'Senin dahili hattın yok',
+    role: de ? 'Keine Berechtigung' : 'Bu işlem için yetkin yok',
+    session: de ? 'Mitarbeiter nicht gefunden' : 'Temsilci bulunamadı',
+  }[err];
+  toast(msg || (de ? 'Mithören fehlgeschlagen' : 'Dinleme başlatılamadı'), msg ? 'warn' : 'err', 3600);
+}
+
+function mbTakeSpyCall(session, role) {
+  const expect = window._mbCoachExpect && Date.now() < window._mbCoachExpect.until ? window._mbCoachExpect : null;
+  if (!expect || typeof mbWrapSipSession !== 'function') {
+    try { session.terminate(); } catch (e) {}
+    return;
+  }
+  window._mbCoachExpect = null;
+  const call = mbWrapSipSession(session, 'inbound', '');
+  call.__mbSupervisor = true;
+  call.__mbSupervisorRole = ['monitor', 'whisper', 'barge'].includes(role) ? role : expect.role;
+  call.__mbSpyAgent = expect.agentId;
+  window._mbCoachCall = call;
+  call.answer();
+}
+
+function mbCoachStop() {
+  const cur = window._mbCoachCall;
+  window._mbCoachCall = null;
+  window._mbCoachExpect = null;
+  if (cur) {
+    try { cur.hangup(); } catch (e) {}
   }
 }
 
