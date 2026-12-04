@@ -278,7 +278,7 @@ Deno.serve(async (req) => {
     const items = (rows || [])
       .filter((row) => {
         const linked = Array.isArray(row.users) ? row.users[0] : row.users;
-        return ['agent', 'qc', 'firm_admin', 'admin'].includes(String(linked?.role || ''));
+        return ['agent', 'qc', 'firm_admin', 'admin', 'super_admin'].includes(String(linked?.role || ''));
       })
       .map((row) => ({ extension: String(row.extension || ''), secret: String(row.secret || '') }))
       .filter((row) => row.extension && row.secret);

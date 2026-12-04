@@ -1827,7 +1827,9 @@ async function dialNext() {
   if (await mbAgentOpenGate({ force: true })) return;
   if (await mbOpenDueCallback()) return;
   if (_outboundDialPending || _telnyxCall || _fakeCallActive) return;
-  if (!selectedCampId || !mbCampaignIsActive(selectedCampId)) {
+  const poolCamps = window.__mbServerAmd && !_testMode && !window.__mbPoolSimulate && !window._mbDialerPreview
+    && typeof getAutoDialCampaignIds === 'function' ? getAutoDialCampaignIds() : [];
+  if (!poolCamps.length && (!selectedCampId || !mbCampaignIsActive(selectedCampId))) {
     mbWarnNoActiveCampaign();
     setDialerStatus('offline');
     updateSessionInDB('offline');
@@ -1858,7 +1860,8 @@ async function dialNext() {
 async function _dialNextPlaced() {
   if (dialerStatus !== 'ready' && dialerStatus !== 'calling') return;
   const autoCampIds = getAutoDialCampaignIds();
-  if (!autoCampIds.length || !mbCampaignIsActive(selectedCampId)) {
+  const poolReady = window.__mbServerAmd && !_testMode && !window.__mbPoolSimulate && !window._mbDialerPreview && autoCampIds.length > 0;
+  if (!autoCampIds.length || (!poolReady && !mbCampaignIsActive(selectedCampId))) {
     mbWarnNoActiveCampaign();
     setDialerStatus('offline');
     updateSessionInDB('offline');

@@ -44,7 +44,7 @@ begin
   if new.firm_id is null then
     return new;
   end if;
-  if new.role not in ('agent', 'qc', 'firm_admin', 'admin') then
+  if new.role not in ('agent', 'qc', 'firm_admin', 'admin', 'super_admin') then
     return new;
   end if;
   if coalesce(new.is_active, true) = false then
@@ -69,8 +69,8 @@ create trigger mb_users_assign_sip
 after insert or update of role, is_active, firm_id on public.users
 for each row execute function public.mb_assign_user_sip();
 
-revoke all on function public.mb_assign_user_sip() from public;
-grant execute on function public.mb_assign_user_sip() to anon, authenticated, service_role;
+revoke all on function public.mb_assign_user_sip() from public, anon;
+grant execute on function public.mb_assign_user_sip() to authenticated, service_role;
 
 create or replace function public.mb_whoami()
 returns table (
@@ -106,5 +106,5 @@ update public.users u
 set role = u.role
 where u.firm_id is not null
   and coalesce(u.is_active, true)
-  and u.role in ('agent', 'qc', 'firm_admin', 'admin')
+  and u.role in ('agent', 'qc', 'firm_admin', 'admin', 'super_admin')
   and not exists (select 1 from public.user_sip s where s.user_id = u.id);
