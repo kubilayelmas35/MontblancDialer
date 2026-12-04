@@ -579,10 +579,24 @@ function mbTakeServerAmdCall(session, leg) {
   const t0 = Date.now();
   mbPoolNote('invite', token, `st=${typeof dialerStatus !== 'undefined' ? dialerStatus : ''}`);
   mbFastIce(session, token);
-  session.on('accepted', () => mbPoolNote('accepted', token, `${Date.now() - t0}ms`));
-  session.on('failed', (e) => mbPoolNote('failed', token, `${e?.originator || ''} ${e?.cause || ''} ${Date.now() - t0}ms`));
-  session.on('ended', (e) => mbPoolNote('ended', token, `${e?.originator || ''} ${e?.cause || ''}`));
   const known = (typeof _hopper !== 'undefined' ? _hopper : []).find((r) => r.server && r.serverToken === token);
+  let legId = known?.serverId || '';
+  let closed = false;
+  // Kayıt "insan" kalırsa kampanya 90 sn yeni arama yapmaz ve kişi "takıldı" diye geri bırakılır.
+  const close = () => {
+    if (closed || !legId) return;
+    closed = true;
+    void mbAmdEdge('ack', { id: legId }).catch(() => {});
+  };
+  session.on('accepted', () => mbPoolNote('accepted', token, `${Date.now() - t0}ms`));
+  session.on('failed', (e) => {
+    mbPoolNote('failed', token, `${e?.originator || ''} ${e?.cause || ''} ${Date.now() - t0}ms`);
+    close();
+  });
+  session.on('ended', (e) => {
+    mbPoolNote('ended', token, `${e?.originator || ''} ${e?.cause || ''}`);
+    close();
+  });
   if (known) {
     mbAnswerPoolLeg(session, known, token);
     return;
@@ -595,6 +609,8 @@ function mbTakeServerAmdCall(session, leg) {
       try { session.terminate(); } catch (e) {}
       return;
     }
+    legId = String(body.id || '');
+    if (session.isEnded?.()) close();
     mbShowPoolOffer({ token, id: body.id, dest: body.dest, contact: body.contact });
     const row = (typeof _hopper !== 'undefined' ? _hopper : []).find((r) => r.serverToken === token);
     if (!row) {
