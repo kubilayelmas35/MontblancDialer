@@ -387,20 +387,22 @@ async function toggleReady() {
     } catch(e){}
     setTimeout(()=>dialNext(), 500);
   } else if (dialerStatus === 'ready' || dialerStatus === 'calling') {
-    if (dialerStatus === 'calling') {
-      // Önce offline — geç SIP accepted bağlanmasın
-      setDialerStatus('offline');
+    const wasCalling = dialerStatus === 'calling';
+    // Önce offline — geç SIP accepted bağlanmasın
+    setDialerStatus('offline');
+    if (wasCalling) {
       // refill:false — aksi halde Kapat yolu yeni arama başlatır, Durdur ile çakışır
       if (typeof mbCancelHopper === 'function') mbCancelHopper({ refill: false });
       if (typeof hideOutboundWait === 'function') hideOutboundWait();
       _outboundDialPending = false;
       if (typeof clearCustomerCard === 'function') clearCustomerCard();
-      if (_poolTimer) {
-        clearInterval(_poolTimer);
-        _poolTimer = null;
-      }
-    } else {
-      setDialerStatus('offline');
+    }
+    if (_poolTimer) {
+      clearInterval(_poolTimer);
+      _poolTimer = null;
+    }
+    if (window.__mbServerAmd && !_testMode && !window.__mbPoolSimulate && typeof mbServerPoolBeat === 'function') {
+      void mbServerPoolBeat('offline', []);
     }
     try {
       await sb(`agent_sessions?agent_id=eq.${currentUser.id}`,{method:'PATCH',prefer:'return=minimal',body:JSON.stringify({status:'offline'})});
@@ -1017,7 +1019,12 @@ function mbRecoverDialerSurface(nextStatus) {
   // Konuşma sürerken kurtarma çalışmasın
   if (dialerStatus === 'on_call' && (typeof _liveCallId !== 'undefined' && _liveCallId)) return;
   if (typeof mbHopperStillUp === 'function' && mbHopperStillUp() && dialerStatus === 'on_call') return;
-  const next = nextStatus || (typeof _autoDial !== 'undefined' && _autoDial ? 'calling' : 'ready');
+  let next = nextStatus || (typeof _autoDial !== 'undefined' && _autoDial ? 'calling' : 'ready');
+  if (next === 'calling' && window.__mbServerAmd && !_testMode && !window.__mbPoolSimulate && !window._mbDialerPreview) {
+    const manualWait = (typeof _outboundDialPending !== 'undefined' && _outboundDialPending)
+      || (typeof _hopper !== 'undefined' && _hopper.some((r) => r.manual && (r.phase === 'dialing' || r.phase === 'ringing' || r.phase === 'live')));
+    if (!manualWait && !(typeof _liveCallId !== 'undefined' && _liveCallId)) next = 'ready';
+  }
   window._mbAllowClearWrap = true;
   currentContact = null;
   window._mbLastContact = null;
@@ -1612,6 +1619,22 @@ function mbPaintServerPool(body) {
   sub.dataset.poolOn = '1';
 }
 
+function mbPoolCampaignIds() {
+  const st = typeof dialerStatus !== 'undefined' ? dialerStatus : 'offline';
+  if (st === 'offline' || st === 'break') return [];
+  if (typeof getAutoDialCampaignIds !== 'function') return [];
+  return getAutoDialCampaignIds();
+}
+
+function mbPoolSeatStatus(status) {
+  const raw = String(status || (typeof dialerStatus !== 'undefined' ? dialerStatus : 'offline') || 'offline');
+  if (raw !== 'calling') return raw;
+  if (typeof _liveCallId !== 'undefined' && _liveCallId) return raw;
+  if (typeof _outboundDialPending !== 'undefined' && _outboundDialPending) return raw;
+  if (typeof _hopper !== 'undefined' && _hopper.some((r) => r.manual && (r.phase === 'dialing' || r.phase === 'ringing' || r.phase === 'live'))) return raw;
+  return 'ready';
+}
+
 function mbNotePoolLine(up) {
   if (!window.__mbServerAmd || (typeof _testMode !== 'undefined' && _testMode) || window.__mbPoolSimulate) return;
   const st = typeof dialerStatus !== 'undefined' ? dialerStatus : 'offline';
@@ -1624,16 +1647,14 @@ function mbNotePoolLine(up) {
     }
     return mbServerPoolBeat('offline', []);
   }
-  const autoOn = typeof _autoDial !== 'undefined' && _autoDial;
-  const ids = autoOn && typeof getAutoDialCampaignIds === 'function' ? getAutoDialCampaignIds() : [];
-  return mbServerPoolBeat(st, ids);
+  return mbServerPoolBeat(st, mbPoolCampaignIds());
 }
 
 async function mbServerPoolBeat(status, campaigns) {
   if (!window.__mbServerAmd || (typeof _testMode !== 'undefined' && _testMode) || window.__mbPoolSimulate) return;
   if (window._mbDialerPreview) return;
   if (typeof mbAmdEdge !== 'function') return;
-  const raw = String(status || (typeof dialerStatus !== 'undefined' ? dialerStatus : 'offline') || 'offline');
+  const raw = mbPoolSeatStatus(status);
   const lineDown = typeof telnyxReady !== 'undefined' && !telnyxReady;
   const st = lineDown && (raw === 'ready' || raw === 'calling') ? 'offline' : raw;
   const ids = (Array.isArray(campaigns) ? campaigns : (typeof getAutoDialCampaignIds === 'function' ? getAutoDialCampaignIds() : []))
@@ -1686,14 +1707,14 @@ async function mbSyncPool() {
     }
   }
   if (window.__mbServerAmd && !_testMode && !window.__mbPoolSimulate && !window._mbDialerPreview) {
-    const autoOn = typeof _autoDial !== 'undefined' && _autoDial;
-    const ids = autoOn && typeof getAutoDialCampaignIds === 'function' ? getAutoDialCampaignIds() : [];
+    const ids = mbPoolCampaignIds();
     await mbServerPoolBeat(dialerStatus, ids);
-    if (ids.length && dialerStatus !== 'offline' && dialerStatus !== 'break') {
-      mbEnsurePoolTimer();
-      if (typeof mbRefreshHopperUi === 'function') mbRefreshHopperUi();
-      return;
+    if (dialerStatus !== 'offline' && dialerStatus !== 'break') mbEnsurePoolTimer();
+    if (typeof mbRefreshHopperUi === 'function') mbRefreshHopperUi();
+    if (!ids.length && (dialerStatus === 'ready' || dialerStatus === 'calling') && typeof mbWarnNoActiveCampaign === 'function') {
+      mbWarnNoActiveCampaign();
     }
+    return;
   }
   if (_poolSyncing) return;
   if (dialerStatus === 'offline' || dialerStatus === 'break') return;
@@ -2012,8 +2033,7 @@ async function updateSessionInDB(status, extra = {}) {
     }
     await upsertAgentSession(payload);
     if (window.__mbServerAmd && !_testMode && typeof mbServerPoolBeat === 'function') {
-      const autoOn = typeof _autoDial !== 'undefined' && _autoDial;
-      const ids = autoOn && typeof getAutoDialCampaignIds === 'function' ? getAutoDialCampaignIds() : [];
+      const ids = (status === 'offline' || status === 'break') ? [] : (typeof mbPoolCampaignIds === 'function' ? mbPoolCampaignIds() : []);
       void mbServerPoolBeat(status, ids);
     }
   } catch(e) {}

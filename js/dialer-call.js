@@ -1852,6 +1852,7 @@ async function submitOutcome(goBreak) {
     if (heldByOpen || heldByCallback) {
       if (typeof hideOutboundWait === 'function') hideOutboundWait();
     } else if (_autoDial) {
+      const serverPool = window.__mbServerAmd && !_testMode && !window.__mbPoolSimulate && !window._mbDialerPreview;
       if (!getAutoDialCampaignIds().length) {
         _autoDial = false;
         refreshAutoDialUi();
@@ -1865,6 +1866,9 @@ async function submitOutcome(goBreak) {
           const tog = document.getElementById('auto-dial-toggle');
           if (tog) tog.checked = false;
           refreshAutoDialUi();
+        } else if (serverPool) {
+          if (typeof setDialerStatus === 'function') setDialerStatus('ready');
+          if (typeof mbSyncPool === 'function') void mbSyncPool();
         } else if (stillRinging) {
           // Kalan çalanlar sürerken personel boş → hız hedefine tamamla
           if (typeof showOutboundWait === 'function') showOutboundWait();
