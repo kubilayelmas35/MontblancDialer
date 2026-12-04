@@ -381,9 +381,7 @@ async function toggleReady() {
     mbClearSavedLine();
     setDialerStatus('ready');
     try {
-      await sb('agent_sessions',{method:'POST',prefer:'resolution=merge-duplicates,return=minimal',
-        body:JSON.stringify({agent_id:currentUser.id,agent_name:currentUser.name,firm_id:currentUser.firm_id,status:'ready',last_seen:new Date().toISOString()})
-      });
+      await upsertAgentSession({agent_id:currentUser.id,agent_name:currentUser.name,firm_id:currentUser.firm_id,status:'ready',last_seen:new Date().toISOString()});
     } catch(e){}
     setTimeout(()=>dialNext(), 500);
   } else if (dialerStatus === 'ready' || dialerStatus === 'calling') {
@@ -405,7 +403,7 @@ async function toggleReady() {
       void mbServerPoolBeat('offline', []);
     }
     try {
-      await sb(`agent_sessions?agent_id=eq.${currentUser.id}`,{method:'PATCH',prefer:'return=minimal',body:JSON.stringify({status:'offline'})});
+      await upsertAgentSession({agent_id:currentUser.id,firm_id:currentUser.firm_id,status:'offline',last_seen:new Date().toISOString()});
     } catch(e){}
     if (typeof mbSweepOwnCalling === 'function') void mbSweepOwnCalling('no_answer');
   }

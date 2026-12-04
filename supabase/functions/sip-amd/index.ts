@@ -79,31 +79,29 @@ async function amiSend(host: string, port: number, user: string, secret: string,
     return packet;
   };
   const frame = (rows: string[]) => enc.encode(rows.join(EOL) + EOL + EOL);
+  // Olay paketi cevap sanılırsa çıkan arama başarısız yazılır ve havuz durmadan yeni numara çevirir.
+  const readResponse = async (ms: number) => {
+    const until = Date.now() + ms;
+    while (Date.now() < until && !closed) {
+      const pkt = amiPacket(await readUntil(EOL + EOL, Math.max(50, until - Date.now())));
+      if (pkt.response) return pkt;
+    }
+    return {} as Record<string, string>;
+  };
   try {
     await readUntil(LF, 4000);
     buf = '';
-    await conn.write(frame(['Action: Login', `Username: ${user}`, `Secret: ${secret}`, 'Events: on']));
-    const login = amiPacket(await readUntil(EOL + EOL, 8000));
+    await conn.write(frame(['Action: Login', `Username: ${user}`, `Secret: ${secret}`, 'Events: off']));
+    const login = await readResponse(8000);
     if (String(login.response || '').toLowerCase() !== 'success') {
       throw new Error(login.message || 'ami-login');
     }
     await conn.write(frame(lines));
-    const res = amiPacket(await readUntil(EOL + EOL, 8000));
+    const res = await readResponse(8000);
     if (String(res.response || '').toLowerCase() === 'error') {
       throw new Error(res.message || 'ami');
     }
-    let channel = '';
-    if (lines.some((line) => line.startsWith('Action: Originate'))) {
-      const until = Date.now() + 2500;
-      while (Date.now() < until) {
-        const extra = amiPacket(await readUntil(EOL + EOL, 400));
-        const name = extra.channel || '';
-        if (name) channel = name;
-        if (String(extra.event || '').toLowerCase() === 'originateresponse') break;
-        if (!extra.event && !extra.response && !extra.channel) break;
-      }
-    }
-    return { ...res, channel };
+    return { ...res, channel: '' };
   } finally {
     try { await reader.cancel(); } catch { /* ignore */ }
     try { conn.close(); } catch { /* ignore */ }
@@ -148,30 +146,28 @@ async function amiMany(host: string, port: number, user: string, secret: string,
     return packet;
   };
   const frame = (rows: string[]) => enc.encode(rows.join(EOL) + EOL + EOL);
+  const readResponse = async (ms: number) => {
+    const until = Date.now() + ms;
+    while (Date.now() < until && !closed) {
+      const pkt = amiPacket(await readUntil(EOL + EOL, Math.max(50, until - Date.now())));
+      if (pkt.response) return pkt;
+    }
+    return {} as Record<string, string>;
+  };
   const out: Record<string, string>[] = [];
   try {
     await readUntil(LF, 4000);
     buf = '';
-    await conn.write(frame(['Action: Login', `Username: ${user}`, `Secret: ${secret}`, 'Events: on']));
-    const login = amiPacket(await readUntil(EOL + EOL, 8000));
+    await conn.write(frame(['Action: Login', `Username: ${user}`, `Secret: ${secret}`, 'Events: off']));
+    const login = await readResponse(8000);
     if (String(login.response || '').toLowerCase() !== 'success') {
       throw new Error(login.message || 'ami-login');
     }
     for (const lines of batches) {
       try {
         await conn.write(frame(lines));
-        const res = amiPacket(await readUntil(EOL + EOL, 8000));
-        let channel = '';
-        if (lines.some((line) => line.startsWith('Action: Originate'))) {
-          const until = Date.now() + 1200;
-          while (Date.now() < until) {
-            const extra = amiPacket(await readUntil(EOL + EOL, 250));
-            if (extra.channel) channel = extra.channel;
-            if (String(extra.event || '').toLowerCase() === 'originateresponse') break;
-            if (!extra.event && !extra.response && !extra.channel) break;
-          }
-        }
-        out.push({ ...res, channel });
+        const res = await readResponse(8000);
+        out.push({ ...res, channel: '' });
       } catch (e) {
         out.push({ response: 'Error', message: String((e as Error)?.message || 'ami') });
       }
@@ -474,8 +470,8 @@ Deno.serve(async (req) => {
     for (let i = 0; i < dial.length; i++) {
       const row = dial[i];
       const res = results[i] || {};
-      const ok = String(res.response || '').toLowerCase() === 'success';
-      if (!ok) {
+      const failed = String(res.response || '').toLowerCase() === 'error';
+      if (failed) {
         const { data: killed } = await admin.from('amd_legs').update({ status: 'no_answer', logged: true }).eq('id', row.id).eq('status', 'queued').select('id');
         if (killed?.length) {
           await admin.rpc('mb_pool_release', {
