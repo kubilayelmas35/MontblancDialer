@@ -662,7 +662,7 @@ function openAddAgentModal() { _agentModal(null, null); }
 
 async function openEditAgentModal(userId) {
   try {
-    const users = await sb(`users?id=eq.${userId}&select=*`).catch(()=>[]);
+    const users = await sb(`users?id=eq.${userId}&select=id,firm_id,email,name,role,is_active,payroll_category_id,payroll_category_months`).catch(()=>[]);
     const u = users?.[0]; if (!u) return;
     _agentModal(userId, u);
   } catch(e) { toast('Kullanıcı yüklenemedi','err'); }
@@ -1546,7 +1546,7 @@ async function saveFirmBilling(firmId) {
 }
 
 async function openEditUserModal(userId) {
-  const users = await sb(`users?id=eq.${userId}&select=*`).catch(()=>[]);
+  const users = await sb(`users?id=eq.${userId}&select=id,firm_id,email,name,role,is_active,payroll_category_id,payroll_category_months`).catch(()=>[]);
   const u = users?.[0]; if (!u) return;
   document.getElementById('m-edit-user')?.remove();
   const modal = document.createElement('div');

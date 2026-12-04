@@ -447,7 +447,7 @@ async function mbAiEnsureOperatorUser(staff, firmId) {
     return found[0].id;
   }
   const hash = `!ai!${(typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`}`;
-  const made = await sb('users', {
+  const made = await sb('users?select=id', {
     method: 'POST',
     body: JSON.stringify({
       firm_id: fid,
