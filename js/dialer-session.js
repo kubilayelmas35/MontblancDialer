@@ -1620,7 +1620,7 @@ function mbNotePoolLine(up) {
     const now = Date.now();
     if (now - _mbPoolLineToastAt > 8000 && typeof toast === 'function') {
       _mbPoolLineToastAt = now;
-      toast(typeof t === 'function' ? t('dial.pool_line_down') : 'Hat düştü, havuzdan çıktın', 'warn', 2800);
+      toast(typeof t === 'function' ? t('dial.pool_line_down') : 'Hat düştü', 'warn', 2800);
     }
     return mbServerPoolBeat('offline', []);
   }
