@@ -26,8 +26,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var web: WebView
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var pendingWeb: PermissionRequest? = null
-    private var pendingGeo: GeolocationPermissions.Callback? = null
-    private var pendingOrigin: String? = null
 
     private val files = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val cb = fileCallback
@@ -52,14 +50,6 @@ class MainActivity : AppCompatActivity() {
         pendingWeb = null
         if (req == null) return@registerForActivityResult
         if (granted) req.grant(req.resources) else req.deny()
-    }
-
-    private val askLoc = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        val cb = pendingGeo
-        val origin = pendingOrigin
-        pendingGeo = null
-        pendingOrigin = null
-        if (cb != null && origin != null) cb.invoke(origin, granted, false)
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -104,14 +94,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun onGeolocationPermissionsShowPrompt(origin: String?, callback: GeolocationPermissions.Callback?) {
-                if (origin == null || callback == null) return
-                if (granted(Manifest.permission.ACCESS_FINE_LOCATION)) {
-                    callback.invoke(origin, true, false)
-                    return
-                }
-                pendingOrigin = origin
-                pendingGeo = callback
-                askLoc.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                callback?.invoke(origin, false, false)
             }
 
             override fun onShowFileChooser(
