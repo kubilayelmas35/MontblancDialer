@@ -98,10 +98,9 @@ let _pendingQcSms = null; // { to_phone, message, firm_id }
 async function _mbPostJson(path, body) {
   const resp = await fetch(`${SB_URL}/functions/v1/${path}`, {
     method: 'POST',
-    headers: {
-      Authorization: `Bearer ${SB_KEY}`,
-      'Content-Type': 'application/json',
-    },
+    headers: typeof mbAuthHeaders === 'function'
+      ? mbAuthHeaders()
+      : { Authorization: `Bearer ${SB_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
   let data = {};
