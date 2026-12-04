@@ -651,3 +651,113 @@
     color: #fff;
   }
 }
+
+/* Dialer durum şeridi: dar ekranda yan yana sıkışıp rozetler mikrofonun üstüne biniyordu. */
+@media (max-width: 768px) {
+  #page-dialer #dialer-page-hdr.dialer-page-hdr.page-hdr:not(.is-collapsed) {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 8px;
+    padding: 8px 10px 10px !important;
+  }
+  #page-dialer > #dialer-page-hdr:not(.is-collapsed) {
+    max-height: none;
+    overflow: visible;
+  }
+  #page-dialer #dialer-page-hdr > .dialer-fold-toggle {
+    width: 100%;
+    padding: 2px 2px 4px;
+  }
+  #page-dialer #dialer-page-hdr:not(.is-collapsed) .dialer-hdr-main {
+    width: 100%;
+    flex: none;
+  }
+  #page-dialer #dialer-page-hdr:not(.is-collapsed) .dialer-status-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    width: 100%;
+  }
+  #page-dialer #dialer-page-hdr:not(.is-collapsed) #dialer-firm-selector:empty {
+    display: none;
+  }
+  #page-dialer #dialer-page-hdr:not(.is-collapsed) #dialer-firm-selector:not(:empty) {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+  #page-dialer #dialer-page-hdr:not(.is-collapsed) #dialer-firm-selector > div {
+    width: 100%;
+    min-width: 0;
+  }
+  #page-dialer #dialer-page-hdr:not(.is-collapsed) #dialer-firm-selector select {
+    flex: 1 1 auto;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100%;
+    height: 36px;
+    box-sizing: border-box;
+  }
+  #page-dialer #dialer-page-hdr:not(.is-collapsed) .dialer-live-chip { order: 1; }
+  #page-dialer #dialer-page-hdr:not(.is-collapsed) .dialer-conn-chip { order: 2; }
+  #page-dialer #dialer-page-hdr:not(.is-collapsed) .dialer-mic-chip {
+    order: 3;
+    grid-column: 1 / -1;
+  }
+  #page-dialer #dialer-page-hdr:not(.is-collapsed) .dialer-live-chip,
+  #page-dialer #dialer-page-hdr:not(.is-collapsed) .dialer-mic-chip,
+  #page-dialer #dialer-page-hdr:not(.is-collapsed) .dialer-conn-chip {
+    flex: none;
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+    height: 36px;
+    padding: 0 10px;
+    justify-content: flex-start;
+    overflow: hidden;
+  }
+  #page-dialer #dialer-page-hdr:not(.is-collapsed) .dialer-live-chip .status-label,
+  #page-dialer #dialer-page-hdr:not(.is-collapsed) .dialer-conn-chip span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #page-dialer #dialer-page-hdr:not(.is-collapsed) #status-elapsed {
+    flex-shrink: 0;
+  }
+  #page-dialer #dialer-page-hdr:not(.is-collapsed) .dialer-mic-chip__text {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 6px;
+    min-width: 0;
+  }
+  #page-dialer #dialer-page-hdr:not(.is-collapsed) .dialer-mic-chip__kicker {
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+  #page-dialer #dialer-page-hdr:not(.is-collapsed) .dialer-mic-chip__hint {
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #page-dialer #dialer-page-hdr:not(.is-collapsed) .dialer-hdr-badges {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    width: 100%;
+    margin-left: 0 !important;
+    flex-shrink: 1;
+  }
+  #page-dialer #dialer-page-hdr:not(.is-collapsed) .dialer-hdr-badges .badge {
+    height: 36px;
+    margin: 0;
+    border-radius: 8px;
+    justify-content: center;
+    font-size: 12px !important;
+    font-weight: 750;
+    padding: 0 10px !important;
+    box-sizing: border-box;
+  }
+}
