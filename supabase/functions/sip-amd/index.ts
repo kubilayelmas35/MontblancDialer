@@ -234,6 +234,39 @@ Deno.serve(async (req) => {
     return json({ ok: true, status: next });
   }
 
+  if (action === 'abandon') {
+    const got = String(req.headers.get('x-mb-sync') || '');
+    const { data: auth } = await admin.from('sip_sync_auth').select('token').eq('id', 1).maybeSingle();
+    if (!auth?.token || got !== String(auth.token)) return json({ error: 'auth' }, 401);
+    const { data: plan, error } = await admin.rpc('mb_pool_abandon');
+    if (error || !plan) return json({ error: 'db' }, 500);
+    const hangup = Array.isArray(plan.hangup) ? plan.hangup as Record<string, string>[] : [];
+    const byFirm = new Map<string, string[]>();
+    hangup.forEach((row) => {
+      const firm = String(row.firm_id || '');
+      const channel = clean(row.channel, 160);
+      if (!uuidRe.test(firm) || !channel) return;
+      const list = byFirm.get(firm) || [];
+      list.push(channel);
+      byFirm.set(firm, list);
+    });
+    let hung = 0;
+    for (const [firm, channels] of byFirm) {
+      const { data: firmRow } = await admin.from('firms').select('settings').eq('id', firm).maybeSingle();
+      const integ = ((firmRow?.settings as { integrations?: Record<string, string> } | null)?.integrations || {}) as Record<string, string>;
+      const amiHost = clean(integ.amd_ami_host, 120);
+      const amiPort = Number(integ.amd_ami_port || 5038) || 5038;
+      const amiUser = clean(integ.amd_ami_user, 40);
+      const amiSecret = clean(integ.amd_ami_secret, 80);
+      if (!amiHost || !amiUser || !amiSecret) continue;
+      try {
+        await amiMany(amiHost, amiPort, amiUser, amiSecret, channels.map((channel) => ['Action: Hangup', `Channel: ${channel}`]));
+        hung += channels.length;
+      } catch { /* campaign row is already written */ }
+    }
+    return json({ ok: true, stuck: plan.stuck || 0, miss: plan.miss || 0, hung });
+  }
+
   if (action === 'extensions') {
     const got = String(req.headers.get('x-mb-sync') || '');
     const { data: auth } = await admin.from('sip_sync_auth').select('token').eq('id', 1).maybeSingle();

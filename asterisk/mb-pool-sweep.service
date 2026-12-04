@@ -1,0 +1,6 @@
+[Unit]
+Description=Montblanc pool abandon sweep
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/sbin/mb-pool-sweep.py

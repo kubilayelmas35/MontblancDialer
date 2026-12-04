@@ -299,6 +299,7 @@ function mbSipConnect(attempt) {
       _sipConnecting = false;
       telnyxReady = false;
       if (typeof updateConnectionStatus === 'function') updateConnectionStatus('disconnected');
+      if (typeof mbNotePoolLine === 'function') mbNotePoolLine(false);
     });
 
     ua.on('registered', () => {
@@ -309,12 +310,14 @@ function mbSipConnect(attempt) {
       if (typeof toast === 'function') {
         toast(typeof t === 'function' ? t('dial.health.push.line') : 'Hat bağlantısı hazır', 'ok');
       }
+      if (typeof mbNotePoolLine === 'function') mbNotePoolLine(true);
     });
 
     ua.on('unregistered', () => {
       if (!mine() || !cfg.register) return;
       telnyxReady = false;
       if (typeof updateConnectionStatus === 'function') updateConnectionStatus('disconnected');
+      if (typeof mbNotePoolLine === 'function') mbNotePoolLine(false);
     });
 
     ua.on('registrationFailed', (e) => {
@@ -322,6 +325,7 @@ function mbSipConnect(attempt) {
       _sipConnecting = false;
       telnyxReady = false;
       if (typeof updateConnectionStatus === 'function') updateConnectionStatus('disconnected');
+      if (typeof mbNotePoolLine === 'function') mbNotePoolLine(false);
       if (typeof toast === 'function') {
         toast('❌ SIP kayıt hatası: ' + (e?.cause || e?.response?.reason_phrase || 'failed'), 'err');
       }

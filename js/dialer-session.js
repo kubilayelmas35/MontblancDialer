@@ -1589,6 +1589,7 @@ let _mbPoolBeatAt = 0;
 let _mbPoolBeatKey = '';
 let _mbPoolBeatFlight = null;
 let _mbPoolErrAt = 0;
+let _mbPoolLineToastAt = 0;
 
 function mbPaintServerPool(body) {
   const sub = document.querySelector('#cust-empty .cust-empty-sub');
@@ -1611,17 +1612,39 @@ function mbPaintServerPool(body) {
   sub.dataset.poolOn = '1';
 }
 
+function mbNotePoolLine(up) {
+  if (!window.__mbServerAmd || (typeof _testMode !== 'undefined' && _testMode) || window.__mbPoolSimulate) return;
+  const st = typeof dialerStatus !== 'undefined' ? dialerStatus : 'offline';
+  if (st !== 'ready' && st !== 'calling') return;
+  if (!up) {
+    const now = Date.now();
+    if (now - _mbPoolLineToastAt > 8000 && typeof toast === 'function') {
+      _mbPoolLineToastAt = now;
+      toast(typeof t === 'function' ? t('dial.pool_line_down') : 'Hat düştü, havuzdan çıktın', 'warn', 2800);
+    }
+    return mbServerPoolBeat('offline', []);
+  }
+  const autoOn = typeof _autoDial !== 'undefined' && _autoDial;
+  const ids = autoOn && typeof getAutoDialCampaignIds === 'function' ? getAutoDialCampaignIds() : [];
+  return mbServerPoolBeat(st, ids);
+}
+
 async function mbServerPoolBeat(status, campaigns) {
   if (!window.__mbServerAmd || (typeof _testMode !== 'undefined' && _testMode) || window.__mbPoolSimulate) return;
   if (window._mbDialerPreview) return;
   if (typeof mbAmdEdge !== 'function') return;
-  const st = String(status || (typeof dialerStatus !== 'undefined' ? dialerStatus : 'offline') || 'offline');
+  const raw = String(status || (typeof dialerStatus !== 'undefined' ? dialerStatus : 'offline') || 'offline');
+  const lineDown = typeof telnyxReady !== 'undefined' && !telnyxReady;
+  const st = lineDown && (raw === 'ready' || raw === 'calling') ? 'offline' : raw;
   const ids = (Array.isArray(campaigns) ? campaigns : (typeof getAutoDialCampaignIds === 'function' ? getAutoDialCampaignIds() : []))
     .map((id) => String(id || ''))
     .filter((id) => /^[0-9a-f-]{36}$/i.test(id));
   const key = st + '|' + ids.join(',');
   const now = Date.now();
-  if (_mbPoolBeatFlight) return _mbPoolBeatFlight;
+  if (_mbPoolBeatFlight) {
+    if (key === _mbPoolBeatKey) return _mbPoolBeatFlight;
+    return _mbPoolBeatFlight.then(() => mbServerPoolBeat(status, campaigns));
+  }
   if (key === _mbPoolBeatKey && now - _mbPoolBeatAt < 1800) return;
   _mbPoolBeatKey = key;
   _mbPoolBeatAt = now;
