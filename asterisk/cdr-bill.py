@@ -52,7 +52,8 @@ def to_row(cols):
         billsec = int(cols[13])
     except ValueError:
         return None
-    if billsec <= 0 or not cols[6].startswith("PJSIP/"):
+    # 0 saniye de gider: Magnus aynı aramadan birkaç saniye alabilir, düzeltme eşleşecek kayıt arar.
+    if billsec < 0 or not cols[6].startswith("PJSIP/"):
         return None
     token = TOKEN_RE.search(cols[8])
     dest = DEST_RE.search(cols[8])

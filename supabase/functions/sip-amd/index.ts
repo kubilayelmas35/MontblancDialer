@@ -275,11 +275,41 @@ Deno.serve(async (req) => {
         token: clean(row.token, 80),
         ext: clean(row.ext, 40),
       }))
-      .filter((row) => row.uniqueid && row.billsec > 0);
+      .filter((row) => row.uniqueid);
     if (!rows.length) return json({ ok: true, charged: 0, skipped: list.length, dup: 0 });
     const { data, error } = await admin.rpc('mb_charge_cdr', { p_rows: rows });
     if (error) return json({ error: 'db' }, 500);
     return json({ ok: true, ...(data as Record<string, unknown>), ignored: list.length - rows.length });
+  }
+
+  // Magnus kaydını santral sunucusu panelden okuyup gönderir; eşleştirme ve fark düzeltmesi burada.
+  if (action === 'magnus') {
+    const got = String(req.headers.get('x-mb-sync') || '');
+    const { data: auth } = await admin.from('sip_sync_auth').select('token').eq('id', 1).maybeSingle();
+    if (!auth?.token || got !== String(auth.token)) return json({ error: 'auth' }, 401);
+    const problem = clean(body.error, 200);
+    if (problem) {
+      await admin.from('magnus_auth').update({ last_error: problem }).eq('id', 1);
+      return json({ ok: true });
+    }
+    const list = Array.isArray(body.rows) ? (body.rows as Record<string, unknown>[]).slice(0, 2000) : [];
+    const rows = list.map((row) => ({
+      id: Number(row.id) || 0,
+      starttime: clean(row.starttime, 20),
+      sessiontime: Number(row.sessiontime) || 0,
+      calledstation: onlyDigits(clean(row.calledstation, 30)),
+      sessionbill: Number(row.sessionbill) || 0,
+      uniqueid: clean(row.uniqueid, 80),
+    })).filter((row) => row.id > 0);
+    const total: Record<string, number> = {};
+    const chunks = rows.length ? Math.ceil(rows.length / 500) : 1;
+    for (let i = 0; i < chunks; i++) {
+      const { data, error } = await admin.rpc('mb_magnus_sync', { p_rows: rows.slice(i * 500, i * 500 + 500) });
+      if (error) return json({ error: 'db' }, 500);
+      Object.entries((data || {}) as Record<string, number>).forEach(([k, v]) => { total[k] = (total[k] || 0) + Number(v || 0); });
+    }
+    const { data: top } = await admin.from('magnus_cdr').select('id').order('id', { ascending: false }).limit(1);
+    return json({ ok: true, mark: Number(top?.[0]?.id || 0), ...total });
   }
 
   if (action === 'extensions') {

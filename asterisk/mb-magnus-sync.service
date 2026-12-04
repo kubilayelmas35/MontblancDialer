@@ -1,0 +1,7 @@
+[Unit]
+Description=Montblanc Magnus CDR reconcile
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/mb-magnus-sync.py
