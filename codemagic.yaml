@@ -1,0 +1,44 @@
+workflows:
+  ios-release:
+    name: iOS release (TestFlight)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: Sonatrio ASC
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: one.callin.dialer
+      xcode: latest
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: "ios-*"
+    scripts:
+      - name: Register bundle and signing
+        script: |
+          app-store-connect fetch-signing-files "one.callin.dialer" --type IOS_APP_STORE --create
+          app-store-connect fetch-signing-files "one.callin.dialer.live" --type IOS_APP_STORE --create
+      - name: Build number
+        script: |
+          sed -i '' "s/CURRENT_PROJECT_VERSION = [0-9]*;/CURRENT_PROJECT_VERSION = $BUILD_NUMBER;/g" ios/Callin.xcodeproj/project.pbxproj
+      - name: Code signing
+        script: xcode-project use-profiles --project ios/Callin.xcodeproj
+      - name: Ensure App Store record
+        script: |
+          pip3 install --quiet PyJWT cryptography
+          python3 ios/scripts/ensure_app.py
+      - name: Build ipa
+        script: |
+          xcode-project build-ipa \
+            --project ios/Callin.xcodeproj \
+            --scheme Callin \
+            --config Release
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
