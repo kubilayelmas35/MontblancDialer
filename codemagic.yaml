@@ -8,6 +8,8 @@ workflows:
     environment:
       xcode: latest
       ios_signing:
+        provisioning_profiles:
+          - sonatrio_app_store
         certificates:
           - Sonatrio Distribution
     triggering:
