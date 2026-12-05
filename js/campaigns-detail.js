@@ -875,10 +875,36 @@ function renderRecycleControls(camp, s) {
   }
 }
 
+function mbPaintDialOrderDir() {
+  const order = document.getElementById('cd-dial-order')?.value || 'plz';
+  const dir = document.getElementById('cd-dial-dir');
+  const wrap = document.getElementById('cd-dial-dir-wrap');
+  if (wrap) wrap.style.display = order === 'mix' ? 'none' : '';
+  const mixOpt = dir?.querySelector('option[value="mix"]');
+  if (mixOpt) mixOpt.hidden = order === 'phone';
+  if (dir && order === 'phone' && dir.value === 'mix') dir.value = 'asc';
+}
+
+function mbReadDialSettings() {
+  const orderRaw = getVal('cd-dial-order');
+  const dirRaw = getVal('cd-dial-dir');
+  const order = ['plz', 'name', 'phone', 'mix'].includes(orderRaw) ? orderRaw : 'plz';
+  let dir = ['asc', 'desc', 'mix'].includes(dirRaw) ? dirRaw : 'asc';
+  if (order === 'mix') dir = 'mix';
+  if (order === 'phone' && dir === 'mix') dir = 'asc';
+  return { dial_order: order, dial_dir: dir };
+}
+
 function loadCampAramaTab() {
 const camp = campaigns.find(c=>c.id===currentCampId);
 if (!camp) return;
 const s = getCampSettings(camp);
+const dialOrder = ['plz', 'name', 'phone', 'mix'].includes(s.dial_order) ? s.dial_order : 'plz';
+let dialDir = ['asc', 'desc', 'mix'].includes(s.dial_dir) ? s.dial_dir : 'asc';
+if (dialOrder === 'mix' || (dialOrder === 'phone' && dialDir === 'mix')) dialDir = 'asc';
+setVal('cd-dial-order', dialOrder);
+setVal('cd-dial-dir', dialDir);
+mbPaintDialOrderDir();
 setCheck('cd-auto-dial', s.auto_dial !== false);
 setCheck('cd-agent-edit', s.agent_edit !== false);
 setCheck('cd-appointment-slot-required', s.appointment_slot_required || false);
@@ -937,7 +963,10 @@ if (master && !ticks.length) {
 const camp = campaigns.find((c) => c.id === currentCampId);
 const prev = camp ? getCampSettings(camp) : {};
 const configured = !!prev.recycle_configured || master;
+const dial = mbReadDialSettings();
 const s = {
+dial_order: dial.dial_order,
+dial_dir: dial.dial_dir,
 auto_dial: getCheck('cd-auto-dial'),
 agent_edit: getCheck('cd-agent-edit'),
 appointment_slot_required: getCheck('cd-appointment-slot-required'),

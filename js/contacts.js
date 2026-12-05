@@ -1,4 +1,120 @@
 // ── Contact manipulation ──────────────────────
+let _mbDialRpcOff = 0;
+
+function mbDialSpec(campaignId) {
+  const camp = (typeof campaigns !== 'undefined' ? campaigns : []).find((c) => String(c?.id || '') === String(campaignId || ''));
+  const s = camp && typeof getCampSettings === 'function' ? getCampSettings(camp) : {};
+  const order = ['plz', 'name', 'phone', 'mix'].includes(s?.dial_order) ? s.dial_order : 'plz';
+  let dir = ['asc', 'desc', 'mix'].includes(s?.dial_dir) ? s.dial_dir : 'asc';
+  if (order === 'mix') dir = 'mix';
+  if (order === 'phone' && dir === 'mix') dir = 'asc';
+  return { order, dir, campId: String(campaignId || camp?.id || '') };
+}
+
+function mbDialOrderParam(spec) {
+  const dir = spec?.dir === 'desc' ? 'desc' : 'asc';
+  if (!spec || spec.order === 'mix' || spec.dir === 'mix') {
+    if (spec?.order === 'name') return 'last_name.asc.nullslast,first_name.asc.nullslast,id.asc';
+    if (spec?.order === 'phone') return 'phone.asc.nullslast,id.asc';
+    if (spec?.order === 'mix') return 'id.asc';
+    return 'plz.asc.nullslast,last_name.asc.nullslast,id.asc';
+  }
+  if (spec.order === 'name') return `last_name.${dir}.nullslast,first_name.${dir}.nullslast,id.asc`;
+  if (spec.order === 'phone') return `phone.${dir}.nullslast,id.asc`;
+  return `plz.${dir}.nullslast,last_name.asc.nullslast,first_name.asc.nullslast,id.asc`;
+}
+
+function mbDialFilledQuery(spec) {
+  if (!spec || spec.order === 'mix' || spec.dir === 'mix') return '';
+  if (spec.order === 'plz') return '&plz=gt.';
+  if (spec.order === 'phone') return '&phone=gt.';
+  return '';
+}
+
+function mbDialHash(text) {
+  let h = 2166136261;
+  const s = String(text || '');
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function mbDialGroupKey(c, spec) {
+  if (spec.order === 'mix') return String(c?.id || '');
+  if (spec.order === 'name') {
+    const raw = String(c?.last_name || c?.first_name || '').trim();
+    return raw ? raw.charAt(0).toLocaleUpperCase('tr-TR') : '';
+  }
+  if (spec.order === 'phone') return String(c?.phone || '').replace(/\D/g, '');
+  return String(c?.plz || '').trim();
+}
+
+function mbDialValueKey(c, spec) {
+  if (spec.order === 'name') {
+    const key = `${String(c?.last_name || '').trim()} ${String(c?.first_name || '').trim()}`.trim().toLocaleLowerCase('tr-TR');
+    return key || null;
+  }
+  if (spec.order === 'phone') {
+    const key = String(c?.phone || '').replace(/\D/g, '');
+    return key || null;
+  }
+  if (spec.order === 'mix') return null;
+  const raw = String(c?.plz || '').trim();
+  return raw ? raw.padStart(10, '0') : null;
+}
+
+function mbCompareDial(a, b) {
+  const left = mbDialSpec(a?.campaign_id);
+  const right = mbDialSpec(b?.campaign_id);
+  if (left.order !== right.order || left.dir !== right.dir || left.campId !== right.campId) {
+    return (Date.parse(a?.last_called_at || '') || 0) - (Date.parse(b?.last_called_at || '') || 0);
+  }
+  const spec = left;
+  if (spec.dir === 'mix' || spec.order === 'mix') {
+    const ga = mbDialGroupKey(a, spec) || '#';
+    const gb = mbDialGroupKey(b, spec) || '#';
+    const ha = mbDialHash(`${spec.campId}|${ga}`);
+    const hb = mbDialHash(`${spec.campId}|${gb}`);
+    if (ha !== hb) return ha < hb ? -1 : 1;
+  } else {
+    const ka = mbDialValueKey(a, spec);
+    const kb = mbDialValueKey(b, spec);
+    if (ka == null || kb == null) {
+      if (!(ka == null && kb == null)) return ka == null ? 1 : -1;
+    } else if (ka !== kb) {
+      const cmp = String(ka).localeCompare(String(kb), 'tr');
+      if (cmp) return spec.dir === 'desc' ? -cmp : cmp;
+    }
+  }
+  const na = `${a?.last_name || ''} ${a?.first_name || ''}`.trim();
+  const nb = `${b?.last_name || ''} ${b?.first_name || ''}`.trim();
+  const nameCmp = na.localeCompare(nb, 'tr');
+  if (nameCmp) return nameCmp;
+  return String(a?.id || '').localeCompare(String(b?.id || ''));
+}
+
+async function mbRpcDialRows(campaignId, limit, queueId, onlyDue) {
+  if (_mbDialRpcOff > Date.now() || typeof sb !== 'function') return null;
+  try {
+    const rows = await sb('rpc/mb_dial_ranked', {
+      method: 'POST',
+      body: JSON.stringify({
+        p_campaign: campaignId || null,
+        p_queue: queueId || null,
+        p_limit: limit || 50,
+        p_only_due: !!onlyDue,
+      }),
+    });
+    _mbDialRpcOff = 0;
+    return Array.isArray(rows) ? rows : [];
+  } catch (e) {
+    _mbDialRpcOff = Date.now() + 10 * 60 * 1000;
+    return null;
+  }
+}
+
 async function getNextContact(campaignIds = null) {
   // Aktif kampanya listesini kullan (yoksa selectedCampId ile fallback)
   let ids = Array.isArray(campaignIds)
@@ -83,28 +199,24 @@ async function getNextContact(campaignIds = null) {
     } catch (e) {}
     const fetchScopedContacts = async (extraFilters = '', limit = 80) => {
       let out = [];
-      // in()/or() kombinasyonlarında PostgREST parse sorunlarını önlemek için
-      // kampanya ve queue bazında tek tek eq sorguları atılır.
+      const pull = async (path) => (await sb(path).catch(() => [])) || [];
+      const pullOrdered = async (base, spec) => {
+        const dialOrder = mbDialOrderParam(spec);
+        const wide = (spec.order === 'mix' || spec.dir === 'mix') ? Math.max(limit, 200) : limit;
+        const filled = mbDialFilledQuery(spec);
+        let rows = await pull(`${base}${extraFilters}${filled}&order=${dialOrder}&limit=${wide}&select=*`);
+        if (!rows.length && filled) rows = await pull(`${base}${extraFilters}&order=${dialOrder}&limit=${wide}&select=*`);
+        return rows;
+      };
       for (let i = 0; i < idList.length; i++) {
         const cid = idList[i];
-        const byCamp =
-          (await sb(
-            `contacts?campaign_id=eq.${cid}` +
-            `${extraFilters}` +
-            `&order=last_called_at.asc.nullsfirst` +
-            `&limit=${limit}&select=*`
-          ).catch(() => [])) || [];
+        const byCamp = await pullOrdered(`contacts?campaign_id=eq.${cid}`, mbDialSpec(cid));
         if (byCamp.length) out = out.concat(byCamp);
       }
       for (let i = 0; i < queueIds.length; i++) {
         const qid = queueIds[i];
-        const byQueue =
-          (await sb(
-            `contacts?queue_id=eq.${qid}` +
-            `${extraFilters}` +
-            `&order=last_called_at.asc.nullsfirst` +
-            `&limit=${limit}&select=*`
-          ).catch(() => [])) || [];
+        const qRow = queueRows.find((q) => String(q?.id || '') === String(qid));
+        const byQueue = await pullOrdered(`contacts?queue_id=eq.${qid}`, mbDialSpec(qRow?.campaign_id));
         if (byQueue.length) out = out.concat(byQueue);
       }
       const seen = new Set();
@@ -130,25 +242,43 @@ async function getNextContact(campaignIds = null) {
       }
     }
 
-    // Normal akış: önce bekleyen / cevap yok / vakti gelen geri aramalar
-    let contacts = await fetchScopedContacts(
-      `&status=in.(pending,callback)&or=(callback_at.is.null,callback_at.lte.${nowIso})`,
-      50
-    ) || [];
-    if (!(typeof _testMode !== 'undefined' && _testMode) && typeof campRecyclePolicy === 'function') {
+    // Normal akış: kampanya arama sırası. Veritabanı fonksiyonu yoksa tarayıcı sırası.
+    let fromRpc = false;
+    let contacts = [];
+    if (_mbDialRpcOff < Date.now() && !(typeof _testMode !== 'undefined' && _testMode)) {
+      const parts = [];
+      let rpcOk = true;
       for (let i = 0; i < idList.length; i++) {
-        const pol = campRecyclePolicy(idList[i]);
-        if (!pol?.on) continue;
-        const extraSt = pol.statuses.filter((st) => st !== 'pending' && st !== 'callback' && /^[a-z0-9_]+$/i.test(st));
-        if (!extraSt.length) continue;
-        const camp = (campaigns || []).find((row) => String(row.id) === String(idList[i]));
-        const qids = typeof mbRecycleQueueIds === 'function' ? mbRecycleQueueIds(idList[i]) : [];
-        if (!camp || !qids.length) continue;
-        for (let q = 0; q < qids.length; q++) {
-          const rows = (await sb(
-            `contacts?queue_id=eq.${qids[q]}&status=in.(${extraSt.join(',')})&order=last_called_at.asc.nullsfirst&limit=40&select=*`
-          ).catch(() => [])) || [];
-          if (rows.length) contacts = contacts.concat(rows);
+        const part = await mbRpcDialRows(idList[i], 80, null, true);
+        if (part == null) { rpcOk = false; break; }
+        if (part.length) parts.push(...part);
+      }
+      if (rpcOk) {
+        contacts = parts;
+        fromRpc = true;
+      }
+    }
+    if (!fromRpc) {
+      contacts = await fetchScopedContacts(
+        `&status=in.(pending,callback)&or=(callback_at.is.null,callback_at.lte.${nowIso})`,
+        50
+      ) || [];
+      if (!(typeof _testMode !== 'undefined' && _testMode) && typeof campRecyclePolicy === 'function') {
+        for (let i = 0; i < idList.length; i++) {
+          const pol = campRecyclePolicy(idList[i]);
+          if (!pol?.on) continue;
+          const extraSt = pol.statuses.filter((st) => st !== 'pending' && st !== 'callback' && /^[a-z0-9_]+$/i.test(st));
+          if (!extraSt.length) continue;
+          const camp = (campaigns || []).find((row) => String(row.id) === String(idList[i]));
+          const qids = typeof mbRecycleQueueIds === 'function' ? mbRecycleQueueIds(idList[i]) : [];
+          if (!camp || !qids.length) continue;
+          const recycleOrder = mbDialOrderParam(mbDialSpec(idList[i]));
+          for (let q = 0; q < qids.length; q++) {
+            const rows = (await sb(
+              `contacts?queue_id=eq.${qids[q]}&status=in.(${extraSt.join(',')})&order=${recycleOrder}&limit=40&select=*`
+            ).catch(() => [])) || [];
+            if (rows.length) contacts = contacts.concat(rows);
+          }
         }
       }
     }
@@ -192,18 +322,6 @@ async function getNextContact(campaignIds = null) {
       return null;
     }
     const testRelax = typeof _testMode !== 'undefined' && _testMode;
-    if (!testRelax) {
-      const hot = queueRows
-        .filter((q) => q?.id && !pausedQueueIds.has(String(q.id)) && !manualQueueIds.has(String(q.id)) && typeof queueDialPrefs === 'function' && queueDialPrefs(q.campaign_id, q.id).priority > 0)
-        .sort((a, b) => queueDialPrefs(b.campaign_id, b.id).priority - queueDialPrefs(a.campaign_id, a.id).priority)
-        .slice(0, 5);
-      for (let i = 0; i < hot.length; i++) {
-        const extra = (await sb(
-          `contacts?queue_id=eq.${hot[i].id}&status=in.(pending,callback)&or=(callback_at.is.null,callback_at.lte.${nowIso})&order=last_called_at.asc.nullsfirst&limit=20&select=*`
-        ).catch(() => [])) || [];
-        extra.forEach((row) => contacts.unshift(row));
-      }
-    }
     const seenPick = new Set();
     const usable = [];
     let dncSet = null;
@@ -228,10 +346,23 @@ async function getNextContact(campaignIds = null) {
       const prefs = typeof queueDialPrefs === 'function' ? queueDialPrefs(c.campaign_id, c.queue_id) : { priority: 0, maxAttempts: 0 };
       if (!testRelax && prefs.maxAttempts > 0 && (Number(c.attempt_count) || 0) >= prefs.maxAttempts) continue;
       if (typeof contactEligibleForRecycle === 'function' && !contactEligibleForRecycle(c, testRelax)) continue;
-      c._qPri = prefs.priority || 0;
       usable.push(c);
     }
-    usable.sort((a, b) => (b._qPri - a._qPri) || ((Date.parse(a.last_called_at || '') || 0) - (Date.parse(b.last_called_at || '') || 0)));
+    if (fromRpc) {
+      const heads = [];
+      const seenCamp = new Set();
+      for (let i = 0; i < usable.length; i++) {
+        const cid = String(usable[i].campaign_id || '');
+        if (seenCamp.has(cid)) continue;
+        seenCamp.add(cid);
+        heads.push(usable[i]);
+      }
+      if (heads.length > 1) {
+        heads.sort((a, b) => (Date.parse(a.last_called_at || '') || 0) - (Date.parse(b.last_called_at || '') || 0));
+      }
+      return heads[0] || null;
+    }
+    usable.sort((a, b) => mbCompareDial(a, b));
     return usable[0] || null;
   } catch(e) { console.error(e); return null; }
 }

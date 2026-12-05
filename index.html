@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="callin.one çağrı merkezi">
-<link rel="icon" href="favicon.svg?v=16.8" type="image/svg+xml">
+<link rel="icon" href="favicon.svg?v=16.9" type="image/svg+xml">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -15,20 +15,20 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/fill/style.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/styles.css?v=16.8">
-<link rel="stylesheet" href="css/styles-dialer.css?v=16.8">
-<link rel="stylesheet" href="css/styles-mascot.css?v=16.8">
-<link rel="stylesheet" href="css/styles-mascot-face.css?v=16.8">
-<link rel="stylesheet" href="css/styles-mascot-shape.css?v=16.8">
-<link rel="stylesheet" href="css/styles-dialer-call.css?v=16.8">
-<link rel="stylesheet" href="css/styles-pages.css?v=16.8">
-<link rel="stylesheet" href="css/styles-aurora.css?v=16.8">
-<link rel="stylesheet" href="css/styles-chat.css?v=16.8">
-<link rel="stylesheet" href="css/styles-pages-late.css?v=16.8">
-<link rel="stylesheet" href="css/styles-responsive.css?v=16.8">
+<link rel="stylesheet" href="css/styles.css?v=16.9">
+<link rel="stylesheet" href="css/styles-dialer.css?v=16.9">
+<link rel="stylesheet" href="css/styles-mascot.css?v=16.9">
+<link rel="stylesheet" href="css/styles-mascot-face.css?v=16.9">
+<link rel="stylesheet" href="css/styles-mascot-shape.css?v=16.9">
+<link rel="stylesheet" href="css/styles-dialer-call.css?v=16.9">
+<link rel="stylesheet" href="css/styles-pages.css?v=16.9">
+<link rel="stylesheet" href="css/styles-aurora.css?v=16.9">
+<link rel="stylesheet" href="css/styles-chat.css?v=16.9">
+<link rel="stylesheet" href="css/styles-pages-late.css?v=16.9">
+<link rel="stylesheet" href="css/styles-responsive.css?v=16.9">
 <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@telnyx/webrtc@2.22.16/lib/bundle.js"></script>
-<script defer src="vendor/jssip.min.js?v=16.8"></script>
+<script defer src="vendor/jssip.min.js?v=16.9"></script>
 </head>
 <body>
 <noscript><p>callin.one için JavaScript gerekir.</p></noscript>
@@ -101,7 +101,7 @@
 </div>
 </div>
 </div>
-<div class="login-version">v16.8 — 2026</div>
+<div class="login-version">v16.9 — 2026</div>
 </div>
 </div>
 <div id="app" style="display:none;">
@@ -521,7 +521,7 @@
 <input type="search" id="sb-nav-search" class="sb-nav-search" data-tr="Sayfa veya kişi" data-de="Seite oder Person" placeholder="Sayfa veya kişi" autocomplete="off" spellcheck="false" oninput="mbNavQuery(this.value)" onkeydown="mbNavSearchKey(event)" onfocus="mbPersonRecent()">
 <kbd class="sb-nav-kbd">Ctrl+K</kbd>
 </div>
-<div class="sb-ver">callin.one v16.8</div>
+<div class="sb-ver">callin.one v16.9</div>
 </div>
 </div>
 </nav>
@@ -1050,6 +1050,25 @@
 <div style="font-size:11px;color:var(--text-3);" data-tr="Açıksa olumsuz sonuçta boş not uyarısı çıkmaz ve Sonuçlandır bir kez yeter. Kapalıyken not istenir, boşsa ikinci basış kaydeder." data-de="Wenn an, kommt bei Absage kein Hinweis auf eine leere Notiz und einmal Abschließen reicht. Wenn aus, wird eine Notiz verlangt; leer speichert der zweite Klick.">Açıksa olumsuz sonuçta boş not uyarısı çıkmaz ve Sonuçlandır bir kez yeter. Kapalıyken not istenir, boşsa ikinci basış kaydeder.</div>
 </div>
 <input type="checkbox" id="cd-negative-note-free" style="width:18px;height:18px;">
+</div>
+<div style="padding:10px 14px;background:var(--bg-3);border-radius:8px;">
+<div style="font-size:13px;font-weight:700;margin-bottom:8px;"><i class="ph ph-sort-ascending"></i> <span data-tr="Arama sırası" data-de="Wählreihenfolge">Arama sırası</span></div>
+<div style="font-size:11px;color:var(--text-3);margin-bottom:8px;" data-tr="Artan küçükten büyüğe gider, azalan tersine. Karışık aynı posta kodunu veya aynı harfi bitirir, grupların sırası rastgele ama sabittir. Numarada karışık yön yoktur. Kayıtlı ayar yoksa posta kodu, artan kullanılır." data-de="Aufsteigend geht von klein nach groß, absteigend umgekehrt. Gemischt ruft eine Postleitzahl oder einen Buchstaben zu Ende. Die Gruppenreihenfolge ist zufällig, bleibt aber fest. Bei der Nummer gibt es kein Gemischt. Ohne gespeicherte Einstellung gilt Postleitzahl aufsteigend.">Artan küçükten büyüğe gider, azalan tersine. Karışık aynı posta kodunu veya aynı harfi bitirir, grupların sırası rastgele ama sabittir. Numarada karışık yön yoktur. Kayıtlı ayar yoksa posta kodu, artan kullanılır.</div>
+<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;">
+<label style="font-size:12px;color:var(--text-3);display:flex;flex-direction:column;gap:4px;"><span data-tr="Sırala" data-de="Sortieren">Sırala</span>
+<select class="form-input" id="cd-dial-order" onchange="mbPaintDialOrderDir()" style="width:180px;font-size:12px;padding:4px 8px;">
+<option value="plz" selected data-tr="Posta kodu" data-de="Postleitzahl">Posta kodu</option>
+<option value="name" data-tr="İsim" data-de="Name">İsim</option>
+<option value="phone" data-tr="Numara" data-de="Nummer">Numara</option>
+<option value="mix" data-tr="Karışık" data-de="Gemischt">Karışık</option>
+</select></label>
+<label id="cd-dial-dir-wrap" style="font-size:12px;color:var(--text-3);display:flex;flex-direction:column;gap:4px;"><span data-tr="Yön" data-de="Richtung">Yön</span>
+<select class="form-input" id="cd-dial-dir" style="width:160px;font-size:12px;padding:4px 8px;">
+<option value="asc" selected data-tr="Artan" data-de="Aufsteigend">Artan</option>
+<option value="desc" data-tr="Azalan" data-de="Absteigend">Azalan</option>
+<option value="mix" data-tr="Karışık" data-de="Gemischt">Karışık</option>
+</select></label>
+</div>
 </div>
 <div style="padding:10px 14px;background:var(--bg-3);border-radius:8px;">
 <div style="font-size:13px;font-weight:700;margin-bottom:8px;"><i class="ph ph-arrows-clockwise"></i> <span data-tr="Akıllı yeniden kuyruğa al" data-de="Wieder in die Warteschlange">Akıllı yeniden kuyruğa al</span></div>
@@ -5744,80 +5763,80 @@ Duyuru metni burada görünecek
 <div id="notif-cats" class="notif-cats"></div>
 <div id="notification-center-list" class="notif-list"></div>
 </div>
-<script src="js/version.js?v=16.8"></script>
-<script src="js/i18n.js?v=16.8"></script>
-<script src="js/config.js?v=16.8"></script>
-<script src="js/state.js?v=16.8"></script>
-<script src="js/api.js?v=16.8"></script>
-<script src="js/access.js?v=16.8"></script>
-<script src="js/auth.js?v=16.8"></script>
-<script src="js/logo.js?v=16.8"></script>
-<script src="js/ui.js?v=16.8"></script>
-<script src="js/chat.js?v=16.8"></script>
-<script src="js/chat-settings.js?v=16.8"></script>
-<script src="js/field-settings.js?v=16.8"></script>
-<script src="js/audit.js?v=16.8"></script>
-<script src="js/feature-flags.js?v=16.8"></script>
-<script src="js/notification-center.js?v=16.8"></script>
+<script src="js/version.js?v=16.9"></script>
+<script src="js/i18n.js?v=16.9"></script>
+<script src="js/config.js?v=16.9"></script>
+<script src="js/state.js?v=16.9"></script>
+<script src="js/api.js?v=16.9"></script>
+<script src="js/access.js?v=16.9"></script>
+<script src="js/auth.js?v=16.9"></script>
+<script src="js/logo.js?v=16.9"></script>
+<script src="js/ui.js?v=16.9"></script>
+<script src="js/chat.js?v=16.9"></script>
+<script src="js/chat-settings.js?v=16.9"></script>
+<script src="js/field-settings.js?v=16.9"></script>
+<script src="js/audit.js?v=16.9"></script>
+<script src="js/feature-flags.js?v=16.9"></script>
+<script src="js/notification-center.js?v=16.9"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="js/wallet.js?v=16.8"></script>
-<script src="js/spend.js?v=16.8"></script>
-<script src="js/job-market.js?v=16.8"></script>
-<script src="js/qc-job-market.js?v=16.8"></script>
-<script src="js/export-admin.js?v=16.8"></script>
-<script src="js/export-termin.js?v=16.8"></script>
-<script src="js/randevular.js?v=16.8"></script>
-<script src="js/performance.js?v=16.8"></script>
-<script src="js/competition.js?v=16.8"></script>
-<script src="js/dashboard.js?v=16.8"></script>
-<script src="js/reports.js?v=16.8"></script>
-<script src="js/dashboard-brief.js?v=16.8"></script>
-<script src="js/campaigns.js?v=16.8"></script>
-<script src="js/campaigns-detail.js?v=16.8"></script>
-<script src="js/campaigns-queue.js?v=16.8"></script>
-<script src="js/queues-page.js?v=16.8"></script>
-<script src="js/contacts-upload.js?v=16.8"></script>
-<script src="js/geocon.js?v=16.8"></script>
-<script src="js/contacts.js?v=16.8"></script>
-<script src="js/contacts-drawer.js?v=16.8"></script>
-<script src="js/telnyx.js?v=16.8"></script>
-<script src="js/sip-trunk.js?v=16.8"></script>
-<script src="js/hold-music.js?v=16.8"></script>
-<script src="js/voice-orb.js?v=16.8"></script>
-<script src="js/dialer.js?v=16.8"></script>
-<script src="js/ops-alerts.js?v=16.8"></script>
-<script src="js/radius-tour.js?v=16.8"></script>
-<script src="js/dialer-mascot.js?v=16.8"></script>
-<script src="js/dialer-mascot-live.js?v=16.8"></script>
-<script src="js/ui-prefs.js?v=16.8"></script>
-<script src="js/mobile-notif.js?v=16.8"></script>
-<script src="js/dialer-session.js?v=16.8"></script>
-<script src="js/dialer-call.js?v=16.8"></script>
-<script src="js/dialer-tools.js?v=16.8"></script>
-<script src="js/appointments.js?v=16.8"></script>
-<script src="js/appointments-actions.js?v=16.8"></script>
-<script src="js/appointments-tools.js?v=16.8"></script>
-<script src="js/field.js?v=16.8"></script>
-<script src="js/field-quote.js?v=16.8"></script>
-<script src="js/field-catalog.js?v=16.8"></script>
-<script src="js/field-ops.js?v=16.8"></script>
-<script src="js/wiedervorlage.js?v=16.8"></script>
-<script src="js/blacklist.js?v=16.8"></script>
-<script src="js/qc.js?v=16.8"></script>
-<script src="js/supervisor.js?v=16.8"></script>
-<script src="js/live-coach.js?v=16.8"></script>
-<script src="js/sms-settings.js?v=16.8"></script>
-<script src="js/line-firms.js?v=16.8"></script>
-<script src="js/ai-staff.js?v=16.8"></script>
-<script src="js/callin-desk.js?v=16.8"></script>
-<script src="js/leave-hr.js?v=16.8"></script>
-<script src="js/attendance.js?v=16.8"></script>
-<script src="js/muhasebe.js?v=16.8"></script>
-<script src="js/muhasebe-books.js?v=16.8"></script>
-<script src="js/agent-self-performance.js?v=16.8"></script>
-<script src="js/agents.js?v=16.8"></script>
-<script src="js/firm-desk.js?v=16.8"></script>
-<script src="js/mimi-brain.js?v=16.8"></script>
+<script src="js/wallet.js?v=16.9"></script>
+<script src="js/spend.js?v=16.9"></script>
+<script src="js/job-market.js?v=16.9"></script>
+<script src="js/qc-job-market.js?v=16.9"></script>
+<script src="js/export-admin.js?v=16.9"></script>
+<script src="js/export-termin.js?v=16.9"></script>
+<script src="js/randevular.js?v=16.9"></script>
+<script src="js/performance.js?v=16.9"></script>
+<script src="js/competition.js?v=16.9"></script>
+<script src="js/dashboard.js?v=16.9"></script>
+<script src="js/reports.js?v=16.9"></script>
+<script src="js/dashboard-brief.js?v=16.9"></script>
+<script src="js/campaigns.js?v=16.9"></script>
+<script src="js/campaigns-detail.js?v=16.9"></script>
+<script src="js/campaigns-queue.js?v=16.9"></script>
+<script src="js/queues-page.js?v=16.9"></script>
+<script src="js/contacts-upload.js?v=16.9"></script>
+<script src="js/geocon.js?v=16.9"></script>
+<script src="js/contacts.js?v=16.9"></script>
+<script src="js/contacts-drawer.js?v=16.9"></script>
+<script src="js/telnyx.js?v=16.9"></script>
+<script src="js/sip-trunk.js?v=16.9"></script>
+<script src="js/hold-music.js?v=16.9"></script>
+<script src="js/voice-orb.js?v=16.9"></script>
+<script src="js/dialer.js?v=16.9"></script>
+<script src="js/ops-alerts.js?v=16.9"></script>
+<script src="js/radius-tour.js?v=16.9"></script>
+<script src="js/dialer-mascot.js?v=16.9"></script>
+<script src="js/dialer-mascot-live.js?v=16.9"></script>
+<script src="js/ui-prefs.js?v=16.9"></script>
+<script src="js/mobile-notif.js?v=16.9"></script>
+<script src="js/dialer-session.js?v=16.9"></script>
+<script src="js/dialer-call.js?v=16.9"></script>
+<script src="js/dialer-tools.js?v=16.9"></script>
+<script src="js/appointments.js?v=16.9"></script>
+<script src="js/appointments-actions.js?v=16.9"></script>
+<script src="js/appointments-tools.js?v=16.9"></script>
+<script src="js/field.js?v=16.9"></script>
+<script src="js/field-quote.js?v=16.9"></script>
+<script src="js/field-catalog.js?v=16.9"></script>
+<script src="js/field-ops.js?v=16.9"></script>
+<script src="js/wiedervorlage.js?v=16.9"></script>
+<script src="js/blacklist.js?v=16.9"></script>
+<script src="js/qc.js?v=16.9"></script>
+<script src="js/supervisor.js?v=16.9"></script>
+<script src="js/live-coach.js?v=16.9"></script>
+<script src="js/sms-settings.js?v=16.9"></script>
+<script src="js/line-firms.js?v=16.9"></script>
+<script src="js/ai-staff.js?v=16.9"></script>
+<script src="js/callin-desk.js?v=16.9"></script>
+<script src="js/leave-hr.js?v=16.9"></script>
+<script src="js/attendance.js?v=16.9"></script>
+<script src="js/muhasebe.js?v=16.9"></script>
+<script src="js/muhasebe-books.js?v=16.9"></script>
+<script src="js/agent-self-performance.js?v=16.9"></script>
+<script src="js/agents.js?v=16.9"></script>
+<script src="js/firm-desk.js?v=16.9"></script>
+<script src="js/mimi-brain.js?v=16.9"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   if (typeof mbApplyChartTheme === 'function') mbApplyChartTheme();

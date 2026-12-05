@@ -47,7 +47,7 @@ async function openRequeueModal(queueId) {
 <input class="form-input" id="rq-priority" type="number" min="-100" max="100" value="${meta.priority}">
 </div>
 </div>
-<div style="font-size:11px;color:var(--text-3);">${campEsc(campT('camp.queue.priority.hint','Yüksek sayı önce aranır. 0 hepsi eşit.'))}</div>
+<div style="font-size:11px;color:var(--text-3);">${campEsc(campT('camp.queue.priority.hint','Arama sırasını değiştirmez. Sıra, kampanya arama ayarlarındadır.'))}</div>
 <div>
 <label class="form-label" for="rq-max">${campEsc(campT('camp.queue.max','En fazla deneme'))}</label>
 <input class="form-input" id="rq-max" type="number" min="0" max="50" value="${meta.maxAttempts}">
@@ -186,16 +186,27 @@ async function refreshQueuePeople() {
   const statusQ = st ? `&status=eq.${st}` : '';
   const search = q ? `&or=(phone.ilike.*${encodeURIComponent(q)}*,first_name.ilike.*${encodeURIComponent(q)}*,last_name.ilike.*${encodeURIComponent(q)}*)` : '';
   try {
-    const rows = await sb(`contacts?queue_id=eq.${queueId}${statusQ}${search}&select=id,phone,first_name,last_name,status,attempt_count&order=created_at.asc&limit=200`) || [];
+    const foundQ = typeof findQueue === 'function' ? findQueue(queueId) : null;
+    const spec = typeof mbDialSpec === 'function' ? mbDialSpec(foundQ?.camp?.id) : { order: 'plz', dir: 'asc' };
+    let rows = null;
+    if (!q && !st && typeof mbRpcDialRows === 'function') rows = await mbRpcDialRows(foundQ?.camp?.id, 200, queueId, false);
+    if (!rows) {
+      const dialOrder = typeof mbDialOrderParam === 'function' ? mbDialOrderParam(spec) : 'plz.asc.nullslast,last_name.asc,id.asc';
+      rows = await sb(`contacts?queue_id=eq.${queueId}${statusQ}${search}&select=id,phone,first_name,last_name,plz,status,attempt_count&order=${dialOrder}&limit=200`) || [];
+      if (typeof mbCompareDial === 'function') rows.sort((a, b) => mbCompareDial(a, b));
+    }
     if (!rows.length) {
       host.innerHTML = campEsc(campT('camp.people.empty','Kişi yok'));
       return;
     }
-    host.innerHTML = `<table class="qops"><thead><tr>
-<th>${campEsc(campT('camp.ops.name','Adı'))}</th><th>${campEsc(campT('uq.field.phone','Telefon').replace(/\s*\*$/, ''))}</th><th>${campEsc(campT('camp.queue.status','Durum'))}</th><th></th>
+    const orderLabel = campT(`camp.dial.order.${spec.order}`, spec.order === 'plz' ? 'Posta kodu' : spec.order);
+    const dirLabel = spec.order === 'mix' ? '' : campT(`camp.dial.dir.${spec.dir}`, spec.dir === 'asc' ? 'Artan' : spec.dir);
+    const orderLine = `${campT('camp.dial.using.label', 'Arama sırası')}: ${orderLabel}${dirLabel ? `, ${dirLabel}` : ''}`;
+    host.innerHTML = `<div style="font-size:11px;color:var(--text-3);margin-bottom:8px;">${campEsc(orderLine)}</div><table class="qops"><thead><tr>
+<th>${campEsc(campT('camp.ops.name','Adı'))}</th><th>${campEsc(campT('uq.field.plz','PLZ'))}</th><th>${campEsc(campT('uq.field.phone','Telefon').replace(/\s*\*$/, ''))}</th><th>${campEsc(campT('camp.queue.status','Durum'))}</th><th></th>
 </tr></thead><tbody>${rows.map((r) => `<tr>
 <td><input class="form-input" id="qp-fn-${r.id}" value="${campEsc(r.first_name || '')}" style="margin-bottom:4px;"><input class="form-input" id="qp-ln-${r.id}" value="${campEsc(r.last_name || '')}"></td>
-<td><input class="form-input" id="qp-ph-${r.id}" value="${campEsc(r.phone || '')}"></td>
+<td style="font-family:var(--mono);">${campEsc(r.plz || '')}</td><td><input class="form-input" id="qp-ph-${r.id}" value="${campEsc(r.phone || '')}"></td>
 <td>${campEsc(contactStatusLabel(r.status))}<div style="color:var(--text-3);font-family:var(--mono);">${r.attempt_count || 0}</div></td>
 <td style="white-space:nowrap;">
 <button type="button" class="btn btn-primary btn-xs" onclick="saveQueuePerson('${r.id}')">${campEsc(campT('camp.notif.save','Kaydet'))}</button>

@@ -342,7 +342,11 @@ async function openUpcomingCallback(wvId) {
     if (typeof showCustomerCard === 'function') showCustomerCard(card);
     if (typeof switchContactTab === 'function') switchContactTab('info');
     forceDialerPreCallBar();
-    toast(typeof t === 'function' ? t('dial.from_callbacks_open') : 'Aranacaklar’dan açıldı. Aramak için Ara’ya bas.', 'ok', 2600);
+    const person = [card.first_name, card.last_name].map((p) => String(p || '').trim()).filter(Boolean).join(' ') || String(card.phone || '').trim();
+    const dueMsg = typeof tReplace === 'function'
+      ? tReplace('dial.from_callbacks_open', { name: person || '—' })
+      : `${person} için aranma zamanı geldi. Kart açıldı. Aramak için Ara’ya bas.`;
+    toast(dueMsg, 'warn', 6500);
   } catch (e) {}
 }
 
@@ -1409,7 +1413,11 @@ function mbPaintCardSource(contact) {
   if (!badge) return;
   const on = contact?._mbSource === 'aranacaklar';
   badge.hidden = !on;
-  if (on) badge.textContent = typeof t === 'function' ? t('dial.from_callbacks') : 'Aranacaklar';
+  if (!on) return;
+  const person = [contact.first_name, contact.last_name].map((p) => String(p || '').trim()).filter(Boolean).join(' ') || String(contact.phone || '').trim();
+  badge.textContent = person && typeof tReplace === 'function'
+    ? tReplace('dial.from_callbacks_due', { name: person })
+    : (typeof t === 'function' ? t('dial.from_callbacks') : 'Aranacaklar');
 }
 
 let _mbDueCbBusy = false;
