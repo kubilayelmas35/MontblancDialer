@@ -3531,7 +3531,33 @@ Süper admin olarak yarışı görmek için üstten firma seçin.
 <label><input type="checkbox" id="mb-m-move" checked onchange="mbMobileSave()"> <span data-tr="Saat değişince" data-de="Wenn die Uhrzeit sich ändert">Saat değişince</span></label>
 </div>
 <div class="form-label" data-tr="Kalıcı bildirim" data-de="Dauerhafte Mitteilung">Kalıcı bildirim</div>
-<p class="ops-camp-hint" data-tr="Telefonda sürekli durur ve sayılar yenilenir." data-de="Bleibt auf dem Telefon stehen und die Zahlen werden erneuert.">Telefonda sürekli durur ve sayılar yenilenir.</p>
+<p class="ops-camp-hint" data-tr="Telefonda sürekli durur. Soldaki ve sağdaki sayı seçilir, ortadaki renkler açık olanları gösterir." data-de="Bleibt auf dem Telefon stehen. Links und rechts steht eine Zahl, die Farben in der Mitte zeigen das Eingeschaltete.">Telefonda sürekli durur. Soldaki ve sağdaki sayı seçilir, ortadaki renkler açık olanları gösterir.</p>
+<div class="mb-chip-preview" id="mb-chip-preview" aria-hidden="true">
+<span class="mb-chip-num" id="mb-chip-left">13</span>
+<span class="mb-chip-caps">
+<i data-cap="live"></i>
+<i data-cap="calling"></i>
+<i data-cap="today"></i>
+<i data-cap="pick"></i>
+<i data-cap="book"></i>
+<i data-cap="move"></i>
+</span>
+<span class="mb-chip-num" id="mb-chip-right">13</span>
+</div>
+<div class="mb-chip-picks">
+<label><span data-tr="Sol sayı" data-de="Linke Zahl">Sol sayı</span>
+<select id="mb-m-left" class="form-input" onchange="mbMobileSave()">
+<option value="live" data-tr="Canlı" data-de="Live">Canlı</option>
+<option value="calling" data-tr="Aramada" data-de="Im Gespräch">Aramada</option>
+<option value="today" data-tr="Bugünkü randevu" data-de="Heutige Termine">Bugünkü randevu</option>
+</select></label>
+<label><span data-tr="Sağ sayı" data-de="Rechte Zahl">Sağ sayı</span>
+<select id="mb-m-right" class="form-input" onchange="mbMobileSave()">
+<option value="live" data-tr="Canlı" data-de="Live">Canlı</option>
+<option value="calling" data-tr="Aramada" data-de="Im Gespräch">Aramada</option>
+<option value="today" selected data-tr="Bugünkü randevu" data-de="Heutige Termine">Bugünkü randevu</option>
+</select></label>
+</div>
 <div class="ops-set-checks">
 <label><input type="checkbox" id="mb-m-live" checked onchange="mbMobileSave()"> <span data-tr="Kaç kişi canlıda" data-de="Wie viele Personen live">Kaç kişi canlıda</span></label>
 <label><input type="checkbox" id="mb-m-calling" checked onchange="mbMobileSave()"> <span data-tr="Kaç kişi aramada" data-de="Wie viele Personen im Gespräch">Kaç kişi aramada</span></label>
@@ -3540,6 +3566,7 @@ Süper admin olarak yarışı görmek için üstten firma seçin.
 <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">
 <button type="button" class="btn btn-ghost btn-sm" id="mb-m-test" hidden onclick="mbMobileTest()" data-tr="Deneme bildirimi" data-de="Testmitteilung">Deneme bildirimi</button>
 <button type="button" class="btn btn-ghost btn-sm" id="mb-m-battery" hidden onclick="mbMobileBattery()" data-tr="Pil kısıtını aç" data-de="Akku-Limit öffnen">Pil kısıtını aç</button>
+<button type="button" class="btn btn-ghost btn-sm" id="mb-m-system" hidden onclick="mbMobileSystem()" data-tr="Sistem bildirim ayarları" data-de="System-Benachrichtigungen">Sistem bildirim ayarları</button>
 </div>
 </div>
 <button type="button" class="btn btn-primary" onclick="opsSaveNotifSettings()" data-tr="Kaydet" data-de="Speichern">Kaydet</button>

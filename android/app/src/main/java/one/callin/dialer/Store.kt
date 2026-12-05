@@ -21,20 +21,33 @@ data class MobilePrefs(
     val live: Boolean,
     val calling: Boolean,
     val today: Boolean,
+    val chipLeft: String,
+    val chipRight: String,
 ) {
     fun anyEvent(): Boolean = pick || book || drop || clear || move
     fun anyPersist(): Boolean = live || calling || today
     fun any(): Boolean = anyEvent() || anyPersist()
+    fun enabled(which: String): Boolean = when (which) {
+        "calling" -> calling
+        "today" -> today
+        "live" -> live
+        else -> false
+    }
 
     companion object {
-        val DEFAULT = MobilePrefs(true, true, true, true, true, true, true, true)
+        val DEFAULT = MobilePrefs(true, true, true, true, true, true, true, true, "live", "today")
 
         fun from(raw: JSONObject?): MobilePrefs {
             if (raw == null) return DEFAULT
             fun on(key: String) = if (raw.has(key)) raw.optBoolean(key) else true
+            fun side(key: String, fallback: String): String {
+                val value = raw.optString(key)
+                return if (value == "live" || value == "calling" || value == "today") value else fallback
+            }
             return MobilePrefs(
                 on("pick"), on("book"), on("drop"), on("clear"), on("move"),
                 on("live"), on("calling"), on("today"),
+                side("chipLeft", "live"), side("chipRight", "today"),
             )
         }
     }

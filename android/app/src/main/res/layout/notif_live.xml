@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/chip_left"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minWidth="28dp"
+            android:textColor="@color/notif_ink"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:id="@+id/cap_live"
+                android:layout_width="7dp"
+                android:layout_height="16dp"
+                android:layout_marginStart="3dp"
+                android:layout_marginEnd="3dp"
+                android:contentDescription="@null"
+                android:src="@drawable/cap_live" />
+
+            <ImageView
+                android:id="@+id/cap_calling"
+                android:layout_width="7dp"
+                android:layout_height="16dp"
+                android:layout_marginStart="3dp"
+                android:layout_marginEnd="3dp"
+                android:contentDescription="@null"
+                android:src="@drawable/cap_calling" />
+
+            <ImageView
+                android:id="@+id/cap_today"
+                android:layout_width="7dp"
+                android:layout_height="16dp"
+                android:layout_marginStart="3dp"
+                android:layout_marginEnd="3dp"
+                android:contentDescription="@null"
+                android:src="@drawable/cap_today" />
+
+            <ImageView
+                android:id="@+id/cap_pick"
+                android:layout_width="7dp"
+                android:layout_height="16dp"
+                android:layout_marginStart="3dp"
+                android:layout_marginEnd="3dp"
+                android:contentDescription="@null"
+                android:src="@drawable/cap_pick" />
+
+            <ImageView
+                android:id="@+id/cap_book"
+                android:layout_width="7dp"
+                android:layout_height="16dp"
+                android:layout_marginStart="3dp"
+                android:layout_marginEnd="3dp"
+                android:contentDescription="@null"
+                android:src="@drawable/cap_book" />
+
+            <ImageView
+                android:id="@+id/cap_move"
+                android:layout_width="7dp"
+                android:layout_height="16dp"
+                android:layout_marginStart="3dp"
+                android:layout_marginEnd="3dp"
+                android:contentDescription="@null"
+                android:src="@drawable/cap_move" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/chip_right"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="end"
+            android:minWidth="28dp"
+            android:textColor="@color/notif_ink"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/chip_detail"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:textColor="@color/notif_muted"
+        android:textSize="12sp" />
+</LinearLayout>

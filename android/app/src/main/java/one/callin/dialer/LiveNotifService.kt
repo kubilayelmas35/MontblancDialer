@@ -72,9 +72,9 @@ class LiveNotifService : Service() {
                     val view = poller.poll(session, prefs)
                     if (view.authFailed) {
                         val de = session.lang == "de"
-                        show(if (de) "Sitzung abgelaufen. App öffnen." else "Oturum kapandı. Uygulamayı açın.")
+                        showText(if (de) "Sitzung abgelaufen. App öffnen." else "Oturum kapandı. Uygulamayı açın.")
                     } else {
-                        show(statusText(session, prefs, view))
+                        showChip(session, prefs, view)
                         if (!isForeground()) view.events.forEach { Notifier.event(this, it) }
                     }
                 } catch (_: Exception) {
@@ -91,10 +91,44 @@ class LiveNotifService : Service() {
         }
     }
 
-    private fun show(body: String) {
+    private fun showText(body: String) {
         val nm = getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager
         nm.notify(Notifier.LIVE_ID, Notifier.ongoing(this, "callin.one", body))
     }
+
+    private fun showChip(session: Session, prefs: MobilePrefs, view: FloorView) {
+        val de = session.lang == "de"
+        val left = side(prefs.chipLeft, prefs, view)
+        val right = side(prefs.chipRight, prefs, view)
+        val caps = LinkedHashSet<String>()
+        if (prefs.live) caps.add("live")
+        if (prefs.calling) caps.add("calling")
+        if (prefs.today) caps.add("today")
+        if (prefs.pick) caps.add("pick")
+        if (prefs.book) caps.add("book")
+        if (prefs.move) caps.add("move")
+        val face = LiveFace(
+            left = num(left.second),
+            right = num(right.second),
+            detail = statusText(session, prefs, view),
+            caps = caps,
+        )
+        val nm = getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager
+        nm.notify(Notifier.LIVE_ID, Notifier.ongoingChip(this, face, de))
+    }
+
+    private fun side(preferred: String, prefs: MobilePrefs, view: FloorView): Pair<String, Int?> {
+        val order = listOf(preferred, "live", "calling", "today").distinct()
+        val pick = order.firstOrNull { prefs.enabled(it) } ?: preferred
+        val value = when (pick) {
+            "calling" -> view.calling
+            "today" -> view.today
+            else -> view.live
+        }
+        return pick to value
+    }
+
+    private fun num(value: Int?): String = value?.toString() ?: "–"
 
     private fun statusText(session: Session, prefs: MobilePrefs, view: FloorView): String {
         val de = session.lang == "de"
@@ -139,7 +173,8 @@ class LiveNotifService : Service() {
         return "{" +
             "\"pick\":${prefs.pick},\"book\":${prefs.book},\"drop\":${prefs.drop}," +
             "\"clear\":${prefs.clear},\"move\":${prefs.move},\"live\":${prefs.live}," +
-            "\"calling\":${prefs.calling},\"today\":${prefs.today}}"
+            "\"calling\":${prefs.calling},\"today\":${prefs.today}," +
+            "\"chipLeft\":\"${prefs.chipLeft}\",\"chipRight\":\"${prefs.chipRight}\"}"
     }
 
     companion object {

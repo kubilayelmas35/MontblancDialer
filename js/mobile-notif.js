@@ -9,18 +9,29 @@ const MB_MOBILE_DEFAULT = {
   live: true,
   calling: true,
   today: true,
+  chipLeft: 'live',
+  chipRight: 'today',
 };
+
+const MB_MOBILE_SIDES = ['live', 'calling', 'today'];
 
 function mbMobileBool(value, fallback) {
   return typeof value === 'boolean' ? value : !!fallback;
+}
+
+function mbMobileSide(value, fallback) {
+  return MB_MOBILE_SIDES.indexOf(value) >= 0 ? value : fallback;
 }
 
 function mbMobileNormalize(raw) {
   const src = raw && typeof raw === 'object' ? raw : {};
   const out = {};
   Object.keys(MB_MOBILE_DEFAULT).forEach((key) => {
+    if (key === 'chipLeft' || key === 'chipRight') return;
     out[key] = mbMobileBool(src[key], MB_MOBILE_DEFAULT[key]);
   });
+  out.chipLeft = mbMobileSide(src.chipLeft, MB_MOBILE_DEFAULT.chipLeft);
+  out.chipRight = mbMobileSide(src.chipRight, MB_MOBILE_DEFAULT.chipRight);
   return out;
 }
 
@@ -54,6 +65,10 @@ function mbMobileRead() {
     const el = document.getElementById(map[key]);
     if (el) prefs[key] = !!el.checked;
   });
+  const left = document.getElementById('mb-m-left');
+  const right = document.getElementById('mb-m-right');
+  if (left) prefs.chipLeft = mbMobileSide(left.value, prefs.chipLeft);
+  if (right) prefs.chipRight = mbMobileSide(right.value, prefs.chipRight);
   return prefs;
 }
 
@@ -73,7 +88,27 @@ function mbMobilePaint(prefs) {
     const el = document.getElementById(map[key]);
     if (el) el.checked = !!next[key];
   });
+  const left = document.getElementById('mb-m-left');
+  const right = document.getElementById('mb-m-right');
+  if (left) left.value = next.chipLeft;
+  if (right) right.value = next.chipRight;
+  mbMobilePreview(next);
   try { localStorage.setItem(MB_MOBILE_KEY, JSON.stringify(next)); } catch (e) {}
+}
+
+function mbMobilePreview(prefs) {
+  const caps = {
+    live: 'live',
+    calling: 'calling',
+    today: 'today',
+    pick: 'pick',
+    book: 'book',
+    move: 'move',
+  };
+  Object.keys(caps).forEach((key) => {
+    const el = document.querySelector('#mb-chip-preview [data-cap="' + key + '"]');
+    if (el) el.classList.toggle('is-off', !prefs[key]);
+  });
 }
 
 function mbMobileApplyRemote(raw) {
@@ -120,6 +155,7 @@ function mbMobilePush(force) {
 
 function mbMobileSave() {
   const prefs = mbMobileRead();
+  mbMobilePreview(prefs);
   try { localStorage.setItem(MB_MOBILE_KEY, JSON.stringify(prefs)); } catch (e) {}
   mbMobilePush(true);
   if (typeof mbQueueUiPrefSave === 'function') mbQueueUiPrefSave();
@@ -138,12 +174,18 @@ function mbMobileBattery() {
   try { window.CallinAndroid?.requestBattery?.(); } catch (e) {}
 }
 
+function mbMobileSystem() {
+  try { window.CallinAndroid?.openSystemSettings?.(); } catch (e) {}
+}
+
 function mbMobilePaintChrome() {
   const on = !!window.CallinAndroid;
   const test = document.getElementById('mb-m-test');
   const battery = document.getElementById('mb-m-battery');
+  const system = document.getElementById('mb-m-system');
   if (test) test.hidden = !on;
   if (battery) battery.hidden = !on;
+  if (system) system.hidden = !on;
   const hint = document.getElementById('mb-mobile-hint');
   if (hint && on) {
     const de = typeof currentLang === 'string' && currentLang === 'de';

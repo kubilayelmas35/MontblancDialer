@@ -33,4 +33,9 @@ class CallinBridge(private val activity: MainActivity) {
     fun requestBattery() {
         activity.runOnUiThread { activity.askBattery() }
     }
+
+    @JavascriptInterface
+    fun openSystemSettings() {
+        activity.runOnUiThread { Notifier.openSystemSettings(activity) }
+    }
 }
