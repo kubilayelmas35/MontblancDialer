@@ -13,14 +13,20 @@ SKU = "callin-one-ios"
 LOCALE = "tr"
 
 
-def private_key():
-    raw = os.environ["APP_STORE_CONNECT_PRIVATE_KEY"].strip()
-    if raw.startswith("@"):
-        raw = raw[1:]
-    if os.path.isfile(raw):
+def read_secret(raw):
+    raw = raw.strip().strip('"').strip("'")
+    for prefix in ("@file://", "@file:", "file://", "file:", "@"):
+        if raw.startswith(prefix):
+            raw = raw[len(prefix):]
+            break
+    if raw.startswith("/") and os.path.isfile(raw):
         with open(raw, encoding="utf-8") as handle:
             raw = handle.read()
-    raw = raw.replace("\\n", "\n")
+    return raw.replace("\\n", "\n")
+
+
+def private_key():
+    raw = read_secret(os.environ["APP_STORE_CONNECT_PRIVATE_KEY"])
     if "BEGIN PRIVATE KEY" not in raw and "BEGIN EC PRIVATE KEY" not in raw:
         raw = "-----BEGIN PRIVATE KEY-----\n" + raw.strip() + "\n-----END PRIVATE KEY-----"
     return raw
