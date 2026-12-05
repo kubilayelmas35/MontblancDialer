@@ -6,9 +6,6 @@ workflows:
     integrations:
       app_store_connect: Sonatrio ASC
     environment:
-      ios_signing:
-        distribution_type: app_store
-        bundle_identifier: one.callin.dialer
       xcode: latest
     triggering:
       events:

@@ -82,9 +82,12 @@ def main():
             }
         },
     )
-    if status not in (201, 409):
+    if status in (403, 409):
+        print("app record not created yet", status)
+        return
+    if status != 201:
         raise SystemExit(f"could not create app ({status})")
-    print("app ready", status)
+    print("app ready", created.get("data", {}).get("id", status))
 
 
 if __name__ == "__main__":
