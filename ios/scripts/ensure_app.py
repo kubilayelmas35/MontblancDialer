@@ -14,7 +14,13 @@ LOCALE = "tr"
 
 
 def private_key():
-    raw = os.environ["APP_STORE_CONNECT_PRIVATE_KEY"].replace("\\n", "\n")
+    raw = os.environ["APP_STORE_CONNECT_PRIVATE_KEY"].strip()
+    if raw.startswith("@"):
+        raw = raw[1:]
+    if os.path.isfile(raw):
+        with open(raw, encoding="utf-8") as handle:
+            raw = handle.read()
+    raw = raw.replace("\\n", "\n")
     if "BEGIN PRIVATE KEY" not in raw and "BEGIN EC PRIVATE KEY" not in raw:
         raw = "-----BEGIN PRIVATE KEY-----\n" + raw.strip() + "\n-----END PRIVATE KEY-----"
     return raw
