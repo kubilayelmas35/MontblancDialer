@@ -106,6 +106,31 @@ final class Poller {
 
     private func num(_ value: Int?) -> String { value.map(String.init) ?? "–" }
 
+    private func parseTime(_ raw: String) -> TimeInterval {
+        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if value.isEmpty { return 0 }
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = iso.date(from: value) {
+            return date.timeIntervalSince1970 * 1000
+        }
+        iso.formatOptions = [.withInternetDateTime]
+        if let date = iso.date(from: value) {
+            return date.timeIntervalSince1970 * 1000
+        }
+        let local = DateFormatter()
+        local.calendar = Calendar(identifier: .gregorian)
+        local.locale = Locale(identifier: "en_US_POSIX")
+        local.timeZone = zone
+        for format in ["yyyy-MM-dd'T'HH:mm:ss.SSS", "yyyy-MM-dd'T'HH:mm:ss"] {
+            local.dateFormat = format
+            if let date = local.date(from: value) {
+                return date.timeIntervalSince1970 * 1000
+            }
+        }
+        return 0
+    }
+
     private func countLive(_ rows: [[String: Any]]?) -> (Int?, Int?) {
         guard let rows else { return (nil, nil) }
         let now = Date().timeIntervalSince1970 * 1000
