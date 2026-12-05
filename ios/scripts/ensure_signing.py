@@ -220,10 +220,10 @@ def ensure_profile(name, bundle_resource_id, certificate_id, identifier):
 
 def main():
     certificate_id = distribution_certificate(local_serials())
-    app_bundle = ensure_bundle(APP_BUNDLE, "callin.one")
-    live_bundle = ensure_bundle(LIVE_BUNDLE, "callin.one live")
-    ensure_profile("callin.one App Store", app_bundle, certificate_id, APP_BUNDLE)
-    ensure_profile("callin.one Live App Store", live_bundle, certificate_id, LIVE_BUNDLE)
+    app_bundle = ensure_bundle(APP_BUNDLE, "callin one")
+    live_bundle = ensure_bundle(LIVE_BUNDLE, "callin one live")
+    ensure_profile("callin one App Store", app_bundle, certificate_id, APP_BUNDLE)
+    ensure_profile("callin one Live App Store", live_bundle, certificate_id, LIVE_BUNDLE)
 
 
 if __name__ == "__main__":
