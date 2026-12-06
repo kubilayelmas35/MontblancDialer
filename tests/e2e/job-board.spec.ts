@@ -43,7 +43,7 @@ test('job board shows unit quota and pay mode', async ({ page }) => {
   await expect(card).toBeVisible();
   await expect(card).toContainText('Isı pompası keşif');
   await expect(card).toContainText('1/4 onaylı');
-  await expect(card).toContainText('4 başvuruya açık');
+  await expect(card).toContainText('2 başvuruya açık');
   await expect(card).toContainText('Ödeme onayda');
   await expect(card.getByRole('button', { name: 'İncele' })).toBeVisible();
   await expect(card.locator('.jm-meter-bar')).toHaveAttribute('style', /width:\s*25%/);

@@ -99,10 +99,23 @@ function jmWorkMeta(post) {
   return { type, label, cap };
 }
 
-function jmAcceptedUnits(postId) {
-  return (_jobApplications || [])
-    .filter((row) => row.job_post_id === postId && row.status === 'accepted')
-    .reduce((sum, row) => sum + Number(row.requested_units || 0), 0);
+function jmHeldUnits(postId) {
+  const firms = new Set();
+  (_jobPostSubs || []).forEach((row) => {
+    if (row.job_post_id === postId && row.worker_firm_id && ['approved', 'qc_pending', 'submitted'].includes(row.status)) {
+      firms.add(row.worker_firm_id);
+    }
+  });
+  (_jobApplications || []).forEach((row) => {
+    if (row.job_post_id === postId && row.status === 'accepted') firms.add(row.applicant_firm_id);
+  });
+  let total = 0;
+  firms.forEach((firmId) => {
+    const accepted = (_jobApplications || []).find((row) => row.job_post_id === postId && row.applicant_firm_id === firmId && row.status === 'accepted');
+    const delivered = (_jobPostSubs || []).filter((row) => row.job_post_id === postId && row.worker_firm_id === firmId && ['approved', 'qc_pending', 'submitted'].includes(row.status)).length;
+    total += Math.max(Number(accepted?.requested_units || 0), delivered);
+  });
+  return total;
 }
 
 function jmMyApplication(postId) {
@@ -1082,7 +1095,7 @@ function renderJobPostList() {
       completed: deCard ? 'Fertig' : 'Tamamlandı',
       cancelled: deCard ? 'Zu' : 'Kapandı',
     })[p.status] || p.status || (deCard ? 'Offen' : 'Yayında');
-    const reservedN = jmAcceptedUnits(p.id);
+    const reservedN = jmHeldUnits(p.id);
     const applyOpen = Math.max(0, qty - reservedN);
     const capWord = meta.cap === 'calendar' ? (deCard ? 'Kalender' : 'Takvim') : (deCard ? 'Stück' : 'Adet');
     const fillLbl = deCard
@@ -1614,7 +1627,7 @@ async function openJobDetail(jobPostId) {
   const fid = currentUser?.firm_id;
   const meta = jmWorkMeta(post);
   const qty = Math.max(1, Number(post.quantity || 1));
-  const reserved = jmAcceptedUnits(post.id);
+  const reserved = jmHeldUnits(post.id);
   const applyOpen = Math.max(0, qty - reserved);
   const money = (n) => (typeof formatMoney === 'function' ? formatMoney(Number(n || 0), post.currency || 'EUR') : `${Number(n || 0).toFixed(2)}`);
   const isOwner = post.requester_firm_id === (getActiveFirmId() || fid);
@@ -1666,7 +1679,7 @@ ${room > 0 ? `<button class="btn btn-primary btn-sm" type="button" onclick="docu
 <div><b>${_jmEsc(_jmFirmNames[row.applicant_firm_id] || (de ? 'Firma' : 'Firma'))}</b>
 <div class="jm-hint" style="margin:0;">${row.solo ? (de ? 'Einzeln' : 'Tek çalışan') : `${row.staff_count} ${de ? 'Personen' : 'personel'}`} · ${row.requested_units} ${de ? 'Plätze' : 'yer'} · ${jmApplicationStatusLabel(row.status, de)}</div>
 ${row.note ? `<div class="jm-card-sub">${_jmEsc(row.note)}</div>` : ''}</div>
-${row.status === 'pending' ? `<div class="jm-card-actions">
+${row.status === 'pending' && ['published', 'in_progress', 'pending_qc'].includes(post.status) ? `<div class="jm-card-actions">
 <button class="btn btn-ghost btn-sm" type="button" onclick="reviewJobApplication('${row.id}', false)">${de ? 'Ablehnen' : 'Reddet'}</button>
 <button class="btn btn-primary btn-sm" type="button" onclick="reviewJobApplication('${row.id}', true)">${de ? 'Annehmen' : 'Kabul et'}</button>
 </div>` : ''}

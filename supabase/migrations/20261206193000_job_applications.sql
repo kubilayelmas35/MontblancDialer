@@ -14,7 +14,7 @@ create table if not exists public.job_applications (
   id uuid primary key default gen_random_uuid(),
   job_post_id uuid not null references public.job_posts(id) on delete cascade,
   applicant_firm_id uuid not null references public.firms(id) on delete cascade,
-  applicant_user_id uuid not null references public.users(id) on delete set null,
+  applicant_user_id uuid null references public.users(id) on delete set null,
   staff_count integer not null default 1 check (staff_count > 0),
   requested_units integer not null check (requested_units > 0),
   solo boolean not null default false,
@@ -46,6 +46,60 @@ for select using (
     )
   )
 );
+
+create or replace function public.job_held_units(
+  p_job_id uuid,
+  p_firm uuid default null,
+  p_proposed integer default 0
+) returns integer
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  with firms as (
+    select s.worker_firm_id as firm_id
+    from public.job_submissions s
+    where s.job_post_id = p_job_id
+      and s.worker_firm_id is not null
+      and s.status in ('approved', 'qc_pending', 'submitted')
+    union
+    select a.applicant_firm_id
+    from public.job_applications a
+    where a.job_post_id = p_job_id
+      and a.status = 'accepted'
+    union
+    select p_firm
+    where p_firm is not null
+  )
+  select coalesce(sum(greatest(
+    coalesce((
+      select a.requested_units
+      from public.job_applications a
+      where a.job_post_id = p_job_id
+        and a.applicant_firm_id = firms.firm_id
+        and a.status = 'accepted'
+    ), 0),
+    coalesce((
+      select count(*)::integer
+      from public.job_submissions s
+      where s.job_post_id = p_job_id
+        and s.worker_firm_id = firms.firm_id
+        and s.status in ('approved', 'qc_pending', 'submitted')
+    ), 0),
+    case when firms.firm_id is not distinct from p_firm then coalesce(p_proposed, 0) else 0 end
+  )), 0)::integer
+  from firms;
+$$;
+
+revoke all on function public.job_held_units(uuid, uuid, integer) from public, anon, authenticated;
+grant execute on function public.job_held_units(uuid, uuid, integer) to service_role;
+
+alter table public.job_applications alter column applicant_user_id drop not null;
+alter table public.job_applications drop constraint if exists job_applications_applicant_user_id_fkey;
+alter table public.job_applications
+  add constraint job_applications_applicant_user_id_fkey
+  foreign key (applicant_user_id) references public.users(id) on delete set null;
 
 create or replace function public.apply_job_post(
   p_job_post_id uuid,
@@ -86,10 +140,7 @@ begin
   if v_staff > v_units then raise exception 'staff_exceeds_units'; end if;
 
   v_cap := greatest(coalesce(v_post.quantity, 1), 1);
-  select coalesce(sum(requested_units), 0) into v_taken
-  from public.job_applications
-  where job_post_id = v_post.id and status = 'accepted' and applicant_firm_id <> v_user.firm_id;
-  if v_taken + v_units > v_cap then raise exception 'capacity_full'; end if;
+  if public.job_held_units(v_post.id, v_user.firm_id, v_units) > v_cap then raise exception 'capacity_full'; end if;
 
   select * into v_app
   from public.job_applications
@@ -159,13 +210,15 @@ begin
     if v_user.firm_id is distinct from v_post.requester_firm_id then raise exception 'not_allowed_for_firm'; end if;
   end if;
   if v_app.status <> 'pending' then raise exception 'application_not_pending'; end if;
+  if p_accept and v_post.status not in ('published', 'in_progress', 'pending_qc') then
+    raise exception 'job_closed';
+  end if;
 
   if p_accept then
     v_cap := greatest(coalesce(v_post.quantity, 1), 1);
-    select coalesce(sum(requested_units), 0) into v_taken
-    from public.job_applications
-    where job_post_id = v_post.id and status = 'accepted' and id <> v_app.id;
-    if v_taken + v_app.requested_units > v_cap then raise exception 'capacity_full'; end if;
+    if public.job_held_units(v_post.id, v_app.applicant_firm_id, v_app.requested_units) > v_cap then
+      raise exception 'capacity_full';
+    end if;
     update public.job_applications
        set status = 'accepted', review_note = nullif(trim(coalesce(p_note, '')), ''),
            reviewed_by = v_user.id, reviewed_at = now(), updated_at = now()
@@ -349,3 +402,28 @@ $$;
 grant execute on function public.apply_job_post(uuid, integer, integer, boolean, text) to anon, authenticated, service_role;
 grant execute on function public.review_job_application(uuid, boolean, text) to anon, authenticated, service_role;
 grant execute on function public.bind_job_campaign(uuid, uuid) to anon, authenticated, service_role;
+
+create or replace function public.job_close_pending_applications()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.status in ('cancelled', 'completed', 'expired')
+     and old.status is distinct from new.status then
+    update public.job_applications
+       set status = 'withdrawn',
+           review_note = coalesce(review_note, 'İlan kapandı'),
+           updated_at = now()
+     where job_post_id = new.id
+       and status = 'pending';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_job_posts_close_applications on public.job_posts;
+create trigger trg_job_posts_close_applications
+after update of status on public.job_posts
+for each row execute function public.job_close_pending_applications();
