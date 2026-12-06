@@ -2538,7 +2538,7 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 <div class="page-hdr">
 <div>
 <div class="page-title"><span data-tr="İş platformu" data-de="Auftragsplattform">İş platformu</span></div>
-<div class="page-sub" data-tr="Firmalar arası iş ilanı, çalışma ve teslim akışı" data-de="Jobbörse zwischen Firmen">Firmalar arası iş ilanı, çalışma ve teslim akışı</div>
+<div class="page-sub" data-tr="Kontenjanlı ilan. Her teslim bir birimdir, ücreti ya onayda ya teslim anında ödenir." data-de="Kontingent-Anzeige. Jede Lieferung ist eine Einheit und wird bei Freigabe oder sofort bezahlt.">Kontenjanlı ilan. Her teslim bir birimdir, ücreti ya onayda ya teslim anında ödenir.</div>
 </div>
 <div style="display:flex;gap:8px;align-items:center;">
 <div id="job-market-firm-selector"></div>
@@ -2546,12 +2546,12 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 </div>
 </div>
 <div class="jm-flow">
-<div><b>1.</b> <span data-tr="İlan açın. Tutar firma bakiyesinden rezerve edilir, harcanmaz." data-de="Anzeige erstellen. Der Betrag wird reserviert, nicht abgebucht.">İlan açın. Tutar firma bakiyesinden rezerve edilir, harcanmaz.</span></div>
-<div><b>2.</b> <span data-tr="Başka firma katılır ve not ya da randevu ile teslim girer." data-de="Eine andere Firma nimmt teil und liefert mit Notiz oder Termin ab.">Başka firma katılır ve not ya da randevu ile teslim girer.</span></div>
-<div><b>3.</b> <span data-tr="Kalite kontrol onayı tutarın tamamını çalışan firmaya geçirir. Ret ilanı yeniden açar." data-de="QC-Freigabe überweist den ganzen Betrag. Ablehnung öffnet die Anzeige wieder.">Kalite kontrol onayı tutarın tamamını çalışan firmaya geçirir. Ret ilanı yeniden açar.</span></div>
+<div><b>1.</b> <span data-tr="İlan açın. Toplam tutar rezerve edilir, bakiyeden düşülmez." data-de="Anzeige erstellen. Der Gesamtbetrag wird reserviert, nicht abgebucht.">İlan açın. Toplam tutar rezerve edilir, bakiyeden düşülmez.</span></div>
+<div><b>2.</b> <span data-tr="Her teslim bir kontenjan yeridir. Dolana kadar başka firmalar da teslim girebilir." data-de="Jede Lieferung ist ein Platz. Andere Firmen können liefern, bis das Kontingent voll ist.">Her teslim bir kontenjan yeridir. Dolana kadar başka firmalar da teslim girebilir.</span></div>
+<div><b>3.</b> <span data-tr="Zorunlu kontrolde birim ücreti onayda ödenir. Teslimde öde seçilirse ücret hemen geçer." data-de="Bei Pflicht-QC wird der Stückpreis nach Freigabe gezahlt. Bei Sofortzahlung mit der Lieferung.">Zorunlu kontrolde birim ücreti onayda ödenir. Teslimde öde seçilirse ücret hemen geçer.</span></div>
 </div>
-<div style="display:grid;grid-template-columns:minmax(280px,420px) 1fr;gap:10px;align-items:start;">
-<div class="card">
+<div class="jm-layout">
+<div class="card jm-composer">
 <div class="card-title" style="margin-bottom:10px;" data-tr="Yeni İş İlanı" data-de="Neue Stellenanzeige">Yeni İş İlanı</div>
 <div style="display:flex;flex-direction:column;gap:8px;">
 <div id="jm-owner-firm-row" style="display:none;">
@@ -2607,13 +2607,13 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 <div style="display:grid;grid-template-columns:1fr;gap:6px;">
 <label class="form-label" style="font-size:11px;color:var(--text-2);margin:0;" data-tr="Geri çekme tarihi/saati *" data-de="Rücknahme Datum/Uhrzeit *">Geri çekme tarihi/saati *</label>
 <input class="form-input" id="jm-retract-by" type="datetime-local" title="Bu zamana kadar teslim girişi yoksa ilan otomatik geri çekilir" data-tr-title="Bu zamana kadar teslim girişi yoksa ilan otomatik geri çekilir" data-de-title="Ohne Übergabe bis dahin wird das Inserat zurückgezogen">
-<div class="jm-hint" style="margin-top:0;" data-tr="Belirlenen saate kadar teslim (submitted/qc_pending/approved) yoksa ilan otomatik geri çekilir." data-de="Ohne Übergabe bis dahin (submitted/qc_pending/approved) wird das Inserat zurückgezogen.">Belirlenen saate kadar teslim (submitted/qc_pending/approved) yoksa ilan otomatik geri çekilir.</div>
+<div class="jm-hint" style="margin-top:0;" data-tr="Süre dolunca açık kontenjan kapanır, kalan rezerv iade edilir. Onaylı birimler durur. Kalite kontrol bekleyen teslim varken otomatik kapanmaz." data-de="Danach schließt das offene Kontingent, Restreserve wird frei. Freigegebene Einheiten bleiben. Mit offener QC keine Automatik.">Süre dolunca açık kontenjan kapanır, kalan rezerv iade edilir. Onaylı birimler durur. Kalite kontrol bekleyen teslim varken otomatik kapanmaz.</div>
 </div>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
 <select class="form-input" id="jm-qc-mode">
-<option value="required" data-tr="Kalite kontrol zorunlu" data-de="QC erforderlich">Kalite kontrol zorunlu</option>
-<option value="optional" data-tr="Kalite kontrol opsiyonel" data-de="QC optional">Kalite kontrol opsiyonel</option>
-<option value="none" data-tr="Kalite kontrol istemiyorum" data-de="Kein QC">Kalite kontrol istemiyorum</option>
+<option value="required" data-tr="Zorunlu kontrol — ödeme onayda" data-de="Pflicht-QC — Zahlung nach Freigabe">Zorunlu kontrol — ödeme onayda</option>
+<option value="optional" data-tr="Teslimde öde" data-de="Zahlung bei Lieferung">Teslimde öde</option>
+<option value="none" data-tr="Kontrol yok — teslimde öde" data-de="Ohne QC — Zahlung bei Lieferung">Kontrol yok — teslimde öde</option>
 </select>
 <select class="form-input" id="jm-currency" title="Firma ayarından otomatik doldurulur; gerekirse değiştirin.">
 <option value="EUR">EUR</option>
@@ -2651,13 +2651,13 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 </div>
 </div>
 <textarea class="form-input" id="jm-polygon" rows="2" placeholder="Polygon GeoJSON (otomatik dolacak)"></textarea>
-<div id="jm-wallet-info" style="font-size:11px;color:var(--text-3);">Bakiye yükleniyor...</div>
+<div id="jm-wallet-info" class="jm-wallet"><div class="jm-chip"><span data-tr="Bakiye" data-de="Guthaben">Bakiye</span><b>…</b></div></div>
 <button class="btn btn-primary btn-sm" onclick="createJobPost()" data-tr="İlan Yayınla" data-de="Inserat veröffentlichen">İlan Yayınla</button>
 </div>
 </div>
-<div class="card">
+<div class="card jm-board">
 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
-<div class="card-title" data-tr="Açık İlanlar" data-de="Offene Inserate">Açık İlanlar</div>
+<div class="card-title" data-tr="İlanlar" data-de="Inserate">İlanlar</div>
 <input class="form-input" id="jm-search" placeholder="Başlık/şehir ara..." data-tr="Başlık/şehir ara..." data-de="Titel oder Stadt..." style="max-width:220px;" oninput="renderJobPostList()">
 </div>
 <div class="jm-pillbar">
