@@ -258,6 +258,9 @@
 .jm-brief { display: flex; flex-direction: column; gap: 6px; }
 .jm-plz { display: flex; flex-direction: column; gap: 6px; }
 .jm-questions { margin: 0; padding-left: 18px; font-size: 13px; color: var(--text-2); }
+.jm-slot-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.jm-slot-chip { font-size: 12px; font-weight: 700; padding: 4px 8px; border-radius: 999px; background: var(--bg-3); border: 1px solid var(--border); }
+.jm-add-q { display: flex; gap: 6px; }
 #page-jobmarket .jm-card { padding: 16px 18px; border-radius: 16px; }
 #page-jobmarket .jm-card:hover { border-color: var(--accent); }
 #page-jobmarket .jm-market .jm-board { background: transparent; border: 0; box-shadow: none; padding: 0; }

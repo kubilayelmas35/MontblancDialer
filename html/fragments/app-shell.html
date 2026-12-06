@@ -2582,9 +2582,13 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 <input class="form-input" id="jm-work-custom" style="display:none;" placeholder="Tür adını yazın" data-tr="Tür adını yazın" data-de="Art selbst eintragen">
 <div id="jm-brief" class="jm-brief"></div>
 <label class="form-label" style="font-size:11px;color:var(--text-3);margin:0;" data-tr="Kampanya" data-de="Kampagne">Kampanya</label>
-<select class="form-input" id="jm-campaign">
+<select class="form-input" id="jm-campaign" onchange="onJobCampaignPicked()">
 <option value="" data-tr="Kampanya bağlama" data-de="Keine Kampagne">Kampanya bağlama</option>
 </select>
+<div id="jm-camp-cal" class="jm-camp-cal" style="display:none;">
+<div class="jm-hint" data-tr="Randevu yerleri bu kampanyanın takviminden gelir. Ayrı bir ilan takvimi yok." data-de="Termine kommen aus dem Kampagnenkalender. Es gibt keinen zweiten Kalender.">Randevu yerleri bu kampanyanın takviminden gelir. Ayrı bir ilan takvimi yok.</div>
+<div id="jm-camp-slots" class="jm-slot-chips"></div>
+</div>
 <textarea class="form-input" id="jm-description" rows="3" placeholder="Açıklama / şartlar" data-tr="Açıklama / şartlar" data-de="Beschreibung / Bedingungen"></textarea>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
 <select class="form-input" id="jm-type" onchange="onJobTypeChange()">
@@ -2648,9 +2652,11 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 <label class="form-label" style="font-size:11px;color:var(--text-3);margin:0;" data-tr="Almanya PLZ" data-de="PLZ in Deutschland">Almanya PLZ</label>
 <input class="form-input" id="jm-postal-code" inputmode="numeric" maxlength="5" placeholder="50667" oninput="jmLookupPlz()">
 <div id="jm-place-name" class="jm-hint">5 haneli PLZ yazın. Şehir buradan gelir.</div>
+<label class="form-label" style="font-size:11px;color:var(--text-3);margin:0;" data-tr="Çevre (km)" data-de="Umkreis (km)">Çevre (km)</label>
+<input class="form-input" id="jm-radius" type="number" min="0" step="1" value="30">
+<div class="jm-hint" data-tr="0 yalnız bu PLZ. 50 bu PLZ çevresinde 50 km." data-de="0 nur diese PLZ. 50 bedeutet 50 km Umkreis.">0 yalnız bu PLZ. 50 bu PLZ çevresinde 50 km.</div>
 <input type="hidden" id="jm-country" value="Deutschland">
 <input type="hidden" id="jm-city" value="">
-<input type="hidden" id="jm-radius" value="0">
 </div>
 <div style="display:grid;grid-template-columns:1fr;gap:8px;">
 <input class="form-input" id="jm-deadline" type="datetime-local" title="İlan son tarihi (opsiyonel)" data-tr-title="İlan son tarihi (opsiyonel)" data-de-title="Frist des Inserats (optional)">
