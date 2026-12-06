@@ -43,11 +43,20 @@ test('job board shows unit quota and pay mode', async ({ page }) => {
   await expect(card).toBeVisible();
   await expect(card).toContainText('Isı pompası keşif');
   await expect(card).toContainText('1/4 onaylı');
-  await expect(card).toContainText('1 kontrolde');
-  await expect(card).toContainText('2 açık');
+  await expect(card).toContainText('4 başvuruya açık');
   await expect(card).toContainText('Ödeme onayda');
+  await expect(card.getByRole('button', { name: 'İncele' })).toBeVisible();
   await expect(card.locator('.jm-meter-bar')).toHaveAttribute('style', /width:\s*25%/);
   await expect(page.locator('#jm-qc-mode option[value="optional"]')).toHaveText(/Teslimde öde/);
-  await expect(page.locator('.jm-flow')).toContainText('bir kontenjan yeridir');
+  await expect(page.locator('.jm-flow')).toContainText('başvurur');
   await page.locator('#page-jobmarket').screenshot({ path: '/opt/cursor/artifacts/job-board-units.png' });
+  await page.evaluate(() => {
+    (0, eval)(`currentUser = { role: 'firm_admin', firm_id: 'firm-b', id: 'user-b', name: 'Bea' };`);
+    return (window as unknown as { openJobDetail: (id: string) => Promise<void> }).openJobDetail('job-1');
+  });
+  await expect(page.locator('#jm-detail-modal')).toContainText('Başvuru');
+  await expect(page.locator('#jm-apply-staff')).toBeVisible();
+  await page.locator('#jm-apply-solo').check();
+  await expect(page.locator('#jm-apply-staff-wrap')).toBeHidden();
+  await page.locator('#jm-detail-modal .jm-detail').screenshot({ path: '/opt/cursor/artifacts/job-apply-dialog.png' });
 });

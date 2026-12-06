@@ -244,6 +244,20 @@
 .jm-money { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .jm-money span { font-size: 11px; font-weight: 700; color: var(--text-2); background: var(--bg-2); border: 1px solid var(--border); border-radius: 999px; padding: 3px 8px; }
 .jm-card-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+.jm-kicker { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-text); }
+.jm-compose-modal, .jm-detail { width: min(760px, calc(100vw - 32px)); max-height: min(88vh, 920px); overflow: auto; padding: 0; }
+.jm-detail-body { padding: 4px 18px 18px; display: flex; flex-direction: column; gap: 8px; }
+.jm-payline { display: flex; align-items: baseline; gap: 8px; }
+.jm-payline b { font-size: 28px; letter-spacing: -0.03em; }
+.jm-payline span, .jm-rules { font-size: 13px; color: var(--text-2); line-height: 1.5; }
+.jm-rules { margin: 0; white-space: pre-wrap; }
+.jm-apply { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--border); }
+.jm-app-row { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-2); }
+.jm-note { font-size: 13px; font-weight: 800; }
+.jm-check { display: flex; gap: 8px; align-items: center; font-size: 13px; font-weight: 700; }
+#page-jobmarket .jm-card { padding: 16px 18px; border-radius: 16px; }
+#page-jobmarket .jm-card:hover { border-color: var(--accent); }
+#page-jobmarket .jm-market .jm-board { background: transparent; border: 0; box-shadow: none; padding: 0; }
 @media (max-width: 900px) { .jm-layout { grid-template-columns: 1fr; } .jm-wallet { grid-template-columns: 1fr; } }
 
 .sup-agent-grid {
