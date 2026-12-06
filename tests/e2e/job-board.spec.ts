@@ -64,6 +64,9 @@ test('job board shows unit quota and pay mode', async ({ page }) => {
     (window as unknown as { onJobWorkTypeChange: () => void }).onJobWorkTypeChange();
   });
   await expect(page.locator('#jm-brief')).toContainText('Yıllık tüketim');
+  await expect(page.locator('#jm-brief')).toContainText('Ev sahibi');
+  await expect(page.locator('#jm-brief [data-jm-q="kwh"]')).toBeChecked();
+  await expect(page.locator('#jm-brief [data-jm-q="owner"]')).not.toBeChecked();
   await expect(page.locator('#jm-capacity')).toHaveValue('quota');
   await expect(page.locator('#jm-map').locator('xpath=..')).toBeHidden();
   await page.locator('#jm-detail-modal .jm-detail').screenshot({ path: '/opt/cursor/artifacts/job-apply-dialog.png' });
