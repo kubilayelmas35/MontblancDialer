@@ -2538,7 +2538,7 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 <div class="page-hdr">
 <div>
 <div class="page-title"><span data-tr="İş platformu" data-de="Auftragsplattform">İş platformu</span></div>
-<div class="page-sub" data-tr="Başvur, kabul edilen dilim kadar yer doldur. Randevuda yer takvim slotudur, diğer işlerde sayıdır." data-de="Bewerben und nur das angenommene Kontingent füllen. Beim Termin sind es Kalenderplätze, sonst eine Anzahl.">Başvur, kabul edilen dilim kadar yer doldur. Randevuda yer takvim slotudur, diğer işlerde sayıdır.</div>
+<div class="page-sub" data-tr="Almanya’da randevu ve sözleşme işleri. Başvur, kabul edilen yer kadar çalış." data-de="Termine und Verträge in Deutschland. Bewerben und nur das angenommene Kontingent füllen.">Almanya’da randevu ve sözleşme işleri. Başvur, kabul edilen yer kadar çalış.</div>
 </div>
 <div style="display:flex;gap:8px;align-items:center;">
 <div id="job-market-firm-selector"></div>
@@ -2546,11 +2546,7 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 <button class="btn btn-primary btn-sm" onclick="openJobCompose()" data-tr="İlan aç" data-de="Anzeige erstellen">İlan aç</button>
 </div>
 </div>
-<div class="jm-flow">
-<div><b>1.</b> <span data-tr="İlanı açın. Tür, bölge ve kontenjanı yazın. Tutar bakiyeden rezerve edilir." data-de="Anzeige öffnen. Art, Gebiet und Kontingent. Der Betrag wird reserviert.">İlanı açın. Tür, bölge ve kontenjanı yazın. Tutar bakiyeden rezerve edilir.</span></div>
-<div><b>2.</b> <span data-tr="Çalışmak isteyen başvurur. Firma personel sayısını seçer, tek çalışan yalnız yer sorar." data-de="Wer arbeiten will, bewirbt sich. Eine Firma nennt das Team, ein Einzelner nur die Plätze.">Çalışmak isteyen başvurur. Firma personel sayısını seçer, tek çalışan yalnız yer sorar.</span></div>
-<div><b>3.</b> <span data-tr="Kabul edilen dilim, iş geri çekilmediği sürece doldurulur. Boş rezerv iade edilir." data-de="Das angenommene Kontingent bleibt füllbar, bis die Anzeige zurückgezogen wird.">Kabul edilen dilim, iş geri çekilmediği sürece doldurulur. Boş rezerv iade edilir.</span></div>
-</div>
+<div id="jm-wallet-info" class="jm-wallet"></div>
 <div class="modal-overlay" id="jm-compose-modal" onclick="if(event.target===this)closeJobCompose()">
 <div class="modal jm-compose-modal" role="dialog" aria-labelledby="jm-compose-title">
 <div class="modal-hdr"><div class="modal-title" id="jm-compose-title" data-tr="Yeni ilan" data-de="Neue Anzeige">Yeni ilan</div><button class="modal-close" type="button" onclick="closeJobCompose()">✕</button></div>
@@ -2674,18 +2670,17 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 </div>
 </div>
 <textarea class="form-input" id="jm-polygon" rows="2" placeholder="Polygon GeoJSON (otomatik dolacak)"></textarea>
-<div id="jm-wallet-info" class="jm-wallet"><div class="jm-chip"><span data-tr="Bakiye" data-de="Guthaben">Bakiye</span><b>…</b></div></div>
-<button class="btn btn-primary btn-sm" onclick="createJobPost()" data-tr="İlan Yayınla" data-de="Inserat veröffentlichen">İlan Yayınla</button>
+<div class="jm-form-foot">
+<button class="btn btn-primary" onclick="createJobPost()" data-tr="İlanı yayınla" data-de="Anzeige veröffentlichen">İlanı yayınla</button>
+</div>
 </div>
 </div>
 </div>
 </div>
 <div class="jm-market">
-<div class="card jm-board">
-<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
-<div class="card-title" data-tr="İlanlar" data-de="Inserate">İlanlar</div>
-<input class="form-input" id="jm-search" placeholder="Başlık veya PLZ" data-tr="Başlık veya PLZ" data-de="Titel oder PLZ" style="max-width:220px;" oninput="renderJobPostList()">
-</div>
+<div class="jm-board">
+<div class="jm-toolbar">
+<input class="form-input jm-search" id="jm-search" placeholder="Başlık veya PLZ" data-tr="Başlık veya PLZ" data-de="Titel oder PLZ" oninput="renderJobPostList()">
 <div class="jm-pillbar">
 <button type="button" class="jm-pill jm-tab-btn" data-tab="active" onclick="setJobListTab('active')" data-tr="Aktif" data-de="Aktiv">Aktif</button>
 <button type="button" class="jm-pill jm-tab-btn" data-tab="pending_qc" onclick="setJobListTab('pending_qc')" data-tr="Kalite kontrol bekleyen" data-de="QC ausstehend">Kalite kontrol bekleyen</button>
@@ -2703,6 +2698,7 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 <button type="button" class="jm-pill jm-preset" data-preset="today" onclick="setJobPreset('today')" data-tr="Bugün" data-de="Heute">Bugün</button>
 <button type="button" class="jm-pill jm-preset" data-preset="this_week" onclick="setJobPreset('this_week')">Bu hafta</button>
 <button type="button" class="jm-pill jm-preset" data-preset="high_budget" onclick="setJobPreset('high_budget')" data-tr="Yüksek bütçe" data-de="Hohes Budget">Yüksek bütçe</button>
+</div>
 </div>
 <div id="job-market-summary" class="jm-summary"></div>
 <div id="job-market-list" style="display:flex;flex-direction:column;gap:8px;">
