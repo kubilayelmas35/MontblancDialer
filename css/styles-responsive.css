@@ -432,7 +432,7 @@
   .pill-bal .tb-pill-val,
   .pill-ping .tb-pill-lbl { display: none !important; }
   .pill-ping .tb-pill-val { max-width: 28px; font-size: 10px; }
-  #page-jobmarket > div[style*="minmax(280px"] { grid-template-columns: 1fr !important; }
+  #page-jobmarket .jm-layout { grid-template-columns: 1fr !important; }
   #page-takvim, #takvim-main, #takvim-scroll, #takvim-grid, .takvim-toolbar { min-width: 0; max-width: 100%; }
   .takvim-toolbar-cluster--left, .takvim-toolbar-cluster--right, .takvim-nav { flex-wrap: wrap; max-width: 100%; }
   #takvim-week-label, #takvim-week-label-ov { min-width: 0 !important; }

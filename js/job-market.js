@@ -14,6 +14,20 @@ let _jobPolygonLayer = null;
 let _jobVertexMarkers = [];
 let _jobRadiusCircle = null;
 let _jobRadiusMarker = null;
+let _jmSubmitByJob = {};
+let _jobApplications = [];
+let _jobCapacityFilter = '';
+let _jmFirmNames = {};
+
+const JM_WORK_TYPES = [
+  { key: 'heat_pump', tr: 'Isı pompası', de: 'Wärmepumpe' },
+  { key: 'solar', tr: 'Solar / PV', de: 'Solar / PV' },
+  { key: 'power', tr: 'Strom', de: 'Strom' },
+  { key: 'gas', tr: 'Gas', de: 'Gas' },
+  { key: 'gas_boiler', tr: 'Kombi / doğalgaz', de: 'Therme / Gas' },
+  { key: 'ac', tr: 'Klima', de: 'Klima' },
+  { key: 'energy_audit', tr: 'Enerji danışmanlığı', de: 'Energieberatung' },
+];
 
 function _jmEsc(s) {
   const d = document.createElement('div');
@@ -67,6 +81,96 @@ function _jmAppointmentCategoryLabelFromRequirements(req) {
 function syncJobMarketFilterUi() {
   document.querySelectorAll('#page-jobmarket .jm-tab-btn').forEach((b) => b.classList.toggle('is-active', b.dataset.tab === _jobListTab));
   document.querySelectorAll('#page-jobmarket .jm-preset').forEach((b) => b.classList.toggle('is-active', (b.dataset.preset || '') === _jobPreset));
+  document.querySelectorAll('#page-jobmarket .jm-cap').forEach((b) => b.classList.toggle('is-active', (b.dataset.cap || '') === _jobCapacityFilter));
+}
+
+function jmWorkMeta(post) {
+  const req = String(post?.requirements || '');
+  const fromReq = (key) => {
+    const m = req.match(new RegExp(`^${key}:([^\\n]+)`, 'm'));
+    return m ? m[1].trim() : '';
+  };
+  const type = post?.work_type || fromReq('JM_WORK_TYPE') || _jmAppointmentCategoryKeyFromRequirements(req) || '';
+  const known = JM_WORK_TYPES.find((row) => row.key === type);
+  const de = typeof currentLang !== 'undefined' && currentLang === 'de';
+  const knownLabel = known ? (de ? known.de : known.tr) : '';
+  const label = post?.work_type_label || fromReq('JM_WORK_LABEL') || knownLabel || (type ? type.replace(/_/g, ' ') : '');
+  const cap = post?.capacity_mode || fromReq('JM_CAPACITY') || (post?.job_type === 'appointment' ? 'calendar' : 'quota');
+  return { type, label, cap };
+}
+
+function jmHeldUnits(postId) {
+  const firms = new Set();
+  (_jobPostSubs || []).forEach((row) => {
+    if (row.job_post_id === postId && row.worker_firm_id && ['approved', 'qc_pending', 'submitted'].includes(row.status)) {
+      firms.add(row.worker_firm_id);
+    }
+  });
+  (_jobApplications || []).forEach((row) => {
+    if (row.job_post_id === postId && row.status === 'accepted') firms.add(row.applicant_firm_id);
+  });
+  let total = 0;
+  firms.forEach((firmId) => {
+    const accepted = (_jobApplications || []).find((row) => row.job_post_id === postId && row.applicant_firm_id === firmId && row.status === 'accepted');
+    const delivered = (_jobPostSubs || []).filter((row) => row.job_post_id === postId && row.worker_firm_id === firmId && ['approved', 'qc_pending', 'submitted'].includes(row.status)).length;
+    total += Math.max(Number(accepted?.requested_units || 0), delivered);
+  });
+  return total;
+}
+
+function jmMyApplication(postId) {
+  const fid = currentUser?.firm_id;
+  if (!fid) return null;
+  return (_jobApplications || []).find((row) => row.job_post_id === postId && row.applicant_firm_id === fid) || null;
+}
+
+function setJobCapacity(cap) {
+  _jobCapacityFilter = cap || '';
+  syncJobMarketFilterUi();
+  renderJobPostList();
+}
+
+function openJobCompose() {
+  const modal = document.getElementById('jm-compose-modal');
+  if (!modal) return;
+  modal.classList.add('open');
+  onJobCapacityChange();
+  onJobWorkTypeChange();
+  refreshWalletInfo();
+  fillJobCampaignSelect();
+  setTimeout(() => {
+    ensureJobMarketMap();
+    refreshJobMarketMap();
+  }, 80);
+}
+
+function closeJobCompose() {
+  document.getElementById('jm-compose-modal')?.classList.remove('open');
+}
+
+function onJobCapacityChange() {
+  const cap = document.getElementById('jm-capacity')?.value || 'calendar';
+  const typeEl = document.getElementById('jm-type');
+  if (typeEl) {
+    typeEl.style.display = cap === 'calendar' ? 'none' : '';
+    if (cap === 'calendar') typeEl.value = 'appointment';
+    else if (typeEl.value === 'appointment') typeEl.value = 'lead';
+  }
+  const qty = document.getElementById('jm-qty-wrap');
+  if (qty) qty.style.display = cap === 'calendar' ? 'none' : '';
+  onJobTypeChange();
+}
+
+function onJobWorkTypeChange() {
+  const custom = document.getElementById('jm-work-custom');
+  const isCustom = document.getElementById('jm-work-type')?.value === 'custom';
+  if (custom) custom.style.display = isCustom ? '' : 'none';
+}
+
+function onApplyModeChange() {
+  const solo = !!document.getElementById('jm-apply-solo')?.checked;
+  const staff = document.getElementById('jm-apply-staff-wrap');
+  if (staff) staff.style.display = solo ? 'none' : '';
 }
 
 async function applyJobFormDefaultsFromFirm() {
@@ -844,19 +948,27 @@ async function loadJobPosts() {
     if (!posts) throw new Error('İlan listesi alınamadı');
     const ids = (posts || []).map((p) => p.id).filter((id) => typeof isValidUUID !== 'function' || isValidUUID(id));
     const inList = ids.join(',');
-    const [workers, subs, slots, geoRules] = ids.length
+    const [workers, subs, slots, geoRules, applications] = ids.length
       ? await Promise.all([
         sb(`job_post_workers?select=id,job_post_id,worker_firm_id,status&job_post_id=in.(${inList})`).catch(() => []),
-        sb(`job_submissions?select=id,job_post_id,worker_firm_id,status,created_at,appointment_id&job_post_id=in.(${inList})&order=created_at.desc&limit=200`).catch(() => []),
+        (typeof mbFetchAll === 'function'
+          ? mbFetchAll(`job_submissions?select=id,job_post_id,worker_firm_id,status,created_at,appointment_id&job_post_id=in.(${inList})`, { fresh: true })
+          : sb(`job_submissions?select=id,job_post_id,worker_firm_id,status,created_at,appointment_id&job_post_id=in.(${inList})&order=id.asc`)
+        ).catch(() => []),
         sb(`job_post_slots?select=id,job_post_id,status,slot_start_at,slot_end_at&job_post_id=in.(${inList})&order=slot_start_at.asc&limit=400`).catch(() => []),
         sb(`job_post_geo_rules?select=job_post_id,radius_km,polygon_geojson&job_post_id=in.(${inList})&limit=200`).catch(() => []),
+        (typeof mbFetchAll === 'function'
+          ? mbFetchAll(`job_applications?select=id,job_post_id,applicant_firm_id,applicant_user_id,staff_count,requested_units,solo,status,campaign_id,note&job_post_id=in.(${inList})`, { fresh: true })
+          : sb(`job_applications?select=id,job_post_id,applicant_firm_id,staff_count,requested_units,solo,status,campaign_id,note&job_post_id=in.(${inList})`)
+        ).catch(() => []),
       ])
-      : [[], [], [], []];
+      : [[], [], [], [], []];
     _jobPosts = posts || [];
     _jobPostWorkers = workers || [];
     _jobPostSubs = subs || [];
     _jobPostSlots = slots || [];
     _jobGeoRules = geoRules || [];
+    _jobApplications = applications || [];
     _jobFirmStats = buildJobFirmStats(_jobPostSubs);
     renderJobPostList();
     if (typeof loadJobMarketKpi === 'function') loadJobMarketKpi();
@@ -901,7 +1013,7 @@ function renderJobMarketSummary() {
     byCur[c] = (byCur[c] || 0) + Number(p.budget || 0);
   });
   const mix = Object.keys(byCur).length
-    ? Object.entries(byCur).map(([c, v]) => (typeof formatMoney === 'function' ? `${formatMoney(v, c)} ${c}` : `${Number(v).toFixed(2)} ${c}`)).join(' · ')
+    ? Object.entries(byCur).map(([c, v]) => (typeof formatMoney === 'function' ? formatMoney(v, c) : `${Number(v).toFixed(2)} ${c}`)).join(' · ')
     : '—';
   const cells = [
     [de ? 'Offene Anzeigen' : 'Açık ilan', String(open)],
@@ -924,6 +1036,7 @@ function renderJobPostList() {
     const cat = _jmAppointmentCategoryLabelFromRequirements(p.requirements);
     return `${p.title || ''} ${p.city || ''} ${p.country || ''} ${cat}`.toLowerCase().includes(q);
   });
+  if (_jobCapacityFilter) items = items.filter((p) => jmWorkMeta(p).cap === _jobCapacityFilter);
   if (_jobListTab === 'active') items = items.filter((p) => ['published', 'in_progress'].includes(p.status));
   if (_jobListTab === 'pending_qc') items = items.filter((p) => p.status === 'pending_qc');
   if (_jobListTab === 'completed') items = items.filter((p) => p.status === 'completed');
@@ -950,57 +1063,70 @@ function renderJobPostList() {
     return;
   }
   list.innerHTML = items.map((p) => {
+    const deCard = typeof currentLang !== 'undefined' && currentLang === 'de';
+    const meta = jmWorkMeta(p);
+    const money = (n) => (typeof formatMoney === 'function' ? formatMoney(Number(n || 0), p.currency || 'EUR') : `${Number(n || 0).toFixed(2)} ${p.currency || 'EUR'}`);
     const workers = _jobPostWorkers.filter((w) => w.job_post_id === p.id && ['working', 'submitted'].includes(w.status));
-    const workingCnt = workers.length;
     const isOwner = p.requester_firm_id === fid;
     const myWorker = _jobPostWorkers.find((w) => w.job_post_id === p.id && w.worker_firm_id === fid);
     const mySubs = _jobPostSubs.filter((s) => s.job_post_id === p.id && s.worker_firm_id === fid);
     const slots = _jobPostSlots.filter((s) => s.job_post_id === p.id);
-    const geo = _jobGeoRules.find((g) => g.job_post_id === p.id) || {};
-    const score = calcJobMatchScore(p, fid);
+    const postSubs = _jobPostSubs.filter((s) => s.job_post_id === p.id);
+    const approvedN = postSubs.filter((s) => s.status === 'approved').length;
+    const pendingN = postSubs.filter((s) => s.status === 'qc_pending' || s.status === 'submitted').length;
+    const qty = Math.max(1, Number(p.quantity || slots.length || 1));
+    const openUnits = Math.max(0, qty - approvedN - pendingN);
+    const pct = Math.max(0, Math.min(100, Math.round((approvedN / qty) * 100)));
     const apptCat = p.job_type === 'appointment' ? _jmAppointmentCategoryLabelFromRequirements(p.requirements) : '';
     const deadline = p.deadline_at ? (typeof mbFormatWall === 'function' ? mbFormatWall(p.deadline_at, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : new Date(p.deadline_at).toLocaleString('tr-TR', { timeZone: 'Europe/Berlin' })) : '—';
     const rdMs = p.retraction_deadline_at ? new Date(p.retraction_deadline_at).getTime() : 0;
     const deadlinePassed = !p.retraction_deadline_at || !!(rdMs && Date.now() >= rdMs);
-    const hasApproved = _jobPostSubs.some((s) => s.job_post_id === p.id && s.status === 'approved');
-    const hasApptLinkBlock = p.job_type === 'appointment' && p.status !== 'pending_qc' && _jobPostSubs.some((s) => s.job_post_id === p.id && s.appointment_id && ['submitted', 'qc_pending', 'approved'].includes(s.status));
+    const hasApptLinkBlock = p.job_type === 'appointment' && p.status !== 'pending_qc' && postSubs.some((s) => s.appointment_id && ['submitted', 'qc_pending'].includes(s.status));
     const autoPath = p.status === 'pending_qc' || (p.job_type === 'appointment' && !hasApptLinkBlock);
     const canManagePost = isOwner || mbIsSuperAdmin();
-    const canWithdrawUi = canManagePost && ['published', 'in_progress', 'pending_qc'].includes(p.status) && !hasApproved && (autoPath || deadlinePassed) && !hasApptLinkBlock;
-    let retractHint = '';
-    if (p.status === 'pending_qc') retractHint = ' · QC bekliyor — otomatik geri çekme kuralına uygun';
-    else if (p.job_type === 'appointment' && !hasApptLinkBlock) retractHint = ' · Randevu bağlı teslim yok — tarih beklemeden geri çekilebilir';
-    else if (p.retraction_deadline_at && !deadlinePassed) retractHint = ' · Geri çekme için tarih bekleniyor';
-    else retractHint = ' · Geri çekilebilir';
-    const timeline = _jobPostSubs
-      .filter((s) => s.job_post_id === p.id)
-      .slice(0, 3)
-      .map((s) => `${new Date(s.created_at).toLocaleDateString('tr-TR')} ${s.status}`)
-      .join(' · ');
-    return `<div class="card" style="padding:10px;">
-<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+    const canWithdrawUi = canManagePost && openUnits > 0 && ['published', 'in_progress', 'pending_qc'].includes(p.status) && (autoPath || deadlinePassed) && !hasApptLinkBlock;
+    const payLabel = p.qc_mode === 'required'
+      ? (deCard ? 'Zahlung nach QC' : 'Ödeme onayda')
+      : (deCard ? 'Zahlung bei Lieferung' : 'Ödeme teslimde');
+    const statusLabel = ({
+      published: deCard ? 'Offen' : 'Yayında',
+      in_progress: deCard ? 'Läuft' : 'Sürüyor',
+      pending_qc: deCard ? 'QC' : 'QC bekliyor',
+      completed: deCard ? 'Fertig' : 'Tamamlandı',
+      cancelled: deCard ? 'Zu' : 'Kapandı',
+    })[p.status] || p.status || (deCard ? 'Offen' : 'Yayında');
+    const reservedN = jmHeldUnits(p.id);
+    const applyOpen = Math.max(0, qty - reservedN);
+    const capWord = meta.cap === 'calendar' ? (deCard ? 'Kalender' : 'Takvim') : (deCard ? 'Stück' : 'Adet');
+    const fillLbl = deCard
+      ? `${approvedN}/${qty} freigegeben · ${reservedN} vergeben · ${applyOpen} offen`
+      : `${approvedN}/${qty} onaylı · ${reservedN} ayrıldı · ${applyOpen} başvuruya açık`;
+    const camp = p.campaign_id && (window._jmCampNames || {})[p.campaign_id];
+    const closeLbl = approvedN > 0 ? (deCard ? 'Rest schließen' : 'Kalanı kapat') : (deCard ? 'Zurückziehen' : 'İlanı geri çek');
+    return `<article class="jm-card">
+<div class="jm-card-top">
 <div>
-<div style="font-size:13px;font-weight:800;">${_jmEsc(p.title || 'İş ilanı')}</div>
-${p.campaign_id && (window._jmCampNames || {})[p.campaign_id] ? `<div style="font-size:11px;color:var(--accent);margin-top:2px;">${_jmEsc((window._jmCampNames || {})[p.campaign_id])}</div>` : ''}
-<div style="font-size:11px;color:var(--text-3);margin-top:2px;">${_jmEsc(jmTypeLabel(p.job_type))}${apptCat ? ` · <span style="color:var(--text-2);font-weight:600;">${_jmEsc(apptCat)}</span>` : ''} · ${_jmEsc(p.city || 'Bölge serbest')} · Son: ${deadline}</div>
-<div style="font-size:11px;color:var(--text-3);margin-top:2px;">İşlem başı: <b>${(typeof formatMoney === 'function') ? formatMoney(Number(p.unit_price || p.budget || 0), p.currency || 'EUR') : Number(p.unit_price || p.budget || 0).toFixed(2)} ${_jmEsc(p.currency || 'EUR')}</b> · Adet: <b>${Number(p.quantity || slots.length || 1)}</b> · Toplam: <b>${(typeof formatMoney === 'function') ? formatMoney(Number(p.budget || 0), p.currency || 'EUR') : Number(p.budget || 0).toFixed(2)} ${_jmEsc(p.currency || 'EUR')}</b> · Çalışan: <b>${workingCnt}</b> · Eşleşme: <b>${score}</b>/100</div>
-<div style="font-size:11px;color:var(--text-3);margin-top:2px;">Bölge: <b>${_jmEsc(p.postal_code || '-')}</b> · Radius: <b>${Number(geo.radius_km || 0).toFixed(1)} km</b></div>
-<div style="font-size:11px;color:var(--text-3);margin-top:2px;">Geri çekme: <b>${p.retraction_deadline_at ? (typeof mbFormatWall === 'function' ? mbFormatWall(p.retraction_deadline_at, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : new Date(p.retraction_deadline_at).toLocaleString('tr-TR', { timeZone: 'Europe/Berlin' })) : 'otomatik kural'}</b>${retractHint}</div>
+<div class="jm-kicker">${_jmEsc(meta.label || capWord)}</div>
+<div class="jm-card-title">${_jmEsc(p.title || (deCard ? 'Auftrag' : 'İş ilanı'))}</div>
+${camp ? `<div class="jm-card-meta" style="color:var(--accent);font-weight:700;">${_jmEsc(camp)}</div>` : ''}
+<div class="jm-card-meta">${_jmEsc(jmTypeLabel(p.job_type))}${apptCat ? ` · ${_jmEsc(apptCat)}` : ''} · ${_jmEsc(p.city || (deCard ? 'Gebiet offen' : 'Bölge serbest'))} · ${deCard ? 'Frist' : 'Son'}: ${_jmEsc(deadline)}</div>
 </div>
-<div><span class="badge badge-blue">${_jmEsc(({published:'Yayında',in_progress:'Sürüyor',pending_qc:'QC bekliyor',completed:'Tamamlandı',cancelled:'İptal',withdrawn:'Geri çekildi'})[p.status] || p.status || 'Yayında')}</span></div>
+<span class="jm-status jm-status-${_jmEsc(p.status || 'published')}">${_jmEsc(statusLabel)}</span>
 </div>
-${p.description ? `<div style="font-size:12px;color:var(--text-2);margin-top:8px;">${_jmEsc(p.description)}</div>` : ''}
-${slots.length ? `<div style="font-size:11px;color:var(--text-3);margin-top:6px;overflow:visible;white-space:normal;">Slotlar: ${slots.slice(0,4).map((s) => `${typeof mbFormatWall === 'function' ? mbFormatWall(s.slot_start_at,{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : new Date(s.slot_start_at).toLocaleString('tr-TR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Berlin'})}-${typeof mbFormatWall === 'function' ? mbFormatWall(s.slot_end_at,{hour:'2-digit',minute:'2-digit'}) : new Date(s.slot_end_at).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Berlin'})}`).join(' | ')}${slots.length>4?' ...':''}</div>` : ''}
-<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:10px;">
-${slots.length && p.job_type === 'appointment' ? `<button type="button" class="btn btn-ghost btn-sm" onclick="openJobSlotsModal('${p.id}')">Takvimi aç (${slots.length})</button>` : ''}
-<button type="button" class="btn btn-ghost btn-sm" onclick="openJobRegionModal('${p.id}')">Bölgeyi Gör</button>
-${!isOwner ? (myWorker ? `<button type="button" class="btn btn-ghost btn-sm" disabled>Çalışıyorsunuz</button>` : `<button type="button" class="btn btn-ghost btn-sm" onclick="joinJobPost('${p.id}')">Buna çalışacağım</button>`) : `<span style="font-size:11px;color:var(--text);font-weight:700;">İlan sahibi sizsiniz</span>`}
-${canWithdrawUi ? `<button type="button" class="btn btn-ghost btn-sm" style="border-color:var(--red);color:var(--red);" onclick="withdrawJobPost('${p.id}')">İlanı geri çek</button>` : ''}
-${!isOwner ? `<button type="button" class="btn btn-primary btn-sm" onclick="openJobSubmissionModal('${p.id}')">Teslim gir</button>` : ''}
-${mySubs.length ? `<span style="font-size:11px;color:var(--text-3);">${mySubs.length} teslim kaydı</span>` : ''}
+<div class="jm-meter" aria-hidden="true"><div class="jm-meter-bar" style="width:${pct}%"></div></div>
+<div class="jm-meter-lbl"><span>${_jmEsc(fillLbl)}</span><span>${_jmEsc(payLabel)}</span></div>
+<div class="jm-money">
+<span>${deCard ? 'Stück' : 'Birim'} ${money(p.unit_price || p.budget)}</span>
+<span>${deCard ? 'Summe' : 'Toplam'} ${money(p.budget)}</span>
+<span>${workers.length} ${deCard ? 'Firmen' : 'firma'}</span>
 </div>
-${timeline ? `<div style="font-size:11px;color:var(--text-3);margin-top:6px;">Timeline: ${_jmEsc(timeline)}</div>` : ''}
-</div>`;
+${p.description ? `<div class="jm-card-sub">${_jmEsc(p.description)}</div>` : ''}
+<div class="jm-card-actions">
+<button type="button" class="btn btn-primary btn-sm" onclick="openJobDetail('${p.id}')">${deCard ? 'Ansehen' : 'İncele'}</button>
+${canWithdrawUi ? `<button type="button" class="btn btn-ghost btn-sm" style="border-color:var(--red);color:var(--red);" onclick="withdrawJobPost('${p.id}')">${closeLbl}</button>` : ''}
+${isOwner ? `<span style="font-size:11px;font-weight:700;">${deCard ? 'Ihre Anzeige' : 'Sizin ilanınız'}</span>` : ''}
+</div>
+</article>`;
   }).join('');
   syncJobMarketFilterUi();
 }
@@ -1013,7 +1139,14 @@ async function createJobPost() {
     : (getActiveFirmId() || currentUser?.firm_id);
   const title = String(document.getElementById('jm-title')?.value || '').trim();
   const description = String(document.getElementById('jm-description')?.value || '').trim();
-  const jobType = String(document.getElementById('jm-type')?.value || 'custom').trim();
+  const capacity = String(document.getElementById('jm-capacity')?.value || 'calendar');
+  const workType = String(document.getElementById('jm-work-type')?.value || 'custom');
+  const customLabel = String(document.getElementById('jm-work-custom')?.value || '').trim();
+  const workOpt = document.querySelector(`#jm-work-type option[value="${workType}"]`);
+  const workLabel = workType === 'custom' ? customLabel : String(workOpt?.textContent || workType).trim();
+  let jobType = String(document.getElementById('jm-type')?.value || 'lead').trim();
+  if (capacity === 'calendar') jobType = 'appointment';
+  else if (jobType === 'appointment') jobType = 'lead';
   const unitPrice = Number(document.getElementById('jm-unit-price')?.value || 0);
   let quantity = Number(document.getElementById('jm-quantity')?.value || 1);
   const explicitSlots = jobType === 'appointment' ? (_jmAppliedSlots || []).filter((s) => s.date && s.start && s.end) : [];
@@ -1037,6 +1170,10 @@ async function createJobPost() {
   const slotEnd = String(document.getElementById('jm-slot-end')?.value || '').trim();
   const polygonTxt = String(document.getElementById('jm-polygon')?.value || '').trim();
   let polygon = null;
+  if (workType === 'custom' && !customLabel) {
+    toast('Tür adını yazın', 'warn');
+    return;
+  }
   if (!title || unitPrice <= 0 || quantity <= 0) {
     toast('Başlık, işlem başı ücret ve adet zorunlu', 'warn');
     return;
@@ -1057,10 +1194,14 @@ async function createJobPost() {
   if (polygonTxt) {
     try { polygon = JSON.parse(polygonTxt); } catch (e) { toast('Polygon JSON geçersiz', 'warn'); return; }
   }
-  let requirementsPayload = description;
-  if (jobType === 'appointment' && apptCat) {
-    requirementsPayload = `JM_APPOINTMENT_CATEGORY:${apptCat}\n${description}`;
-  }
+  const requirementLines = [
+    `JM_WORK_TYPE:${workType}`,
+    `JM_WORK_LABEL:${workLabel.replace(/\n/g, ' ')}`,
+    `JM_CAPACITY:${capacity}`,
+  ];
+  if (workType !== 'custom') requirementLines.push(`JM_APPOINTMENT_CATEGORY:${workType}`);
+  else if (apptCat) requirementLines.push(`JM_APPOINTMENT_CATEGORY:${apptCat}`);
+  const requirementsPayload = `${requirementLines.join('\n')}\n${description}`;
   const wallet = await getFirmWallet(ownerFirmId);
   if (budget > wallet.available) {
     toast('Toplam ücret kullanılabilir bakiyeyi aşıyor', 'err');
@@ -1100,11 +1241,15 @@ async function createJobPost() {
     try { created = JSON.parse(raw); } catch (e) { created = null; }
     const jobId = (Array.isArray(created) ? created[0] : created)?.job_post_id;
     const campId = String(document.getElementById('jm-campaign')?.value || '').trim();
-    if (jobId && campId) {
-      await sb(`job_posts?id=eq.${jobId}`, { method: 'PATCH', prefer: 'return=minimal', body: JSON.stringify({ campaign_id: campId }) });
+    if (jobId) {
+      const patch = { capacity_mode: capacity, work_type: workType, work_type_label: workLabel };
+      if (campId) patch.campaign_id = campId;
+      await sb(`job_posts?id=eq.${jobId}`, { method: 'PATCH', prefer: 'return=minimal', body: JSON.stringify(patch) }).catch(() => {});
+      if (workType === 'custom' && ownerFirmId) await rememberCustomWorkType(ownerFirmId, workLabel);
     }
     if (typeof logAuditEvent === 'function') await logAuditEvent('job_post_created', 'job_post', title, { budget, unit_price: unitPrice, quantity, currency, qc_mode: qcMode, owner_firm_id: ownerFirmId, campaign_id: campId || null });
     toast('İlan yayınlandı', 'ok');
+    closeJobCompose();
     ['jm-title','jm-description','jm-city','jm-postal-code','jm-radius','jm-polygon','jm-deadline'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.value = '';
@@ -1123,7 +1268,7 @@ async function createJobPost() {
 
 async function withdrawJobPost(jobPostId) {
   if (!jobPostId) return;
-  if (!confirm('İlanı geri çekmek rezerv tutarını iade eder ve ilanı iptal eder. Onaylıyor musunuz?')) return;
+  if (!confirm('Açık kontenjan kapanır, kalan rezerv iade edilir. Onaylanmış birim ücretleri durur. Onaylıyor musunuz?')) return;
   try {
     const res = await fetch(`${SB_URL}/rest/v1/rpc/withdraw_job_post`, {
       method: 'POST',
@@ -1168,7 +1313,7 @@ function onJobTypeChange() {
   const calSec = document.getElementById('jm-calendar-section');
   if (calSec) calSec.style.display = t === 'appointment' ? '' : 'none';
   if (slotWrap) slotWrap.style.display = t === 'appointment' ? '' : 'none';
-  if (apptWrap) apptWrap.style.display = t === 'appointment' ? 'flex' : 'none';
+  if (apptWrap) apptWrap.style.display = 'none';
   updateJobPricePreview();
   if (t === 'appointment') syncJmSlotSummary();
   refreshJobSlotPreview();
@@ -1334,7 +1479,23 @@ async function joinJobPost(jobPostId) {
   }
 }
 
+function _jmFlightFor(jobPostId) {
+  if (!_jmSubmitByJob[jobPostId]) {
+    _jmSubmitByJob[jobPostId] = {
+      key: `${currentUser?.id || 'u'}-${jobPostId}-${Date.now()}`,
+      busy: false
+    };
+  }
+  return _jmSubmitByJob[jobPostId];
+}
+
 async function openJobSubmissionModal(jobPostId) {
+  const flight = _jmSubmitByJob[jobPostId];
+  const deEarly = typeof currentLang !== 'undefined' && currentLang === 'de';
+  if (flight?.busy) {
+    toast(deEarly ? 'Lieferung wird gesendet' : 'Teslim gönderiliyor', 'warn');
+    return;
+  }
   document.getElementById('jm-submit-modal')?.remove();
   const post = (_jobPosts || []).find((p) => p.id === jobPostId);
   const de = typeof currentLang !== 'undefined' && currentLang === 'de';
@@ -1348,6 +1509,7 @@ async function openJobSubmissionModal(jobPostId) {
       apptOpts += `<option value="${_jmEsc(a.id)}">${_jmEsc(who)}${when ? ` · ${_jmEsc(when)}` : ''}</option>`;
     });
   }
+  _jmFlightFor(jobPostId);
   const type = post?.job_type || 'custom';
   const ov = document.createElement('div');
   ov.id = 'jm-submit-modal';
@@ -1369,7 +1531,7 @@ async function openJobSubmissionModal(jobPostId) {
 </div>
 <div class="modal-footer">
 <button class="btn btn-ghost" onclick="document.getElementById('jm-submit-modal').remove()">${de ? 'Abbrechen' : 'Vazgeç'}</button>
-<button class="btn btn-primary" onclick="submitJobSubmission('${jobPostId}')">${de ? 'Senden' : 'Teslim Gönder'}</button>
+<button class="btn btn-primary" id="jm-submit-send" onclick="submitJobSubmission('${jobPostId}')">${de ? 'Senden' : 'Teslim Gönder'}</button>
 </div>
 </div>`;
   ov.onclick = (e) => { if (e.target === ov) ov.remove(); };
@@ -1379,6 +1541,8 @@ async function openJobSubmissionModal(jobPostId) {
 }
 
 async function submitJobSubmission(jobPostId) {
+  const flight = _jmFlightFor(jobPostId);
+  if (flight.busy) return;
   const perms = await getJobPermissions();
   if (!perms.can_submit_job) { toast('Teslim girme yetkiniz yok', 'err'); return; }
   const type = String(document.getElementById('jm-submit-type')?.value || 'custom').trim();
@@ -1389,6 +1553,10 @@ async function submitJobSubmission(jobPostId) {
     return;
   }
   const payload = note ? { note } : {};
+  const sendBtn = document.getElementById('jm-submit-send');
+  const idempotencyKey = flight.key;
+  flight.busy = true;
+  if (sendBtn) sendBtn.disabled = true;
   try {
     const res = await fetch(`${SB_URL}/rest/v1/rpc/submit_job_submission`, {
       method: 'POST',
@@ -1399,16 +1567,202 @@ async function submitJobSubmission(jobPostId) {
         p_payload: payload,
         p_appointment_id: appointmentId,
         p_field_task_id: null,
-        p_idempotency_key: `${currentUser?.id || 'u'}-${jobPostId}-${Date.now()}`
+        p_idempotency_key: idempotencyKey
       })
     });
     if (!res.ok) throw new Error(await res.text());
+    delete _jmSubmitByJob[jobPostId];
     document.getElementById('jm-submit-modal')?.remove();
     toast('Teslim başarıyla gönderildi', 'ok');
-    await loadJobPosts();
-    if (typeof loadJobMarketQcQueue === 'function') loadJobMarketQcQueue();
+    try {
+      await loadJobPosts();
+      if (typeof loadJobMarketQcQueue === 'function') await loadJobMarketQcQueue();
+    } catch (e) {
+      toast(typeof currentLang !== 'undefined' && currentLang === 'de' ? 'Gespeichert, Liste nicht aktualisiert' : 'Teslim kaydedildi, liste yenilenemedi', 'warn');
+    }
   } catch (e) {
+    flight.busy = false;
+    if (sendBtn) sendBtn.disabled = false;
     toast('Teslim gönderilemedi: ' + (e.message || ''), 'err');
+  }
+}
+
+async function rememberCustomWorkType(firmId, label) {
+  const name = String(label || '').trim();
+  if (!firmId || !name) return;
+  const rows = await sb(`firms?id=eq.${firmId}&select=settings:settings_public`).catch(() => []);
+  const old = rows?.[0]?.settings || {};
+  const list = Array.isArray(old.job_work_types) ? old.job_work_types.slice() : [];
+  if (list.some((item) => String(item).toLowerCase() === name.toLowerCase())) return;
+  list.push(name);
+  await sb(`firms?id=eq.${firmId}`, {
+    method: 'PATCH',
+    prefer: 'return=minimal',
+    body: JSON.stringify({ settings: { ...old, job_work_types: list.slice(-40) } })
+  }).catch(() => {});
+}
+
+async function jmEnsureFirmNames(ids) {
+  const missing = [...new Set((ids || []).filter(Boolean))].filter((id) => !_jmFirmNames[id]);
+  if (!missing.length) return;
+  const rows = await sb(`firms?select=id,name&id=in.(${missing.join(',')})`).catch(() => []);
+  (rows || []).forEach((firm) => { _jmFirmNames[firm.id] = firm.name || firm.id; });
+}
+
+function jmApplicationStatusLabel(status, de) {
+  const map = {
+    pending: de ? 'In Prüfung' : 'İnceleniyor',
+    accepted: de ? 'Angenommen' : 'Kabul edildi',
+    rejected: de ? 'Abgelehnt' : 'Reddedildi',
+    withdrawn: de ? 'Zurückgezogen' : 'Geri çekildi',
+  };
+  return map[status] || status;
+}
+
+async function openJobDetail(jobPostId) {
+  const post = (_jobPosts || []).find((row) => row.id === jobPostId);
+  if (!post) return;
+  document.getElementById('jm-detail-modal')?.remove();
+  const de = typeof currentLang !== 'undefined' && currentLang === 'de';
+  const fid = currentUser?.firm_id;
+  const meta = jmWorkMeta(post);
+  const qty = Math.max(1, Number(post.quantity || 1));
+  const reserved = jmHeldUnits(post.id);
+  const applyOpen = Math.max(0, qty - reserved);
+  const money = (n) => (typeof formatMoney === 'function' ? formatMoney(Number(n || 0), post.currency || 'EUR') : `${Number(n || 0).toFixed(2)}`);
+  const isOwner = post.requester_firm_id === (getActiveFirmId() || fid);
+  const mine = jmMyApplication(post.id);
+  const apps = (_jobApplications || []).filter((row) => row.job_post_id === post.id);
+  await jmEnsureFirmNames(apps.map((row) => row.applicant_firm_id));
+  const capText = meta.cap === 'calendar'
+    ? (de ? 'Kontingent = freie Kalenderplätze. Nur diese Slots können gefüllt werden.' : 'Kontenjan, takvimde açılan boş slotlardır. Yalnız bu slotlar doldurulur.')
+    : (de ? 'Kontingent ist eine Stückzahl. Kein Kalender.' : 'Kontenjan bir sayıdır. Takvim yoktur.');
+  let action = '';
+  if (!isOwner && ['published', 'in_progress', 'pending_qc'].includes(post.status)) {
+    if (!mine || mine.status === 'rejected' || mine.status === 'withdrawn') {
+      action = `<div class="jm-apply">
+<div class="jm-kicker">${de ? 'Bewerbung' : 'Başvuru'}</div>
+<label class="jm-check"><input type="checkbox" id="jm-apply-solo" onchange="onApplyModeChange()"> ${de ? 'Ich arbeite allein' : 'Tek başıma çalışacağım'}</label>
+<div id="jm-apply-staff-wrap">
+<label class="form-label">${de ? 'Personal' : 'Personel sayısı'}</label>
+<input class="form-input" id="jm-apply-staff" type="number" min="1" value="1">
+</div>
+<label class="form-label">${de ? 'Plätze' : 'Üstleneceğim yer'}</label>
+<input class="form-input" id="jm-apply-units" type="number" min="1" max="${applyOpen}" value="${Math.max(1, Math.min(applyOpen || 1, 1))}">
+<div class="jm-hint">${de ? 'Offen für neue Bewerbungen' : 'Yeni başvuruya açık yer'}: ${applyOpen}</div>
+<textarea class="form-input" id="jm-apply-note" rows="2" placeholder="${de ? 'Kurze Notiz' : 'Kısa not'}"></textarea>
+<button class="btn btn-primary btn-sm" type="button" onclick="applyJobPost('${post.id}')">${de ? 'Bewerben' : 'Başvur'}</button>
+</div>`;
+    } else if (mine.status === 'pending') {
+      action = `<div class="jm-apply"><div class="jm-note">${de ? 'Bewerbung wird geprüft' : 'Başvurunuz inceleniyor'} · ${mine.requested_units} ${de ? 'Plätze' : 'yer'}${mine.solo ? '' : ` · ${mine.staff_count} ${de ? 'Personen' : 'personel'}`}</div></div>`;
+    } else if (mine.status === 'accepted') {
+      const used = (_jobPostSubs || []).filter((row) => row.job_post_id === post.id && row.worker_firm_id === fid && ['approved', 'qc_pending', 'submitted'].includes(row.status)).length;
+      const room = Math.max(0, Number(mine.requested_units || 0) - used);
+      let camp = '';
+      if (!mine.solo && !post.campaign_id) {
+        const options = (Array.isArray(campaigns) ? campaigns : []).map((row) => `<option value="${_jmEsc(row.id)}">${_jmEsc(row.name || '')}</option>`).join('');
+        camp = `<label class="form-label">${de ? 'Kampagne für das Team' : 'Ekibin göreceği kampanya'}</label>
+<select class="form-input" id="jm-bind-campaign"><option value="">${de ? 'Wählen' : 'Kampanya seçin'}</option>${options}</select>
+<button class="btn btn-ghost btn-sm" type="button" onclick="bindJobCampaign('${mine.id}')">${de ? 'Kampagne verbinden' : 'Kampanyayı bağla'}</button>
+<div class="jm-hint">${de ? 'Ohne Kampagne der Anzeige sucht der Admin hier eine. Danach sehen alle dieselbe Kampagne.' : 'İlanda kampanya yoksa kabul eden admin buradan seçer. Sonra herkes aynı kampanyayı görür.'}</div>`;
+      } else if (post.campaign_id) {
+        camp = `<div class="jm-hint">${de ? 'Kampagne ist verbunden.' : 'Kampanya bağlı.'} ${_jmEsc((window._jmCampNames || {})[post.campaign_id] || '')}</div>`;
+      }
+      action = `<div class="jm-apply">
+<div class="jm-note">${de ? 'Angenommen' : 'Kabul edildi'} · ${used}/${mine.requested_units}</div>
+${camp}
+${room > 0 ? `<button class="btn btn-primary btn-sm" type="button" onclick="document.getElementById('jm-detail-modal')?.remove();openJobSubmissionModal('${post.id}')">${de ? 'Liefern' : 'Teslim gir'}</button>` : `<div class="jm-hint">${de ? 'Ihr Kontingent ist voll.' : 'Diliminiz doldu.'}</div>`}
+</div>`;
+    }
+  }
+  const appList = isOwner ? `<div class="jm-apply"><div class="jm-kicker">${de ? 'Bewerbungen' : 'Başvurular'}</div>${apps.length ? apps.map((row) => `<div class="jm-app-row">
+<div><b>${_jmEsc(_jmFirmNames[row.applicant_firm_id] || (de ? 'Firma' : 'Firma'))}</b>
+<div class="jm-hint" style="margin:0;">${row.solo ? (de ? 'Einzeln' : 'Tek çalışan') : `${row.staff_count} ${de ? 'Personen' : 'personel'}`} · ${row.requested_units} ${de ? 'Plätze' : 'yer'} · ${jmApplicationStatusLabel(row.status, de)}</div>
+${row.note ? `<div class="jm-card-sub">${_jmEsc(row.note)}</div>` : ''}</div>
+${row.status === 'pending' && ['published', 'in_progress', 'pending_qc'].includes(post.status) ? `<div class="jm-card-actions">
+<button class="btn btn-ghost btn-sm" type="button" onclick="reviewJobApplication('${row.id}', false)">${de ? 'Ablehnen' : 'Reddet'}</button>
+<button class="btn btn-primary btn-sm" type="button" onclick="reviewJobApplication('${row.id}', true)">${de ? 'Annehmen' : 'Kabul et'}</button>
+</div>` : ''}
+</div>`).join('') : `<div class="jm-hint">${de ? 'Noch keine Bewerbung.' : 'Henüz başvuru yok.'}</div>`}</div>` : '';
+  const ov = document.createElement('div');
+  ov.id = 'jm-detail-modal';
+  ov.className = 'modal-overlay open';
+  ov.innerHTML = `<div class="modal jm-detail" role="dialog">
+<div class="modal-hdr"><div class="modal-title">${_jmEsc(post.title || '')}</div><button class="modal-close" type="button" onclick="document.getElementById('jm-detail-modal')?.remove()">✕</button></div>
+<div class="jm-detail-body">
+<div class="jm-kicker">${_jmEsc(meta.label || (meta.cap === 'calendar' ? (de ? 'Termin' : 'Randevu') : (de ? 'Stück' : 'Adet')))}</div>
+<div class="jm-payline"><b>${money(post.unit_price || post.budget)}</b><span>${de ? 'pro Einheit' : 'birim'} · ${money(post.budget)} ${de ? 'gesamt' : 'toplam'}</span></div>
+<p class="jm-hint">${_jmEsc(capText)}</p>
+<p class="jm-card-sub">${_jmEsc([post.city, post.postal_code, post.country].filter(Boolean).join(' · ') || (de ? 'Gebiet offen' : 'Bölge serbest'))}${post.postal_code ? '' : ''}</p>
+${post.description ? `<p class="jm-rules">${_jmEsc(post.description)}</p>` : ''}
+<div class="jm-meter"><div class="jm-meter-bar" style="width:${Math.max(0, Math.min(100, Math.round(((qty - applyOpen) / qty) * 100)))}%"></div></div>
+<div class="jm-meter-lbl"><span>${reserved}/${qty} ${de ? 'vergeben' : 'ayrıldı'}</span><span>${applyOpen} ${de ? 'offen' : 'açık'}</span></div>
+${action}
+${appList}
+</div>
+</div>`;
+  ov.onclick = (event) => { if (event.target === ov) ov.remove(); };
+  document.body.appendChild(ov);
+}
+
+async function applyJobPost(jobPostId) {
+  const solo = !!document.getElementById('jm-apply-solo')?.checked;
+  const staff = solo ? 1 : Number(document.getElementById('jm-apply-staff')?.value || 1);
+  const units = Number(document.getElementById('jm-apply-units')?.value || 0);
+  const note = String(document.getElementById('jm-apply-note')?.value || '').trim();
+  if (units <= 0) { toast('Yer sayısı gerekli', 'warn'); return; }
+  try {
+    const res = await fetch(`${SB_URL}/rest/v1/rpc/apply_job_post`, {
+      method: 'POST',
+      headers: mbAuthHeaders(),
+      body: JSON.stringify({
+        p_job_post_id: jobPostId,
+        p_requested_units: units,
+        p_staff_count: staff,
+        p_solo: solo,
+        p_note: note || null
+      })
+    });
+    if (!res.ok) throw new Error(await res.text());
+    toast('Başvuru gönderildi', 'ok');
+    document.getElementById('jm-detail-modal')?.remove();
+    await loadJobPosts();
+  } catch (e) {
+    toast('Başvuru gönderilemedi: ' + (e.message || ''), 'err');
+  }
+}
+
+async function reviewJobApplication(applicationId, accept) {
+  try {
+    const res = await fetch(`${SB_URL}/rest/v1/rpc/review_job_application`, {
+      method: 'POST',
+      headers: mbAuthHeaders(),
+      body: JSON.stringify({ p_application_id: applicationId, p_accept: !!accept, p_note: null })
+    });
+    if (!res.ok) throw new Error(await res.text());
+    toast(accept ? 'Başvuru kabul edildi' : 'Başvuru reddedildi', 'ok');
+    document.getElementById('jm-detail-modal')?.remove();
+    await loadJobPosts();
+  } catch (e) {
+    toast('Başvuru güncellenemedi: ' + (e.message || ''), 'err');
+  }
+}
+
+async function bindJobCampaign(applicationId) {
+  const campaignId = String(document.getElementById('jm-bind-campaign')?.value || '').trim();
+  if (!campaignId) { toast('Kampanya seçin', 'warn'); return; }
+  try {
+    const res = await fetch(`${SB_URL}/rest/v1/rpc/bind_job_campaign`, {
+      method: 'POST',
+      headers: mbAuthHeaders(),
+      body: JSON.stringify({ p_application_id: applicationId, p_campaign_id: campaignId })
+    });
+    if (!res.ok) throw new Error(await res.text());
+    toast('Kampanya bağlandı', 'ok');
+    document.getElementById('jm-detail-modal')?.remove();
+    await loadJobPosts();
+  } catch (e) {
+    toast('Kampanya bağlanamadı: ' + (e.message || ''), 'err');
   }
 }
 

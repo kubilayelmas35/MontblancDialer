@@ -57,8 +57,13 @@ async function refreshWalletInfo() {
     : (getActiveFirmId() || currentUser?.firm_id);
   const w = await getFirmWallet(ownerFirmId);
   const cur = await getFirmCurrency(ownerFirmId);
-  const extra = w.overdraft > 0 ? ` | Eksi limit: ${formatMoney(w.overdraft, cur)}` : '';
-  el.textContent = `Bakiye: ${formatMoney(w.balance, cur)} | Rezerve: ${formatMoney(w.reserved_balance, cur)} | Kullanılabilir: ${formatMoney(w.available, cur)}${extra}`;
+  const de = typeof currentLang !== 'undefined' && currentLang === 'de';
+  const chips = [
+    [de ? 'Guthaben' : 'Bakiye', formatMoney(w.balance, cur)],
+    [de ? 'Reserviert' : 'Rezerve', formatMoney(w.reserved_balance, cur)],
+    [w.overdraft > 0 ? (de ? 'Verfügbar inkl. Limit' : 'Kullanılabilir, limit dahil') : (de ? 'Verfügbar' : 'Kullanılabilir'), formatMoney(w.available, cur)],
+  ];
+  el.innerHTML = chips.map(([lbl, val]) => `<div class="jm-chip"><span>${lbl}</span><b>${val}</b></div>`).join('');
 }
 
 async function loadJobFinanceSummary() {

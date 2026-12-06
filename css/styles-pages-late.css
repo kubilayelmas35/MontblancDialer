@@ -225,6 +225,40 @@
 .jm-sum-lbl { font-size: 11px; color: var(--text-3); }
 .jm-sum-val { font-size: 16px; font-weight: 800; margin-top: 2px; word-break: break-word; }
 .jm-empty { font-size: 12px; color: var(--text-3); padding: 10px; }
+.jm-layout { display: grid; grid-template-columns: minmax(300px, 440px) minmax(0, 1fr); gap: 12px; align-items: start; }
+.jm-wallet { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.jm-chip { background: var(--bg-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; min-width: 0; }
+.jm-chip span { display: block; font-size: 10px; font-weight: 700; letter-spacing: .02em; color: var(--text-3); text-transform: uppercase; }
+.jm-chip b { display: block; margin-top: 2px; font-size: 13px; font-weight: 800; color: var(--text); word-break: break-word; }
+.jm-card { border: 1px solid var(--border); border-radius: 12px; padding: 12px; background: var(--bg); }
+.jm-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.jm-card-title { font-size: 14px; font-weight: 800; line-height: 1.3; }
+.jm-card-meta, .jm-card-sub { font-size: 11px; color: var(--text-3); margin-top: 3px; line-height: 1.4; }
+.jm-status { flex: 0 0 auto; font-size: 10px; font-weight: 800; padding: 4px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); }
+.jm-status-completed { background: #05966922; color: #047857; }
+.jm-status-cancelled, .jm-status-rejected { background: #e11d4818; color: #be123c; }
+.jm-status-pending_qc { background: #d9770618; color: #b45309; }
+.jm-meter { height: 7px; border-radius: 99px; background: var(--bg-3); overflow: hidden; margin-top: 10px; }
+.jm-meter-bar { height: 100%; border-radius: 99px; background: var(--accent); }
+.jm-meter-lbl { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; font-size: 11px; color: var(--text-2); font-weight: 700; }
+.jm-money { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.jm-money span { font-size: 11px; font-weight: 700; color: var(--text-2); background: var(--bg-2); border: 1px solid var(--border); border-radius: 999px; padding: 3px 8px; }
+.jm-card-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+.jm-kicker { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-text); }
+.jm-compose-modal, .jm-detail { width: min(760px, calc(100vw - 32px)); max-height: min(88vh, 920px); overflow: auto; padding: 0; }
+.jm-detail-body { padding: 4px 18px 18px; display: flex; flex-direction: column; gap: 8px; }
+.jm-payline { display: flex; align-items: baseline; gap: 8px; }
+.jm-payline b { font-size: 28px; letter-spacing: -0.03em; }
+.jm-payline span, .jm-rules { font-size: 13px; color: var(--text-2); line-height: 1.5; }
+.jm-rules { margin: 0; white-space: pre-wrap; }
+.jm-apply { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--border); }
+.jm-app-row { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-2); }
+.jm-note { font-size: 13px; font-weight: 800; }
+.jm-check { display: flex; gap: 8px; align-items: center; font-size: 13px; font-weight: 700; }
+#page-jobmarket .jm-card { padding: 16px 18px; border-radius: 16px; }
+#page-jobmarket .jm-card:hover { border-color: var(--accent); }
+#page-jobmarket .jm-market .jm-board { background: transparent; border: 0; box-shadow: none; padding: 0; }
+@media (max-width: 900px) { .jm-layout { grid-template-columns: 1fr; } .jm-wallet { grid-template-columns: 1fr; } }
 
 .sup-agent-grid {
   display: grid;
