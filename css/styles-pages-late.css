@@ -261,9 +261,34 @@
 .jm-slot-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .jm-slot-chip { font-size: 12px; font-weight: 700; padding: 4px 8px; border-radius: 999px; background: var(--bg-3); border: 1px solid var(--border); }
 .jm-add-q { display: flex; gap: 6px; }
-#page-jobmarket .jm-card { padding: 16px 18px; border-radius: 16px; }
-#page-jobmarket .jm-card:hover { border-color: var(--accent); }
+#page-jobmarket .jm-card { display: grid; grid-template-columns: minmax(0, 1fr) 168px; gap: 18px; align-items: center; padding: 18px 20px; border-radius: 18px; background: var(--bg); cursor: pointer; box-shadow: 0 1px 0 rgba(15, 23, 42, .04); }
+#page-jobmarket .jm-card:hover { border-color: var(--accent); box-shadow: 0 10px 30px rgba(15, 23, 42, .06); }
+#page-jobmarket .jm-card-krow { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+#page-jobmarket .jm-card-title { margin: 0; font-size: 18px; letter-spacing: -.02em; }
+#page-jobmarket .jm-card-side { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; text-align: right; }
+#page-jobmarket .jm-price { font-size: 26px; font-weight: 800; letter-spacing: -.04em; line-height: 1; }
+#page-jobmarket .jm-price-sub { font-size: 11px; color: var(--text-3); font-weight: 650; }
+#page-jobmarket .jm-withdraw { color: var(--red); border-color: transparent; background: transparent; }
 #page-jobmarket .jm-market .jm-board { background: transparent; border: 0; box-shadow: none; padding: 0; }
+#page-jobmarket .jm-toolbar { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+#page-jobmarket .jm-search { max-width: 420px; height: 42px; border-radius: 12px; }
+#page-jobmarket .jm-pillbar { margin: 0; }
+#page-jobmarket .jm-summary { margin-bottom: 14px; }
+#page-jobmarket .jm-sum-card { border-radius: 14px; padding: 12px 14px; background: var(--bg); }
+#page-jobmarket .jm-wallet { margin: 4px 0 14px; }
+#page-jobmarket .jm-composer { padding: 8px 18px 18px; }
+#page-jobmarket .jm-form-foot { margin-top: 8px; }
+#page-jobmarket .jm-form-foot .btn { width: 100%; justify-content: center; height: 42px; }
+#page-jobmarket .jm-brief { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; padding: 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg-2); }
+#page-jobmarket .jm-brief .jm-hint, #page-jobmarket .jm-brief .jm-kicker, #page-jobmarket .jm-brief .jm-add-q { grid-column: 1 / -1; }
+.jm-detail { border-radius: 20px; }
+.jm-detail-body { gap: 10px; }
+.jm-payline b { font-size: 34px; }
+@media (max-width: 720px) {
+  #page-jobmarket .jm-card { grid-template-columns: 1fr; }
+  #page-jobmarket .jm-card-side { align-items: flex-start; text-align: left; }
+  #page-jobmarket .jm-brief { grid-template-columns: 1fr; }
+}
 @media (max-width: 900px) { .jm-layout { grid-template-columns: 1fr; } .jm-wallet { grid-template-columns: 1fr; } }
 
 .sup-agent-grid {

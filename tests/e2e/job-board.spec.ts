@@ -48,7 +48,7 @@ test('job board shows unit quota and pay mode', async ({ page }) => {
   await expect(card.getByRole('button', { name: 'İncele' })).toBeVisible();
   await expect(card.locator('.jm-meter-bar')).toHaveAttribute('style', /width:\s*25%/);
   await expect(page.locator('#jm-qc-mode option[value="optional"]')).toHaveText(/Teslimde öde/);
-  await expect(page.locator('.jm-flow')).toContainText('başvurur');
+  await expect(page.locator('#page-jobmarket .page-sub')).toContainText('Başvur');
   await page.locator('#page-jobmarket').screenshot({ path: '/opt/cursor/artifacts/job-board-units.png' });
   await page.evaluate(() => {
     (0, eval)(`currentUser = { role: 'firm_admin', firm_id: 'firm-b', id: 'user-b', name: 'Bea' };`);

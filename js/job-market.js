@@ -1322,28 +1322,24 @@ function renderJobPostList() {
       : `${approvedN}/${qty} onaylı · ${reservedN} ayrıldı · ${applyOpen} başvuruya açık`;
     const camp = p.campaign_id && (window._jmCampNames || {})[p.campaign_id];
     const closeLbl = approvedN > 0 ? (deCard ? 'Rest schließen' : 'Kalanı kapat') : (deCard ? 'Zurückziehen' : 'İlanı geri çek');
-    return `<article class="jm-card">
-<div class="jm-card-top">
-<div>
-<div class="jm-kicker">${_jmEsc(meta.label || capWord)}</div>
-<div class="jm-card-title">${_jmEsc(p.title || (deCard ? 'Auftrag' : 'İş ilanı'))}</div>
-${camp ? `<div class="jm-card-meta" style="color:var(--accent);font-weight:700;">${_jmEsc(camp)}</div>` : ''}
-<div class="jm-card-meta">${_jmEsc([p.postal_code, p.city].filter(Boolean).join(' ') || (deCard ? 'PLZ fehlt' : 'PLZ yok'))}${geoKm != null && geoKm !== '' ? ` · ${Number(geoKm)} km` : ''}${meta.cap === 'calendar' ? (deCard ? ' · Kampagnenkalender' : ' · Kampanya takvimi') : ''} · ${deCard ? 'Frist' : 'Son'}: ${_jmEsc(deadline)}</div>
-</div>
+    const place = [p.postal_code, p.city].filter(Boolean).join(' ') || (deCard ? 'PLZ fehlt' : 'PLZ yok');
+    const km = geoKm != null && geoKm !== '' ? `${Number(geoKm)} km` : '';
+    return `<article class="jm-card" onclick="openJobDetail('${p.id}')">
+<div class="jm-card-main">
+<div class="jm-card-krow">
+<span class="jm-kicker">${_jmEsc(meta.label || capWord)}</span>
 <span class="jm-status jm-status-${_jmEsc(p.status || 'published')}">${_jmEsc(statusLabel)}</span>
 </div>
+<h3 class="jm-card-title">${_jmEsc(p.title || (deCard ? 'Auftrag' : 'İş ilanı'))}</h3>
+<div class="jm-card-meta">${_jmEsc(place)}${km ? ` · ${_jmEsc(km)}` : ''}${meta.cap === 'calendar' ? (deCard ? ' · Kalender' : ' · Takvim') : ''}${camp ? ` · ${_jmEsc(camp)}` : ''}</div>
 <div class="jm-meter" aria-hidden="true"><div class="jm-meter-bar" style="width:${pct}%"></div></div>
 <div class="jm-meter-lbl"><span>${_jmEsc(fillLbl)}</span><span>${_jmEsc(payLabel)}</span></div>
-<div class="jm-money">
-<span>${deCard ? 'Stück' : 'Birim'} ${money(p.unit_price || p.budget)}</span>
-<span>${deCard ? 'Summe' : 'Toplam'} ${money(p.budget)}</span>
-<span>${workers.length} ${deCard ? 'Firmen' : 'firma'}</span>
 </div>
-${p.description ? `<div class="jm-card-sub">${_jmEsc(p.description)}</div>` : ''}
-<div class="jm-card-actions">
-<button type="button" class="btn btn-primary btn-sm" onclick="openJobDetail('${p.id}')">${deCard ? 'Ansehen' : 'İncele'}</button>
-${canWithdrawUi ? `<button type="button" class="btn btn-ghost btn-sm" style="border-color:var(--red);color:var(--red);" onclick="withdrawJobPost('${p.id}')">${closeLbl}</button>` : ''}
-${isOwner ? `<span style="font-size:11px;font-weight:700;">${deCard ? 'Ihre Anzeige' : 'Sizin ilanınız'}</span>` : ''}
+<div class="jm-card-side">
+<div class="jm-price">${money(p.unit_price || p.budget)}</div>
+<div class="jm-price-sub">${deCard ? 'pro Einheit' : 'birim ücret'} · ${qty} ${deCard ? 'Plätze' : 'yer'}</div>
+<button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation();openJobDetail('${p.id}')">${deCard ? 'Ansehen' : 'İncele'}</button>
+${canWithdrawUi ? `<button type="button" class="btn btn-ghost btn-sm jm-withdraw" onclick="event.stopPropagation();withdrawJobPost('${p.id}')">${closeLbl}</button>` : ''}
 </div>
 </article>`;
   }).join('');
