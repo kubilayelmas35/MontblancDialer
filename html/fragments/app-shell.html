@@ -2580,6 +2580,7 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 <option value="custom" data-tr="Kendi türüm" data-de="Eigene Art">Kendi türüm</option>
 </select>
 <input class="form-input" id="jm-work-custom" style="display:none;" placeholder="Tür adını yazın" data-tr="Tür adını yazın" data-de="Art selbst eintragen">
+<div id="jm-brief" class="jm-brief"></div>
 <label class="form-label" style="font-size:11px;color:var(--text-3);margin:0;" data-tr="Kampanya" data-de="Kampagne">Kampanya</label>
 <select class="form-input" id="jm-campaign">
 <option value="" data-tr="Kampanya bağlama" data-de="Keine Kampagne">Kampanya bağlama</option>
@@ -2643,22 +2644,18 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 <option value="CHF">CHF</option>
 </select>
 </div>
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-<select class="form-input" id="jm-country" title="Ülke" onchange="refreshJobRadiusPreview()">
-<option value="" data-tr="Ülke seçin" data-de="Land wählen">Ülke seçin</option>
-<option value="Türkiye">Türkiye</option>
-<option value="Deutschland">Almanya</option>
-</select>
-<input class="form-input" id="jm-city" placeholder="Şehir" data-tr="Şehir" data-de="Stadt">
-</div>
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-<input class="form-input" id="jm-postal-code" placeholder="Posta kodu" oninput="refreshJobRadiusPreview()">
-<input class="form-input" id="jm-radius" type="number" min="0" step="0.1" placeholder="Yarıçap km (opsiyonel)" data-tr="Yarıçap km (opsiyonel)" data-de="Radius km (optional)" oninput="refreshJobRadiusPreview()">
+<div class="jm-plz">
+<label class="form-label" style="font-size:11px;color:var(--text-3);margin:0;" data-tr="Almanya PLZ" data-de="PLZ in Deutschland">Almanya PLZ</label>
+<input class="form-input" id="jm-postal-code" inputmode="numeric" maxlength="5" placeholder="50667" oninput="jmLookupPlz()">
+<div id="jm-place-name" class="jm-hint">5 haneli PLZ yazın. Şehir buradan gelir.</div>
+<input type="hidden" id="jm-country" value="Deutschland">
+<input type="hidden" id="jm-city" value="">
+<input type="hidden" id="jm-radius" value="0">
 </div>
 <div style="display:grid;grid-template-columns:1fr;gap:8px;">
 <input class="form-input" id="jm-deadline" type="datetime-local" title="İlan son tarihi (opsiyonel)" data-tr-title="İlan son tarihi (opsiyonel)" data-de-title="Frist des Inserats (optional)">
 </div>
-<div class="form-row" style="margin:0;">
+<div class="form-row" style="margin:0;display:none;">
 <label class="form-label" data-tr="Haritadan polygon çiz (opsiyonel)" data-de="Polygon auf der Karte (optional)">Haritadan polygon çiz (opsiyonel)</label>
 <div id="jm-map" style="height:220px;border:1px solid var(--border);border-radius:8px;"></div>
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
@@ -2681,7 +2678,7 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 <div class="card jm-board">
 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
 <div class="card-title" data-tr="İlanlar" data-de="Inserate">İlanlar</div>
-<input class="form-input" id="jm-search" placeholder="Başlık/şehir ara..." data-tr="Başlık/şehir ara..." data-de="Titel oder Stadt..." style="max-width:220px;" oninput="renderJobPostList()">
+<input class="form-input" id="jm-search" placeholder="Başlık veya PLZ" data-tr="Başlık veya PLZ" data-de="Titel oder PLZ" style="max-width:220px;" oninput="renderJobPostList()">
 </div>
 <div class="jm-pillbar">
 <button type="button" class="jm-pill jm-tab-btn" data-tab="active" onclick="setJobListTab('active')" data-tr="Aktif" data-de="Aktiv">Aktif</button>

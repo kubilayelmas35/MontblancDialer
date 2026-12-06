@@ -255,6 +255,9 @@
 .jm-app-row { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-2); }
 .jm-note { font-size: 13px; font-weight: 800; }
 .jm-check { display: flex; gap: 8px; align-items: center; font-size: 13px; font-weight: 700; }
+.jm-brief { display: flex; flex-direction: column; gap: 6px; }
+.jm-plz { display: flex; flex-direction: column; gap: 6px; }
+.jm-questions { margin: 0; padding-left: 18px; font-size: 13px; color: var(--text-2); }
 #page-jobmarket .jm-card { padding: 16px 18px; border-radius: 16px; }
 #page-jobmarket .jm-card:hover { border-color: var(--accent); }
 #page-jobmarket .jm-market .jm-board { background: transparent; border: 0; box-shadow: none; padding: 0; }
