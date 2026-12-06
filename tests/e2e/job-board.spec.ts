@@ -58,5 +58,13 @@ test('job board shows unit quota and pay mode', async ({ page }) => {
   await expect(page.locator('#jm-apply-staff')).toBeVisible();
   await page.locator('#jm-apply-solo').check();
   await expect(page.locator('#jm-apply-staff-wrap')).toBeHidden();
+  await page.evaluate(() => {
+    const type = document.getElementById('jm-work-type') as HTMLSelectElement | null;
+    if (type) type.value = 'power';
+    (window as unknown as { onJobWorkTypeChange: () => void }).onJobWorkTypeChange();
+  });
+  await expect(page.locator('#jm-brief')).toContainText('Yıllık tüketim');
+  await expect(page.locator('#jm-capacity')).toHaveValue('quota');
+  await expect(page.locator('#jm-map').locator('xpath=..')).toBeHidden();
   await page.locator('#jm-detail-modal .jm-detail').screenshot({ path: '/opt/cursor/artifacts/job-apply-dialog.png' });
 });

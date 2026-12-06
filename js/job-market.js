@@ -29,6 +29,72 @@ const JM_WORK_TYPES = [
   { key: 'energy_audit', tr: 'Enerji danışmanlığı', de: 'Energieberatung' },
 ];
 
+const JM_WORK_BRIEFS = {
+  power: {
+    capacity: 'quota',
+    hint: { tr: 'Tarife posta kodu ve yıllık tüketimle bulunur. Şehir PLZ’den gelir.', de: 'Der Tarif folgt aus PLZ und Jahresverbrauch. Der Ort kommt aus der PLZ.' },
+    questions: [
+      { key: 'kwh', tr: 'Yıllık tüketim (kWh)', de: 'Jahresverbrauch (kWh)' },
+      { key: 'provider', tr: 'Mevcut sağlayıcı', de: 'Aktueller Anbieter' },
+      { key: 'meter', tr: 'Sayaç numarası', de: 'Zählernummer', optional: true },
+    ],
+  },
+  gas: {
+    capacity: 'quota',
+    hint: { tr: 'Gaz tarifesi de PLZ ve yıllık tüketimle bulunur. Şehir ayrıca seçilmez.', de: 'Auch Gas folgt aus PLZ und Jahresverbrauch. Kein extra Ort.' },
+    questions: [
+      { key: 'kwh', tr: 'Yıllık gaz tüketimi (kWh)', de: 'Gasverbrauch im Jahr (kWh)' },
+      { key: 'provider', tr: 'Mevcut sağlayıcı', de: 'Aktueller Anbieter' },
+      { key: 'meter', tr: 'Sayaç numarası', de: 'Zählernummer', optional: true },
+    ],
+  },
+  heat_pump: {
+    capacity: 'calendar',
+    hint: { tr: 'Keşif randevusu. Yer, takvimde açılan slotlardır. Adres PLZ’den gelir.', de: 'Vor-Ort-Termin. Plätze sind die Kalenderslots. Die Adresse folgt aus der PLZ.' },
+    questions: [
+      { key: 'owner', tr: 'Ev sahibi', de: 'Eigentümer' },
+      { key: 'house', tr: 'Müstakil ev', de: 'Einfamilienhaus' },
+      { key: 'sqm', tr: 'Yaşam alanı (m²)', de: 'Wohnfläche (m²)' },
+      { key: 'heating', tr: 'Mevcut ısıtma', de: 'Aktuelle Heizung' },
+    ],
+  },
+  solar: {
+    capacity: 'calendar',
+    hint: { tr: 'Çatı keşfi. PLZ yeterli, şehir kendiliğinden gelir.', de: 'Dachtermin. Die PLZ reicht, der Ort folgt.' },
+    questions: [
+      { key: 'owner', tr: 'Ev sahibi', de: 'Eigentümer' },
+      { key: 'roof', tr: 'Çatı tipi ve yönü', de: 'Dachart und Ausrichtung' },
+      { key: 'kwh', tr: 'Yıllık elektrik tüketimi', de: 'Stromverbrauch im Jahr' },
+    ],
+  },
+  gas_boiler: {
+    capacity: 'calendar',
+    hint: { tr: 'Kombi değişimi keşif randevusudur.', de: 'Thermenwechsel ist ein Vor-Ort-Termin.' },
+    questions: [
+      { key: 'owner', tr: 'Ev sahibi', de: 'Eigentümer' },
+      { key: 'house', tr: 'Müstakil ev', de: 'Einfamilienhaus' },
+      { key: 'age', tr: 'Mevcut kombi yaşı', de: 'Alter der Therme' },
+    ],
+  },
+  ac: {
+    capacity: 'calendar',
+    hint: { tr: 'Klima keşfi, takvim slotu kadar yer.', de: 'Klima-Termin, ein Platz je Slot.' },
+    questions: [
+      { key: 'owner', tr: 'Ev sahibi', de: 'Eigentümer' },
+      { key: 'rooms', tr: 'Oda sayısı', de: 'Anzahl der Räume' },
+    ],
+  },
+  energy_audit: {
+    capacity: 'calendar',
+    hint: { tr: 'Enerji danışmanlığı yerinde randevudur.', de: 'Energieberatung ist ein Vor-Ort-Termin.' },
+    questions: [
+      { key: 'owner', tr: 'Ev sahibi', de: 'Eigentümer' },
+      { key: 'sqm', tr: 'Yaşam alanı (m²)', de: 'Wohnfläche (m²)' },
+      { key: 'year', tr: 'Bina yılı', de: 'Baujahr' },
+    ],
+  },
+};
+
 function _jmEsc(s) {
   const d = document.createElement('div');
   d.textContent = s ?? '';
@@ -139,8 +205,11 @@ function openJobCompose() {
   refreshWalletInfo();
   fillJobCampaignSelect();
   setTimeout(() => {
-    ensureJobMarketMap();
-    refreshJobMarketMap();
+    const mapEl = document.getElementById('jm-map');
+    if (mapEl && mapEl.offsetParent) {
+      ensureJobMarketMap();
+      refreshJobMarketMap();
+    }
   }, 80);
 }
 
@@ -162,9 +231,82 @@ function onJobCapacityChange() {
 }
 
 function onJobWorkTypeChange() {
+  const type = document.getElementById('jm-work-type')?.value || 'custom';
   const custom = document.getElementById('jm-work-custom');
-  const isCustom = document.getElementById('jm-work-type')?.value === 'custom';
-  if (custom) custom.style.display = isCustom ? '' : 'none';
+  if (custom) custom.style.display = type === 'custom' ? '' : 'none';
+  const brief = JM_WORK_BRIEFS[type];
+  const capEl = document.getElementById('jm-capacity');
+  if (brief?.capacity && capEl && capEl.value !== brief.capacity) {
+    capEl.value = brief.capacity;
+    onJobCapacityChange();
+  }
+  jmRenderBrief();
+}
+
+function jmRenderBrief() {
+  const host = document.getElementById('jm-brief');
+  if (!host) return;
+  const de = typeof currentLang !== 'undefined' && currentLang === 'de';
+  const type = document.getElementById('jm-work-type')?.value || 'custom';
+  const brief = JM_WORK_BRIEFS[type];
+  if (!brief) {
+    host.innerHTML = `<label class="form-label">${de ? 'Fragen an den Kunden' : 'Müşteriye sorulacaklar'}</label><textarea class="form-input" id="jm-brief-custom" rows="3" placeholder="${de ? 'Eine Frage pro Zeile' : 'Her satıra bir soru'}"></textarea>`;
+    return;
+  }
+  const hint = de ? brief.hint.de : brief.hint.tr;
+  host.innerHTML = `<div class="jm-hint">${_jmEsc(hint)}</div><div class="jm-kicker">${de ? 'Der Mitarbeiter fragt' : 'Temsilci şunları sorar'}</div>` +
+    brief.questions.map((q) => `<label class="jm-check"><input type="checkbox" data-jm-q="${q.key}" ${q.optional ? '' : 'checked'}> ${_jmEsc(de ? q.de : q.tr)}</label>`).join('');
+}
+
+let _jmPlzTimer = null;
+function jmLookupPlz() {
+  const input = document.getElementById('jm-postal-code');
+  const place = document.getElementById('jm-place-name');
+  const city = document.getElementById('jm-city');
+  if (!input) return;
+  const raw = String(input.value || '').replace(/\D/g, '').slice(0, 5);
+  input.value = raw;
+  clearTimeout(_jmPlzTimer);
+  if (city) city.value = '';
+  if (raw.length !== 5) {
+    if (place) place.textContent = '5 haneli Almanya PLZ yazın. Şehir buradan gelir.';
+    return;
+  }
+  if (place) place.textContent = 'PLZ aranıyor…';
+  _jmPlzTimer = setTimeout(async () => {
+    try {
+      const res = await fetch(`https://openplzapi.org/de/Localities?postalCode=${raw}`);
+      const rows = await res.json();
+      const name = rows?.[0]?.name || '';
+      const state = rows?.[0]?.federalState?.name || '';
+      if (city) city.value = name;
+      if (place) place.textContent = name ? `${raw} ${name}${state ? ' · ' + state : ''}` : 'Bu PLZ Almanya’da bulunamadı';
+    } catch (e) {
+      if (place) place.textContent = 'PLZ servisi yanıt vermedi';
+    }
+  }, 280);
+}
+
+function jmSelectedQuestions() {
+  const type = document.getElementById('jm-work-type')?.value || 'custom';
+  const brief = JM_WORK_BRIEFS[type];
+  if (!brief) {
+    return String(document.getElementById('jm-brief-custom')?.value || '')
+      .split('\n').map((line) => line.trim()).filter(Boolean);
+  }
+  const de = typeof currentLang !== 'undefined' && currentLang === 'de';
+  return [...document.querySelectorAll('#jm-brief [data-jm-q]:checked')].map((el) => {
+    const key = el.getAttribute('data-jm-q');
+    const q = brief.questions.find((row) => row.key === key);
+    return q ? (de ? q.de : q.tr) : key;
+  });
+}
+
+function jmBriefFromPost(post) {
+  const req = String(post?.requirements || '');
+  const m = req.match(/^JM_QUESTIONS:([^\n]+)/m);
+  if (!m) return [];
+  return m[1].split('|').map((item) => item.trim()).filter(Boolean);
 }
 
 function onApplyModeChange() {
@@ -1034,7 +1176,7 @@ function renderJobPostList() {
     if (!p?.id) return false;
     if (!q) return true;
     const cat = _jmAppointmentCategoryLabelFromRequirements(p.requirements);
-    return `${p.title || ''} ${p.city || ''} ${p.country || ''} ${cat}`.toLowerCase().includes(q);
+    return `${p.title || ''} ${p.city || ''} ${p.postal_code || ''} ${p.country || ''} ${cat}`.toLowerCase().includes(q);
   });
   if (_jobCapacityFilter) items = items.filter((p) => jmWorkMeta(p).cap === _jobCapacityFilter);
   if (_jobListTab === 'active') items = items.filter((p) => ['published', 'in_progress'].includes(p.status));
@@ -1109,7 +1251,7 @@ function renderJobPostList() {
 <div class="jm-kicker">${_jmEsc(meta.label || capWord)}</div>
 <div class="jm-card-title">${_jmEsc(p.title || (deCard ? 'Auftrag' : 'İş ilanı'))}</div>
 ${camp ? `<div class="jm-card-meta" style="color:var(--accent);font-weight:700;">${_jmEsc(camp)}</div>` : ''}
-<div class="jm-card-meta">${_jmEsc(jmTypeLabel(p.job_type))}${apptCat ? ` · ${_jmEsc(apptCat)}` : ''} · ${_jmEsc(p.city || (deCard ? 'Gebiet offen' : 'Bölge serbest'))} · ${deCard ? 'Frist' : 'Son'}: ${_jmEsc(deadline)}</div>
+<div class="jm-card-meta">${_jmEsc([p.postal_code, p.city].filter(Boolean).join(' ') || (deCard ? 'PLZ fehlt' : 'PLZ yok'))}${apptCat ? ` · ${_jmEsc(apptCat)}` : ''} · ${deCard ? 'Frist' : 'Son'}: ${_jmEsc(deadline)}</div>
 </div>
 <span class="jm-status jm-status-${_jmEsc(p.status || 'published')}">${_jmEsc(statusLabel)}</span>
 </div>
@@ -1194,10 +1336,18 @@ async function createJobPost() {
   if (polygonTxt) {
     try { polygon = JSON.parse(polygonTxt); } catch (e) { toast('Polygon JSON geçersiz', 'warn'); return; }
   }
+  const plz = String(document.getElementById('jm-postal-code')?.value || '').replace(/\D/g, '');
+  const placeName = String(document.getElementById('jm-city')?.value || '').trim();
+  if (!/^\d{5}$/.test(plz) || !placeName) {
+    toast('Geçerli bir Almanya PLZ girin', 'warn');
+    return;
+  }
+  const questions = jmSelectedQuestions();
   const requirementLines = [
     `JM_WORK_TYPE:${workType}`,
     `JM_WORK_LABEL:${workLabel.replace(/\n/g, ' ')}`,
     `JM_CAPACITY:${capacity}`,
+    `JM_QUESTIONS:${questions.join('|').replace(/\n/g, ' ')}`,
   ];
   if (workType !== 'custom') requirementLines.push(`JM_APPOINTMENT_CATEGORY:${workType}`);
   else if (apptCat) requirementLines.push(`JM_APPOINTMENT_CATEGORY:${apptCat}`);
@@ -1220,11 +1370,11 @@ async function createJobPost() {
         p_quantity: quantity,
         p_currency: currency,
         p_requester_firm_id: ownerFirmId,
-        p_country: country || null,
-        p_city: city || null,
-        p_postal_code: postalCode || null,
-        p_radius_km: radiusKm || null,
-        p_polygon_geojson: polygon,
+        p_country: 'Deutschland',
+        p_city: placeName,
+        p_postal_code: plz,
+        p_radius_km: null,
+        p_polygon_geojson: null,
         p_requirements: requirementsPayload || null,
         p_deadline_at: deadline ? (typeof mbWallToIso === 'function' ? mbWallToIso(deadline) : new Date(deadline).toISOString()) : null,
         p_qc_mode: qcMode,
@@ -1693,7 +1843,8 @@ ${row.status === 'pending' && ['published', 'in_progress', 'pending_qc'].include
 <div class="jm-kicker">${_jmEsc(meta.label || (meta.cap === 'calendar' ? (de ? 'Termin' : 'Randevu') : (de ? 'Stück' : 'Adet')))}</div>
 <div class="jm-payline"><b>${money(post.unit_price || post.budget)}</b><span>${de ? 'pro Einheit' : 'birim'} · ${money(post.budget)} ${de ? 'gesamt' : 'toplam'}</span></div>
 <p class="jm-hint">${_jmEsc(capText)}</p>
-<p class="jm-card-sub">${_jmEsc([post.city, post.postal_code, post.country].filter(Boolean).join(' · ') || (de ? 'Gebiet offen' : 'Bölge serbest'))}${post.postal_code ? '' : ''}</p>
+<p class="jm-card-sub">${_jmEsc([post.postal_code, post.city].filter(Boolean).join(' ') || 'PLZ')} · Deutschland</p>
+${jmBriefFromPost(post).length ? `<div class="jm-kicker">${de ? 'Fragen' : 'Sorulacaklar'}</div><ul class="jm-questions">${jmBriefFromPost(post).map((q) => `<li>${_jmEsc(q)}</li>`).join('')}</ul>` : ''}
 ${post.description ? `<p class="jm-rules">${_jmEsc(post.description)}</p>` : ''}
 <div class="jm-meter"><div class="jm-meter-bar" style="width:${Math.max(0, Math.min(100, Math.round(((qty - applyOpen) / qty) * 100)))}%"></div></div>
 <div class="jm-meter-lbl"><span>${reserved}/${qty} ${de ? 'vergeben' : 'ayrıldı'}</span><span>${applyOpen} ${de ? 'offen' : 'açık'}</span></div>
