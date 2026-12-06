@@ -222,16 +222,29 @@ begin
   v_pay_now := lower(coalesce(v_post.qc_mode, 'required')) in ('none', 'optional');
   v_sub_status := case when v_pay_now then 'approved' else 'qc_pending' end;
 
-  insert into public.job_submissions(
-    job_post_id, worker_firm_id, worker_user_id, submission_type, appointment_id, field_task_id,
-    payload, status, idempotency_key, reviewed_at
-  )
-  values (
-    v_post.id, v_user.firm_id, v_user.id, coalesce(p_submission_type, 'custom'), p_appointment_id, p_field_task_id,
-    coalesce(p_payload, '{}'::jsonb), v_sub_status, nullif(trim(coalesce(p_idempotency_key, '')), ''),
-    case when v_pay_now then now() else null end
-  )
-  returning id into v_sub;
+  begin
+    insert into public.job_submissions(
+      job_post_id, worker_firm_id, worker_user_id, submission_type, appointment_id, field_task_id,
+      payload, status, idempotency_key, reviewed_at
+    )
+    values (
+      v_post.id, v_user.firm_id, v_user.id, coalesce(p_submission_type, 'custom'), p_appointment_id, p_field_task_id,
+      coalesce(p_payload, '{}'::jsonb), v_sub_status, nullif(trim(coalesce(p_idempotency_key, '')), ''),
+      case when v_pay_now then now() else null end
+    )
+    returning id into v_sub;
+  exception
+    when unique_violation then
+      select * into v_existing
+      from public.job_submissions
+      where job_post_id = v_post.id
+        and worker_firm_id = v_user.firm_id
+        and idempotency_key = nullif(trim(coalesce(p_idempotency_key, '')), '')
+      limit 1;
+      if v_existing.id is null then raise; end if;
+      return query select v_existing.id, v_existing.status, v_post.status;
+      return;
+  end;
 
   if v_pay_now then
     perform public.job_pay_unit(v_post.id, v_sub, v_user.firm_id, v_user.id);
@@ -272,14 +285,18 @@ declare
   v_user public.users%rowtype;
   v_sub public.job_submissions%rowtype;
   v_post public.job_posts%rowtype;
+  v_job_id uuid;
   v_qty integer;
   v_approved integer;
 begin
   select * into v_user from public.users where id = mb_private.actor_id();
   if v_user.id is null then raise exception 'not_authenticated'; end if;
+  select job_post_id into v_job_id from public.job_submissions where id = p_submission_id;
+  if v_job_id is null then raise exception 'submission_not_found'; end if;
+  select * into v_post from public.job_posts where id = v_job_id for update;
+  if v_post.id is null then raise exception 'job_not_found'; end if;
   select * into v_sub from public.job_submissions where id = p_submission_id for update;
   if v_sub.id is null then raise exception 'submission_not_found'; end if;
-  select * into v_post from public.job_posts where id = v_sub.job_post_id for update;
 
   if v_user.role <> 'super_admin' then
     if v_user.role not in ('admin', 'firm_admin', 'qc') then

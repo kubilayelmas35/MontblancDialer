@@ -61,7 +61,7 @@ async function refreshWalletInfo() {
   const chips = [
     [de ? 'Guthaben' : 'Bakiye', formatMoney(w.balance, cur)],
     [de ? 'Reserviert' : 'Rezerve', formatMoney(w.reserved_balance, cur)],
-    [de ? 'Verfügbar' : 'Kullanılabilir', formatMoney(w.available, cur) + (w.overdraft > 0 ? ` +${formatMoney(w.overdraft, cur)}` : '')],
+    [w.overdraft > 0 ? (de ? 'Verfügbar inkl. Limit' : 'Kullanılabilir, limit dahil') : (de ? 'Verfügbar' : 'Kullanılabilir'), formatMoney(w.available, cur)],
   ];
   el.innerHTML = chips.map(([lbl, val]) => `<div class="jm-chip"><span>${lbl}</span><b>${val}</b></div>`).join('');
 }

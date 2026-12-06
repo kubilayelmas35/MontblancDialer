@@ -14,6 +14,8 @@ let _jobPolygonLayer = null;
 let _jobVertexMarkers = [];
 let _jobRadiusCircle = null;
 let _jobRadiusMarker = null;
+let _jmSubmitKey = '';
+let _jmSubmitBusy = false;
 
 function _jmEsc(s) {
   const d = document.createElement('div');
@@ -847,7 +849,10 @@ async function loadJobPosts() {
     const [workers, subs, slots, geoRules] = ids.length
       ? await Promise.all([
         sb(`job_post_workers?select=id,job_post_id,worker_firm_id,status&job_post_id=in.(${inList})`).catch(() => []),
-        sb(`job_submissions?select=id,job_post_id,worker_firm_id,status,created_at,appointment_id&job_post_id=in.(${inList})&order=created_at.desc&limit=200`).catch(() => []),
+        (typeof mbFetchAll === 'function'
+          ? mbFetchAll(`job_submissions?select=id,job_post_id,worker_firm_id,status,created_at,appointment_id&job_post_id=in.(${inList})`, { fresh: true })
+          : sb(`job_submissions?select=id,job_post_id,worker_firm_id,status,created_at,appointment_id&job_post_id=in.(${inList})&order=id.asc`)
+        ).catch(() => []),
         sb(`job_post_slots?select=id,job_post_id,status,slot_start_at,slot_end_at&job_post_id=in.(${inList})&order=slot_start_at.asc&limit=400`).catch(() => []),
         sb(`job_post_geo_rules?select=job_post_id,radius_km,polygon_geojson&job_post_id=in.(${inList})&limit=200`).catch(() => []),
       ])
@@ -982,7 +987,7 @@ function renderJobPostList() {
       cancelled: deCard ? 'Zu' : 'Kapandı',
     })[p.status] || p.status || (deCard ? 'Offen' : 'Yayında');
     const fillLbl = deCard
-      ? `${approvedN}/${qty} frei · ${pendingN} in QC · ${openUnits} offen`
+      ? `${approvedN}/${qty} freigegeben · ${pendingN} in QC · ${openUnits} offen`
       : `${approvedN}/${qty} onaylı · ${pendingN} kontrolde · ${openUnits} açık`;
     const camp = p.campaign_id && (window._jmCampNames || {})[p.campaign_id];
     const closeLbl = approvedN > 0 ? (deCard ? 'Rest schließen' : 'Kalanı kapat') : (deCard ? 'Zurückziehen' : 'İlanı geri çek');
@@ -1359,6 +1364,8 @@ async function openJobSubmissionModal(jobPostId) {
       apptOpts += `<option value="${_jmEsc(a.id)}">${_jmEsc(who)}${when ? ` · ${_jmEsc(when)}` : ''}</option>`;
     });
   }
+  _jmSubmitKey = `${currentUser?.id || 'u'}-${jobPostId}-${Date.now()}`;
+  _jmSubmitBusy = false;
   const type = post?.job_type || 'custom';
   const ov = document.createElement('div');
   ov.id = 'jm-submit-modal';
@@ -1380,7 +1387,7 @@ async function openJobSubmissionModal(jobPostId) {
 </div>
 <div class="modal-footer">
 <button class="btn btn-ghost" onclick="document.getElementById('jm-submit-modal').remove()">${de ? 'Abbrechen' : 'Vazgeç'}</button>
-<button class="btn btn-primary" onclick="submitJobSubmission('${jobPostId}')">${de ? 'Senden' : 'Teslim Gönder'}</button>
+<button class="btn btn-primary" id="jm-submit-send" onclick="submitJobSubmission('${jobPostId}')">${de ? 'Senden' : 'Teslim Gönder'}</button>
 </div>
 </div>`;
   ov.onclick = (e) => { if (e.target === ov) ov.remove(); };
@@ -1390,6 +1397,7 @@ async function openJobSubmissionModal(jobPostId) {
 }
 
 async function submitJobSubmission(jobPostId) {
+  if (_jmSubmitBusy) return;
   const perms = await getJobPermissions();
   if (!perms.can_submit_job) { toast('Teslim girme yetkiniz yok', 'err'); return; }
   const type = String(document.getElementById('jm-submit-type')?.value || 'custom').trim();
@@ -1400,6 +1408,10 @@ async function submitJobSubmission(jobPostId) {
     return;
   }
   const payload = note ? { note } : {};
+  const sendBtn = document.getElementById('jm-submit-send');
+  _jmSubmitBusy = true;
+  if (sendBtn) sendBtn.disabled = true;
+  if (!_jmSubmitKey) _jmSubmitKey = `${currentUser?.id || 'u'}-${jobPostId}`;
   try {
     const res = await fetch(`${SB_URL}/rest/v1/rpc/submit_job_submission`, {
       method: 'POST',
@@ -1410,7 +1422,7 @@ async function submitJobSubmission(jobPostId) {
         p_payload: payload,
         p_appointment_id: appointmentId,
         p_field_task_id: null,
-        p_idempotency_key: `${currentUser?.id || 'u'}-${jobPostId}-${Date.now()}`
+        p_idempotency_key: _jmSubmitKey
       })
     });
     if (!res.ok) throw new Error(await res.text());
@@ -1419,6 +1431,8 @@ async function submitJobSubmission(jobPostId) {
     await loadJobPosts();
     if (typeof loadJobMarketQcQueue === 'function') loadJobMarketQcQueue();
   } catch (e) {
+    _jmSubmitBusy = false;
+    if (sendBtn) sendBtn.disabled = false;
     toast('Teslim gönderilemedi: ' + (e.message || ''), 'err');
   }
 }
