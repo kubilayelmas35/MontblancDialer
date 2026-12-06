@@ -38,6 +38,47 @@ async function sessionUser(admin: ReturnType<typeof createClient>, req: Request)
   return user as { id: string; firm_id: string | null; role: string | null };
 }
 
+function isManager(role: string | null) {
+  return role === 'admin' || role === 'firm_admin' || role === 'super_admin';
+}
+
+function clip(value: unknown, max: number) {
+  return String(value ?? '').slice(0, max);
+}
+
+function appointmentPayload(raw: unknown) {
+  const src = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
+  const contact = src.contact && typeof src.contact === 'object' ? src.contact as Record<string, unknown> : {};
+  const slot = src.slot && typeof src.slot === 'object' ? src.slot as Record<string, unknown> : null;
+  const id = String(src.appointment_id || '');
+  return {
+    appointment_id: uuidRe.test(id) ? id : null,
+    contact: {
+      name: clip(contact.name, 200),
+      phone: clip(contact.phone, 40),
+      phone2: clip(contact.phone2, 40),
+      address: clip(contact.address, 300),
+      plz: clip(contact.plz, 16),
+      city: clip(contact.city, 80),
+    },
+    slot: slot ? { date: clip(slot.date, 20), time: clip(slot.time, 12) } : null,
+    notes: clip(src.notes, 2000),
+    agent_name: clip(src.agent_name, 120),
+  };
+}
+
+async function firmHasPhone(admin: ReturnType<typeof createClient>, firmId: string, phone: string) {
+  const { data, error } = await admin.rpc('mb_firm_has_phone', { p_firm: firmId, p_phone: phone });
+  if (!error && typeof data === 'boolean') return data;
+  const tail = phone.replace(/\D/g, '').slice(-10);
+  if (tail.length < 8) return false;
+  const [{ data: contacts }, { data: appts }] = await Promise.all([
+    admin.from('contacts').select('id').eq('firm_id', firmId).or(`phone.ilike.%${tail},phone2.ilike.%${tail}`).limit(1),
+    admin.from('appointments').select('id').eq('firm_id', firmId).or(`telefonnummer.ilike.%${tail},telefon2.ilike.%${tail}`).limit(1),
+  ]);
+  return !!contacts?.length || !!appts?.length;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
   if (req.method !== 'POST') return json({ error: 'method' }, 405);
@@ -57,7 +98,11 @@ Deno.serve(async (req: Request) => {
       if (!camp || (!isSuper && String(camp.firm_id) !== ownFirm)) return json({ error: 'campaign not found' }, 404);
       const url = publicHttps(String(camp.settings?.webhook_url || ''));
       if (!url) return json({ skipped: true, reason: 'no https webhook' });
-      const payload = body.payload && typeof body.payload === 'object' ? body.payload : {};
+      const payload = appointmentPayload(body.payload);
+      const phone = payload.contact.phone || payload.contact.phone2;
+      if (!isManager(user.role) && !(await firmHasPhone(admin, String(camp.firm_id), phone))) {
+        return json({ error: 'phone' }, 403);
+      }
       const resp = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -70,8 +115,8 @@ Deno.serve(async (req: Request) => {
         }),
         redirect: 'error',
       });
-      const text = await resp.text();
-      return json({ ok: resp.ok, status: resp.status, body: text.slice(0, 300) }, resp.ok ? 200 : 502);
+      await resp.arrayBuffer().catch(() => null);
+      return json({ ok: resp.ok, status: resp.status }, resp.ok ? 200 : 502);
     }
 
     if (action === 'whatsapp') {
@@ -81,6 +126,9 @@ Deno.serve(async (req: Request) => {
       const firmId = isSuper && uuidRe.test(asked) ? asked : ownFirm;
       if (toPhone.replace(/\D/g, '').length < 8 || !message.trim() || !uuidRe.test(firmId)) {
         return json({ error: 'to_phone and message are required' }, 400);
+      }
+      if (!isManager(user.role) && !(await firmHasPhone(admin, firmId, toPhone))) {
+        return json({ error: 'phone' }, 403);
       }
       const [{ data: firm }, { data: secret }] = await Promise.all([
         admin.from('firms').select('settings').eq('id', firmId).maybeSingle(),
@@ -101,7 +149,7 @@ Deno.serve(async (req: Request) => {
         }),
       });
       const telnyxData = await telnyxResp.json().catch(() => ({}));
-      if (!telnyxResp.ok) return json({ error: 'WhatsApp send failed', details: telnyxData }, 502);
+      if (!telnyxResp.ok) return json({ error: 'WhatsApp send failed' }, 502);
       return json({ success: true, message_id: telnyxData?.data?.id });
     }
 

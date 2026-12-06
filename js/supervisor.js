@@ -281,7 +281,7 @@ async function _supFetchSessions() {
     [rows, camps, queues] = await Promise.all([
       sb(`agent_sessions?select=agent_id,agent_name,status,campaign_id,queue_id,firm_id,current_contact_id,current_contact_name,current_contact_phone,telnyx_call_control_id,call_started_at,call_start,break_start,updated_at,last_seen&order=agent_name.asc${firmQ}`),
       sb(`campaigns?select=id,name${firmQ}`),
-      sb(`queues?select=id,name&limit=500`),
+      sb(`queues?select=id,name&limit=2000`),
     ]);
   } catch (e) {
     const grid = document.getElementById('sup-agent-grid');

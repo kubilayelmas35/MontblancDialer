@@ -13,15 +13,35 @@ function json(body: unknown, status = 200) {
 }
 
 // Firma kimliği gövdeden alınırsa herkes başka firmanın Telnyx hesabından SMS atar; firma oturumdan gelir.
-async function sessionFirm(admin: ReturnType<typeof createClient>, req: Request, asked: string) {
+function isManager(role: string) {
+  return role === 'admin' || role === 'firm_admin' || role === 'super_admin';
+}
+
+async function sessionActor(admin: ReturnType<typeof createClient>, req: Request, asked: string) {
   const token = String(req.headers.get('x-mb-session') || '').trim();
-  if (token.length < 32) return '';
+  if (token.length < 32) return null;
   const { data: sess } = await admin.from('app_sessions').select('user_id, expires_at').eq('token', token).maybeSingle();
-  if (!sess?.user_id || new Date(sess.expires_at).getTime() <= Date.now()) return '';
+  if (!sess?.user_id || new Date(sess.expires_at).getTime() <= Date.now()) return null;
   const { data: user } = await admin.from('users').select('id, firm_id, role, is_active').eq('id', sess.user_id).maybeSingle();
-  if (!user || user.is_active === false) return '';
-  if (String(user.role || '') === 'super_admin' && uuidRe.test(asked)) return asked;
-  return uuidRe.test(String(user.firm_id || '')) ? String(user.firm_id) : '';
+  if (!user || user.is_active === false) return null;
+  const role = String(user.role || '');
+  const firmId = role === 'super_admin' && uuidRe.test(asked)
+    ? asked
+    : (uuidRe.test(String(user.firm_id || '')) ? String(user.firm_id) : '');
+  if (!firmId) return null;
+  return { firmId, role };
+}
+
+async function firmHasPhone(admin: ReturnType<typeof createClient>, firmId: string, phone: string) {
+  const { data, error } = await admin.rpc('mb_firm_has_phone', { p_firm: firmId, p_phone: phone });
+  if (!error && typeof data === 'boolean') return data;
+  const tail = phone.replace(/\D/g, '').slice(-10);
+  if (tail.length < 8) return false;
+  const [{ data: contacts }, { data: appts }] = await Promise.all([
+    admin.from('contacts').select('id').eq('firm_id', firmId).or(`phone.ilike.%${tail},phone2.ilike.%${tail}`).limit(1),
+    admin.from('appointments').select('id').eq('firm_id', firmId).or(`telefonnummer.ilike.%${tail},telefon2.ilike.%${tail}`).limit(1),
+  ]);
+  return !!contacts?.length || !!appts?.length;
 }
 
 Deno.serve(async (req: Request) => {
@@ -36,8 +56,12 @@ Deno.serve(async (req: Request) => {
     }
 
     const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
-    const firmId = await sessionFirm(admin, req, String(body?.firm_id || ''));
-    if (!firmId) return json({ error: 'auth' }, 401);
+    const actor = await sessionActor(admin, req, String(body?.firm_id || ''));
+    if (!actor) return json({ error: 'auth' }, 401);
+    const firmId = actor.firmId;
+    if (!isManager(actor.role) && !(await firmHasPhone(admin, firmId, toPhone))) {
+      return json({ error: 'phone' }, 403);
+    }
 
     const [{ data: firm }, { data: secret }] = await Promise.all([
       admin.from('firms').select('settings').eq('id', firmId).maybeSingle(),
@@ -57,7 +81,7 @@ Deno.serve(async (req: Request) => {
     const telnyxData = await telnyxResp.json().catch(() => ({}));
     if (!telnyxResp.ok) {
       console.error('Telnyx error:', telnyxData);
-      return json({ error: 'SMS send failed', details: telnyxData }, 502);
+      return json({ error: 'SMS send failed' }, 502);
     }
     return json({ success: true, message_id: telnyxData?.data?.id });
   } catch (err) {

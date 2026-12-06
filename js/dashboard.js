@@ -3624,7 +3624,7 @@ async function renderDashLiveAgents() {
   const [sessions, camps, queues] = await Promise.all([
     sb(`agent_sessions?select=*&order=agent_name.asc${ff}`).catch(() => []),
     sb(`campaigns?select=id,name${ff}`).catch(() => []),
-    sb(`queues?select=id,name&limit=500`).catch(() => []),
+    sb(`queues?select=id,name&limit=2000`).catch(() => []),
   ]);
   _dashLiveCamps = {};
   window._mbQueueNames = window._mbQueueNames || {};

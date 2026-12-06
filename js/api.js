@@ -335,13 +335,25 @@ async function mbLogStatusChange(data, prev) {
 // agent_sessions upsert (conflict safe)
 async function upsertAgentSession(data) {
 try {
-let existing = await sb(`agent_sessions?agent_id=eq.${data.agent_id}&select=id,status,break_code,campaign_id,firm_id,login_at`).catch(() => null);
+let existing = await sb(`agent_sessions?agent_id=eq.${data.agent_id}&select=id,status,break_code,campaign_id,firm_id,login_at,call_started_at,break_start,telnyx_call_control_id`).catch(() => null);
 const canLogin = Array.isArray(existing);
 if (!canLogin) existing = await sb(`agent_sessions?agent_id=eq.${data.agent_id}&select=id,status,break_code,campaign_id,firm_id`).catch(() => null);
 const prev = existing?.[0] || null;
 if (canLogin) mbStampLogin(data, prev);
 if (prev) {
-data.updated_at = data.updated_at || new Date().toISOString();
+const sameStatus = String(prev.status || '') === String(data.status || '');
+if (sameStatus) delete data.updated_at;
+else data.updated_at = new Date().toISOString();
+if (canLogin) {
+  if (data.status === 'break' && !sameStatus) data.break_start = data.break_start || new Date().toISOString();
+  else if (data.status !== 'break' && prev.status === 'break') data.break_start = null;
+  const newLeg = data.telnyx_call_control_id && prev.telnyx_call_control_id
+    && String(data.telnyx_call_control_id) !== String(prev.telnyx_call_control_id);
+  if (data.status === 'on_call' && !sameStatus && !data.call_started_at) data.call_started_at = new Date().toISOString();
+  if (sameStatus && data.status === 'on_call' && prev.call_started_at && data.call_started_at && !newLeg) {
+    data.call_started_at = prev.call_started_at;
+  }
+}
 const idle = data.status === 'ready' || data.status === 'offline' || data.status === 'break';
 if (idle) {
   data.current_contact_name = null;
