@@ -14,8 +14,7 @@ let _jobPolygonLayer = null;
 let _jobVertexMarkers = [];
 let _jobRadiusCircle = null;
 let _jobRadiusMarker = null;
-let _jmSubmitKey = '';
-let _jmSubmitBusy = false;
+let _jmSubmitByJob = {};
 
 function _jmEsc(s) {
   const d = document.createElement('div');
@@ -1350,7 +1349,23 @@ async function joinJobPost(jobPostId) {
   }
 }
 
+function _jmFlightFor(jobPostId) {
+  if (!_jmSubmitByJob[jobPostId]) {
+    _jmSubmitByJob[jobPostId] = {
+      key: `${currentUser?.id || 'u'}-${jobPostId}-${Date.now()}`,
+      busy: false
+    };
+  }
+  return _jmSubmitByJob[jobPostId];
+}
+
 async function openJobSubmissionModal(jobPostId) {
+  const flight = _jmSubmitByJob[jobPostId];
+  const deEarly = typeof currentLang !== 'undefined' && currentLang === 'de';
+  if (flight?.busy) {
+    toast(deEarly ? 'Lieferung wird gesendet' : 'Teslim gönderiliyor', 'warn');
+    return;
+  }
   document.getElementById('jm-submit-modal')?.remove();
   const post = (_jobPosts || []).find((p) => p.id === jobPostId);
   const de = typeof currentLang !== 'undefined' && currentLang === 'de';
@@ -1364,8 +1379,7 @@ async function openJobSubmissionModal(jobPostId) {
       apptOpts += `<option value="${_jmEsc(a.id)}">${_jmEsc(who)}${when ? ` · ${_jmEsc(when)}` : ''}</option>`;
     });
   }
-  _jmSubmitKey = `${currentUser?.id || 'u'}-${jobPostId}-${Date.now()}`;
-  _jmSubmitBusy = false;
+  _jmFlightFor(jobPostId);
   const type = post?.job_type || 'custom';
   const ov = document.createElement('div');
   ov.id = 'jm-submit-modal';
@@ -1397,7 +1411,8 @@ async function openJobSubmissionModal(jobPostId) {
 }
 
 async function submitJobSubmission(jobPostId) {
-  if (_jmSubmitBusy) return;
+  const flight = _jmFlightFor(jobPostId);
+  if (flight.busy) return;
   const perms = await getJobPermissions();
   if (!perms.can_submit_job) { toast('Teslim girme yetkiniz yok', 'err'); return; }
   const type = String(document.getElementById('jm-submit-type')?.value || 'custom').trim();
@@ -1409,9 +1424,9 @@ async function submitJobSubmission(jobPostId) {
   }
   const payload = note ? { note } : {};
   const sendBtn = document.getElementById('jm-submit-send');
-  _jmSubmitBusy = true;
+  const idempotencyKey = flight.key;
+  flight.busy = true;
   if (sendBtn) sendBtn.disabled = true;
-  if (!_jmSubmitKey) _jmSubmitKey = `${currentUser?.id || 'u'}-${jobPostId}`;
   try {
     const res = await fetch(`${SB_URL}/rest/v1/rpc/submit_job_submission`, {
       method: 'POST',
@@ -1422,16 +1437,21 @@ async function submitJobSubmission(jobPostId) {
         p_payload: payload,
         p_appointment_id: appointmentId,
         p_field_task_id: null,
-        p_idempotency_key: _jmSubmitKey
+        p_idempotency_key: idempotencyKey
       })
     });
     if (!res.ok) throw new Error(await res.text());
+    delete _jmSubmitByJob[jobPostId];
     document.getElementById('jm-submit-modal')?.remove();
     toast('Teslim başarıyla gönderildi', 'ok');
-    await loadJobPosts();
-    if (typeof loadJobMarketQcQueue === 'function') loadJobMarketQcQueue();
+    try {
+      await loadJobPosts();
+      if (typeof loadJobMarketQcQueue === 'function') await loadJobMarketQcQueue();
+    } catch (e) {
+      toast(typeof currentLang !== 'undefined' && currentLang === 'de' ? 'Gespeichert, Liste nicht aktualisiert' : 'Teslim kaydedildi, liste yenilenemedi', 'warn');
+    }
   } catch (e) {
-    _jmSubmitBusy = false;
+    flight.busy = false;
     if (sendBtn) sendBtn.disabled = false;
     toast('Teslim gönderilemedi: ' + (e.message || ''), 'err');
   }
