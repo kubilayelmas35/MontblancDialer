@@ -756,6 +756,8 @@ async function loadTakvimSlots() {
       requestAnimationFrame(takvimApplyWeekRowHeights);
     });
     if (typeof takvimContinuePlzMeasure === 'function') takvimContinuePlzMeasure();
+    if (typeof jmRestylePickedSlots === 'function') jmRestylePickedSlots();
+    if (typeof jmPaintJobCalBar === 'function' && typeof jmJobPickOn === 'function' && jmJobPickOn()) jmPaintJobCalBar();
   } catch(e) { toast('Takvim hatası: '+e.message,'err'); }
 }
 
@@ -1125,6 +1127,11 @@ function makeTakvimSlotEl(slot, appt, isAdmin, colCount) {
     el.innerHTML = `${canShift ? takvimSlotMoveMarkup(slot.id, false) : ''}<div style="font-weight:700;opacity:.95;font-size:${fzSm}px;text-align:left;">${emptyWord} ${slot.baslangic_saat.slice(0,5)}</div>${canQuickAdd ? `<div class="tak-slot-add-wrap" onmousedown="event.stopPropagation()">${takvimSlotQuickAddMarkup(slot.id)}</div>` : ''}`;
     el.onclick = async (ev) => {
       ev.stopPropagation();
+      if (typeof jmJobPickOn === 'function' && jmJobPickOn() && String(slot.campaign_id || takvimCampId) === String(window._jmCalPick.campaignId)) {
+        jmTogglePickedSlot(slot);
+        jmPaintJobCalBar();
+        return;
+      }
       const pick = window._takvimMovePick;
       if (
         pick &&
@@ -1204,6 +1211,7 @@ function makeTakvimSlotEl(slot, appt, isAdmin, colCount) {
     el.addEventListener('mouseleave', () => takvimHideTip());
   }
   if (slot.durum === 'bos' || (slot.durum === 'dolu' && appt)) initSlotDrag(el, slot, appt);
+  if (typeof jmJobPickOn === 'function' && jmJobPickOn() && window._jmCalPick.ids.has(slot.id)) el.classList.add('jm-slot-picked');
   return el;
 }
 
@@ -1516,9 +1524,10 @@ async function createTakvimSlotDirect(tarih, bas, bit) {
   if (!takvimCampId) { toast('Önce kampanya seçin','err'); return false; }
   if (!currentUser?.firm_id) { toast('Firma bilgisi eksik','err'); return false; }
   try {
-    await sb('takvim_slots', {
+    const job = typeof jmJobPickOn === 'function' && jmJobPickOn();
+    const rows = await sb('takvim_slots', {
       method: 'POST',
-      prefer: 'return=minimal',
+      prefer: 'return=representation',
       body: JSON.stringify({
         campaign_id: takvimCampId,
         firm_id: currentUser.firm_id,
@@ -1526,9 +1535,12 @@ async function createTakvimSlotDirect(tarih, bas, bit) {
         baslangic_saat: bas,
         bitis_saat: bit,
         durum: 'bos',
-        gun_kapali: false
+        gun_kapali: false,
+        job_offer: !!job
       })
     });
+    const created = Array.isArray(rows) ? rows[0] : rows;
+    if (job && created?.id && typeof jmNoteJobSlot === 'function') jmNoteJobSlot(created.id);
     await loadTakvimSlots();
     const seen = await takvimShowCreatedSlot(tarih, bas);
     toast(seen ? t('cal.slot.created') : t('cal.slot.hidden'), seen ? 'ok' : 'warn');
@@ -1654,10 +1666,13 @@ async function saveTakvimSlot(od) {
   if (!takvimCampId) { toast('Önce kampanya seçin','err'); return; }
   if (!currentUser?.firm_id) { toast('Firma bilgisi eksik','err'); return; }
   try {
-    await sb('takvim_slots',{method:'POST',prefer:'return=minimal',body:JSON.stringify({
+    const job = typeof jmJobPickOn === 'function' && jmJobPickOn();
+    const rows = await sb('takvim_slots',{method:'POST',prefer:'return=representation',body:JSON.stringify({
       campaign_id:takvimCampId, firm_id:currentUser.firm_id,
-      tarih, baslangic_saat:bas, bitis_saat:bit, durum:'bos', gun_kapali:false
+      tarih, baslangic_saat:bas, bitis_saat:bit, durum:'bos', gun_kapali:false, job_offer: !!job
     })});
+    const created = Array.isArray(rows) ? rows[0] : rows;
+    if (job && created?.id && typeof jmNoteJobSlot === 'function') jmNoteJobSlot(created.id);
     closeModal('m-takvim-detail');
     await loadTakvimSlots();
     const seen = await takvimShowCreatedSlot(tarih, bas);
