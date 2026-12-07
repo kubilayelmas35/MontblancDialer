@@ -192,6 +192,281 @@ async function amiMany(cfg: Ami, batches: string[][], waitMs = 8000) {
   }
 }
 
+function aiCampIds(row: Record<string, any>) {
+  const many = Array.isArray(row?.campaign_ids) ? row.campaign_ids.map((id: unknown) => String(id || '')).filter((id: string) => uuidRe.test(id)) : [];
+  if (many.length) return many.slice(0, 24);
+  const one = String(row?.campaign_id || '');
+  return uuidRe.test(one) ? [one] : [];
+}
+
+function aiWithinHours(row: Record<string, any>) {
+  const from = String(row?.call_from || '').slice(0, 5);
+  const until = String(row?.call_until || '').slice(0, 5);
+  if (!from || !until) return true;
+  const hhmm = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Istanbul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
+  return hhmm >= from && hhmm <= until;
+}
+
+async function ensureAiSeatUser(admin: ReturnType<typeof createClient>, firmId: string, settings: Record<string, any>, staff: Record<string, any>) {
+  const have = String(staff?.user_id || '');
+  if (uuidRe.test(have)) return have;
+  const slug = String(staff?.id || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40);
+  if (!slug) return '';
+  const email = `ai.${slug}.${firmId.replace(/-/g, '').slice(0, 12)}@callin.internal`;
+  const { data: found } = await admin.from('users').select('id').eq('email', email).maybeSingle();
+  let userId = found?.id ? String(found.id) : '';
+  if (!userId) {
+    const { data: made } = await admin.from('users').insert({
+      firm_id: firmId,
+      email,
+      name: String(staff?.name || slug).slice(0, 40),
+      role: 'ai',
+      is_active: true,
+      password_hash: `!ai!${crypto.randomUUID()}`,
+    }).select('id').maybeSingle();
+    userId = made?.id ? String(made.id) : '';
+  }
+  if (!userId) return '';
+  staff.user_id = userId;
+  const list = Array.isArray(settings.ai_staff) ? settings.ai_staff : [];
+  settings.ai_staff = list.map((row: any) => String(row?.id || '') === String(staff.id) ? { ...row, user_id: userId } : row);
+  await admin.from('firms').update({ settings }).eq('id', firmId);
+  return userId;
+}
+
+async function queueQcLegs(admin: ReturnType<typeof createClient>, firmId: string, userId: string, staff: Record<string, any>) {
+  const camps = aiCampIds(staff);
+  if (!camps.length) return;
+  const statuses = Array.isArray(staff.call_statuses) && staff.call_statuses.length ? staff.call_statuses.map((key: unknown) => String(key || '')).filter(Boolean).slice(0, 12) : ['qc_bekleniyor'];
+  const parallel = Math.max(1, Math.min(3, Number(staff.parallel) || 1));
+  const { count } = await admin.from('amd_legs').select('id', { count: 'exact', head: true }).eq('agent_id', userId).in('status', ['queued', 'ringing', 'human', 'bridged']);
+  const room = parallel - Number(count || 0);
+  if (room <= 0) return;
+  const { data: rows } = await admin.from('appointments').select('id,telefonnummer,campaign_id,contact_id').eq('firm_id', firmId).in('campaign_id', camps).in('durum', statuses).order('termin_tarih', { ascending: true }).limit(room);
+  for (const appt of rows || []) {
+    const dest = onlyDigits(String(appt.telefonnummer || ''));
+    if (dest.length < 8) continue;
+    const { data: open } = await admin.from('amd_legs').select('id').eq('firm_id', firmId).eq('dest', dest).in('status', ['queued', 'ringing', 'human', 'bridged']).limit(1);
+    if (open?.length) continue;
+    const bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    const token = [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+    await admin.from('amd_legs').insert({
+      id: crypto.randomUUID(),
+      firm_id: firmId,
+      campaign_id: appt.campaign_id,
+      contact_id: appt.contact_id,
+      dest,
+      token,
+      status: 'queued',
+      pool: true,
+      logged: false,
+      agent_id: userId,
+    });
+  }
+}
+
+async function drivePool(admin: ReturnType<typeof createClient>, ami: Ami, trunk: string, firmId: string, plan: Record<string, any>) {
+  const dial = Array.isArray(plan.dial) ? plan.dial as Record<string, string>[] : [];
+  const deliver = (Array.isArray(plan.deliver) ? plan.deliver as Record<string, string>[] : []).filter((row) => clean(row.channel, 160) && onlyDigits(String(row.extension || '')));
+  const hangup = (Array.isArray(plan.hangup) ? plan.hangup as Record<string, string>[] : []).filter((row) => clean(row.channel, 160));
+  const hook = `${Deno.env.get('SUPABASE_URL') || ''}/functions/v1/sip-amd`;
+  const key = Deno.env.get('SUPABASE_ANON_KEY') || '';
+  const batches: string[][] = [];
+  dial.forEach((row) => {
+    const dest = onlyDigits(String(row.dest || ''));
+    const caller = phoneText(String(row.caller || ''));
+    const legToken = clean(row.token, 80);
+    batches.push([
+      'Action: Originate',
+      `Channel: Local/${dest}@mb-screen`,
+      'Context: mb-wait',
+      'Exten: s',
+      'Priority: 1',
+      'Async: true',
+      'Timeout: 45000',
+      caller ? `CallerID: ${caller}` : 'CallerID: Montblanc',
+      `Variable: __MB_TOKEN=${legToken},__MB_HOOK=${hook},__MB_KEY=${key},__MB_TRUNK=${trunk},__MB_CALLER=${onlyDigits(caller)},__MB_DEST=${dest}`,
+      `ActionID: ${clean(row.id, 40)}`,
+    ]);
+  });
+  deliver.forEach((row) => {
+    const ext = onlyDigits(String(row.extension || ''));
+    const channel = clean(row.channel, 160);
+    const context = /^8\d{3}$/.test(ext) ? 'mb-ai' : 'mb-deliver';
+    batches.push(['Action: Redirect', `Channel: ${channel}`, `Context: ${context}`, `Exten: ${ext}`, 'Priority: 1']);
+  });
+  hangup.forEach((row) => {
+    batches.push(['Action: Hangup', `Channel: ${clean(row.channel, 160)}`]);
+  });
+  let results: Record<string, string>[] = [];
+  if (batches.length) {
+    try {
+      results = await amiMany(ami, batches);
+    } catch (e) {
+      return { ok: false, error: String((e as Error)?.message || 'ami'), offer: plan.offer || null, waiting: plan.waiting || 0, ringing: plan.ringing || 0 };
+    }
+  }
+  for (let i = 0; i < dial.length; i++) {
+    const row = dial[i];
+    const res = results[i] || {};
+    const failed = String(res.response || '').toLowerCase() === 'error';
+    if (failed) {
+      const { data: killed } = await admin.from('amd_legs').update({ status: 'no_answer', logged: true }).eq('id', row.id).eq('status', 'queued').select('id');
+      if (killed?.length) {
+        await admin.rpc('mb_pool_release', {
+          p_contact: row.contact_id,
+          p_status: 'no_answer',
+          p_firm: firmId,
+          p_campaign: row.campaign_id,
+          p_phone: row.dest,
+          p_started: new Date().toISOString(),
+        });
+      }
+      continue;
+    }
+    const patch: Record<string, string> = { status: 'ringing' };
+    if (res.channel) patch.asterisk_channel = clean(res.channel, 160);
+    await admin.from('amd_legs').update(patch).eq('id', row.id).eq('status', 'queued');
+  }
+  await Promise.all(deliver.map((row, index) => {
+    const res = results[dial.length + index] || {};
+    if (String(res.response || '').toLowerCase() !== 'success') return null;
+    return admin.from('amd_legs').update({
+      status: 'bridged',
+      bridged_at: new Date().toISOString(),
+    }).eq('id', row.id).eq('status', 'human');
+  }));
+  return { ok: true, offer: plan.offer || null, waiting: plan.waiting || 0, ringing: plan.ringing || 0 };
+}
+
+function packLine(value: string, max: number) {
+  return String(value || '').replace(/[\r\n^~,()"\\]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+}
+
+async function elJson(key: string, method: string, path: string, payload?: unknown) {
+  const res = await fetch(`https://api.elevenlabs.io${path}`, {
+    method,
+    headers: { 'xi-api-key': key, 'Content-Type': 'application/json' },
+    body: payload === undefined ? undefined : JSON.stringify(payload),
+  });
+  let data: any = null;
+  try { data = await res.json(); } catch { data = null; }
+  return { ok: res.ok, status: res.status, data };
+}
+
+async function saveEleven(admin: ReturnType<typeof createClient>, firmId: string, patch: Record<string, unknown>) {
+  const { data: fresh } = await admin.from('firms').select('settings').eq('id', firmId).maybeSingle();
+  const current = (fresh?.settings || {}) as Record<string, any>;
+  const ai = current.ai && typeof current.ai === 'object' ? current.ai : {};
+  const eleven = { ...(ai.eleven && typeof ai.eleven === 'object' ? ai.eleven : {}), ...patch };
+  await admin.from('firms').update({ settings: { ...current, ai: { ...ai, eleven } } }).eq('id', firmId);
+}
+
+async function ensureAiLine(admin: ReturnType<typeof createClient>, firmId: string, settings: Record<string, any>, ext: string, staff: Record<string, any>) {
+  try {
+    const key = String(settings?.integrations?.elevenlabs_api_key || '').slice(0, 300);
+    const pass = String(settings?.integrations?.sip_ai_pass || '');
+    const user = String(settings?.integrations?.sip_ai_user || 'eleven').slice(0, 80);
+    if (!key || !pass || !/^8\d{3}$/.test(ext)) return;
+    const eleven = settings?.ai?.eleven && typeof settings.ai.eleven === 'object' ? settings.ai.eleven : {};
+    const inbound = { ...(eleven.inbound || {}) } as Record<string, string>;
+    if (inbound[ext]) return;
+    const tried = Date.parse(String(eleven.inbound_try || '')) || 0;
+    if (Date.now() - tried < 30 * 60 * 1000) return;
+    const agents = eleven.agents && typeof eleven.agents === 'object' ? eleven.agents : {};
+    const voice = String(staff?.voice_id || '').replace(/[^A-Za-z0-9]/g, '');
+    const hit = Object.entries(agents).find(([name, row]) => voice && name.includes(voice) && (row as any)?.id)
+      || Object.entries(agents).find(([, row]) => (row as any)?.id);
+    const agentId = String((hit?.[1] as any)?.id || '');
+    if (!agentId) return;
+    const number = `ai${ext}`;
+    const trunk = {
+      media_encryption: 'disabled',
+      allowed_addresses: ['2.31.196.149/32'],
+      credentials: { username: user, password: pass },
+    };
+    let made = await elJson(key, 'POST', '/v1/convai/phone-numbers', {
+      provider: 'sip_trunk',
+      label: number,
+      phone_number: number,
+      agent_id: agentId,
+      inbound_trunk_config: trunk,
+    });
+    if (!made.ok) {
+      made = await elJson(key, 'POST', '/v1/convai/phone-numbers', {
+        provider: 'sip_trunk',
+        label: number,
+        phone_number: number,
+        inbound_trunk_config: trunk,
+      });
+    }
+    let phoneId = String(made.data?.phone_number_id || '');
+    if (!phoneId) {
+      const list = await elJson(key, 'GET', '/v1/convai/phone-numbers');
+      const rows = Array.isArray(list.data) ? list.data : (Array.isArray(list.data?.phone_numbers) ? list.data.phone_numbers : []);
+      const hit = rows.find((item: any) => String(item?.phone_number || '') === number);
+      phoneId = String(hit?.phone_number_id || '');
+    }
+    if (!phoneId) {
+      await saveEleven(admin, firmId, { inbound_try: new Date().toISOString() });
+      eleven.inbound_try = new Date().toISOString();
+      return;
+    }
+    if (!String(made.data?.agent_id || made.data?.assigned_agent?.agent_id || '')) {
+      await elJson(key, 'PATCH', `/v1/convai/phone-numbers/${encodeURIComponent(phoneId)}`, { agent_id: agentId });
+    }
+    inbound[ext] = phoneId;
+    settings.ai = { ...(settings.ai || {}), eleven: { ...eleven, inbound } };
+    await saveEleven(admin, firmId, { inbound });
+  } catch { /* hat yine de havuza oturur */ }
+}
+
+async function bumpAiAgents(admin: ReturnType<typeof createClient>, firmId: string, settings: Record<string, any>) {
+  try {
+    const key = String(settings?.integrations?.elevenlabs_api_key || '').slice(0, 300);
+    if (!key) return;
+    const eleven = settings?.ai?.eleven && typeof settings.ai.eleven === 'object' ? settings.ai.eleven : {};
+    if (String(eleven.prompt_rev || '') === 'v10' && String(eleven.tool_rev || '') === 'sip1') return;
+    const tools = eleven.tools && typeof eleven.tools === 'object' ? eleven.tools : {};
+    for (const name of ['takvim_bak', 'sonuc_yaz']) {
+      const id = String((tools as Record<string, string>)[name] || '');
+      if (!id) continue;
+      const got = await elJson(key, 'GET', `/v1/convai/tools/${encodeURIComponent(id)}`);
+      const cfg = got.data?.tool_config;
+      const callin = cfg?.api_schema?.query_params_schema?.properties?.callin;
+      if (!got.ok || !callin) return;
+      callin.dynamic_variable = 'sip_callin_token';
+      const patched = await elJson(key, 'PATCH', `/v1/convai/tools/${encodeURIComponent(id)}`, { tool_config: cfg });
+      if (!patched.ok) return;
+    }
+    const agents = eleven.agents && typeof eleven.agents === 'object' ? eleven.agents : {};
+    const ids = [...new Set(Object.values(agents).map((row: any) => String(row?.id || '')).filter(Boolean))];
+    for (const id of ids) {
+      const got = await elJson(key, 'GET', `/v1/convai/agents/${encodeURIComponent(id)}`);
+      const cfg = got.data?.conversation_config;
+      if (!got.ok || !cfg?.agent) return;
+      cfg.agent.first_message = '{{sip_greeting}}{{greeting}}';
+      cfg.agent.prompt = { ...(cfg.agent.prompt || {}), prompt: '{{sip_brief}}{{brief}}' };
+      const placeholders = {
+        ...(cfg.agent.dynamic_variables?.dynamic_variable_placeholders || {}),
+        brief: '',
+        greeting: '',
+        callin_token: '',
+        sip_brief: '',
+        sip_greeting: '',
+        sip_callin_token: '',
+      };
+      cfg.agent.dynamic_variables = { ...(cfg.agent.dynamic_variables || {}), dynamic_variable_placeholders: placeholders };
+      const pushed = await elJson(key, 'PATCH', `/v1/convai/agents/${encodeURIComponent(id)}`, { conversation_config: cfg });
+      if (!pushed.ok) return;
+    }
+    await saveEleven(admin, firmId, { prompt_rev: 'v10', tool_rev: 'sip1' });
+    eleven.prompt_rev = 'v10';
+    eleven.tool_rev = 'sip1';
+  } catch { /* sonraki tur dener */ }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'POST') return json({ error: 'method' }, 405);
@@ -381,6 +656,118 @@ Deno.serve(async (req) => {
       .map((row) => ({ extension: String(row.extension || ''), secret: String(row.secret || '') }))
       .filter((row) => row.extension && row.secret);
     return json({ ok: true, items });
+  }
+
+  if (action === 'ai-pack') {
+    const legToken = q('token', 80);
+    if (!/^[a-f0-9]{24,64}$/i.test(legToken)) return new Response('^^', { status: 200 });
+    const { data: leg } = await admin.from('amd_legs').select('id,firm_id,campaign_id,contact_id,dest,agent_id').eq('token', legToken).maybeSingle();
+    if (!leg?.firm_id) return new Response('^^', { status: 200 });
+    const { data: firm } = await admin.from('firms').select('settings').eq('id', leg.firm_id).maybeSingle();
+    const settings = (firm?.settings || {}) as Record<string, any>;
+    const staffList = Array.isArray(settings.ai_staff) ? settings.ai_staff : [];
+    const staff = staffList.find((row: any) => String(row?.user_id || '') === String(leg.agent_id || '')) || staffList.find((row: any) => row?.running === true) || {};
+    const { data: contact } = leg.contact_id
+      ? await admin.from('contacts').select('first_name,last_name,phone,plz,city,address').eq('id', leg.contact_id).maybeSingle()
+      : { data: null };
+    const { data: have } = await admin.from('appointments').select('id,form_ek').eq('firm_id', leg.firm_id).filter('form_ek->>callin_leg', 'eq', legToken).maybeSingle();
+    let callin = String(have?.form_ek?.callin_token || '');
+    if (!/^[a-f0-9]{32}$/.test(callin)) {
+      const bytes = new Uint8Array(16);
+      crypto.getRandomValues(bytes);
+      callin = [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+      const name = [contact?.first_name, contact?.last_name].map((part) => String(part || '').trim()).filter(Boolean).join(' ') || '—';
+      await admin.from('appointments').insert({
+        firm_id: leg.firm_id,
+        campaign_id: leg.campaign_id,
+        contact_id: leg.contact_id,
+        nachname: name.slice(0, 80),
+        telefonnummer: String(contact?.phone || leg.dest || '').slice(0, 40),
+        plz: String(contact?.plz || '').slice(0, 20),
+        ortschaft: String(contact?.city || '').slice(0, 80),
+        strasse: String(contact?.address || '').slice(0, 180),
+        durum: String(staff?.kind || '') === 'qc' ? 'qc_bekleniyor' : 'ai_sales',
+        form_ek: {
+          callin_leg: legToken,
+          callin_token: callin,
+          callin_engine: 'eleven',
+          callin_staff_id: String(staff?.id || ''),
+          callin_staff_name: String(staff?.name || ''),
+          callin_user_id: String(leg.agent_id || ''),
+          callin_kind: String(staff?.kind || '') === 'qc' ? 'qc' : 'sales',
+          callin_state: 'dialing',
+          callin_at: new Date().toISOString(),
+        },
+      });
+    }
+    const who = [contact?.first_name, contact?.last_name].map((part) => String(part || '').trim()).filter(Boolean).join(' ');
+    const greet = packLine(String(staff?.greeting || 'Guten Tag.'), 160);
+    const brief = packLine(`${String(staff?.prompt || '')} Kisi: ${who || 'musteri'}. Numara: ${String(contact?.phone || leg.dest || '')}. Sonucu sonuc_yaz ile yaz ve kapat.`, 480);
+    return new Response(`${callin}^${greet}^${brief}`, { status: 200, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+  }
+
+  if (action === 'ai') {
+    const got = String(req.headers.get('x-mb-sync') || '');
+    const { data: authRow } = await admin.from('sip_sync_auth').select('token').eq('id', 1).maybeSingle();
+    if (!authRow?.token || got !== String(authRow.token)) return json({ error: 'auth' }, 401);
+    const { data: firms } = await admin.from('firms').select('id,settings');
+    let seated = 0;
+    for (const firm of firms || []) {
+      const settings = (firm.settings || {}) as Record<string, any>;
+      const staffList = Array.isArray(settings.ai_staff) ? settings.ai_staff : [];
+      const ready: { id: string; camps: string[] }[] = [];
+      for (const row of staffList) {
+        const userId = await ensureAiSeatUser(admin, String(firm.id), settings, row);
+        if (!userId) continue;
+        const on = row?.running === true && aiWithinHours(row);
+        if (!on) {
+          await admin.from('pool_seats').update({ status: 'offline' }).eq('agent_id', userId);
+          continue;
+        }
+        const { data: ext } = await admin.rpc('mb_ai_extension', { p_user: userId, p_firm: firm.id });
+        if (!ext) continue;
+        const camps = String(row?.kind || '') === 'qc' ? [] : aiCampIds(row);
+        const { data: seat } = await admin.from('pool_seats').select('status').eq('agent_id', userId).maybeSingle();
+        const now = new Date().toISOString();
+        const patch: Record<string, unknown> = {
+          agent_id: userId,
+          firm_id: firm.id,
+          status: 'ready',
+          campaigns: camps,
+          last_seen: now,
+        };
+        if (String(seat?.status || '') !== 'ready') patch.ready_since = now;
+        await admin.from('pool_seats').upsert(patch, { onConflict: 'agent_id' });
+        ready.push({ id: userId, camps });
+        seated += 1;
+        if (String(row?.kind || '') === 'qc') await queueQcLegs(admin, String(firm.id), userId, row);
+        await ensureAiLine(admin, String(firm.id), settings, String(ext || ''), row);
+      }
+      await bumpAiAgents(admin, String(firm.id), settings);
+      if (!ready.length) continue;
+      const ami = await loadAmi(admin, String(firm.id));
+      if (!ami) continue;
+      const leader = ready[0];
+      const { data: plan, error } = await admin.rpc('mb_pool_plan', {
+        p_firm: firm.id,
+        p_agent: leader.id,
+        p_status: 'ready',
+        p_campaigns: leader.camps,
+      });
+      if (error || !plan) continue;
+      const extra = await admin.from('amd_legs').select('id,token,dest,campaign_id,contact_id').eq('firm_id', firm.id).eq('status', 'queued').is('asterisk_channel', null).in('agent_id', ready.map((row) => row.id));
+      const queued = (extra.data || []).map((row) => ({
+        id: String(row.id),
+        token: String(row.token || ''),
+        dest: String(row.dest || ''),
+        caller: '',
+        campaign_id: String(row.campaign_id || ''),
+        contact_id: String(row.contact_id || ''),
+      }));
+      const merged = { ...(plan as Record<string, unknown>), dial: [...(Array.isArray((plan as any).dial) ? (plan as any).dial : []), ...queued] };
+      await drivePool(admin, ami, ami.trunk, String(firm.id), merged);
+    }
+    return json({ ok: true, seated });
   }
 
   const token = String(req.headers.get('x-mb-session') || '').trim();
@@ -654,80 +1041,7 @@ Deno.serve(async (req) => {
       p_campaigns: camps,
     });
     if (error || !plan) return json({ error: 'db' }, 500);
-    const dial = Array.isArray(plan.dial) ? plan.dial as Record<string, string>[] : [];
-    const deliver = (Array.isArray(plan.deliver) ? plan.deliver as Record<string, string>[] : []).filter((row) => clean(row.channel, 160) && onlyDigits(String(row.extension || '')));
-    const hangup = (Array.isArray(plan.hangup) ? plan.hangup as Record<string, string>[] : []).filter((row) => clean(row.channel, 160));
-    const hook = `${Deno.env.get('SUPABASE_URL') || ''}/functions/v1/sip-amd`;
-    const key = Deno.env.get('SUPABASE_ANON_KEY') || '';
-    const batches: string[][] = [];
-    dial.forEach((row) => {
-      const dest = onlyDigits(String(row.dest || ''));
-      const caller = phoneText(String(row.caller || ''));
-      const legToken = clean(row.token, 80);
-      batches.push([
-        'Action: Originate',
-        `Channel: Local/${dest}@mb-screen`,
-        'Context: mb-wait',
-        'Exten: s',
-        'Priority: 1',
-        'Async: true',
-        'Timeout: 45000',
-        caller ? `CallerID: ${caller}` : 'CallerID: Montblanc',
-        `Variable: __MB_TOKEN=${legToken},__MB_HOOK=${hook},__MB_KEY=${key},__MB_TRUNK=${trunk},__MB_CALLER=${onlyDigits(caller)},__MB_DEST=${dest}`,
-        `ActionID: ${clean(row.id, 40)}`,
-      ]);
-    });
-    deliver.forEach((row) => {
-      batches.push(['Action: Redirect', `Channel: ${clean(row.channel, 160)}`, 'Context: mb-deliver', `Exten: ${onlyDigits(String(row.extension || ''))}`, 'Priority: 1']);
-    });
-    hangup.forEach((row) => {
-      batches.push(['Action: Hangup', `Channel: ${clean(row.channel, 160)}`]);
-    });
-    let results: Record<string, string>[] = [];
-    if (batches.length) {
-      try {
-        results = await amiMany(ami, batches);
-      } catch (e) {
-        return json({ ok: false, error: String((e as Error)?.message || 'ami'), offer: plan.offer || null, waiting: plan.waiting || 0, ringing: plan.ringing || 0 });
-      }
-    }
-    for (let i = 0; i < dial.length; i++) {
-      const row = dial[i];
-      const res = results[i] || {};
-      const failed = String(res.response || '').toLowerCase() === 'error';
-      if (failed) {
-        const { data: killed } = await admin.from('amd_legs').update({ status: 'no_answer', logged: true }).eq('id', row.id).eq('status', 'queued').select('id');
-        if (killed?.length) {
-          await admin.rpc('mb_pool_release', {
-            p_contact: row.contact_id,
-            p_status: 'no_answer',
-            p_firm: firmId,
-            p_campaign: row.campaign_id,
-            p_phone: row.dest,
-            p_started: new Date().toISOString(),
-          });
-        }
-        continue;
-      }
-      const patch: Record<string, string> = { status: 'ringing' };
-      if (res.channel) patch.asterisk_channel = clean(res.channel, 160);
-      await admin.from('amd_legs').update(patch).eq('id', row.id).eq('status', 'queued');
-    }
-    // Beklenmeden dönülürse kayıt yazılmaz, planlayıcı her turda yeniden yönlendirir ve zil sürekli baştan başlar.
-    await Promise.all(deliver.map((row, index) => {
-      const res = results[dial.length + index] || {};
-      if (String(res.response || '').toLowerCase() !== 'success') return null;
-      return admin.from('amd_legs').update({
-        status: 'bridged',
-        bridged_at: new Date().toISOString(),
-      }).eq('id', row.id).eq('status', 'human');
-    }));
-    return json({
-      ok: true,
-      offer: plan.offer || null,
-      waiting: plan.waiting || 0,
-      ringing: plan.ringing || 0,
-    });
+    return json(await drivePool(admin, ami, trunk, firmId, plan as Record<string, any>));
   }
 
   return json({ error: 'action' }, 400);

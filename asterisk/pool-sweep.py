@@ -27,6 +27,21 @@ def main():
     miss = int(payload.get("miss") or 0)
     if stuck or miss:
         print(f"stuck={stuck} miss={miss}")
+    seat = urllib.request.Request(
+        URL,
+        data=json.dumps({"action": "ai"}).encode(),
+        headers={
+            "Content-Type": "application/json",
+            "apikey": anon,
+            "Authorization": "Bearer " + anon,
+            "x-mb-sync": token,
+        },
+    )
+    with urllib.request.urlopen(seat, timeout=25) as res:
+        seated = json.loads(res.read().decode())
+    n = int(seated.get("seated") or 0)
+    if n:
+        print(f"seated={n}")
 
 
 if __name__ == "__main__":

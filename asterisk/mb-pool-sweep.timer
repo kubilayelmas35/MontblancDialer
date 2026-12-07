@@ -3,7 +3,7 @@ Description=Run the Montblanc pool abandon sweep
 
 [Timer]
 OnBootSec=20
-OnUnitActiveSec=15
+OnUnitActiveSec=8
 AccuracySec=1s
 
 [Install]

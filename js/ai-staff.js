@@ -1282,7 +1282,6 @@ async function mbAiQcHandoff(meta) {
       if (el) el.checked = true;
       await mbAiPersistRun();
     }
-    await mbAiRunOneQc(qc);
   };
   if (!wait) {
     void run();
@@ -1560,15 +1559,15 @@ function mbAiPaintRunLive(staffId) {
   if (live) {
     const why = !staff.running ? mbAiStopWhyLabel(staff.id) : '';
     live.innerHTML = staff.running
-      ? mbAiEsc(mbAiSay('ai.run.rule', 'Kampanya hızı yok. Bu personel kendi {max} hattında arar; havuz yok.').replace('{max}', String(max)))
+      ? mbAiEsc(mbAiSay('ai.run.rule', 'Havuz telesekreteri ayıklar. İnsan açınca çağrı bu personelin dahilisina düşer.'))
       : (why
         ? `<span class="ai-run-why">${mbAiEsc(why)}</span>`
-        : mbAiEsc(mbAiSay('ai.run.idle_hint', 'Çalışsın deyince seçili kampanyalardan sıradaki kişiyi arar.')));
+        : mbAiEsc(mbAiSay('ai.run.idle_hint', 'Çalışsın deyince bu personel kampanya havuzuna oturur.')));
   }
   if (!box) return;
   if (!rows.length) {
     box.innerHTML = `<div class="ai-run-empty">${mbAiEsc(staff.running
-      ? mbAiSay('ai.run.waiting', 'Sıradaki kişiyi arıyor…')
+      ? mbAiSay('ai.run.waiting', 'Havuz insan bekliyor; telesekreter elenir.')
       : mbAiSay('ai.run.none', 'Şu an açık arama yok.'))}</div>`;
     return;
   }
@@ -1820,10 +1819,6 @@ async function mbAiRunToggle(staffId) {
   mbAiPaintRunLive(staffId);
   await mbAiPersistRun();
   void mbAiSyncLiveSession(row, null);
-  if (on) {
-    if (row.kind === 'qc') void mbAiRunOneQc(row);
-    else void mbAiRunOneSales(row);
-  }
 }
 
 async function mbAiAutoStop(staff, code, detail) {
@@ -1936,10 +1931,7 @@ async function mbAiRunTick() {
   for (const row of list) {
     if (!mbAiWithinHours(row)) {
       await mbAiAutoStop(row, 'hours', `${String(row.call_from || '').slice(0, 5)}–${String(row.call_until || '').slice(0, 5)}`);
-      continue;
     }
-    if (row.kind === 'qc') await mbAiRunOneQc(row);
-    else await mbAiRunOneSales(row);
   }
   (_aiDesk.staff || []).forEach((row) => mbAiPaintRunLive(row.id));
 }
@@ -3379,10 +3371,6 @@ async function mbAiSetRunning(staffId, on, firmId) {
     }
     const staff = (window._aiStaffByFirm[fid] || []).find((row) => String(row.id) === String(staffId));
     if (staff) void mbAiSyncLiveSession(staff, null);
-    if (on && staff) {
-      if (staff.kind === 'qc') void mbAiRunOneQc(staff);
-      else void mbAiRunOneSales(staff);
-    }
     return true;
   } finally {
     if (!_aiDesk) _aiFirmId = prevFirm;

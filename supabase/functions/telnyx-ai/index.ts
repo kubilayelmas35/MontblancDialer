@@ -744,6 +744,7 @@ async function placeEleven(
     brief: job.speech.instructions,
     greeting: job.speech.greeting,
     callin_token: token,
+    sip_callin_token: token,
   });
   if (!dial.ok) {
     await mergeEk(admin, appt, { callin_state: 'idle', callin_error: 'dial', callin_error_detail: clip(dial.why, 300) });

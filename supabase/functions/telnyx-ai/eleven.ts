@@ -15,7 +15,8 @@ const EL_LLM_ALIAS: Record<string, string> = {
 };
 // v4 turbo is the current realtime voice: expressive, about 100ms, 90+ languages.
 const TTS_MODEL = 'eleven_v4_turbo';
-const AGENT_REV = 'v9';
+const AGENT_REV = 'v10';
+const TOOL_REV = 'sip1';
 // Premade multilingual voices, used only when no Turkish library voice can be attached.
 const FALLBACK_VOICES: Record<string, string> = { female: '21m00Tcm4TlvDq8ikWAM', male: 'pNInz6obpgDQGcFmaJgB' };
 
@@ -69,7 +70,7 @@ function webhookTool(name: string, description: string, url: string, props: Reco
         method: 'POST',
         query_params_schema: {
           properties: {
-            callin: { type: 'string', dynamic_variable: 'callin_token' },
+            callin: { type: 'string', dynamic_variable: 'sip_callin_token' },
             tool: { type: 'string', constant_value: name },
           },
         },
@@ -100,14 +101,20 @@ async function ensureTools(key: string, saved: Record<string, any>, hook: string
     },
 
   ];
+  const current = String(saved.tool_rev || '');
   for (const def of defs) {
-    if (ids[def.name]) continue;
+    if (ids[def.name] && current === TOOL_REV) continue;
+    if (ids[def.name]) {
+      const patched = await el(key, 'PATCH', `/v1/convai/tools/${encodeURIComponent(ids[def.name])}`, def.make());
+      if (!patched.ok) return { ids, why: `tool ${def.name} ${elWhy(patched)}`, rev: current };
+      continue;
+    }
     const made = await el(key, 'POST', '/v1/convai/tools', def.make());
     const id = clip(made.data?.id, 80);
-    if (!made.ok || !id) return { ids, why: `tool ${def.name} ${elWhy(made)}` };
+    if (!made.ok || !id) return { ids, why: `tool ${def.name} ${elWhy(made)}`, rev: current };
     ids[def.name] = id;
   }
-  return { ids, why: '' };
+  return { ids, why: '', rev: TOOL_REV };
 }
 
 type VoiceTry = { id: string; owner: string; fallback?: boolean };
@@ -168,12 +175,12 @@ function talkOf(ai: Record<string, any>) {
 function agentConfig(lang: string, llm: string, toolIds: string[], voiceId: string, talk = talkOf({})) {
   return {
     agent: {
-      first_message: '{{greeting}}',
+      first_message: '{{sip_greeting}}{{greeting}}',
       language: lang === 'tr' ? 'tr' : 'de',
       disable_first_message_interruptions: false,
-      dynamic_variables: { dynamic_variable_placeholders: { brief: 'brief', greeting: 'greeting', callin_token: 'token' } },
+      dynamic_variables: { dynamic_variable_placeholders: { brief: '', greeting: '', callin_token: '', sip_brief: '', sip_greeting: '', sip_callin_token: '' } },
       prompt: {
-        prompt: '{{brief}}',
+        prompt: '{{sip_brief}}{{brief}}',
         llm,
         temperature: 0.5,
         timezone: 'Europe/Berlin',
@@ -302,7 +309,7 @@ export async function ensureEleven(admin: SupabaseClient, ctx: ElevenSetup) {
   const kind = ctx.voice === 'male' ? 'male' : 'female';
   const tools = await ensureTools(ctx.key, saved, ctx.hook);
   if (tools.why) return fail(tools.why);
-  saved = await saveEl(admin, ctx.firmId, { tools: tools.ids });
+  saved = await saveEl(admin, ctx.firmId, { tools: tools.ids, tool_rev: tools.rev || TOOL_REV });
   const toolIds = [tools.ids.takvim_bak, tools.ids.sonuc_yaz].filter(Boolean);
   log.push('tools ok');
 
