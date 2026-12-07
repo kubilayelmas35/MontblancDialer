@@ -1397,13 +1397,14 @@ function _attachLiveAudio(call) {
   }
   try {
     if (call?.remoteStream) {
-      audio.srcObject = call.remoteStream;
+      audio.muted = false;
       audio.volume = 1;
-      const speakerId = localStorage.getItem('mb_spk_device') || '';
-      const play = () => { audio.play().catch(() => {}); };
-      if (speakerId && typeof audio.setSinkId === 'function' && audio.sinkId !== speakerId) {
-        audio.setSinkId(speakerId).then(play).catch(play);
-      } else play();
+      audio.srcObject = call.remoteStream;
+      if (call.__mbManual) {
+        audio.onplaying = () => { if (typeof mbStopRingback === 'function') mbStopRingback(); };
+      }
+      const pending = audio.play();
+      if (pending && typeof pending.catch === 'function') pending.catch(() => {});
     }
   } catch (e) {}
   window._telnyxRemoteStream = call?.remoteStream || null;
@@ -1893,8 +1894,11 @@ function mbOnHopperCall(call) {
     _outboundDialPending = _hopper.some((r) => r.phase === 'dialing' || r.phase === 'ringing' || r.phase === 'screen');
     // Otomatik havuzda erken sesi temsilciye verme — meşgul anonsu bağlanmadan duyuluyordu.
     if (row.manual) {
-      if (typeof mbStopRingback === 'function') mbStopRingback();
+      if (!call.remoteStream && typeof mbCallRemoteStream === 'function') {
+        try { mbCallRemoteStream(call); } catch (e) {}
+      }
       if (call.remoteStream) _attachLiveAudio(call);
+      else if (typeof mbStartRingback === 'function') mbStartRingback();
       if (typeof showOutboundWait === 'function' && dialerStatus === 'calling') showOutboundWait();
     } else if (typeof mbStartRingback === 'function') mbStartRingback();
     if (!_agentBusy() && typeof handleCallState === 'function') handleCallState('ringing', row.id);
@@ -1916,7 +1920,7 @@ function mbOnHopperCall(call) {
   if (state === 'active') {
     if (!call.sipAnsweredAt) call.sipAnsweredAt = Date.now();
     row.answeredAt = row.answeredAt || call.sipAnsweredAt;
-    if (typeof mbStopRingback === 'function') mbStopRingback();
+    if (!row.manual && typeof mbStopRingback === 'function') mbStopRingback();
     mbCaptureTelnyxIds(call);
     if (typeof mbApplyCallNoise === 'function') void mbApplyCallNoise(call);
     mbWatchRecordingId(call);

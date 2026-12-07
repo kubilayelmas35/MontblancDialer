@@ -127,7 +127,7 @@ function mbWrapSipSession(session, direction, dest) {
         call.remoteStream = stream;
         // Yalnız bridge sonrası (_liveCallId) veya manuel önizleme; elemede meşgul anonsu yok.
         const bridged = typeof _liveCallId !== 'undefined' && _liveCallId && call.id === _liveCallId;
-        const manualEarly = !!(call.__mbManual) && typeof _telnyxCall !== 'undefined' && _telnyxCall === call;
+        const manualEarly = !!call.__mbManual;
         if ((bridged || manualEarly || call.__mbSupervisor) && typeof _attachLiveAudio === 'function') {
           _attachLiveAudio(call);
         }
@@ -140,9 +140,17 @@ function mbWrapSipSession(session, direction, dest) {
     if (resp) mbSipStampFail(call, { message: resp, cause: '' });
     const off = typeof mbPhoneOff === 'function' && mbPhoneOff(call);
     const busy = typeof mbBusyLine === 'function' && mbBusyLine(call);
-    if ((off || busy) && !call.__mbManual) {
+    if (off || busy) {
       call.__mbLineCue = off ? 'phone_off' : 'busy';
+      const tracks = call.remoteStream?.getAudioTracks?.() || [];
+      const hasAudio = tracks.some((t) => t.readyState === 'live');
+      if (call.__mbManual && hasAudio) {
+        if (typeof _attachLiveAudio === 'function') _attachLiveAudio(call);
+        setTimeout(() => { try { session.terminate(); } catch (err) {} }, 3200);
+        return;
+      }
       if (typeof mbSilenceLiveAudio === 'function') mbSilenceLiveAudio(call);
+      if (call.__mbManual && typeof mbPlayLineCue === 'function') mbPlayLineCue(call.__mbLineCue);
       try { session.terminate(); } catch (err) {}
       return;
     }
@@ -167,7 +175,7 @@ function mbWrapSipSession(session, direction, dest) {
       if (tracks.length) {
         call.remoteStream = new MediaStream(tracks);
         const bridged = typeof _liveCallId !== 'undefined' && _liveCallId && call.id === _liveCallId;
-        const manualEarly = !!(call.__mbManual) && typeof _telnyxCall !== 'undefined' && _telnyxCall === call;
+        const manualEarly = !!call.__mbManual;
         if ((bridged || manualEarly || call.__mbSupervisor) && typeof _attachLiveAudio === 'function') {
           _attachLiveAudio(call);
         }

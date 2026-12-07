@@ -840,27 +840,25 @@ function mbCueOut() {
   if (!window._mbCueCtx || window._mbCueCtx.state === 'closed') window._mbCueCtx = new Ctx();
   const ctx = window._mbCueCtx;
   if (ctx.state === 'suspended') ctx.resume();
-  let node = ctx.destination;
+  return { ctx, node: ctx.destination };
+}
+
+function mbUnlockCallAudio() {
   try {
-    const speakerId = localStorage.getItem('mb_spk_device') || '';
-    if (speakerId) {
-      if (!window._mbCueEl) {
-        window._mbCueEl = new Audio();
-        window._mbCueEl.autoplay = true;
-      }
-      if (!window._mbCueDest || window._mbCueDest.context !== ctx) {
-        window._mbCueDest = ctx.createMediaStreamDestination();
-        window._mbCueEl.srcObject = window._mbCueDest.stream;
-      }
-      const el = window._mbCueEl;
-      if (typeof el.setSinkId === 'function' && el.sinkId !== speakerId) {
-        el.setSinkId(speakerId).catch(() => {});
-      }
-      el.play().catch(() => {});
-      node = window._mbCueDest;
-    }
+    const out = mbCueOut();
+    if (out?.ctx?.state === 'suspended') out.ctx.resume();
   } catch (e) {}
-  return { ctx, node };
+  let audio = document.getElementById('_telnyx_audio');
+  if (!audio) {
+    audio = document.createElement('audio');
+    audio.id = '_telnyx_audio';
+    audio.autoplay = true;
+    document.body.appendChild(audio);
+  }
+  audio.muted = false;
+  audio.volume = 1;
+  const pending = audio.play();
+  if (pending && typeof pending.catch === 'function') pending.catch(() => {});
 }
 
 function mbToneBurst(freq, dur, peak, at) {
@@ -883,10 +881,6 @@ function mbToneBurst(freq, dur, peak, at) {
 }
 
 function mbStartRingback() {
-  if (window._mbManualAttempt || window._mbOutboundManual) {
-    mbStopRingback();
-    return;
-  }
   if (_ringbackOn) return;
   if (typeof _testMode !== 'undefined' && _testMode) return;
   if (typeof dialerStatus !== 'undefined' && dialerStatus !== 'calling') return;
@@ -899,6 +893,10 @@ function mbStartRingback() {
     const live = (typeof _hopper !== 'undefined' ? _hopper : []).find((r) => (r.phase === 'dialing' || r.phase === 'ringing') && r.call?.remoteStream);
     if (live) {
       if (typeof _attachLiveAudio === 'function') _attachLiveAudio(live.call);
+      if (live.manual) {
+        _ringbackTimer = setTimeout(pulse, 5000);
+        return;
+      }
       mbStopRingback();
       return;
     }
@@ -947,6 +945,7 @@ function mbManualRingingNow() {
 
 function mbRememberManualHome() {
   window._mbManualAttempt = true;
+  mbUnlockCallAudio();
   const st = typeof dialerStatus !== 'undefined' ? dialerStatus : '';
   if (st === 'break' || window._mbBreakHeld) {
     window._mbBreakHeld = true;
