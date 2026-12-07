@@ -15,6 +15,7 @@ const _SUP_STATUS_LABEL = {
   ready:    { tr: 'Hazır',       de: 'Bereit',       cls: 'sup-status--ready'   },
   wrapping: { tr: 'Sonuç',       de: 'Nacharbeit',   cls: 'sup-status--wrap'    },
   break:    { tr: 'Mola',        de: 'Pause',        cls: 'sup-status--break'   },
+  online:   { tr: 'Çevrimiçi',   de: 'Online',       cls: 'sup-status--online'  },
   offline:  { tr: 'Çevrimdışı',  de: 'Offline',      cls: 'sup-status--offline' },
 };
 
@@ -68,7 +69,7 @@ function _supFiltered() {
   const aiOnly = typeof liveFloorAiOnly === 'function' ? liveFloorAiOnly() : !!window._liveFloorAiOnly;
   const rows = [..._supSessions].sort((a, b) => {
     if (typeof compareLiveAgents === 'function') return compareLiveAgents(a, b);
-    const order = { on_call: 0, wrapping: 1, ready: 2, break: 3, offline: 4 };
+    const order = { on_call: 0, wrapping: 1, ready: 2, break: 3, online: 4, offline: 5 };
     return (order[a.status] ?? 9) - (order[b.status] ?? 9);
   });
   return rows.filter((s) => {
@@ -256,6 +257,7 @@ function _supUpdateSummary() {
   set('sup-pill-ready', count('ready'));
   set('sup-pill-wrap', count('wrapping'));
   set('sup-pill-break', count('break'));
+  set('sup-pill-online', count('online'));
   set('sup-pill-offline', count('offline'));
   const on = typeof liveFloorFilter === 'function' ? liveFloorFilter() : {};
   const mark = (id, st) => {
@@ -266,6 +268,7 @@ function _supUpdateSummary() {
   mark('sup-filter-ready', 'ready');
   mark('sup-filter-wrap', 'wrapping');
   mark('sup-filter-break', 'break');
+  mark('sup-filter-online', 'online');
   mark('sup-filter-offline', 'offline');
   const statusEl = document.getElementById('sup-live-badge');
   if (statusEl) statusEl.textContent = lang === 'tr' ? `${onCall} aktif görüşme` : `${onCall} aktive Gespräche`;
@@ -357,6 +360,7 @@ async function loadSupervisorPanel() {
   <button type="button" class="sup-pill sup-pill--ready" id="sup-filter-ready" onclick="toggleLiveFloorStatus('ready')"><span class="sup-pill-num" id="sup-pill-ready">—</span><span class="sup-pill-lbl">${de ? 'Bereit' : 'Hazır'}</span></button>
   <button type="button" class="sup-pill sup-pill--wrap" id="sup-filter-wrap" onclick="toggleLiveFloorStatus('wrapping')"><span class="sup-pill-num" id="sup-pill-wrap">—</span><span class="sup-pill-lbl">${de ? 'Nacharbeit' : 'Sonuç'}</span></button>
   <button type="button" class="sup-pill sup-pill--break" id="sup-filter-break" onclick="toggleLiveFloorStatus('break')"><span class="sup-pill-num" id="sup-pill-break">—</span><span class="sup-pill-lbl">${de ? 'Pause' : 'Mola'}</span></button>
+  <button type="button" class="sup-pill sup-pill--online" id="sup-filter-online" onclick="toggleLiveFloorStatus('online')"><span class="sup-pill-num" id="sup-pill-online">—</span><span class="sup-pill-lbl">${de ? 'Online' : 'Çevrimiçi'}</span></button>
   <button type="button" class="sup-pill sup-pill--offline" id="sup-filter-offline" onclick="toggleLiveFloorStatus('offline')"><span class="sup-pill-num" id="sup-pill-offline">—</span><span class="sup-pill-lbl">${de ? 'Offline' : 'Çevrimdışı'}</span></button>
 </div>
 
