@@ -128,7 +128,7 @@ function mbWrapSipSession(session, direction, dest) {
         // Yalnız bridge sonrası (_liveCallId) veya manuel önizleme; elemede meşgul anonsu yok.
         const bridged = typeof _liveCallId !== 'undefined' && _liveCallId && call.id === _liveCallId;
         const manualEarly = !!(call.__mbManual) && typeof _telnyxCall !== 'undefined' && _telnyxCall === call;
-        if ((bridged || manualEarly) && typeof _attachLiveAudio === 'function') {
+        if ((bridged || manualEarly || call.__mbSupervisor) && typeof _attachLiveAudio === 'function') {
           _attachLiveAudio(call);
         }
       }
@@ -371,11 +371,12 @@ function mbSipConnect(attempt) {
 
 let _mbAmdPoll = null;
 
-async function mbAmdEdge(action, payload) {
+async function mbAmdEdge(action, payload, timeoutMs) {
   const headers = typeof mbAuthHeaders === 'function' ? mbAuthHeaders() : { 'Content-Type': 'application/json' };
   // Takılan bir istek havuz nabzını durdurur; sunucu personeli kopmuş sayıp bekleyen müşteriyi kapatır.
   const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
-  const timer = ctrl ? setTimeout(() => ctrl.abort(), 10000) : null;
+  const waitMs = Number(timeoutMs) > 0 ? Number(timeoutMs) : 10000;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), waitMs) : null;
   let res;
   try {
     res = await fetch(`${SB_URL}/functions/v1/sip-amd`, {
