@@ -421,22 +421,26 @@ Deno.serve(async (req) => {
     if (!spied) return json({ error: 'agent_ext' }, 400);
     if (!mine) return json({ error: 'my_ext' }, 400);
     if (spied === mine) return json({ error: 'input' }, 400);
+    const asked = clean(body.my_ext, 40);
+    const dialMine = /^[A-Za-z0-9_.-]{1,40}$/.test(asked) && asked === mine ? asked : mine;
     // ChanSpy boş kanalda sonsuz bekler; personel görüşmede değilse yönetici hattı hiç çalmaz.
     const dev = await amiSend(ami, ['Action: Getvar', `Variable: DEVICE_STATE(PJSIP/${spied})`]).catch(() => ({} as Record<string, string>));
     const state = String(dev.value || '').toUpperCase();
     if (state && !['INUSE', 'BUSY', 'ONHOLD', 'RINGINUSE'].includes(state)) return json({ error: 'idle', state }, 200);
+    const mineDev = await amiSend(ami, ['Action: Getvar', `Variable: DEVICE_STATE(PJSIP/${dialMine})`]).catch(() => ({} as Record<string, string>));
+    const mineState = String(mineDev.value || '').toUpperCase();
+    if (['UNAVAILABLE', 'INVALID', 'UNREGISTERED'].includes(mineState)) return json({ error: 'my_offline', state: mineState }, 200);
     const opt = role === 'whisper' ? 'w' : role === 'barge' ? 'B' : '';
     try {
+      // Yönetici telefonu doğrudan çalar; açınca aynı kanal temsilciyi dinler. Ayrı dialplan şart değil.
       await amiSend(ami, [
         'Action: Originate',
-        `Channel: Local/${mine}@mb-spy-ring`,
-        'Context: mb-spy',
-        'Exten: s',
-        'Priority: 1',
+        `Channel: PJSIP/${dialMine}`,
+        'Application: ChanSpy',
+        `Data: PJSIP/${spied}-,qEd${opt}`,
         'Async: true',
         'Timeout: 20000',
         'CallerID: "Dinleme" <0>',
-        `Variable: __MB_SPY_EXT=${spied},__MB_SPY_OPT=${opt},__MB_SPY_ROLE=${role}`,
       ]);
     } catch (e) {
       return json({ error: 'ami', detail: String((e as Error)?.message || '').slice(0, 120) }, 200);
