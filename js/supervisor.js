@@ -95,7 +95,7 @@ function _supRenderCards() {
   const de = lang === 'de';
   const sorted = _supFiltered();
 
-  const calls = sorted.filter((s) => s.status === 'on_call');
+  const calls = sorted.filter((s) => s.status === 'on_call' || (s.status === 'calling' && (s.current_contact_name || s.current_contact_phone)));
   if (board) {
     if (!calls.length) {
       board.innerHTML = `<div class="sup-live-empty">${de ? 'Gerade keine Gespräche.' : 'Şu an görüşme yok.'}</div>`;

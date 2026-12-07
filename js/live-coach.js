@@ -178,7 +178,8 @@ async function mbCoachCall(agentId, role) {
     toast(de ? 'Kein offenes Gespräch' : 'Açık görüşme yok', 'warn');
     return;
   }
-  if (typeof mbIsSipVoice === 'function' && mbIsSipVoice()) {
+  const sipLine = (typeof mbIsSipVoice === 'function' && mbIsSipVoice()) || !!window.__mbServerAmd;
+  if (sipLine) {
     await mbSpyCall(agentId, role);
     return;
   }
@@ -187,7 +188,11 @@ async function mbCoachCall(agentId, role) {
     const again = await sb(`agent_sessions?agent_id=eq.${agentId}&select=telnyx_call_control_id&limit=1`).catch(() => []);
     if (again?.[0]?.telnyx_call_control_id) s.telnyx_call_control_id = again[0].telnyx_call_control_id;
   }
-  if (!s.telnyx_call_control_id) {
+  if (!s.telnyx_call_control_id || String(s.telnyx_call_control_id).startsWith('sip:')) {
+    if (window.__mbServerAmd) {
+      await mbSpyCall(agentId, role);
+      return;
+    }
     toast(de ? 'Die Leitung dieser Anrufs ist noch nicht bereit' : 'Bu çağrının hat kimliği henüz yok', 'warn');
     return;
   }
@@ -212,6 +217,10 @@ async function mbCoachCall(agentId, role) {
     return;
   }
   if (out?.ok) return;
+  if (String(out?.error || '') === 'call' && window.__mbServerAmd) {
+    await mbSpyCall(agentId, role);
+    return;
+  }
   window._mbCoachExpect = null;
   const err = String(out?.error || '');
   if (err === 'line') {

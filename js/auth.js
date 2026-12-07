@@ -357,6 +357,7 @@ async function _syncOwnAgentPresence(status) {
       status: status || 'offline',
       last_seen: new Date().toISOString(),
     });
+    if ((status || 'offline') !== 'offline' && typeof mbStartPresenceBeat === 'function') mbStartPresenceBeat();
   }
 }
 
