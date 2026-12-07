@@ -2385,14 +2385,20 @@ async function statsFillFilters(fid) {
 
 async function statsPullLogs(ff, gte, lte, camp, agent) {
   const tail = `${ff}&started_at=gte.${gte}&started_at=lte.${lte}${camp ? `&campaign_id=eq.${camp}` : ''}${agent ? `&agent_id=eq.${agent}` : ''}&order=started_at.desc`;
-  const rich = `call_logs?select=id,outcome,agent_id,operator_name,ai_staff_id,work_type,campaign_id,firm_id,duration_sec,cost_usd,started_at,phone,users(id,name,role),campaigns(id,name)${tail}`;
+  const rich = `call_logs?select=id,outcome,agent_id,operator_name,ai_staff_id,work_type,campaign_id,firm_id,duration_sec,cost_usd,cost_settled,started_at,phone,users(id,name,role),campaigns(id,name)${tail}`;
+  const mid = `call_logs?select=id,outcome,agent_id,operator_name,ai_staff_id,work_type,campaign_id,firm_id,duration_sec,cost_usd,started_at,phone,users(id,name,role),campaigns(id,name)${tail}`;
   const plain = `call_logs?select=id,outcome,agent_id,operator_name,ai_staff_id,work_type,campaign_id,firm_id,duration_sec${tail}`;
   try {
     const rows = await mbFetchAll(rich);
     return { rows: rows || [], capped: !!rows?.capped };
   } catch (e) {
-    const rows = await mbFetchAll(plain);
-    return { rows: rows || [], capped: !!rows?.capped };
+    try {
+      const rows = await mbFetchAll(mid);
+      return { rows: rows || [], capped: !!rows?.capped };
+    } catch (err) {
+      const rows = await mbFetchAll(plain);
+      return { rows: rows || [], capped: !!rows?.capped };
+    }
   }
 }
 
@@ -2787,7 +2793,10 @@ async function statsPaintDetail(logs, fid) {
         const id = `${rate.prefix}|${rate.name || ''}`;
         if (!bag[id]) bag[id] = { name: rate.name || rate.prefix, prefix: rate.prefix, price: Number(rate.price) || 0, sec: 0, eur: 0 };
         bag[id].sec += Number(l.duration_sec) || 0;
-        bag[id].eur += typeof mbCallEuros === 'function' ? (Number(mbCallEuros(l.phone, l.duration_sec, rates)) || 0) : 0;
+        const settled = l.cost_settled === true || (l.cost_usd != null && l.cost_usd !== '' && Number(l.cost_usd) > 0);
+        bag[id].eur += settled
+          ? (Number(l.cost_usd) || 0)
+          : (typeof mbCallEuros === 'function' ? (Number(mbCallEuros(l.phone, l.duration_sec, rates)) || 0) : 0);
       });
       const lines = Object.values(bag);
       if (lines.length) {
@@ -2987,7 +2996,8 @@ function chEndIso(l) {
 
 function chMoney(l, ratesByFirm) {
   const stored = l?.cost_usd;
-  const hasStored = stored != null && stored !== '' && Number(stored) > 0;
+  const settled = l?.cost_settled === true;
+  const hasStored = settled || (stored != null && stored !== '' && Number(stored) > 0);
   if (hasStored) {
     const n = Number(stored) || 0;
     return { n, text: chEuro(n), unit: '—' };
@@ -3063,7 +3073,7 @@ async function chPullLogs(ff, gte, lte, camp, agent, outcome) {
   const gteQ = encodeURIComponent(gte);
   const lteQ = encodeURIComponent(lte);
   const tail = `${ff}&started_at=gte.${gteQ}&started_at=lte.${lteQ}${camp ? `&campaign_id=eq.${camp}` : ''}${agent ? `&agent_id=eq.${agent}` : ''}${outcomeQ}&order=started_at.desc`;
-  const fields = 'id,started_at,ended_at,dial_at,answered_at,outcome,agent_id,operator_name,ai_staff_id,campaign_id,firm_id,phone,caller_number,work_type,hangup_by,duration_sec,cost_usd,contact_id,recording_url,notes,callback_at,telnyx_call_id';
+  const fields = 'id,started_at,ended_at,dial_at,answered_at,outcome,agent_id,operator_name,ai_staff_id,campaign_id,firm_id,phone,caller_number,work_type,hangup_by,duration_sec,cost_usd,cost_settled,contact_id,recording_url,notes,callback_at,telnyx_call_id';
   const legacy = 'id,started_at,ended_at,outcome,agent_id,campaign_id,firm_id,phone,duration_sec,cost_usd,contact_id,recording_url,notes,callback_at,telnyx_call_id';
   const rich = `call_logs?select=${fields},users(id,name,role),campaigns(name,telnyx_did),contacts(first_name,last_name,phone)${tail}`;
   const mid = `call_logs?select=${legacy},users(id,name,role),campaigns(name,telnyx_did),contacts(first_name,last_name,phone)${tail}`;

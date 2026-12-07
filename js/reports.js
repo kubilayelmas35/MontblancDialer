@@ -967,6 +967,7 @@ function repRateText(price, cur) {
 
 function repCallCost(log, rates) {
   const stored = log?.cost_usd;
+  if (log?.cost_settled === true) return Number(stored) || 0;
   if (stored != null && stored !== '' && Number(stored) > 0) return Number(stored) || 0;
   const sec = Number(log?.duration_sec) || 0;
   if (!(sec > 0) || typeof mbCallEuros !== 'function') return 0;

@@ -195,6 +195,7 @@ async function mbLoadBillFirm(firmId) {
 
 async function mbChargeSavedCall(row, rates) {
   if (!row?.id) return 0;
+  if (row.cost_settled) return 0;
   if (row.cost_usd != null && Number(row.cost_usd) > 0) return 0;
   const euros = mbCallEuros(row.phone, row.duration_sec, rates);
   if (euros == null) return 0;
@@ -213,7 +214,9 @@ async function mbSettleUnbilled(firmId) {
   if (!firm) return { n: 0, eur: 0 };
   const plan = mbBillPlan(firm.settings?.billing);
   if (!plan.rates.length) return { n: 0, eur: 0 };
-  const rows = await mbFetchAll(`call_logs?select=id,phone,duration_sec,cost_usd,firm_id&firm_id=eq.${firmId}&duration_sec=gt.0&or=(cost_usd.is.null,cost_usd.eq.0)&order=id.asc`).catch(() => []);
+  const openQ = `call_logs?select=id,phone,duration_sec,cost_usd,cost_settled,firm_id&firm_id=eq.${firmId}&duration_sec=gt.0&cost_settled=eq.false&or=(cost_usd.is.null,cost_usd.eq.0)&order=id.asc`;
+  const legacyQ = `call_logs?select=id,phone,duration_sec,cost_usd,firm_id&firm_id=eq.${firmId}&duration_sec=gt.0&or=(cost_usd.is.null,cost_usd.eq.0)&order=id.asc`;
+  const rows = await mbFetchAll(openQ).catch(() => mbFetchAll(legacyQ).catch(() => []));
   let eur = 0;
   let n = 0;
   const list = rows || [];
