@@ -21,16 +21,27 @@ function mbLiveEffectiveStatus(sess) {
   const at = new Date(sess.last_seen || sess.updated_at || 0).getTime();
   const st = String(sess.status || '');
   const fresh = Number.isFinite(at) && Date.now() - at <= mbLiveSeenMs();
-  if (fresh) {
-    if (st === 'calling') return 'calling';
-    if (st === 'on_call' || st === 'ready' || st === 'wrapping' || st === 'break' || st === 'offline') return st;
-    return 'offline';
-  }
-  if (st === 'on_call' || st === 'calling') {
-    const callAt = new Date(sess.call_started_at || sess.call_start || 0).getTime();
-    if (Number.isFinite(callAt) && Date.now() - callAt < 20 * 60 * 1000) return st;
-  }
+  if (!fresh) return 'offline';
+  if (st === 'calling') return 'calling';
+  if (st === 'on_call' || st === 'ready' || st === 'wrapping' || st === 'break' || st === 'offline') return st;
   return 'offline';
+}
+
+function mbStartLiveWatch() {
+  if (window._mbLiveWatch) return;
+  const pull = async () => {
+    const dash = !!document.getElementById('page-dashboard')?.classList.contains('active');
+    const sup = !!document.getElementById('page-supervisor')?.classList.contains('active');
+    if (!dash && !sup) return;
+    if (window._mbLiveWatchBusy) return;
+    window._mbLiveWatchBusy = true;
+    try {
+      if (dash) await renderDashLiveAgents();
+      if (sup && typeof _supFetchSessions === 'function') await _supFetchSessions();
+    } catch (_) {}
+    finally { window._mbLiveWatchBusy = false; }
+  };
+  window._mbLiveWatch = setInterval(pull, 1000);
 }
 
 function mbStartPresenceBeat() {
@@ -2177,13 +2188,7 @@ if (costEl) costEl.style.display = onlySelf ? 'none' : '';
 const showLive = ['admin', 'super_admin', 'firm_admin'].includes(currentUser?.role || '');
 if (liveWrap) liveWrap.style.display = showLive ? '' : 'none';
 const liveAgentsP = showLive ? renderDashLiveAgents().catch((e) => console.warn('live', e)) : null;
-if (showLive) {
-  if (window._dashLivePoll) clearInterval(window._dashLivePoll);
-  window._dashLivePoll = setInterval(() => {
-    if (!document.getElementById('page-dashboard')?.classList.contains('active')) return;
-    renderDashLiveAgents().catch(() => {});
-  }, 12000);
-}
+if (showLive && typeof mbStartLiveWatch === 'function') mbStartLiveWatch();
 document.querySelectorAll('.dash-range-btn').forEach(b => {
   b.classList.toggle('active', b.dataset.dashRange === _dashGetRange());
 });

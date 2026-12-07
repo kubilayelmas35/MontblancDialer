@@ -60,7 +60,9 @@ async function selectBreakCode(code) {
   _breakCode = code;
   refreshBreakCustEmpty();
   toast(`☕ ${auxDisplay(code)}`, 'ok', 2000);
-  upsertAgentSession({agent_id:currentUser.id,status:'break',break_code:code,last_seen:new Date().toISOString()}).catch(()=>{});
+  if (typeof setDialerStatus === 'function') setDialerStatus('break');
+  if (typeof updateSessionInDB === 'function') updateSessionInDB('break', { break_code: code });
+  else upsertAgentSession({agent_id:currentUser.id,status:'break',break_code:code,last_seen:new Date().toISOString()}).catch(()=>{});
 }
 
 // ── Auto-dial ─────────────────────────────────
