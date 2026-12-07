@@ -764,6 +764,10 @@ async function saveContactEdits() {
 }
 
 function clearCustomerCard() {
+  if (typeof dialerStatus !== 'undefined' && dialerStatus === 'calling' && typeof mbManualRingingNow === 'function' && mbManualRingingNow()) {
+    if (typeof showOutboundWait === 'function') showOutboundWait();
+    return;
+  }
   if (typeof dialerStatus !== 'undefined' && dialerStatus === 'wrapping' && !window._mbAllowClearWrap) return;
   window._mbAllowClearWrap = false;
   if (typeof hideOutboundWait === 'function') hideOutboundWait();

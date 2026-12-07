@@ -660,7 +660,7 @@ function mbApplyCampWarning() {
   if (notice) notice.style.display = bad ? 'flex' : 'none';
   if (btn && onLive) btn.style.display = 'none';
   else if (btn) btn.style.display = '';
-  if (bad && readySec && readySec.style.display === 'none') readySec.style.display = '';
+  if (bad && !onLive && readySec && readySec.style.display === 'none') readySec.style.display = '';
 }
 
 function _selectedCampLsKey() {

@@ -1026,6 +1026,10 @@ function mbPaintOutboundWaitConnecting() {
 }
 
 function mbRecoverDialerSurface(nextStatus) {
+  if (typeof mbManualRingingNow === 'function' && mbManualRingingNow()) {
+    if (typeof showOutboundWait === 'function') showOutboundWait();
+    return;
+  }
   // Konuşma sürerken kurtarma çalışmasın
   if (dialerStatus === 'on_call' && (typeof _liveCallId !== 'undefined' && _liveCallId)) return;
   if (typeof mbHopperStillUp === 'function' && mbHopperStillUp() && dialerStatus === 'on_call') return;
@@ -1100,6 +1104,10 @@ function showOutboundWait() {
 
 function hideOutboundWait(opts) {
   const openingCard = !!(opts && opts.openingCard);
+  if (!openingCard && dialerStatus === 'calling' && typeof mbManualRingingNow === 'function' && mbManualRingingNow()) {
+    showOutboundWait();
+    return;
+  }
   const root = document.getElementById('cust-empty');
   const def = document.getElementById('cust-empty-default');
   const panel = document.getElementById('cust-empty-outbound-wait');
@@ -1580,6 +1588,7 @@ async function mbPlacePoolCall(contact) {
   if (!_liveCallId) {
     _outboundAnswered = false;
     _voicemailAutoLogged = false;
+    window._mbManualAttempt = false;
     if (dialerStatus === 'ready') {
       setDialerStatus('calling');
       showOutboundWait();
@@ -1767,6 +1776,11 @@ async function mbSyncPool() {
   if (dialerStatus === 'offline' || dialerStatus === 'break') return;
   if (_hopper.some((r) => r.manual && (r.phase === 'dialing' || r.phase === 'ringing' || r.phase === 'live'))) {
     mbRefreshHopperUi();
+    if (dialerStatus === 'calling' && typeof showOutboundWait === 'function') showOutboundWait();
+    return;
+  }
+  if (typeof mbManualRingingNow === 'function' && mbManualRingingNow()) {
+    if (dialerStatus === 'calling' && typeof showOutboundWait === 'function') showOutboundWait();
     return;
   }
   if (!_autoDial && dialerStatus !== 'calling' && dialerStatus !== 'ready' && dialerStatus !== 'on_call' && dialerStatus !== 'wrapping') return;
@@ -1846,7 +1860,7 @@ async function mbSyncPool() {
           left--;
         }
       }
-      if (!placed && !_hopper.length && !_liveCallId && (dialerStatus === 'ready' || dialerStatus === 'calling')) {
+      if (!placed && !_hopper.length && !_liveCallId && !(typeof mbManualRingingNow === 'function' && mbManualRingingNow()) && (dialerStatus === 'ready' || dialerStatus === 'calling')) {
         toast(typeof t === 'function' ? t('dial.queue_empty') : '✅ Kuyrukta numara kalmadı', 'ok');
         if (typeof clearCustomerCard === 'function') clearCustomerCard();
         setDialerStatus('offline');
@@ -2000,6 +2014,7 @@ function refreshDialerHealthPanel() {
   const btn = document.getElementById('btn-ready');
   const txt = document.getElementById('ready-text');
   if (!btn || !txt) return;
+  if (typeof dialerStatus !== 'undefined' && (dialerStatus === 'calling' || dialerStatus === 'on_call' || dialerStatus === 'wrapping')) return;
   const ok = h.code === 'DIAL-OK';
   btn.disabled = !ok;
   btn.style.opacity = ok ? '' : '0.45';

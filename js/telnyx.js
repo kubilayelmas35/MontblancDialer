@@ -888,6 +888,10 @@ function mbTickAnswerScreen(row) {
 }
 
 function mbContinueAfterScreen() {
+  if (typeof mbManualRingingNow === 'function' && mbManualRingingNow()) {
+    if (typeof showOutboundWait === 'function') showOutboundWait();
+    return;
+  }
   _outboundDialPending = _hopper.some((r) => r.phase === 'dialing' || r.phase === 'ringing' || r.phase === 'screen');
   if (!mbHopperStillUp() && (window._mbManualAttempt || (typeof mbManualShouldStayBreak === 'function' && mbManualShouldStayBreak()))) {
     if (typeof mbRestoreAfterManual === 'function') mbRestoreAfterManual();
@@ -1055,6 +1059,7 @@ function mbHopperStillUp() {
 }
 
 function mbSettleEmptyCalling() {
+  if (typeof mbManualRingingNow === 'function' && mbManualRingingNow()) return;
   if (mbHopperStillUp() || _outboundDialPending) return;
   if (dialerStatus !== 'calling' && dialerStatus !== 'on_call') return;
   if (typeof mbRecoverDialerSurface === 'function') mbRecoverDialerSurface('ready');
@@ -1873,10 +1878,13 @@ function mbOnHopperCall(call) {
     if (row.phase !== 'live' && row.phase !== 'hold' && row.phase !== 'screen') row.phase = 'ringing';
     _outboundDialPending = _hopper.some((r) => r.phase === 'dialing' || r.phase === 'ringing' || r.phase === 'screen');
     // Otomatik havuzda erken sesi temsilciye verme — meşgul anonsu bağlanmadan duyuluyordu.
-    if (row.manual && call.remoteStream) {
-      _attachLiveAudio(call);
+    if (row.manual) {
       if (typeof mbStopRingback === 'function') mbStopRingback();
-      mbArmManualToneWatch(call, row);
+      if (call.remoteStream) {
+        _attachLiveAudio(call);
+        mbArmManualToneWatch(call, row);
+      }
+      if (typeof showOutboundWait === 'function' && dialerStatus === 'calling') showOutboundWait();
     } else if (typeof mbStartRingback === 'function') mbStartRingback();
     if (!_agentBusy() && typeof handleCallState === 'function') handleCallState('ringing', row.id);
     if (typeof mbRefreshHopperUi === 'function') mbRefreshHopperUi();

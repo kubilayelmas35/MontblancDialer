@@ -883,6 +883,10 @@ function mbToneBurst(freq, dur, peak, at) {
 }
 
 function mbStartRingback() {
+  if (window._mbManualAttempt || window._mbOutboundManual) {
+    mbStopRingback();
+    return;
+  }
   if (_ringbackOn) return;
   if (typeof _testMode !== 'undefined' && _testMode) return;
   if (typeof dialerStatus !== 'undefined' && dialerStatus !== 'calling') return;
@@ -934,7 +938,15 @@ function mbPlayLineCue(kind) {
   else mbStopRingback();
 }
 
+function mbManualRingingNow() {
+  if (typeof dialerStatus !== 'undefined' && (dialerStatus === 'on_call' || dialerStatus === 'wrapping')) return false;
+  const rowUp = typeof _hopper !== 'undefined' && _hopper.some((r) => r.manual && (r.phase === 'dialing' || r.phase === 'ringing' || r.phase === 'screen'));
+  const pending = !!(window._mbManualAttempt && (rowUp || (typeof _outboundDialPending !== 'undefined' && _outboundDialPending) || (typeof _telnyxCall !== 'undefined' && _telnyxCall)));
+  return !!(rowUp || pending);
+}
+
 function mbRememberManualHome() {
+  window._mbManualAttempt = true;
   const st = typeof dialerStatus !== 'undefined' ? dialerStatus : '';
   if (st === 'break' || window._mbBreakHeld) {
     window._mbBreakHeld = true;
@@ -949,6 +961,10 @@ function mbManualShouldStayBreak() {
 }
 
 function mbRestoreAfterManual() {
+  if (mbManualRingingNow()) {
+    if (typeof showOutboundWait === 'function') showOutboundWait();
+    return;
+  }
   const stay = mbManualShouldStayBreak();
   window._mbManualHome = '';
   window._mbManualAttempt = false;
