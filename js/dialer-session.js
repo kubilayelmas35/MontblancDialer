@@ -1118,6 +1118,8 @@ function hideOutboundWait(opts) {
 
 function mbCampaignDialSpeed(campId) {
   const camp = (campaigns || []).find((c) => String(c.id) === String(campId));
+  const local = window._jmLocalSpeed && window._jmLocalSpeed[String(campId || '')];
+  if (local && camp?._jobListing) return Math.min(10, Math.max(1, parseInt(local, 10) || 1));
   const n = parseInt(camp?.dial_speed, 10);
   if (!n || n < 1) return 1;
   return Math.min(10, n);
@@ -1158,8 +1160,11 @@ function mbPaintDialSpeedUi(campId, speed) {
 }
 
 function mbApplyDialSpeed(campId, speed, opts) {
-  const n = Math.min(10, Math.max(1, parseInt(speed, 10) || 1));
   const id = String(campId || '');
+  const local = window._jmLocalSpeed && window._jmLocalSpeed[id];
+  const listed = (typeof campaigns !== 'undefined' ? campaigns : []).find((row) => String(row?.id) === id);
+  const use = local && listed?._jobListing ? local : speed;
+  const n = Math.min(10, Math.max(1, parseInt(use, 10) || 1));
   if (!id) return n;
   let changed = false;
   const touch = (row) => {

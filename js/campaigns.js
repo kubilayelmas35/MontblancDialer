@@ -173,6 +173,7 @@ if (window._mbOpenCampId && campaigns.some((c) => c.id === window._mbOpenCampId)
   window._mbOpenCampId = '';
 }
 if (typeof updateTopbarStats === 'function') updateTopbarStats();
+if (typeof jmAttachJobCampaigns === 'function') await jmAttachJobCampaigns();
 } catch(e){ toast(campT('camp.load.err','Kampanyalar yüklenemedi: ')+e.message,'err'); console.error(e); }
 }
 
@@ -496,13 +497,15 @@ const pauseLabel = c.status==='active'
 const sel = detailOpen && currentCampId === c.id ? ' sel' : '';
 const displayName = String(mbCampSettings(c).display_name || '').trim();
 const displayLine = displayName && displayName !== String(c.name || '') ? `<div class="queue-sub">${esc(displayName)}</div>` : '';
+const jobBadge = c._jobListing ? `<span class="badge" style="background:var(--accent-2,#dbeafe);color:var(--accent);">${esc(campT('camp.job', 'İş ilanı'))}</span>` : '';
+const ownerTools = c._jobListing ? '' : `<button class="icon-btn" onclick="openCampFieldSettings('${c.id}')" title="${esc(campT('camp.field.title','Alan Ayarları'))}" aria-label="${esc(campT('camp.field.title','Alan Ayarları'))}"><i class="ph ph-gear" aria-hidden="true"></i></button>
+<button class="icon-btn" onclick="deleteCampaign('${c.id}')" style="border-color:var(--red);color:var(--red);margin-left:4px;" title="${esc(campT('camp.delete','Sil'))}" aria-label="${esc(campT('camp.delete','Sil'))}"><i class="ph ph-trash" aria-hidden="true"></i></button>`;
 return `<div class="camp-card${sel}${empty ? ' is-empty' : ''}" data-camp-id="${esc(c.id)}" onclick="openCampDetail('${c.id}')">
 <div class="camp-card-head">
 <div class="camp-card-main"><div class="camp-name" title="${esc(c.name)}">${esc(c.name)}</div>${displayLine}${firmLine ? `<div class="camp-firm">${esc(firmLine)}</div>` : ''}${didText ? `<div class="camp-did">${esc(didText)}</div>` : ''}${descLine ? `<div class="queue-sub" title="${esc(descLine)}">${esc(descLine)}</div>` : ''}</div>
 <div style="display:flex;gap:12px;flex-shrink:0;align-items:center;" onclick="event.stopPropagation()">
-${sb2}
-<button class="icon-btn" onclick="openCampFieldSettings('${c.id}')" title="${esc(campT('camp.field.title','Alan Ayarları'))}" aria-label="${esc(campT('camp.field.title','Alan Ayarları'))}"><i class="ph ph-gear" aria-hidden="true"></i></button>
-<button class="icon-btn" onclick="deleteCampaign('${c.id}')" style="border-color:var(--red);color:var(--red);margin-left:4px;" title="${esc(campT('camp.delete','Sil'))}" aria-label="${esc(campT('camp.delete','Sil'))}"><i class="ph ph-trash" aria-hidden="true"></i></button>
+${sb2}${jobBadge}
+${ownerTools}
 </div>
 </div>
 <div class="camp-kpi">
@@ -521,9 +524,9 @@ ${sb2}
 </div>
 <div style="display:flex;align-items:center;justify-content:space-between;">
 <span style="font-size:12px;color:var(--text-3);">${esc(campT('camp.speed','Hız'))}: <strong style="color:var(--accent);font-family:var(--mono);">${esc(c.dial_speed)} ${esc(campT('camp.speed.unit','hat'))}</strong></span>
-<button class="btn btn-ghost btn-xs" onclick="event.stopPropagation();toggleCampStatus('${c.id}','${c.status}')">
+${c._jobListing ? '' : `<button class="btn btn-ghost btn-xs" onclick="event.stopPropagation();toggleCampStatus('${c.id}','${c.status}')">
 ${pauseLabel}
-</button>
+</button>`}
 </div>
 </div>`;
 }).join('');
@@ -647,6 +650,7 @@ else {
   const activeTab = document.querySelector('.cd-tab.active')?.dataset.tab;
   if (activeTab && activeTab !== 'genel') switchCampTab(activeTab);
 }
+if (typeof jmApplyJobCampaignLock === 'function') jmApplyJobCampaignLock(c);
 }
 
 function closeCampDetail() {
@@ -1139,6 +1143,11 @@ if (row?.id) openCampDetail(row.id);
 }
 
 async function toggleCampStatus(id, status) {
+const camp = (campaigns || []).find((c) => c.id === id);
+if (camp && typeof jmIsGuestCampaign === 'function' && jmIsGuestCampaign(camp)) {
+  toast('İş ilanı kampanyasının durumu değişmez', 'warn');
+  return;
+}
 const ns = status==='active'?'paused':'active';
 try {
 await sb(`campaigns?id=eq.${id}`,{method:'PATCH',body:JSON.stringify({status:ns})});
@@ -1147,6 +1156,11 @@ loadCampaigns();
 }
 
 async function deleteCampaign(id) {
+const camp = (campaigns || []).find((c) => c.id === id);
+if (camp && typeof jmIsGuestCampaign === 'function' && jmIsGuestCampaign(camp)) {
+  toast('İş ilanı kampanyası silinmez', 'warn');
+  return;
+}
 if (!(await mbConfirm(
   typeof t === 'function' ? t('camp.delete.ask') : 'Bu kampanyayı silmek istediğine emin misin?',
   typeof t === 'function' ? t('camp.delete.title') : 'Kampanya Sil'
@@ -1161,6 +1175,11 @@ async function saveSpeed(v) {
 if (!currentCampId) return;
 const speed = Math.min(10, Math.max(1, parseInt(v, 10) || 0));
 if (!speed) return;
+const guestCamp = (campaigns || []).find((c) => c.id === currentCampId);
+if (guestCamp && typeof jmIsGuestCampaign === 'function' && jmIsGuestCampaign(guestCamp) && typeof jmSaveLocalSpeed === 'function') {
+  await jmSaveLocalSpeed(currentCampId, speed);
+  return;
+}
 const speedEl = document.getElementById('cd-speed');
 const speedVal = document.getElementById('cd-speed-v');
 if (speedEl) speedEl.value = String(speed);
@@ -1493,22 +1512,26 @@ function queueRowsBody(camp) {
   }
   return rows.map((q) => {
     const text = queueFieldText(camp, q);
-    const cells = {
-      name: `<td><div class="queue-name">${campEsc(q.name)}</div>${text.bits.length ? `<div class="queue-sub">${campEsc(text.bits.join(' · '))}</div>` : ''}${queueRecycleBox(camp, q)}</td>`,
-      status: `<td><span class="badge ${text.active ? 'badge-green' : 'badge-gray'}">${campEsc(text.status)}</span></td>`,
-      ratio: `<td class="num">${campEsc(text.ratio)}</td>`,
-      dialed: `<td class="num">${campEsc(text.dialed)}</td>`,
-      sales: `<td class="num">${campEsc(text.sales)}</td>`,
-      created: `<td>${campEsc(text.created)}</td>`,
-      '': `<td onclick="event.stopPropagation()"><div class="queue-actions">
-<button type="button" class="btn btn-primary btn-xs" onclick="openQueueOps('${q.id}')">${campEsc(campT('camp.queue.ops', 'İşlemler'))}</button>
+    const guest = !!(camp?._jobListing && typeof jmIsGuestCampaign === 'function' && jmIsGuestCampaign(camp));
+    const pausedLocal = guest && (window._jmPausedQueues?.[camp.id] || []).map(String).includes(String(q.id));
+    const shownActive = text.active && !pausedLocal;
+    const actions = guest
+      ? `<button type="button" class="btn btn-ghost btn-xs jm-local-q" onclick="jmToggleLocalQueue('${camp.id}','${q.id}')">${campEsc(shownActive ? campT('camp.queue.pause', 'Duraklat') : campT('camp.queue.resume', 'Sürdür'))}</button>`
+      : `<button type="button" class="btn btn-primary btn-xs" onclick="openQueueOps('${q.id}')">${campEsc(campT('camp.queue.ops', 'İşlemler'))}</button>
 <button type="button" class="btn btn-ghost btn-xs" onclick="openQueueUpload('${q.id}')">${campEsc(campT('camp.queue.upload', 'Yükle'))}</button>
 <button type="button" class="btn btn-ghost btn-xs" onclick="startQueueRename('${q.id}')">${campEsc(campT('camp.queue.rename', 'Adı değiştir'))}</button>
 <button type="button" class="btn btn-ghost btn-xs" onclick="toggleQueueStatus('${q.id}')">${campEsc(text.active ? campT('camp.queue.pause', 'Duraklat') : campT('camp.queue.resume', 'Sürdür'))}</button>
 <button type="button" class="btn btn-ghost btn-xs" onclick="openRequeueModal('${q.id}')">${campEsc(campT('camp.queue.manage', 'Ayarlar'))}</button>
 <button type="button" class="btn btn-ghost btn-xs" onclick="openQueuePeople('${q.id}')">${campEsc(campT('camp.queue.contacts', 'Kişiler'))}</button>
-<button type="button" class="btn btn-danger btn-xs" onclick="deleteQueue('${q.id}')">${campEsc(campT('camp.queue.delete', 'Sil'))}</button>
-</div></td>`,
+<button type="button" class="btn btn-danger btn-xs" onclick="deleteQueue('${q.id}')">${campEsc(campT('camp.queue.delete', 'Sil'))}</button>`;
+    const cells = {
+      name: `<td><div class="queue-name">${campEsc(q.name)}</div>${text.bits.length ? `<div class="queue-sub">${campEsc(text.bits.join(' · '))}</div>` : ''}${guest ? '' : queueRecycleBox(camp, q)}</td>`,
+      status: `<td><span class="badge ${shownActive ? 'badge-green' : 'badge-gray'}">${campEsc(shownActive ? campT('camp.queue.active', 'Aktif') : campT('camp.queue.paused', 'Pasif'))}</span></td>`,
+      ratio: `<td class="num">${campEsc(text.ratio)}</td>`,
+      dialed: `<td class="num">${campEsc(text.dialed)}</td>`,
+      sales: `<td class="num">${campEsc(text.sales)}</td>`,
+      created: `<td>${campEsc(text.created)}</td>`,
+      '': `<td onclick="event.stopPropagation()"><div class="queue-actions">${actions}</div></td>`,
     };
     return `<tr class="camp-row" data-queue-id="${campEsc(q.id)}">${defs.map((col) => cells[col.key] || '').join('')}</tr>`;
   }).join('');
@@ -1631,6 +1654,10 @@ async function commitQueueRename(queueId) {
 async function toggleQueueStatus(queueId) {
   const found = findQueue(queueId);
   if (!found) return;
+  if (typeof jmIsGuestCampaign === 'function' && jmIsGuestCampaign(found.camp)) {
+    if (typeof jmToggleLocalQueue === 'function') await jmToggleLocalQueue(found.camp.id, queueId);
+    return;
+  }
   const next = found.queue.status === 'active' ? 'paused' : 'active';
   try {
     await sb(`queues?id=eq.${queueId}`, { method: 'PATCH', prefer: 'return=minimal', body: JSON.stringify({ status: next }) });
@@ -1645,6 +1672,10 @@ async function toggleQueueStatus(queueId) {
 async function saveCampIdentity() {
   const camp = campaigns.find((c) => c.id === currentCampId);
   if (!camp) return;
+  if (typeof jmIsGuestCampaign === 'function' && jmIsGuestCampaign(camp)) {
+    toast('İş ilanı kampanyası değişmez', 'warn');
+    return;
+  }
   const nameEl = document.getElementById('cd-edit-name');
   const nameErr = document.getElementById('cd-edit-name-err');
   const didEl = document.getElementById('cd-edit-did');

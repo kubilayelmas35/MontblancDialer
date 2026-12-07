@@ -227,6 +227,10 @@ function onJobCapacityChange() {
   }
   const qty = document.getElementById('jm-qty-wrap');
   if (qty) qty.style.display = cap === 'calendar' ? 'none' : '';
+  const priceLabel = document.getElementById('jm-price-label');
+  if (priceLabel) priceLabel.textContent = cap === 'calendar' ? 'Randevu başı (€)' : 'İşlem başı (€)';
+  const priceInput = document.getElementById('jm-unit-price');
+  if (priceInput) priceInput.placeholder = cap === 'calendar' ? 'Randevu başı (€)' : 'İşlem başı (€)';
   const ownCal = document.getElementById('jm-calendar-section');
   if (ownCal) ownCal.style.display = 'none';
   const campCal = document.getElementById('jm-camp-cal');
@@ -250,6 +254,7 @@ function onJobWorkTypeChange() {
 
 let _jmCustomQuestions = [];
 let _jmCampOpenSlots = [];
+let _jmPickedSlotIds = new Set();
 
 function jmAllQuestions() {
   const seen = new Set();
@@ -323,16 +328,68 @@ function jmPaintCampSlots(hostId) {
   const host = document.getElementById(hostId || 'jm-camp-slots');
   if (!host) return;
   const de = typeof currentLang !== 'undefined' && currentLang === 'de';
+  const live = new Set(_jmCampOpenSlots.map((slot) => slot.id));
+  _jmPickedSlotIds = new Set([..._jmPickedSlotIds].filter((id) => live.has(id)));
   if (!_jmCampOpenSlots.length) {
-    host.innerHTML = `<span class="jm-hint">${de ? 'Keine freien Termine im Kampagnenkalender.' : 'Kampanya takviminde açık slot yok.'}</span>`;
+    host.innerHTML = `<span class="jm-hint">${de ? 'Keine freien Termine. Oben einen Slot anlegen.' : 'Açık slot yok. Yukarıdan oluştur.'}</span>`;
+    jmSyncPickedQuantity();
     return;
   }
-  const chips = _jmCampOpenSlots.slice(0, 16).map((slot) => {
+  host.innerHTML = _jmCampOpenSlots.map((slot) => {
     const time = String(slot.baslangic_saat || '').slice(0, 5);
-    return `<span class="jm-slot-chip">${_jmEsc(slot.tarih)} ${time}</span>`;
+    const checked = _jmPickedSlotIds.has(slot.id) ? 'checked' : '';
+    return `<label class="jm-check"><input type="checkbox" data-jm-slot="${_jmEsc(slot.id)}" ${checked} onchange="jmToggleOfferedSlot('${slot.id}', this.checked)"> ${_jmEsc(slot.tarih)} ${time}</label>`;
   }).join('');
-  const more = _jmCampOpenSlots.length > 16 ? `<span class="jm-hint">+${_jmCampOpenSlots.length - 16}</span>` : '';
-  host.innerHTML = chips + more;
+  jmSyncPickedQuantity();
+}
+
+function jmToggleOfferedSlot(id, on) {
+  if (on) _jmPickedSlotIds.add(id);
+  else _jmPickedSlotIds.delete(id);
+  jmSyncPickedQuantity();
+}
+
+function jmSyncPickedQuantity() {
+  const qty = document.getElementById('jm-quantity');
+  if (qty && document.getElementById('jm-capacity')?.value === 'calendar') {
+    qty.value = String(_jmPickedSlotIds.size);
+    updateJobPricePreview();
+  }
+}
+
+async function jmCreateOfferedSlot() {
+  const campId = String(document.getElementById('jm-campaign')?.value || '').trim();
+  const date = String(document.getElementById('jm-new-slot-date')?.value || '').trim();
+  const start = String(document.getElementById('jm-new-slot-start')?.value || '10:00').trim();
+  const end = String(document.getElementById('jm-new-slot-end')?.value || '12:00').trim();
+  if (!campId) { toast('Önce kampanya seçin', 'warn'); return; }
+  if (!date) { toast('Slot günü gerekli', 'warn'); return; }
+  const camp = (Array.isArray(campaigns) ? campaigns : []).find((row) => String(row.id) === campId);
+  const pad = (value) => (value.length === 5 ? `${value}:00` : value);
+  try {
+    const rows = await sb('takvim_slots', {
+      method: 'POST',
+      prefer: 'return=representation',
+      body: JSON.stringify({
+        campaign_id: campId,
+        firm_id: camp?.firm_id || currentUser?.firm_id,
+        tarih: date,
+        baslangic_saat: pad(start),
+        bitis_saat: pad(end),
+        durum: 'bos',
+        gun_kapali: false
+      })
+    });
+    const created = Array.isArray(rows) ? rows[0] : rows;
+    await jmLoadCampaignOpenSlots(campId);
+    if (created?.id) {
+      _jmPickedSlotIds.add(created.id);
+      jmPaintCampSlots();
+    }
+    toast('Slot kampanya takvimine eklendi', 'ok');
+  } catch (e) {
+    toast('Slot oluşturulamadı: ' + (e.message || ''), 'err');
+  }
 }
 
 async function jmLoadCampaignOpenSlots(campaignId) {
@@ -346,11 +403,6 @@ async function jmLoadCampaignOpenSlots(campaignId) {
   const rows = await sb(`takvim_slots?campaign_id=eq.${campaignId}&appointment_id=is.null&tarih=gte.${iso}&select=id,tarih,baslangic_saat,bitis_saat,gun_kapali&order=tarih.asc,baslangic_saat.asc&limit=80`).catch(() => []);
   _jmCampOpenSlots = (rows || []).filter((slot) => !slot.gun_kapali);
   jmPaintCampSlots();
-  const qty = document.getElementById('jm-quantity');
-  if (qty && document.getElementById('jm-capacity')?.value === 'calendar') {
-    qty.value = String(_jmCampOpenSlots.length || 0);
-    updateJobPricePreview();
-  }
   return _jmCampOpenSlots;
 }
 
@@ -359,9 +411,11 @@ async function onJobCampaignPicked() {
   const descEl = document.getElementById('jm-description');
   if (!id) {
     _jmCampOpenSlots = [];
+    _jmPickedSlotIds = new Set();
     jmPaintCampSlots();
     return;
   }
+  _jmPickedSlotIds = new Set();
   let camp = (Array.isArray(campaigns) ? campaigns : []).find((row) => String(row.id) === id);
   if (!camp || camp.description == null || camp.settings == null) {
     const rows = await sb(`campaigns?id=eq.${id}&select=id,name,description,settings`).catch(() => []);
@@ -1145,7 +1199,7 @@ async function fillJobCampaignSelect() {
   const de = typeof currentLang !== 'undefined' && currentLang === 'de';
   window._jmCampNames = window._jmCampNames || {};
   (rows || []).forEach((c) => { if (c?.id) window._jmCampNames[c.id] = c.name || ''; });
-  sel.innerHTML = `<option value="">${de ? 'Keine Kampagne' : 'Kampanya bağlama'}</option>` +
+  sel.innerHTML = `<option value="">${de ? 'Kampagne wählen' : 'Kampanya seçin'}</option>` +
     (rows || []).map((c) => `<option value="${_jmEsc(c.id)}">${_jmEsc(c.name || '')}</option>`).join('');
   if (prev) sel.value = prev;
   sel.onchange = () => { onJobCampaignPicked(); };
@@ -1366,36 +1420,32 @@ async function createJobPost() {
   let quantity = Number(document.getElementById('jm-quantity')?.value || 1);
   const explicitSlots = [];
   let budget = Math.round(unitPrice * quantity * 100) / 100;
-  const qcMode = String(document.getElementById('jm-qc-mode')?.value || 'required').trim();
+  const qcMode = 'required';
   const currency = String(document.getElementById('jm-currency')?.value || 'EUR').trim().toUpperCase();
   const apptCat = String(document.getElementById('jm-appt-category')?.value || '').trim();
-  const country = String(document.getElementById('jm-country')?.value || '').trim();
   const city = String(document.getElementById('jm-city')?.value || '').trim();
   const postalCode = String(document.getElementById('jm-postal-code')?.value || '').trim();
   const radiusKm = Number(document.getElementById('jm-radius')?.value || 0);
   const retractRaw = String(document.getElementById('jm-retract-by')?.value || '').trim();
-  const deadline = document.getElementById('jm-deadline')?.value || null;
-  const slotDate = String(document.getElementById('jm-slot-date')?.value || '').trim();
-  const slotStart = String(document.getElementById('jm-slot-start')?.value || '').trim();
-  const slotEnd = String(document.getElementById('jm-slot-end')?.value || '').trim();
-  const polygonTxt = String(document.getElementById('jm-polygon')?.value || '').trim();
-  let polygon = null;
+  const shareQueue = !!document.getElementById('jm-share-queue')?.checked;
   if (workType === 'custom' && !customLabel) {
     toast('Tür adını yazın', 'warn');
     return;
   }
   const campEarly = String(document.getElementById('jm-campaign')?.value || '').trim();
+  if (!campEarly) {
+    toast('Kampanya zorunlu', 'warn');
+    return;
+  }
+  let offeredIds = [];
   if (capacity === 'calendar') {
-    if (!campEarly) {
-      toast('Randevu işi kampanya takvimine bağlanır', 'warn');
-      return;
-    }
     if (!_jmCampOpenSlots.length) await jmLoadCampaignOpenSlots(campEarly);
-    if (!_jmCampOpenSlots.length) {
-      toast('Kampanya takviminde açık slot yok', 'warn');
+    offeredIds = _jmCampOpenSlots.map((slot) => slot.id).filter((id) => _jmPickedSlotIds.has(id));
+    if (!offeredIds.length) {
+      toast('Takvimden slot seçin veya oluşturun', 'warn');
       return;
     }
-    quantity = _jmCampOpenSlots.length;
+    quantity = offeredIds.length;
     budget = Math.round(unitPrice * quantity * 100) / 100;
     const qEl = document.getElementById('jm-quantity');
     if (qEl) qEl.value = String(quantity);
@@ -1413,9 +1463,6 @@ async function createJobPost() {
     toast('Geri çekme tarihi geçersiz', 'warn');
     return;
   }
-  if (polygonTxt) {
-    try { polygon = JSON.parse(polygonTxt); } catch (e) { toast('Polygon JSON geçersiz', 'warn'); return; }
-  }
   const plz = String(document.getElementById('jm-postal-code')?.value || '').replace(/\D/g, '');
   const placeName = String(document.getElementById('jm-city')?.value || '').trim();
   if (!/^\d{5}$/.test(plz) || !placeName) {
@@ -1428,7 +1475,9 @@ async function createJobPost() {
     `JM_WORK_LABEL:${workLabel.replace(/\n/g, ' ')}`,
     `JM_CAPACITY:${capacity}`,
     `JM_QUESTIONS:${questions.join('|').replace(/\n/g, ' ')}`,
+    `JM_SHARE_QUEUE:${shareQueue ? '1' : '0'}`,
   ];
+  if (offeredIds.length) requirementLines.push(`JM_OFFERED_SLOTS:${offeredIds.join(',')}`);
   if (workType !== 'custom') requirementLines.push(`JM_APPOINTMENT_CATEGORY:${workType}`);
   else if (apptCat) requirementLines.push(`JM_APPOINTMENT_CATEGORY:${apptCat}`);
   const requirementsPayload = `${requirementLines.join('\n')}\n${description}`;
@@ -1456,11 +1505,11 @@ async function createJobPost() {
         p_radius_km: Number.isFinite(radiusKm) ? radiusKm : null,
         p_polygon_geojson: null,
         p_requirements: requirementsPayload || null,
-        p_deadline_at: deadline ? (typeof mbWallToIso === 'function' ? mbWallToIso(deadline) : new Date(deadline).toISOString()) : null,
-        p_qc_mode: qcMode,
-        p_slot_date: slotDate || null,
-        p_slot_start: slotStart || null,
-        p_slot_end: slotEnd || null,
+        p_deadline_at: null,
+        p_qc_mode: 'required',
+        p_slot_date: null,
+        p_slot_start: null,
+        p_slot_end: null,
         p_retraction_deadline_at: retractionDeadlineAt,
         p_slots: explicitSlots.length ? explicitSlots : null
       })
@@ -1472,20 +1521,30 @@ async function createJobPost() {
     const jobId = (Array.isArray(created) ? created[0] : created)?.job_post_id;
     const campId = String(document.getElementById('jm-campaign')?.value || '').trim();
     if (jobId) {
-      const patch = { capacity_mode: capacity, work_type: workType, work_type_label: workLabel };
-      if (campId) patch.campaign_id = campId;
+      const patch = {
+        capacity_mode: capacity,
+        work_type: workType,
+        work_type_label: workLabel,
+        campaign_id: campId,
+        qc_mode: 'required',
+        share_queue: shareQueue,
+        offered_slot_ids: offeredIds
+      };
       await sb(`job_posts?id=eq.${jobId}`, { method: 'PATCH', prefer: 'return=minimal', body: JSON.stringify(patch) }).catch(() => {});
       if (workType === 'custom' && ownerFirmId) await rememberCustomWorkType(ownerFirmId, workLabel);
     }
     if (typeof logAuditEvent === 'function') await logAuditEvent('job_post_created', 'job_post', title, { budget, unit_price: unitPrice, quantity, currency, qc_mode: qcMode, owner_firm_id: ownerFirmId, campaign_id: campId || null });
     toast('İlan yayınlandı', 'ok');
     closeJobCompose();
-    ['jm-title','jm-description','jm-city','jm-postal-code','jm-radius','jm-polygon','jm-deadline'].forEach((id) => {
+    ['jm-title','jm-description','jm-city','jm-postal-code','jm-radius'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.value = '';
     });
     _jmAppliedSlots = [];
     _jmCalSelections = [];
+    _jmPickedSlotIds = new Set();
+    const shareEl = document.getElementById('jm-share-queue');
+    if (shareEl) shareEl.checked = false;
     clearJobPolygon();
     syncJmSlotSummary();
     refreshJobSlotPreview();
@@ -1897,7 +1956,10 @@ async function openJobDetail(jobPostId) {
 <button class="btn btn-ghost btn-sm" type="button" onclick="bindJobCampaign('${mine.id}')">${de ? 'Kampagne verbinden' : 'Kampanyayı bağla'}</button>
 <div class="jm-hint">${de ? 'Ohne Kampagne der Anzeige sucht der Admin hier eine. Danach sehen alle dieselbe Kampagne.' : 'İlanda kampanya yoksa kabul eden admin buradan seçer. Sonra herkes aynı kampanyayı görür.'}</div>`;
       } else if (post.campaign_id) {
-        camp = `<div class="jm-hint">${de ? 'Kampagne ist verbunden.' : 'Kampanya bağlı.'} ${_jmEsc((window._jmCampNames || {})[post.campaign_id] || '')}</div>`;
+        camp = `<div class="jm-hint">${de ? 'Kampagne der Anzeige. Nur Personal und Tempo, nichts anderes.' : 'İş ilanı kampanyası. Yalnız personel ve hız. Başka bir şey değişmez.'} ${_jmEsc((window._jmCampNames || {})[post.campaign_id] || '')}</div>
+<button class="btn btn-ghost btn-sm" type="button" onclick="jmOpenJobCampaign('${post.campaign_id}')">${de ? 'Kampagne öffnen' : 'Kampanyaya git'}</button>
+<div class="jm-kicker">${de ? 'QC-Aufnahme' : 'Kalite kaydı'}</div>
+<div id="jm-detail-recs" class="jm-slot-checks"><span class="jm-hint">${de ? 'Aufnahme wird geladen' : 'Kayıt yükleniyor'}</span></div>`;
       }
       action = `<div class="jm-apply">
 <div class="jm-note">${de ? 'Angenommen' : 'Kabul edildi'} · ${used}/${mine.requested_units}</div>
@@ -1939,14 +2001,16 @@ ${appList}
   if (meta.cap === 'calendar' && post.campaign_id) {
     const today = new Date();
     const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-    const rows = await sb(`takvim_slots?campaign_id=eq.${post.campaign_id}&appointment_id=is.null&tarih=gte.${iso}&select=id,tarih,baslangic_saat,bitis_saat,gun_kapali&order=tarih.asc,baslangic_saat.asc&limit=40`).catch(() => []);
-    const open = (rows || []).filter((slot) => !slot.gun_kapali);
+    const rows = await sb(`takvim_slots?campaign_id=eq.${post.campaign_id}&appointment_id=is.null&tarih=gte.${iso}&select=id,tarih,baslangic_saat,bitis_saat,gun_kapali&order=tarih.asc,baslangic_saat.asc&limit=80`).catch(() => []);
+    const offered = jmOfferedSlotIds(post);
+    const open = (rows || []).filter((slot) => !slot.gun_kapali && (!offered || offered.includes(slot.id)));
     const host = document.getElementById('jm-detail-slots');
     if (host) {
       host.innerHTML = open.length
         ? open.slice(0, 16).map((slot) => `<span class="jm-slot-chip">${_jmEsc(slot.tarih)} ${String(slot.baslangic_saat || '').slice(0, 5)}</span>`).join('')
         : `<span class="jm-hint">${de ? 'Keine freien Termine.' : 'Açık slot yok.'}</span>`;
     }
+    if (mine?.status === 'accepted' && !isOwner) jmPaintJobRecordings(post);
   }
 }
 
@@ -2104,4 +2168,169 @@ function importJobPolygon(fileInput) {
   };
   fr.readAsText(file);
   fileInput.value = '';
+}
+
+function jmOfferedSlotIds(post) {
+  if (Array.isArray(post?.offered_slot_ids) && post.offered_slot_ids.length) return post.offered_slot_ids.map(String);
+  const match = String(post?.requirements || '').match(/^JM_OFFERED_SLOTS:([^\n]+)/m);
+  if (!match) return null;
+  const ids = match[1].split(',').map((id) => id.trim()).filter(Boolean);
+  return ids.length ? ids : null;
+}
+
+function jmSharesQueue(post) {
+  if (typeof post?.share_queue === 'boolean') return post.share_queue;
+  return /^JM_SHARE_QUEUE:1/m.test(String(post?.requirements || ''));
+}
+
+function jmIsGuestCampaign(camp) {
+  if (!camp?._jobListing) return false;
+  if (typeof mbIsSuperAdmin === 'function' && mbIsSuperAdmin()) return false;
+  return String(camp.firm_id || '') !== String(currentUser?.firm_id || '');
+}
+
+async function jmPaintJobRecordings(post) {
+  const host = document.getElementById('jm-detail-recs');
+  if (!host || !post?.campaign_id) return;
+  const de = typeof currentLang !== 'undefined' && currentLang === 'de';
+  const rows = await sb(`call_logs?campaign_id=eq.${post.campaign_id}&recording_url=not.is.null&select=id,recording_url,duration_sec,started_at,phone&order=started_at.desc&limit=6`).catch(() => []);
+  if (!rows?.length) {
+    host.innerHTML = `<span class="jm-hint">${de ? 'Die QC-Aufnahme erscheint hier, sobald der Termin-Anruf eine Datei hat.' : 'Kalite kaydı, randevuyu koyduğun çağrıda dosya olunca burada çalar.'}</span>`;
+    return;
+  }
+  host.innerHTML = rows.map((log) => (
+    typeof mbRecPlayerHtml === 'function'
+      ? mbRecPlayerHtml(log.id, log.recording_url, log.duration_sec || 0, { phone: log.phone || '', at: log.started_at || '' })
+      : `<audio controls src="${_jmEsc(log.recording_url)}"></audio>`
+  )).join('');
+}
+
+async function jmOpenJobCampaign(campaignId) {
+  document.getElementById('jm-detail-modal')?.remove();
+  if (typeof navigate === 'function') navigate('campaigns');
+  if (typeof loadCampaigns === 'function') await loadCampaigns();
+  else await jmAttachJobCampaigns();
+  if (typeof openCampDetail === 'function') openCampDetail(campaignId);
+}
+
+async function jmAttachJobCampaigns() {
+  const fid = currentUser?.firm_id;
+  if (!fid || !Array.isArray(campaigns)) return;
+  const apps = await sb(`job_applications?applicant_firm_id=eq.${fid}&status=eq.accepted&select=job_post_id,job_posts(id,title,campaign_id,share_queue,status,requirements)&limit=40`).catch(() => []);
+  const posts = (apps || []).map((row) => row.job_posts).filter((post) => post?.campaign_id && ['published', 'in_progress', 'pending_qc'].includes(post.status));
+  if (!posts.length) return;
+  const ids = [...new Set(posts.map((post) => post.campaign_id))];
+  const rows = await sb(`campaigns?id=in.(${ids.join(',')})&select=*,queues(*),agent_campaigns(*)`).catch(() => []);
+  window._jmLocalSpeed = window._jmLocalSpeed || {};
+  window._jmPausedQueues = window._jmPausedQueues || {};
+  const prefs = await sb(`job_campaign_prefs?firm_id=eq.${fid}&campaign_id=in.(${ids.join(',')})&select=campaign_id,dial_speed,paused_queue_ids`).catch(() => []);
+  (prefs || []).forEach((pref) => {
+    if (pref.dial_speed) window._jmLocalSpeed[pref.campaign_id] = pref.dial_speed;
+    window._jmPausedQueues[pref.campaign_id] = pref.paused_queue_ids || [];
+  });
+  (rows || []).forEach((row) => {
+    const post = posts.find((item) => item.campaign_id === row.id);
+    const share = post ? jmSharesQueue(post) : false;
+    const guest = String(row.firm_id || '') !== String(fid);
+    row._jobListing = guest;
+    row._shareQueue = share;
+    row._jobTitle = post?.title || '';
+    if (guest && !share) row.queues = [];
+    if (guest && window._jmLocalSpeed[row.id]) row.dial_speed = window._jmLocalSpeed[row.id];
+    const existing = campaigns.find((camp) => camp.id === row.id);
+    if (existing) {
+      existing._jobListing = guest;
+      existing._shareQueue = share;
+      existing._jobTitle = row._jobTitle;
+      if (guest && !share) existing.queues = [];
+      if (guest && window._jmLocalSpeed[row.id]) existing.dial_speed = window._jmLocalSpeed[row.id];
+      if (guest && share && !(existing.queues || []).length) existing.queues = row.queues || [];
+    } else campaigns.push(row);
+  });
+  if (typeof renderCampGrid === 'function') renderCampGrid();
+}
+
+function jmApplyJobCampaignLock(camp) {
+  const root = document.getElementById('camp-detail');
+  if (!root) return;
+  let bar = document.getElementById('jm-camp-lock-bar');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'jm-camp-lock-bar';
+    bar.className = 'jm-lock-bar';
+    root.prepend(bar);
+  }
+  const locked = jmIsGuestCampaign(camp);
+  root.classList.toggle('jm-camp-locked', locked);
+  bar.style.display = locked ? '' : 'none';
+  const de = typeof currentLang !== 'undefined' && currentLang === 'de';
+  bar.textContent = locked
+    ? (de
+      ? 'Auftragskampagne. Nur Personal und Tempo. Die Kampagne selbst ändert sich nicht.'
+      : 'İş ilanı kampanyası. Yalnız personel atarsın ve hızı kendin için ayarlarsın. Kampanya değişmez.')
+    : '';
+}
+
+async function jmSaveLocalPref(campaignId, patch) {
+  const firmId = currentUser?.firm_id;
+  if (!firmId || !campaignId) return;
+  const paused = window._jmPausedQueues?.[campaignId] || [];
+  const speed = window._jmLocalSpeed?.[campaignId] || null;
+  const body = {
+    firm_id: firmId,
+    campaign_id: campaignId,
+    dial_speed: patch.dial_speed ?? speed,
+    paused_queue_ids: patch.paused_queue_ids || paused
+  };
+  await sb('job_campaign_prefs?on_conflict=firm_id,campaign_id', {
+    method: 'POST',
+    prefer: 'resolution=merge-duplicates,return=minimal',
+    body: JSON.stringify(body)
+  });
+}
+
+async function jmSaveLocalSpeed(campaignId, speed) {
+  const n = Math.min(10, Math.max(1, parseInt(speed, 10) || 1));
+  window._jmLocalSpeed = window._jmLocalSpeed || {};
+  window._jmLocalSpeed[campaignId] = n;
+  const camp = (campaigns || []).find((row) => row.id === campaignId);
+  if (camp) camp.dial_speed = n;
+  if (typeof mbApplyDialSpeed === 'function') mbApplyDialSpeed(campaignId, n);
+  await jmSaveLocalPref(campaignId, { dial_speed: n });
+  toast(typeof campT === 'function' ? campT('camp.speed.saved', 'Hız {v} olarak kaydedildi').replace('{v}', String(n)) : `Hız ${n}`, 'ok');
+}
+
+async function jmGuestPersonnel(camp, userId, on) {
+  if (!camp || !userId) return;
+  const firmId = currentUser?.firm_id;
+  try {
+    if (on) {
+      await sb('agent_campaigns', {
+        method: 'POST',
+        prefer: 'return=minimal',
+        body: JSON.stringify({ agent_id: userId, campaign_id: camp.id, firm_id: firmId })
+      });
+    } else {
+      await sb(`agent_campaigns?agent_id=eq.${userId}&campaign_id=eq.${camp.id}&firm_id=eq.${firmId}`, { method: 'DELETE', prefer: 'return=minimal' });
+    }
+    camp.agent_campaigns = camp.agent_campaigns || [];
+    if (on) camp.agent_campaigns.push({ agent_id: userId, campaign_id: camp.id, firm_id: firmId });
+    else camp.agent_campaigns = camp.agent_campaigns.filter((row) => String(row.agent_id) !== String(userId));
+    toast('Personel kaydedildi', 'ok');
+  } catch (e) {
+    toast(e.message || 'Personel kaydedilemedi', 'err');
+    if (typeof loadCampPersonnel === 'function') loadCampPersonnel();
+  }
+}
+
+async function jmToggleLocalQueue(campaignId, queueId) {
+  window._jmPausedQueues = window._jmPausedQueues || {};
+  const current = (window._jmPausedQueues[campaignId] || []).map(String);
+  const id = String(queueId);
+  const next = current.includes(id) ? current.filter((item) => item !== id) : current.concat(id);
+  window._jmPausedQueues[campaignId] = next;
+  await jmSaveLocalPref(campaignId, { paused_queue_ids: next });
+  const camp = (campaigns || []).find((row) => row.id === campaignId);
+  if (camp && typeof renderCampQueues === 'function') renderCampQueues(camp);
+  toast(current.includes(id) ? 'Kuyruk sende açıldı' : 'Kuyruk sende kapandı', 'ok');
 }
