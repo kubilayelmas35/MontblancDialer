@@ -1607,7 +1607,8 @@ function mbPaintAiRun() {
       <div>
         <div class="ai-run-kicker">${mbAiEsc(mbAiSay('ai.run.kicker', 'YZ çalışma'))}</div>
         <h2 class="ai-run-title">${mbAiEsc(mbAiSay('ai.run.title', 'Personeli başlat'))}</h2>
-        <p class="ai-note">${mbAiEsc(mbAiSay('ai.run.intro', 'Karttaki kampanyalar çalışabilir listesidir. Burada yalnız bugün yoğunlaşacağın kampanyayı seçersin. Aynı anda kaç kişi, o personelin kendi hattıdır; kampanya hızı yok, havuz yok.'))}</p>
+        <p class="ai-note">${mbAiEsc(mbAiSay('ai.run.intro', 'Çalışsın deyince personel havuza oturur. Telesekreter elenir, insan açınca çağrı onun dahilisina düşer.'))}</p>
+        <label class="ai-run-human"><input type="checkbox"${mbAiHumanFirst(_aiDesk.settings) ? ' checked' : ''} onchange="mbAiSetHumanFirst(this.checked)"><span>${mbAiEsc(mbAiSay('ai.run.human_first', 'Boşta temsilci varsa çağrı önce ona düşsün'))}<small>${mbAiEsc(mbAiSay('ai.run.human_first_hint', 'Açıkken hazır bir insan varken yapay zeka çağrı almaz. İnsan yoksa yapay zeka alır.'))}</small></span></label>
       </div>
       <div class="ai-run-hero-tools">${stopAll}${modePick}</div>
     </header>
@@ -1872,6 +1873,34 @@ async function mbAiPersistRun() {
     if (typeof toast === 'function') toast((typeof t === 'function' ? t('dial.log_err') : '') + (e?.message || ''), 'err');
   } finally {
     _aiRunSaving = false;
+  }
+}
+
+function mbAiHumanFirst(settings) {
+  const raw = settings?.ai?.human_first;
+  return raw !== false && raw !== 0 && raw !== '0' && raw !== 'false';
+}
+
+async function mbAiSetHumanFirst(on) {
+  if (!_aiDesk || !_aiFirmId || typeof sb !== 'function') return;
+  const want = !!on;
+  try {
+    const rows = await sb(`firms?id=eq.${_aiFirmId}&select=settings:settings_public`);
+    const settings = { ...(rows?.[0]?.settings || {}) };
+    settings.ai = { ...(settings.ai || {}), human_first: want };
+    await sb(`firms?id=eq.${_aiFirmId}`, {
+      method: 'PATCH',
+      prefer: 'return=minimal',
+      body: JSON.stringify({ settings }),
+    });
+    const hit = _aiDesk.firms.find((row) => String(row.id) === String(_aiFirmId));
+    if (hit) hit.settings = settings;
+    _aiDesk.settings = settings;
+    window._aiFirmSettings = window._aiFirmSettings || {};
+    window._aiFirmSettings[_aiFirmId] = settings;
+  } catch (e) {
+    if (typeof toast === 'function') toast((typeof t === 'function' ? t('dial.log_err') : '') + (e?.message || ''), 'err');
+    mbPaintAiRun();
   }
 }
 

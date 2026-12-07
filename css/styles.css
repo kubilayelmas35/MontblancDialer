@@ -2596,6 +2596,9 @@ visibility: visible;
 .callin-retry-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; font-weight: 700; color: var(--text-2); padding: 6px 8px; border-radius: 10px; background: var(--bg); border: 1px dashed var(--border); }
 .btn-ghost.is-danger { color: #b91c1c; }
 .ai-run-hero-tools { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.ai-run-human { display: flex; align-items: flex-start; gap: 8px; margin-top: 10px; max-width: 520px; font-size: 13px; font-weight: 700; cursor: pointer; }
+.ai-run-human input { margin-top: 3px; }
+.ai-run-human small { display: block; margin-top: 2px; font-size: 12px; font-weight: 500; color: var(--text-2); }
 .tb-bal-ai { margin: 8px 0 4px; padding: 8px 10px; border-radius: 12px; background: color-mix(in srgb, var(--accent-soft) 55%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 20%, var(--border)); }
 .tb-bal-ai-kicker { font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-text); }
 .tb-bal-ai-val { font-size: 18px; font-weight: 800; color: var(--text); }
