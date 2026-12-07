@@ -282,6 +282,10 @@
 #page-jobmarket .jm-slot-create { display: grid; grid-template-columns: 1.2fr .8fr .8fr auto; gap: 8px; align-items: center; }
 #page-jobmarket .jm-slot-checks { display: flex; flex-direction: column; gap: 4px; max-height: 220px; overflow: auto; }
 .jm-lock-bar { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--accent-2, #e8f0ff); color: var(--text); font-size: 13px; font-weight: 650; }
+.jm-slot-picked { outline: 3px solid var(--accent); outline-offset: -3px; }
+.jm-job-cal-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; background: var(--accent); color: #fff; font-size: 13px; font-weight: 650; }
+.jm-job-cal-bar .btn { background: #fff; color: var(--accent); }
+#jm-open-real-cal { width: 100%; justify-content: center; }
 .jm-camp-locked #cd-edit-name,
 .jm-camp-locked #cd-edit-display,
 .jm-camp-locked #cd-edit-desc,

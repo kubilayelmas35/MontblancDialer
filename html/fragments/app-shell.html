@@ -2558,12 +2558,18 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 <select class="form-input" id="jm-owner-firm"></select>
 <div class="jm-hint" data-tr="Süper admin: ilanı hangi firmanın cüzdanından rezerve edeceğinizi buradan seçin." data-de="Super-Admin: hier wählen Sie, aus welcher Firmenkasse das Inserat reserviert wird.">Süper admin: ilanı hangi firmanın cüzdanından rezerve edeceğinizi buradan seçin.</div>
 </div>
-<input class="form-input" id="jm-title" placeholder="İlan başlığı" data-tr="İlan başlığı" data-de="Anzeigentitel">
-<label class="form-label" style="font-size:11px;color:var(--text-3);margin:0;" data-tr="Kontenjan" data-de="Kontingent">Kontenjan</label>
-<select class="form-input" id="jm-capacity" onchange="onJobCapacityChange()">
-<option value="calendar" data-tr="Randevu takvimi — boş slot kadar yer" data-de="Terminkalender — ein Platz je freiem Slot">Randevu takvimi — boş slot kadar yer</option>
-<option value="quota" data-tr="Adetli iş — takvim yok" data-de="Stückzahl — ohne Kalender">Adetli iş — takvim yok</option>
+<input type="hidden" id="jm-capacity" value="calendar">
+<label class="form-label" style="font-size:11px;color:var(--text-3);margin:0;" data-tr="Kampanya" data-de="Kampagne">Kampanya</label>
+<select class="form-input" id="jm-campaign" onchange="onJobCampaignPicked()">
+<option value="" data-tr="Kampanya seçin" data-de="Kampagne wählen">Kampanya seçin</option>
 </select>
+<div id="jm-camp-cal" class="jm-camp-cal" style="display:none;">
+<button type="button" class="btn btn-primary" id="jm-open-real-cal" onclick="jmOpenRealJobCalendar()" data-tr="Takvimden boş slot seçin veya oluşturun" data-de="Freie Slots im Kalender wählen oder anlegen">Takvimden boş slot seçin veya oluşturun</button>
+<div id="jm-job-slot-summary" class="jm-hint" data-tr="Seçilen ve oluşturulan slot kadar yer açılır." data-de="Die Platzzahl ist die Zahl der gewählten und angelegten Slots.">Seçilen ve oluşturulan slot kadar yer açılır.</div>
+</div>
+<label class="jm-check"><input type="checkbox" id="jm-share-queue"> <span data-tr="İş alanlar senin kuyruğunda çalışabilsin" data-de="Bewerber dürfen in deiner Warteschlange arbeiten">İş alanlar senin kuyruğunda çalışabilsin</span></label>
+<div class="jm-hint" data-tr="Evet dersen kuyruk işi alanda görünür. Onlar yalnızca kendilerinde aktif veya pasif yapar. Senin kuyruğun ve diğer firmalar değişmez." data-de="Dann sieht der Bewerber die Warteschlange. Aktiv oder pausiert gilt nur bei ihm. Deine Firma und andere Bewerber bleiben unverändert.">Evet dersen kuyruk işi alanda görünür. Onlar yalnızca kendilerinde aktif veya pasif yapar. Senin kuyruğun ve diğer firmalar değişmez.</div>
+<input class="form-input" id="jm-title" placeholder="İlan başlığı" data-tr="İlan başlığı" data-de="Anzeigentitel">
 <label class="form-label" style="font-size:11px;color:var(--text-3);margin:0;" data-tr="İş türü" data-de="Auftragsart">İş türü</label>
 <select class="form-input" id="jm-work-type" onchange="onJobWorkTypeChange()">
 <option value="heat_pump" data-tr="Isı pompası" data-de="Wärmepumpe">Isı pompası</option>
@@ -2577,22 +2583,6 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 </select>
 <input class="form-input" id="jm-work-custom" style="display:none;" placeholder="Tür adını yazın" data-tr="Tür adını yazın" data-de="Art selbst eintragen">
 <div id="jm-brief" class="jm-brief"></div>
-<label class="form-label" style="font-size:11px;color:var(--text-3);margin:0;" data-tr="Kampanya" data-de="Kampagne">Kampanya</label>
-<select class="form-input" id="jm-campaign" onchange="onJobCampaignPicked()">
-<option value="" data-tr="Kampanya seçin" data-de="Kampagne wählen">Kampanya seçin</option>
-</select>
-<label class="jm-check"><input type="checkbox" id="jm-share-queue"> <span data-tr="İş alanlar senin kuyruğunda çalışabilsin" data-de="Bewerber dürfen in deiner Warteschlange arbeiten">İş alanlar senin kuyruğunda çalışabilsin</span></label>
-<div class="jm-hint" data-tr="Evet dersen kuyruk işi alanda görünür. Onlar yalnızca kendilerinde aktif veya pasif yapar. Senin kuyruğun ve diğer firmalar değişmez." data-de="Dann sieht der Bewerber die Warteschlange. Aktiv oder pausiert gilt nur bei ihm. Deine Firma und andere Bewerber bleiben unverändert.">Evet dersen kuyruk işi alanda görünür. Onlar yalnızca kendilerinde aktif veya pasif yapar. Senin kuyruğun ve diğer firmalar değişmez.</div>
-<div id="jm-camp-cal" class="jm-camp-cal" style="display:none;">
-<div class="jm-hint" data-tr="Bu kampanyanın takvimi. Slot seç ya da oluştur. İşi alanlar yalnız bunlara randevu koyar." data-de="Kalender dieser Kampagne. Slots wählen oder anlegen. Bewerber buchen nur diese.">Bu kampanyanın takvimi. Slot seç ya da oluştur. İşi alanlar yalnız bunlara randevu koyar.</div>
-<div class="jm-slot-create">
-<input class="form-input" id="jm-new-slot-date" type="date">
-<input class="form-input" id="jm-new-slot-start" type="time" value="10:00">
-<input class="form-input" id="jm-new-slot-end" type="time" value="12:00">
-<button type="button" class="btn btn-ghost btn-sm" onclick="jmCreateOfferedSlot()" data-tr="Slot oluştur" data-de="Slot anlegen">Slot oluştur</button>
-</div>
-<div id="jm-camp-slots" class="jm-slot-checks"></div>
-</div>
 <textarea class="form-input" id="jm-description" rows="3" placeholder="Açıklama / şartlar" data-tr="Açıklama / şartlar" data-de="Beschreibung / Bedingungen"></textarea>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
 <select class="form-input" id="jm-type" onchange="onJobTypeChange()">
@@ -2605,6 +2595,7 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 <div style="display:flex;flex-direction:column;gap:4px;">
 <label class="form-label" id="jm-price-label" style="font-size:11px;color:var(--text-3);margin:0;" data-tr="Randevu başı (€)" data-de="Pro Termin (€)">Randevu başı (€)</label>
 <input class="form-input" id="jm-unit-price" type="number" min="1" placeholder="Randevu başı (€)" oninput="updateJobPricePreview()">
+<div id="jm-price-preview" class="jm-hint" data-tr="Maksimum ödeme, randevu başı ücret çarpı slot sayısıdır." data-de="Höchstbetrag ist Preis je Termin mal Slotzahl.">Maksimum ödeme, randevu başı ücret çarpı slot sayısıdır.</div>
 </div>
 </div>
 <div id="jm-appt-wrap" style="display:none;flex-direction:column;gap:6px;">
@@ -2620,7 +2611,7 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 </select>
 <div class="jm-hint" data-tr="Tür, ilan metninde ve listede görünür. Takvimde tıkladığınız saatler ayrı slot olarak kaydedilir. Adet, seçilen slot sayısıdır." data-de="Die Art steht im Text und in der Liste. Jede angetippte Uhrzeit wird ein eigener Slot. Die Anzahl ist die Zahl der Slots.">Tür, ilan metninde ve listede görünür. Takvimde tıkladığınız saatler ayrı slot olarak kaydedilir. Adet, seçilen slot sayısıdır.</div>
 </div>
-<div id="jm-calendar-section">
+<div id="jm-calendar-section" style="display:none;">
 <label class="form-label" style="font-size:11px;color:var(--text-3);margin:0;">Randevu takvimi</label>
 <input type="hidden" id="jm-slot-date" value="">
 <input type="hidden" id="jm-slot-start" value="10:00:00">
@@ -2631,16 +2622,9 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 </div>
 <div class="jm-hint" style="margin-top:6px;">Saat satırına tıklayın, <b>Slotu Uygula</b> deyin. Seçtiğiniz her saat kendi gününde durur; art arda üretilmez.</div>
 </div>
-<div id="jm-qty-wrap" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-<input class="form-input" id="jm-quantity" type="number" min="1" value="1" placeholder="İşlem adedi" data-tr="İşlem adedi" data-de="Anzahl" oninput="onJobQuantityInput()">
-<div id="jm-price-preview" style="font-size:12px;color:var(--text-3);display:flex;align-items:center;">Toplam ücret: 0</div>
-</div>
+<input type="hidden" id="jm-quantity" value="0">
 <div id="jm-slot-preview" class="jm-slot-preview" style="display:none;"></div>
-<div style="display:grid;grid-template-columns:1fr;gap:6px;">
-<label class="form-label" style="font-size:11px;color:var(--text-2);margin:0;" data-tr="Geri çekme tarihi/saati *" data-de="Rücknahme Datum/Uhrzeit *">Geri çekme tarihi/saati *</label>
-<input class="form-input" id="jm-retract-by" type="datetime-local" title="Bu zamana kadar teslim girişi yoksa ilan otomatik geri çekilir" data-tr-title="Bu zamana kadar teslim girişi yoksa ilan otomatik geri çekilir" data-de-title="Ohne Übergabe bis dahin wird das Inserat zurückgezogen">
-<div class="jm-hint" style="margin-top:0;" data-tr="Süre dolunca açık kontenjan kapanır, kalan rezerv iade edilir. Onaylı birimler durur. Kalite kontrol bekleyen teslim varken otomatik kapanmaz." data-de="Danach schließt das offene Kontingent, Restreserve wird frei. Freigegebene Einheiten bleiben. Mit offener QC keine Automatik.">Süre dolunca açık kontenjan kapanır, kalan rezerv iade edilir. Onaylı birimler durur. Kalite kontrol bekleyen teslim varken otomatik kapanmaz.</div>
-</div>
+<div class="jm-hint" data-tr="İlan, buradan koyduğun son slot bitince kapanır. Yeni slot eklemezsen devam etmez." data-de="Das Inserat endet nach dem letzten Slot von hier. Ohne neue Slots läuft es nicht weiter.">İlan, buradan koyduğun son slot bitince kapanır. Yeni slot eklemezsen devam etmez.</div>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
 <select class="form-input" id="jm-qc-mode" disabled>
 <option value="required" data-tr="Zorunlu kontrol — ödeme onayda" data-de="Pflicht-QC — Zahlung nach Freigabe">Zorunlu kontrol — ödeme onayda</option>
@@ -2697,7 +2681,6 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 <div class="jm-pillbar">
 <button type="button" class="jm-pill jm-cap is-active" data-cap="" onclick="setJobCapacity('')" data-tr="Tüm kontenjan" data-de="Alles">Tüm kontenjan</button>
 <button type="button" class="jm-pill jm-cap" data-cap="calendar" onclick="setJobCapacity('calendar')" data-tr="Randevu" data-de="Termin">Randevu</button>
-<button type="button" class="jm-pill jm-cap" data-cap="quota" onclick="setJobCapacity('quota')" data-tr="Adetli" data-de="Stückzahl">Adetli</button>
 </div>
 <div class="jm-pillbar">
 <button type="button" class="jm-pill jm-preset" data-preset="" onclick="setJobPreset('')">Tüm tarihler</button>

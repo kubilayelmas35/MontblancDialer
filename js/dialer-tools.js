@@ -1989,6 +1989,7 @@ async function openTakvimOverlay() {
 }
 
 function closeTakvimOverlay() {
+  if (typeof jmCommitJobPick === 'function') jmCommitJobPick();
   if (typeof takvimHideTip === 'function') takvimHideTip();
   const ov = document.getElementById('takvim-popup-overlay');
   if (ov) ov.classList.remove('open');

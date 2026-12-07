@@ -391,6 +391,10 @@ async function saveTakvimWhenEdit() {
 }
 
 async function openTakvimSlotDetail(slot, appt) {
+  if (!appt && typeof jmSlotBlockedForWorker === 'function' && jmSlotBlockedForWorker(slot)) {
+    toast('Bu slot iş ilanından seçilmedi. İş yalnız ilan takviminden seçilen veya oluşturulan slota konur.', 'warn');
+    return;
+  }
   const role = currentUser?.role || '';
   const isAdmin = mbIsFirmAdmin(role);
   const canAssignField = mbIsFirmAdmin(role);
@@ -904,6 +908,10 @@ function mbAgentMayLockSlot() {
 
 async function lockAndBookSlot(slot) {
   if (!slot) return;
+  if (typeof jmSlotBlockedForWorker === 'function' && jmSlotBlockedForWorker(slot)) {
+    toast('Bu slot iş ilanından seçilmedi. İş yalnız ilan takviminden seçilen veya oluşturulan slota konur.', 'warn');
+    return;
+  }
   if (!mbAgentMayLockSlot()) {
     toast(typeof t === 'function' ? t('cal.lock.needcall') : 'Aktif arama ve müşteri yokken slot kilitlenmez', 'warn');
     return;
@@ -1504,10 +1512,14 @@ async function saveBulkSlots() {
   days.forEach(d=>{
     const dt = new Date(monday); dt.setDate(dt.getDate()+(d-1));
     const ds = takvimFmtD(dt);
-    hours.forEach(h=>slots.push({campaign_id:takvimCampId,firm_id:currentUser.firm_id,tarih:ds,baslangic_saat:h,bitis_saat:takvimAddHours(h,takvimSlotDurHours()),durum:'bos',gun_kapali:false}));
+    const job = typeof jmJobPickOn === 'function' && jmJobPickOn();
+    hours.forEach(h=>slots.push({campaign_id:takvimCampId,firm_id:currentUser.firm_id,tarih:ds,baslangic_saat:h,bitis_saat:takvimAddHours(h,takvimSlotDurHours()),durum:'bos',gun_kapali:false,job_offer:!!job}));
   });
   try {
-    await sb('takvim_slots',{method:'POST',prefer:'return=minimal',body:JSON.stringify(slots)});
+    const created = await sb('takvim_slots',{method:'POST',prefer:'return=representation',body:JSON.stringify(slots)});
+    if (typeof jmJobPickOn === 'function' && jmJobPickOn() && typeof jmNoteJobSlot === 'function') {
+      (Array.isArray(created) ? created : []).forEach((row) => jmNoteJobSlot(row.id));
+    }
     closeModal('m-bulk-slot');
     await loadTakvimSlots();
     toast(currentLang === 'de' ? `${slots.length} Slots hinzugefügt ✓` : `${slots.length} slot eklendi ✓`, 'ok');

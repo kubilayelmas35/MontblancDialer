@@ -51,21 +51,28 @@ test('job board shows unit quota and pay mode', async ({ page }) => {
   await expect(page.locator('#jm-qc-mode')).toBeDisabled();
   await expect(page.locator('#jm-polygon')).toHaveCount(0);
   await expect(page.locator('#jm-deadline')).toHaveCount(0);
+  await expect(page.locator('#jm-retract-by')).toHaveCount(0);
+  await expect(page.locator('#jm-capacity option[value="quota"]')).toHaveCount(0);
   await expect(page.locator('#jm-campaign option').first()).toHaveText(/Kampanya seçin/);
   await expect(page.locator('#jm-share-queue')).toHaveCount(1);
   await page.evaluate(() => {
     (window as unknown as { openJobCompose: () => void }).openJobCompose();
     (0, eval)(`
-      _jmCampOpenSlots = [{ id: 'slot-1', tarih: '2026-12-10', baslangic_saat: '10:00:00', gun_kapali: false }];
-      _jmPickedSlotIds = new Set(['slot-1']);
+      const camp = document.getElementById('jm-campaign');
+      camp.innerHTML = '<option value="">Kampanya seçin</option><option value="camp-1">QA Heat</option>';
+      camp.value = 'camp-1';
       const cal = document.getElementById('jm-camp-cal');
       if (cal) cal.style.display = '';
-      jmPaintCampSlots();
+      _jmPickedSlotIds = new Set(['s1','s2','s3','s4','s5','s6','s7','s8','s9','s10']);
+      document.getElementById('jm-unit-price').value = '40';
+      jmSyncPickedQuantity();
     `);
   });
-  await expect(page.locator('#jm-camp-slots')).toContainText('2026-12-10');
-  await expect(page.locator('#jm-camp-slots input')).toBeChecked();
+  await expect(page.locator('#jm-open-real-cal')).toBeVisible();
+  await expect(page.locator('#jm-price-preview')).toContainText('400');
+  await expect(page.locator('#jm-price-preview')).toContainText('10 slot');
   await page.locator('#jm-camp-cal').screenshot({ path: '/opt/cursor/artifacts/job-compose-slots.png' });
+  await page.locator('#jm-price-preview').screenshot({ path: '/opt/cursor/artifacts/job-max-pay.png' });
   await page.evaluate(() => {
     (window as unknown as { closeJobCompose: () => void }).closeJobCompose();
   });
@@ -88,7 +95,7 @@ test('job board shows unit quota and pay mode', async ({ page }) => {
   await expect(page.locator('#jm-brief')).toContainText('Ev sahibi');
   await expect(page.locator('#jm-brief [data-jm-q="kwh"]')).toBeChecked();
   await expect(page.locator('#jm-brief [data-jm-q="owner"]')).not.toBeChecked();
-  await expect(page.locator('#jm-capacity')).toHaveValue('quota');
+  await expect(page.locator('#jm-capacity')).toHaveValue('calendar');
   await expect(page.locator('#jm-map').locator('xpath=..')).toBeHidden();
   await page.locator('#jm-detail-modal .jm-detail').screenshot({ path: '/opt/cursor/artifacts/job-apply-dialog.png' });
 });
