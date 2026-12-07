@@ -267,7 +267,18 @@ async function mbSpyCall(agentId, role) {
   } catch (e) {
     out = { error: String(e?.message || 'ami') };
   }
-  if (out?.ok) return;
+  if (out?.ok) {
+    if (window._mbSpyTimer) clearTimeout(window._mbSpyTimer);
+    window._mbSpyTimer = setTimeout(() => {
+      const live = window._mbCoachCall;
+      const still = window._mbCoachExpect && Date.now() < window._mbCoachExpect.until;
+      if (still && (!live || live.state !== 'active')) {
+        window._mbCoachExpect = null;
+        toast(de ? 'Mithören kam nicht an. Ist deine Leitung verbunden?' : 'Dinleme bağlanamadı. Kendi hattın açık mı?', 'err', 4200);
+      }
+    }, 12000);
+    return;
+  }
   window._mbCoachExpect = null;
   const err = String(out?.error || '');
   const msg = {

@@ -166,7 +166,7 @@ function mbWrapSipSession(session, direction, dest) {
         call.remoteStream = new MediaStream(tracks);
         const bridged = typeof _liveCallId !== 'undefined' && _liveCallId && call.id === _liveCallId;
         const manualEarly = !!(call.__mbManual) && typeof _telnyxCall !== 'undefined' && _telnyxCall === call;
-        if ((bridged || manualEarly) && typeof _attachLiveAudio === 'function') {
+        if ((bridged || manualEarly || call.__mbSupervisor) && typeof _attachLiveAudio === 'function') {
           _attachLiveAudio(call);
         }
       }
@@ -337,8 +337,10 @@ function mbSipConnect(attempt) {
       if (!session) return;
       if (data.originator === 'remote') {
         const req = data.request || session._request || session.request;
-        const spy = String(req?.getHeader?.('X-MB-Spy') || '').trim();
-        if (spy && typeof mbTakeSpyCall === 'function') {
+        const spyHeader = String(req?.getHeader?.('X-MB-Spy') || req?.getHeader?.('x-mb-spy') || '').trim();
+        const expect = window._mbCoachExpect && Date.now() < window._mbCoachExpect.until ? window._mbCoachExpect : null;
+        const spy = spyHeader || (expect ? (expect.role || 'monitor') : '');
+        if (spy && expect && typeof mbTakeSpyCall === 'function') {
           mbTakeSpyCall(session, spy);
           return;
         }

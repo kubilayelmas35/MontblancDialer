@@ -764,11 +764,13 @@ function setDialerStatus(s) {
   }
   if (s === 'ready' && prev !== 'ready') {
     _readyEnteredAt = Date.now();
+    window._mbWaitSince = _readyEnteredAt;
     _custEmptyIdleSince = null;
     _startTransferSubscription().catch(() => {});
     mbStartCampSpeedWatch().catch(() => {});
   } else if (s !== 'ready') {
     _readyEnteredAt = null;
+    if (s === 'on_call' || s === 'break' || s === 'offline' || s === 'wrapping') window._mbWaitSince = 0;
   }
   if (s === 'calling' || s === 'on_call' || s === 'wrapping' || s === 'ready') {
     mbStartCampSpeedWatch().catch(() => {});
@@ -1624,25 +1626,27 @@ let _mbPoolBeatFlight = null;
 let _mbPoolErrAt = 0;
 let _mbPoolLineToastAt = 0;
 
-function mbPaintServerPool(body) {
+function mbPaintServerPool() {
   const sub = document.querySelector('#cust-empty .cust-empty-sub');
   if (!sub) return;
-  if (!sub.dataset.poolBase) sub.dataset.poolBase = sub.getAttribute('data-tr') || sub.textContent || '';
-  const dial = Number(body?.ringing) || 0;
-  const wait = Number(body?.waiting) || 0;
+  if (!window._mbWaitTick) {
+    window._mbWaitTick = setInterval(() => { if (typeof mbPaintServerPool === 'function') mbPaintServerPool(); }, 1000);
+  }
   const quiet = typeof _liveCallId !== 'undefined' && _liveCallId;
-  const show = !quiet && (dialerStatus === 'ready' || dialerStatus === 'calling') && (dial > 0 || wait > 0);
+  const show = !quiet && (dialerStatus === 'ready' || dialerStatus === 'calling');
   if (!show) {
-    if (sub.dataset.poolOn) {
-      const base = typeof t === 'function' ? t('dial.wait_answer_sub') : sub.dataset.poolBase;
-      sub.textContent = base;
-      delete sub.dataset.poolOn;
+    if (sub.dataset.waitOn) {
+      sub.textContent = typeof t === 'function' ? t('dial.wait_answer_sub') : (sub.dataset.poolBase || '');
+      delete sub.dataset.waitOn;
     }
     return;
   }
-  const tpl = typeof t === 'function' ? t('dial.pool_line') : 'Havuz: {dial} aranıyor · {wait} insan bekliyor';
-  sub.textContent = tpl.replace('{dial}', String(dial)).replace('{wait}', String(wait));
-  sub.dataset.poolOn = '1';
+  if (!window._mbWaitSince) window._mbWaitSince = (typeof _readyEnteredAt === 'number' && _readyEnteredAt) || Date.now();
+  const sec = Math.max(0, Math.floor((Date.now() - window._mbWaitSince) / 1000));
+  const clock = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+  const de = typeof currentLang !== 'undefined' && currentLang === 'de';
+  sub.textContent = de ? `Wartet ${clock}` : `${clock} bekliyor`;
+  sub.dataset.waitOn = '1';
 }
 
 function mbPoolCampaignIds() {
