@@ -1982,7 +1982,11 @@ async function openTakvimOverlay() {
 
   if (!takvimDate) takvimDate = typeof takvimBerlinDate === 'function' ? takvimBerlinDate() : new Date();
   // Re-render after layout is ready so clientHeight is correct for row height calc
-  requestAnimationFrame(() => {
+  requestAnimationFrame(async () => {
+    const colorFirm = (typeof campaigns !== 'undefined' && Array.isArray(campaigns) ? campaigns.find((c) => c.id === takvimCampId)?.firm_id : null)
+      || (typeof getActiveFirmId === 'function' ? getActiveFirmId() : null)
+      || currentUser?.firm_id;
+    if (typeof ensureFirmTakvimDefaultsLoaded === 'function') await ensureFirmTakvimDefaultsLoaded(colorFirm);
     renderTakvimGrid();
     if (takvimCampId) loadTakvimSlots();
   });

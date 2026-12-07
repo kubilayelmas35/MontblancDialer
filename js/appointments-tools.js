@@ -1775,13 +1775,10 @@ async function applyDefaultTakvimToFirmCampaigns() {
   const end = document.getElementById('fdt-end')?.value || '20:00';
   const dur = parseInt(document.getElementById('fdt-slot-dur')?.value || '2', 10);
   const maxSlots = parseInt(document.getElementById('fdt-max-slots')?.value || '5', 10);
-  const cached = window._firmDefaultTakvimByFirm?.[fid] || {};
-  const bos_color = cached.bos_color || '#3b82f6';
   const confirm_new_slot = !!document.getElementById('fdt-confirm-slot')?.checked;
   const show_lock_name = !!document.getElementById('fdt-lock-name')?.checked;
   const shift_min = takvimShiftMin(document.getElementById('fdt-shift')?.value);
-  const takvim = { active_days: activeDays, start_hour: start, end_hour: end, shift_min, slot_dur: dur, max_slots: maxSlots, bos_color, confirm_new_slot, show_lock_name };
-  if (cached.bos_color_from) takvim.bos_color_from = cached.bos_color_from;
+  const takvim = { active_days: activeDays, start_hour: start, end_hour: end, shift_min, slot_dur: dur, max_slots: maxSlots, confirm_new_slot, show_lock_name };
   try {
     const camps = await sb(`campaigns?firm_id=eq.${fid}&status=eq.active&select=id,settings`);
     let n = 0;

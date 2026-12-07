@@ -1435,7 +1435,6 @@ async function saveTakvimSettings(applyAll = false) {
   const shift_min = takvimShiftMin(document.getElementById('ts-shift')?.value);
   const dur      = parseInt(document.getElementById('ts-slot-dur')?.value||'2');
   const maxSlots = parseInt(document.getElementById('ts-max-slots')?.value||'5');
-  const bosColor = prevCfg.bos_color || '#3b82f6';
   const confirm_new_slot = !!document.getElementById('ts-confirm-slot')?.checked;
   const show_lock_name = !!document.getElementById('ts-lock-name')?.checked;
   const empty_slot_clear = typeof mbEmptySlotClearMode === 'function'
@@ -1450,12 +1449,12 @@ async function saveTakvimSettings(applyAll = false) {
     shift_min,
     slot_dur: dur,
     max_slots: maxSlots,
-    bos_color: bosColor,
     confirm_new_slot,
     show_lock_name,
     empty_slot_clear
   };
-  if (prevCfg.bos_color_from) takvimSettings.bos_color_from = prevCfg.bos_color_from;
+  delete takvimSettings.bos_color;
+  delete takvimSettings.bos_color_from;
   try {
     const modal = document.getElementById('m-takvim-settings');
     const fid = modal?.dataset?.firmId || getActiveFirmId() || currentUser?.firm_id;

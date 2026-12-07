@@ -227,12 +227,20 @@ async function ensureFirmTakvimDefaultsLoaded(fid) {
   }
 }
 
+function mbTakvimWithoutSlotColor(tk) {
+  const next = { ...(tk && typeof tk === 'object' ? tk : {}) };
+  delete next.bos_color;
+  delete next.bos_color_from;
+  return next;
+}
+
 function getCampaignTakvimSettings() {
   const c = typeof campaigns !== 'undefined' && Array.isArray(campaigns) ? campaigns.find((x) => x.id === takvimCampId) : null;
   const fid = c?.firm_id || (typeof getActiveFirmId === 'function' ? getActiveFirmId() : null) || currentUser?.firm_id;
-  const firmTk = fid && window._firmDefaultTakvimByFirm[fid] ? window._firmDefaultTakvimByFirm[fid] : {};
-  const campTk = c?.settings?.takvim && typeof c.settings.takvim === 'object' ? c.settings.takvim : {};
-  const merged = mergeTakvimSettings({ ...firmTk, ...campTk });
+  const firmKnown = !!(fid && window._firmDefaultTakvimByFirm && Object.prototype.hasOwnProperty.call(window._firmDefaultTakvimByFirm, fid));
+  const firmTk = firmKnown ? (window._firmDefaultTakvimByFirm[fid] || {}) : {};
+  const campTk = mbTakvimWithoutSlotColor(c?.settings?.takvim);
+  const merged = mergeTakvimSettings({ ...mbTakvimWithoutSlotColor(firmTk), ...campTk });
   if (firmTk.bos_color) {
     merged.bos_color = String(firmTk.bos_color).trim() || merged.bos_color;
     merged.bos_color_from = /^#[0-9A-Fa-f]{6}$/.test(String(firmTk.bos_color_from || '').trim()) ? String(firmTk.bos_color_from).trim() : '';
@@ -667,6 +675,8 @@ async function loadTakvimPage() {
     }
   }
   takvimDate = takvimBerlinDate();
+  const colorFirm = (typeof getActiveFirmId === 'function' ? getActiveFirmId() : null) || currentUser?.firm_id;
+  if (typeof ensureFirmTakvimDefaultsLoaded === 'function') await ensureFirmTakvimDefaultsLoaded(colorFirm);
   renderTakvimGrid();
   if (takvimCampId) loadTakvimSlots();
   if (!isAdmin) {
