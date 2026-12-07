@@ -469,6 +469,12 @@ async function apptFromContact(admin: SupabaseClient, contact: Record<string, an
   return data;
 }
 
+async function claimAiContact(admin: SupabaseClient, id: string, queue: boolean) {
+  const { data, error } = await admin.rpc('mb_ai_claim_contact', { p_id: id, p_queue: queue });
+  if (error || data == null || data === '') return '';
+  return String(data);
+}
+
 async function placeCall(admin: SupabaseClient, user: Record<string, any>, body: Record<string, any>) {
   const appointmentId = String(body.appointment_id || '');
   const contactId = String(body.contact_id || '');
@@ -479,18 +485,28 @@ async function placeCall(admin: SupabaseClient, user: Record<string, any>, body:
 
   let appt: Record<string, any> | null = null;
   let wantKind: 'qc' | 'sales' = 'qc';
+  let claimedStatus = '';
+  let claimedId = '';
+  const restoreClaim = async () => {
+    if (!claimedId || !claimedStatus) return;
+    await admin.from('contacts').update({ status: claimedStatus }).eq('id', claimedId);
+    claimedStatus = '';
+  };
   if (uuidRe.test(contactId) && !uuidRe.test(appointmentId)) {
     wantKind = 'sales';
     const { data: contact } = await admin.from('contacts').select('*').eq('id', contactId).maybeSingle();
     if (!contact) return json({ ok: false, error: 'missing' }, 404);
     if (role !== 'super_admin' && String(user.firm_id || '') !== String(contact.firm_id || '')) return json({ ok: false, error: 'auth' }, 403);
     if (!normDid(contact.phone)) return json({ ok: false, error: 'phone' }, 400);
-    const busy = String(contact.status || '') === 'calling';
-    const calledAt = Date.parse(String(contact.last_called_at || ''));
-    if (busy && calledAt && Date.now() - calledAt < 120000) return json({ ok: false, error: 'busy' }, 409);
+    const claimed = await claimAiContact(admin, String(contact.id), body.queue === true);
+    if (!claimed) return json({ ok: false, error: 'busy' }, 409);
+    claimedStatus = claimed;
+    claimedId = String(contact.id);
     appt = await apptFromContact(admin, contact);
-    if (!appt) return json({ ok: false, error: 'save' }, 500);
-    await admin.from('contacts').update({ status: 'calling', last_called_at: new Date().toISOString() }).eq('id', contact.id);
+    if (!appt) {
+      await restoreClaim();
+      return json({ ok: false, error: 'save' }, 500);
+    }
   } else {
     if (!uuidRe.test(appointmentId)) return json({ ok: false, error: 'id' }, 400);
     const { data } = await admin.from('appointments').select('*').eq('id', appointmentId).maybeSingle();
@@ -502,8 +518,14 @@ async function placeCall(admin: SupabaseClient, user: Record<string, any>, body:
   const { data: firm } = await admin.from('firms').select('settings').eq('id', appt.firm_id).maybeSingle();
   const settings = (firm?.settings || {}) as Record<string, any>;
   const staff = staffOf(settings, staffId, String(appt.campaign_id || ''));
-  if ('error' in staff) return json({ ok: false, error: staff.error }, 400);
-  if (staff.kind !== wantKind) return json({ ok: false, error: 'kind' }, 400);
+  if ('error' in staff) {
+    await restoreClaim();
+    return json({ ok: false, error: staff.error }, 400);
+  }
+  if (staff.kind !== wantKind) {
+    await restoreClaim();
+    return json({ ok: false, error: 'kind' }, 400);
+  }
   const linked = await ensureAiUser(admin, String(appt.firm_id), settings, staff);
   if (linked) staff.userId = linked;
   const ai = firmAi(settings);
@@ -541,15 +563,25 @@ async function placeCall(admin: SupabaseClient, user: Record<string, any>, body:
     missKey: hold.miss?.key || '',
     missLabel: hold.miss?.label || '',
   });
-  if (!brief.ok) return json({ ok: false, error: brief.error }, 400);
+  if (!brief.ok) {
+    await restoreClaim();
+    return json({ ok: false, error: brief.error }, 400);
+  }
   const to = normDid(appt.telefonnummer);
-  if (!to) return json({ ok: false, error: 'phone' }, 400);
+  if (!to) {
+    await restoreClaim();
+    return json({ ok: false, error: 'phone' }, 400);
+  }
+  if (wantKind === 'qc') {
+    const { data: lineBusy } = await admin.rpc('mb_line_busy', { p_firm: appt.firm_id, p_phone: to });
+    if (lineBusy === true) return json({ ok: false, error: 'busy' }, 409);
+  }
   const { data: camp } = await admin.from('campaigns').select('telnyx_did').eq('id', appt.campaign_id).maybeSingle();
   const from = normDid(camp?.telnyx_did) || lineFrom(settings);
   if (ai.engine === 'super') {
     const placed = await placeEleven(admin, appt, settings, { staffId: staff.id, by: String(user.id || ''), voiceId: staff.voiceId, llm: ai.llm, note, extra, to, from, speech: spokenBrief(brief, appt, extra, whenText(appt)) });
     if (placed.status !== 200) {
-      if (wantKind === 'sales' && appt.contact_id) await admin.from('contacts').update({ status: 'pending' }).eq('id', appt.contact_id);
+      await restoreClaim();
       return placed;
     }
     const bodyJson = await placed.json().catch(() => ({ ok: true }));
@@ -557,19 +589,37 @@ async function placeCall(admin: SupabaseClient, user: Record<string, any>, body:
   }
   const connection = clip(settings.integrations?.sip_connection_id, 80);
   const key = clip(settings.integrations?.telnyx_api_key, 200);
-  if (!key) return json({ ok: false, error: 'nokey' }, 400);
-  if (!connection) return json({ ok: false, error: 'noconnection' }, 400);
-  if (!from) return json({ ok: false, error: 'nodid' }, 400);
+  if (!key) {
+    await restoreClaim();
+    return json({ ok: false, error: 'nokey' }, 400);
+  }
+  if (!connection) {
+    await restoreClaim();
+    return json({ ok: false, error: 'noconnection' }, 400);
+  }
+  if (!from) {
+    await restoreClaim();
+    return json({ ok: false, error: 'nodid' }, 400);
+  }
   const state = String(extra.callin_state || '');
   const at = Date.parse(String(extra.callin_at || ''));
-  if (state === 'dialing' && at && Date.now() - at < 120000) return json({ ok: false, error: 'busy' }, 409);
+  if (state === 'dialing' && at && Date.now() - at < 120000) {
+    await restoreClaim();
+    return json({ ok: false, error: 'busy' }, 409);
+  }
   const assistantId = await ensureAssistant(key, settings, String(appt.firm_id), admin);
-  if (!assistantId) return json({ ok: false, error: 'assistant' }, 502);
+  if (!assistantId) {
+    await restoreClaim();
+    return json({ ok: false, error: 'assistant' }, 502);
+  }
   const token = newToken();
   const base = String(Deno.env.get('SUPABASE_URL') || '').replace(/\/$/, '');
   const hook = `${base}/functions/v1/telnyx-ai?callin=${token}`;
   const app = await ensureCallApp(key, settings, String(appt.firm_id), admin, connection, `${base}/functions/v1/telnyx-ai`);
-  if (!app.id) return json({ ok: false, error: 'callapp', detail: clip(app.why, 300) }, 502);
+  if (!app.id) {
+    await restoreClaim();
+    return json({ ok: false, error: 'callapp', detail: clip(app.why, 300) }, 502);
+  }
   const saved = await mergeEk(admin, appt, {
     callin_note: note,
     callin_staff_id: staff.id,
@@ -588,7 +638,10 @@ async function placeCall(admin: SupabaseClient, user: Record<string, any>, body:
     callin_error_first: '',
     callin_voice_used: '',
   });
-  if (!saved) return json({ ok: false, error: 'save' }, 500);
+  if (!saved) {
+    await restoreClaim();
+    return json({ ok: false, error: 'save' }, 500);
+  }
   const callBody = {
     connection_id: app.id,
     to,
@@ -606,6 +659,7 @@ async function placeCall(admin: SupabaseClient, user: Record<string, any>, body:
     const why = telnyxWhy(dial);
     console.error('telnyx dial failed', firstWhy, why);
     await mergeEk(admin, appt, { callin_state: 'idle', callin_error: 'dial', callin_error_detail: clip(why, 300), callin_error_first: clip(firstWhy, 300) });
+    await restoreClaim();
     return json({ ok: false, error: 'dial', detail: clip(why, 300), first: clip(firstWhy, 300) }, 502);
   }
   await mergeEk(admin, appt, { callin_control: control, callin_warm: warm ? '1' : '', callin_error_first: clip(firstWhy, 300) });

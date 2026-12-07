@@ -332,7 +332,7 @@ async function mbAiCampsHaveQueue(firmId, campIds) {
   if (!fid || !ids.length || typeof sb !== 'function') return false;
   const campQ = ids.map(encodeURIComponent).join(',');
   const any = await sb(
-    `contacts?select=id&firm_id=eq.${encodeURIComponent(fid)}&campaign_id=in.(${campQ})&status=in.(pending,callback,no_answer)&limit=1`
+    `contacts?select=id&firm_id=eq.${encodeURIComponent(fid)}&campaign_id=in.(${campQ})&${mbAiFreshFilter()}&limit=1`
   ).catch(() => []) || [];
   return (Array.isArray(any) ? any : []).length > 0;
 }
@@ -353,6 +353,11 @@ function mbAiRateInput(raw) {
 
 function mbAiUuid(value) {
   return /^[0-9a-f-]{36}$/i.test(String(value || ''));
+}
+
+function mbAiFreshFilter() {
+  const now = new Date().toISOString();
+  return `or=(status.eq.pending,and(status.eq.callback,or(callback_at.is.null,callback_at.lte.${now})))`;
 }
 
 function mbAiCampIds(row) {
@@ -1975,7 +1980,7 @@ async function mbAiDryWhy(staff, pool, kind, who) {
     }
   } else {
     const any = await sb(
-      `contacts?select=id&firm_id=eq.${_aiFirmId}&campaign_id=in.(${campQ})&status=in.(pending,callback,no_answer)&limit=1`
+      `contacts?select=id&firm_id=eq.${_aiFirmId}&campaign_id=in.(${campQ})&${mbAiFreshFilter()}&limit=1`
     ).catch(() => []) || [];
     if (!any.length) {
       reasons.push(mbAiSay('ai.run.dry.why.queue', 'Seçili kampanyalarda aranacak kişi yok (pending / geri arama / cevapsız).'));
@@ -2012,7 +2017,7 @@ async function mbAiDryRun(staffId) {
     who = rows[0] || null;
   } else {
     const rows = await sb(
-      `contacts?select=id,first_name,last_name,phone,campaign_id,status&firm_id=eq.${_aiFirmId}&campaign_id=in.(${campQ})&status=in.(pending,callback,no_answer)&order=last_called_at.asc.nullsfirst&limit=1`
+      `contacts?select=id,first_name,last_name,phone,campaign_id,status&firm_id=eq.${_aiFirmId}&campaign_id=in.(${campQ})&${mbAiFreshFilter()}&order=last_called_at.asc.nullsfirst&limit=1`
     ).catch(() => []) || [];
     who = rows[0] || null;
   }
@@ -2135,7 +2140,7 @@ async function mbAiRunOneSales(staff) {
   if (room <= 0) return;
   const campQ = pool.map(encodeURIComponent).join(',');
   const rows = await sb(
-    `contacts?select=id,first_name,last_name,phone,campaign_id,status,last_called_at&firm_id=eq.${_aiFirmId}&campaign_id=in.(${campQ})&status=in.(pending,callback,no_answer)&order=last_called_at.asc.nullsfirst&limit=${Math.max(room * 3, 3)}`
+    `contacts?select=id,first_name,last_name,phone,campaign_id,status,last_called_at&firm_id=eq.${_aiFirmId}&campaign_id=in.(${campQ})&${mbAiFreshFilter()}&order=last_called_at.asc.nullsfirst&limit=${Math.max(room * 3, 3)}`
   ).catch(() => []) || [];
   let left = room;
   for (const contact of rows) {
@@ -2165,7 +2170,7 @@ async function mbAiRunOneSales(staff) {
     _aiRunLive[staff.id] = [...mbAiRunLiveRows(staff.id), meta];
     void mbAiSyncLiveSession(staff, meta);
     mbAiPaintRunLive(staff.id);
-    const { res } = await mbAiPlaceForStaff(staff, { contact_id: contact.id, note: '' }, meta);
+    const { res } = await mbAiPlaceForStaff(staff, { contact_id: contact.id, note: '', queue: true }, meta);
     if (!res?.ok || !res.appointment_id) {
       _aiRunBusy.delete(key);
       meta.phase = 'missed';
