@@ -203,56 +203,53 @@ async function mbDashRemainMap(ids) {
   return { map, ok: true };
 }
 
-async function mbDashLinesOut(ids, ff) {
+function mbDashPaceTarget(camps, seatsByFirm) {
+  const byFirm = {};
+  (camps || []).forEach((camp) => {
+    const key = camp.firm_id || '_';
+    if (!byFirm[key]) byFirm[key] = [];
+    byFirm[key].push(camp);
+  });
+  let target = 0;
+  Object.keys(byFirm).forEach((key) => {
+    const group = byFirm[key];
+    const seats = seatsByFirm[key] || 0;
+    const openN = Math.max(1, group.length);
+    group.forEach((camp) => {
+      const speed = Math.min(10, Math.max(1, parseInt(camp.dial_speed, 10) || 1));
+      target += seats * Math.max(1, Math.floor(speed / openN));
+    });
+  });
+  return target;
+}
+
+async function mbDashLinesOut(ids) {
   if (!ids.length || typeof sb !== 'function') return 0;
   const camp = ids.map((id) => encodeURIComponent(id)).join(',');
-  const firm = ff || '';
-  const sessions = await sb(`agent_sessions?select=agent_id,status,last_seen,updated_at&status=in.(ready,calling,on_call)${firm}&limit=300`).catch(() => []);
-  const live = (typeof mbWithLiveStatus === 'function' ? mbWithLiveStatus(sessions) : (Array.isArray(sessions) ? sessions : []))
-    .filter((row) => row.status === 'ready' || row.status === 'on_call')
-    .map((row) => String(row?.agent_id || ''))
-    .filter((id) => /^[0-9a-f-]{36}$/i.test(id));
-  if (!live.length) return 0;
+  const since = encodeURIComponent(new Date(Date.now() - 90000).toISOString());
   const n = await mbDashCount(
-    `contacts?select=id&status=eq.calling&campaign_id=in.(${camp})&locked_by=in.(${live.join(',')})${firm}`
+    `contacts?select=id&status=eq.calling&campaign_id=in.(${camp})&last_called_at=gte.${since}`
   );
   return n == null ? 0 : n;
 }
 
 async function mbDashOps(ff) {
-  const [camps, readyRows, firms] = await Promise.all([
+  const [camps, seatRows, firms] = await Promise.all([
     sb(`campaigns?select=id,name,dial_speed,firm_id&status=eq.active${ff}&order=name.asc&limit=40`).catch(() => []),
-    sb(`agent_sessions?select=agent_id,firm_id,status,last_seen,updated_at&status=eq.ready${ff}&limit=300`).catch(() => []),
+    sb(`agent_sessions?select=agent_id,firm_id,status,last_seen,updated_at&status=in.(ready,calling,on_call)${ff}&limit=300`).catch(() => []),
     sb(`firms?select=id,name&limit=100`).catch(() => []),
   ]);
   const list = camps || [];
-  const readyByFirm = {};
-  const readyLive = (typeof mbWithLiveStatus === 'function' ? mbWithLiveStatus(readyRows) : (readyRows || []))
-    .filter((row) => row.status === 'ready');
-  readyLive.forEach((row) => {
+  const liveSeats = (typeof mbWithLiveStatus === 'function' ? mbWithLiveStatus(seatRows) : (seatRows || []));
+  const readyLive = liveSeats.filter((row) => row.status === 'ready');
+  const seatsByFirm = {};
+  liveSeats.filter((row) => row.status === 'ready' || row.status === 'calling').forEach((row) => {
     const key = row.firm_id || '_';
-    readyByFirm[key] = (readyByFirm[key] || 0) + 1;
+    seatsByFirm[key] = (seatsByFirm[key] || 0) + 1;
   });
-  const campsByFirm = {};
-  list.forEach((camp) => {
-    const key = camp.firm_id || '_';
-    if (!campsByFirm[key]) campsByFirm[key] = [];
-    campsByFirm[key].push(camp);
-  });
-  let target = 0;
-  Object.keys(campsByFirm).forEach((key) => {
-    const group = campsByFirm[key];
-    const ready = readyByFirm[key] || 0;
-    // Özet: temsilci seçimleri tarayıcıda; panel üst sınır olarak
-    // hazır × kampanya hızı toplamını gösterir (tek kampanya varsayımı).
-    const speed = group.reduce((sum, camp) => {
-      const n = Math.min(10, Math.max(1, parseInt(camp.dial_speed, 10) || 1));
-      return sum + n;
-    }, 0);
-    target += ready * speed;
-  });
+  const onCall = liveSeats.filter((row) => row.status === 'on_call').length;
   const ids = list.map((camp) => camp.id).filter(Boolean);
-  const ringing = await mbDashLinesOut(ids, ff);
+  const ringing = await mbDashLinesOut(ids);
   const shown = list.slice(0, 8);
   const firmName = {};
   (firms || []).forEach((firm) => { firmName[firm.id] = firm.name || ''; });
@@ -261,7 +258,10 @@ async function mbDashOps(ff) {
     ids,
     ready: readyLive.length,
     open: list.length,
-    target,
+    paceCamps: list,
+    seatsByFirm,
+    onCall,
+    target: mbDashPaceTarget(list, seatsByFirm),
     ringing: ringing == null ? 0 : ringing,
     pool: null,
     firmName,
@@ -294,13 +294,15 @@ function mbDashFillRemain(ops) {
 
 function mbDashPaintPills(ops) {
   const host = document.getElementById('dash-live-pace');
-  if (!host) return;
-  const pill = (cls, label, value) => `<span class="dash-live-pill dash-live-pill--${cls}">${label}: <b>${value}</b></span>`;
+  if (!host || !ops) return;
+  if (ops.paceCamps && ops.seatsByFirm) ops.target = mbDashPaceTarget(ops.paceCamps, ops.seatsByFirm);
+  const shown = (value) => (value == null || value === '' ? '—' : value);
+  const pill = (cls, label, value) => `<span class="dash-live-pill dash-live-pill--${cls}">${label}: <b>${shown(value)}</b></span>`;
   host.innerHTML = [
     pill('open', mbDashTr('Açık kampanya', 'Offene Kampagne'), ops.open),
     pill('ring', mbDashTr('Çalıyor', 'Klingelt'), ops.ringing),
     pill('target', mbDashTr('Hedef hat', 'Zielleitung'), ops.target),
-    pill('wait', mbDashTr('Hatta', 'In der Leitung'), ops.ringing),
+    pill('wait', mbDashTr('Hatta', 'In der Leitung'), ops.onCall),
     pill('pool', mbDashTr('Kuyrukta bekleyen', 'In der Warteschlange'), ops.pool),
   ].join('');
 }
@@ -404,6 +406,8 @@ async function mbDashSetSpeed(id, value) {
       const ops = window._dashBriefSnap.ops;
       const camp = (ops.camps || []).find((row) => row.id === id);
       if (camp) camp.dial_speed = speed;
+      const pace = (ops.paceCamps || []).find((row) => row.id === id);
+      if (pace) pace.dial_speed = speed;
       mbDashPaintPills(ops);
     }
     if (typeof toast === 'function') toast(mbDashTr('Hız kaydedildi', 'Tempo gespeichert'), 'ok');
