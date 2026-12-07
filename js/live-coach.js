@@ -272,7 +272,7 @@ async function mbSpyCall(agentId, role) {
     return;
   }
   window._mbCoachExpect = { role, agentId: String(agentId), until: Date.now() + 25000 };
-  toast(de ? 'Deine Leitung klingelt…' : 'Kendi hattın çalıyor…', 'ok', 12000);
+  toast(de ? 'Mithören wird geöffnet…' : 'Dinleme açılıyor…', 'ok', 12000);
   let out = null;
   try {
     out = await mbAmdEdge('spy', { agent_id: agentId, role, my_ext: String(window.__mbSipExtUser || ownExt || '') }, 18000);
@@ -299,7 +299,7 @@ async function mbSpyCall(agentId, role) {
     agent_ext: de ? 'Mitarbeiter hat keine Durchwahl' : 'Temsilcinin dahili hattı yok',
     my_ext: de ? 'Du hast keine eigene Durchwahl' : 'Senin dahili hattın yok',
     my_offline: de ? 'Deine Leitung ist nicht registriert. Seite neu laden und warten, bis die Leitung bereit ist.' : 'Kendi hattın santralde kayıtlı değil. Sayfayı yenile, hat hazır yazısını bekle.',
-    no_answer: de ? 'Deine Leitung hat nicht geklingelt' : 'Kendi hattın çalmadı',
+    no_answer: de ? 'Deine Leitung hat nicht geklingelt. Seite neu laden und warten, bis die Leitung bereit ist.' : 'Hat çalmadı. Sayfayı yenile, hat hazır yazısını bekle, sonra tekrar Dinle.',
     role: de ? 'Keine Berechtigung' : 'Bu işlem için yetkin yok',
     session: de ? 'Mitarbeiter nicht gefunden' : 'Temsilci bulunamadı',
   }[err];
