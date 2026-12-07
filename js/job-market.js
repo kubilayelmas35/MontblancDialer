@@ -447,16 +447,16 @@ async function jmFinishEndedSlotJobs() {
   const open = (_jobPosts || []).filter((post) => post.requester_firm_id === fid && ['published', 'in_progress'].includes(post.status) && Array.isArray(post.offered_slot_ids) && post.offered_slot_ids.length);
   if (!open.length) return;
   const ids = [...new Set(open.flatMap((post) => post.offered_slot_ids))];
-  const slots = await sb(`takvim_slots?id=in.(${ids.join(',')})&select=id,tarih,bitis_saat`).catch(() => []);
-  const byId = Object.fromEntries((slots || []).map((slot) => [slot.id, slot]));
+  const slots = await sb(`takvim_slots?id=in.(${ids.join(',')})&select=id,tarih,bitis_saat`).catch(() => null);
+  if (!Array.isArray(slots)) return;
+  const byId = Object.fromEntries(slots.map((slot) => [slot.id, slot]));
   for (const post of open) {
     const mine = post.offered_slot_ids.map((id) => byId[id]).filter(Boolean);
-    if (mine.length !== post.offered_slot_ids.length) continue;
-    const last = mine.reduce((max, slot) => {
+    const future = mine.some((slot) => {
       const stamp = new Date(`${slot.tarih}T${String(slot.bitis_saat || '23:59:00').slice(0, 8)}`);
-      return stamp > max ? stamp : max;
-    }, new Date(0));
-    if (last.getTime() >= Date.now()) continue;
+      return stamp.getTime() >= Date.now();
+    });
+    if (future) continue;
     await fetch(`${SB_URL}/rest/v1/rpc/withdraw_job_post`, {
       method: 'POST',
       headers: mbAuthHeaders(),
