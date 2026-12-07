@@ -60,13 +60,66 @@ async function loadAmi(admin: ReturnType<typeof createClient>, firmId: string): 
   return cfg.host && cfg.user && cfg.secret && cfg.trunk ? cfg : null;
 }
 
-async function amiSend(cfg: Ami, lines: string[]) {
-  const [res] = await amiMany(cfg, [lines]);
+async function amiSend(cfg: Ami, lines: string[], waitMs = 8000) {
+  const [res] = await amiMany(cfg, [lines], waitMs);
   if (String(res?.response || '').toLowerCase() === 'error') throw new Error(res.message || 'ami');
   return res || { channel: '' };
 }
 
-async function amiMany(cfg: Ami, batches: string[][]) {
+async function amiCommand(cfg: Ami, command: string) {
+  const { host, port, user, secret } = cfg;
+  const conn = cfg.tls ? await Deno.connectTls({ hostname: host, port }) : await Deno.connect({ hostname: host, port });
+  const enc = new TextEncoder();
+  const dec = new TextDecoder();
+  const reader = conn.readable.getReader();
+  let buf = '';
+  let closed = false;
+  const wake: Array<() => void> = [];
+  const pump = (async () => {
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value);
+        wake.splice(0).forEach((fn) => fn());
+      }
+    } catch { /* closed */ }
+    closed = true;
+    wake.splice(0).forEach((fn) => fn());
+  })();
+  const readUntil = async (marker: string, ms: number) => {
+    const deadline = Date.now() + ms;
+    while (!buf.includes(marker) && !closed && Date.now() < deadline) {
+      const left = Math.max(20, deadline - Date.now());
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, left);
+        wake.push(() => { clearTimeout(timer); resolve(); });
+      });
+    }
+    const at = buf.indexOf(marker);
+    if (at < 0) return '';
+    const packet = buf.slice(0, at + marker.length);
+    buf = buf.slice(at + marker.length);
+    return packet;
+  };
+  const frame = (rows: string[]) => enc.encode(rows.join(EOL) + EOL + EOL);
+  try {
+    await readUntil(LF, 4000);
+    buf = '';
+    await conn.write(frame(['Action: Login', `Username: ${user}`, `Secret: ${secret}`, 'Events: off']));
+    const login = amiPacket(await readUntil(EOL + EOL, 8000));
+    if (String(login.response || '').toLowerCase() !== 'success') throw new Error(login.message || 'ami-login');
+    await conn.write(frame(['Action: Command', `Command: ${command}`]));
+    const dump = await readUntil('--END COMMAND--', 8000);
+    return dump || buf;
+  } finally {
+    try { await reader.cancel(); } catch { /* ignore */ }
+    try { conn.close(); } catch { /* ignore */ }
+    await pump.catch(() => undefined);
+  }
+}
+
+async function amiMany(cfg: Ami, batches: string[][], waitMs = 8000) {
   const { host, port, user, secret } = cfg;
   const conn = cfg.tls ? await Deno.connectTls({ hostname: host, port }) : await Deno.connect({ hostname: host, port });
   const enc = new TextEncoder();
@@ -125,7 +178,7 @@ async function amiMany(cfg: Ami, batches: string[][]) {
     for (const lines of batches) {
       try {
         await conn.write(frame(lines));
-        const res = await readResponse(8000);
+        const res = await readResponse(waitMs);
         out.push({ ...res, channel: '' });
       } catch (e) {
         out.push({ response: 'Error', message: String((e as Error)?.message || 'ami') });
@@ -423,28 +476,47 @@ Deno.serve(async (req) => {
     if (spied === mine) return json({ error: 'input' }, 400);
     const asked = clean(body.my_ext, 40);
     const dialMine = /^[A-Za-z0-9_.-]{1,40}$/.test(asked) && asked === mine ? asked : mine;
-    // ChanSpy boş kanalda sonsuz bekler; personel görüşmede değilse yönetici hattı hiç çalmaz.
-    const dev = await amiSend(ami, ['Action: Getvar', `Variable: DEVICE_STATE(PJSIP/${spied})`]).catch(() => ({} as Record<string, string>));
-    const state = String(dev.value || '').toUpperCase();
-    if (state && !['INUSE', 'BUSY', 'ONHOLD', 'RINGINUSE'].includes(state)) return json({ error: 'idle', state }, 200);
-    const mineDev = await amiSend(ami, ['Action: Getvar', `Variable: DEVICE_STATE(PJSIP/${dialMine})`]).catch(() => ({} as Record<string, string>));
-    const mineState = String(mineDev.value || '').toUpperCase();
-    if (['UNAVAILABLE', 'INVALID', 'UNREGISTERED'].includes(mineState)) return json({ error: 'my_offline', state: mineState }, 200);
     const opt = role === 'whisper' ? 'w' : role === 'barge' ? 'B' : '';
+    let spyTarget = `PJSIP/${spied}-`;
     try {
-      // Yönetici telefonu doğrudan çalar; açınca aynı kanal temsilciyi dinler. Ayrı dialplan şart değil.
-      await amiSend(ami, [
-        'Action: Originate',
-        `Channel: PJSIP/${dialMine}`,
-        'Application: ChanSpy',
-        `Data: PJSIP/${spied}-,qEd${opt}`,
-        'Async: true',
-        'Timeout: 20000',
-        'CallerID: "Dinleme" <0>',
-      ]);
+      const mineDump = await amiCommand(ami, `pjsip show endpoint ${dialMine}`);
+      const agentDump = await amiCommand(ami, `core show channels concise`);
+      if (/unable to find object/i.test(mineDump)) {
+        console.log('[spy]', JSON.stringify({ mine: dialMine, spied, step: 'no-endpoint' }));
+        return json({ error: 'my_offline', detail: 'endpoint' }, 200);
+      }
+      const hasContact = /Contact:\s+\S*sip:/i.test(mineDump);
+      if (/Endpoint:/.test(mineDump) && !hasContact) {
+        console.log('[spy]', JSON.stringify({ mine: dialMine, spied, step: 'no-contact' }));
+      }
+      const hit = agentDump.split('\n').map((line) => line.split('!')[0].trim()).find((name) => name.startsWith(`PJSIP/${spied}-`));
+      if (hit) spyTarget = hit;
     } catch (e) {
-      return json({ error: 'ami', detail: String((e as Error)?.message || '').slice(0, 120) }, 200);
+      console.log('[spy]', JSON.stringify({ mine: dialMine, spied, step: 'probe', err: String((e as Error)?.message || '').slice(0, 80) }));
     }
+    let originated: Record<string, string> = {};
+    try {
+      // Personel telefonu Dial(PJSIP/dahili) ile çalıyor. Aynı Dial, yöneticinin hattını da çalar; açılınca ChanSpy başlar.
+      originated = await amiSend(ami, [
+        'Action: Originate',
+        `Channel: Local/${dialMine}@mb-deliver`,
+        'Application: ChanSpy',
+        `Data: ${spyTarget},qEd${opt}`,
+        'Async: false',
+        'Timeout: 12000',
+        `CallerID: "Dinleme" <${dialMine}>`,
+        `Variable: __MB_DEST=${dialMine}`,
+      ], 14000);
+    } catch (e) {
+      const detail = String((e as Error)?.message || '').slice(0, 120);
+      console.log('[spy]', JSON.stringify({ mine: dialMine, spied, step: 'originate', err: detail }));
+      return json({ error: 'ami', detail }, 200);
+    }
+    if (String(originated.response || '').toLowerCase() !== 'success') {
+      console.log('[spy]', JSON.stringify({ mine: dialMine, spied, step: 'no-answer', msg: originated.message || '' }));
+      return json({ error: 'no_answer', detail: String(originated.message || '').slice(0, 120) }, 200);
+    }
+    console.log('[spy]', JSON.stringify({ mine: dialMine, spied, step: 'up', target: spyTarget }));
     return json({ ok: true });
   }
 

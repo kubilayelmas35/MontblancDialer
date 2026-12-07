@@ -255,15 +255,27 @@ async function mbSpyCall(agentId, role) {
     try { cur.hangup(); } catch (e) {}
     window._mbCoachCall = null;
   }
+  const ownExt = String(currentUser?.sip_extension || '').trim();
+  const ownPass = String(currentUser?.sip_secret || '').trim();
+  if (ownExt && ownPass && String(window.__mbSipExtUser || '') !== ownExt && typeof mbSipConnect === 'function') {
+    window.__mbSipExtUser = ownExt;
+    window.__mbSipExtPass = ownPass;
+    window.__mbSipRegister = true;
+    mbSipConnect();
+    const until = Date.now() + 4000;
+    while (Date.now() < until && !(typeof telnyxReady !== 'undefined' && telnyxReady && String(window.__mbSipExtUser || '') === ownExt)) {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+  }
   if (typeof telnyxReady !== 'undefined' && !telnyxReady) {
     toast(de ? 'Deine Leitung ist nicht verbunden' : 'Önce kendi hattını bağla', 'warn');
     return;
   }
-  window._mbCoachExpect = { role, agentId: String(agentId), until: Date.now() + 20000 };
-  toast(de ? 'Verbinde…' : 'Bağlanıyor…', 'ok', 2200);
+  window._mbCoachExpect = { role, agentId: String(agentId), until: Date.now() + 25000 };
+  toast(de ? 'Deine Leitung klingelt…' : 'Kendi hattın çalıyor…', 'ok', 12000);
   let out = null;
   try {
-    out = await mbAmdEdge('spy', { agent_id: agentId, role, my_ext: String(window.__mbSipExtUser || '') });
+    out = await mbAmdEdge('spy', { agent_id: agentId, role, my_ext: String(window.__mbSipExtUser || ownExt || '') }, 18000);
   } catch (e) {
     out = { error: String(e?.message || 'ami') };
   }
@@ -274,22 +286,25 @@ async function mbSpyCall(agentId, role) {
       const still = window._mbCoachExpect && Date.now() < window._mbCoachExpect.until;
       if (still && (!live || live.state !== 'active')) {
         window._mbCoachExpect = null;
-        toast(de ? 'Mithören kam nicht an. Ist deine Leitung verbunden?' : 'Dinleme bağlanamadı. Kendi hattın açık mı?', 'err', 4200);
+        toast(de ? 'Mithören kam nicht an. Ist deine Leitung verbunden?' : 'Dinleme bağlanamadı. Kendi hattın açık mı?', 'err', 5000);
       }
-    }, 12000);
+    }, 4000);
     return;
   }
   window._mbCoachExpect = null;
   const err = String(out?.error || '');
+  const detail = String(out?.detail || '').trim();
   const msg = {
     idle: de ? 'Mitarbeiter ist gerade nicht im Gespräch' : 'Temsilci şu an görüşmede değil',
     agent_ext: de ? 'Mitarbeiter hat keine Durchwahl' : 'Temsilcinin dahili hattı yok',
     my_ext: de ? 'Du hast keine eigene Durchwahl' : 'Senin dahili hattın yok',
-    my_offline: de ? 'Deine Leitung ist nicht registriert' : 'Kendi hattın santralde kayıtlı değil',
+    my_offline: de ? 'Deine Leitung ist nicht registriert. Seite neu laden und warten, bis die Leitung bereit ist.' : 'Kendi hattın santralde kayıtlı değil. Sayfayı yenile, hat hazır yazısını bekle.',
+    no_answer: de ? 'Deine Leitung hat nicht geklingelt' : 'Kendi hattın çalmadı',
     role: de ? 'Keine Berechtigung' : 'Bu işlem için yetkin yok',
     session: de ? 'Mitarbeiter nicht gefunden' : 'Temsilci bulunamadı',
   }[err];
-  toast(msg || (de ? 'Mithören fehlgeschlagen' : 'Dinleme başlatılamadı'), msg ? 'warn' : 'err', 3600);
+  const fallback = de ? 'Mithören fehlgeschlagen' : 'Dinleme başlatılamadı';
+  toast((msg || fallback) + (detail && !msg ? `: ${detail}` : ''), msg ? 'warn' : 'err', 5000);
 }
 
 function mbTakeSpyCall(session, role) {
