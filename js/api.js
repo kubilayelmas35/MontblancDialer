@@ -354,7 +354,7 @@ if (canLogin) {
     data.call_started_at = prev.call_started_at;
   }
 }
-const idle = data.status === 'ready' || data.status === 'offline' || data.status === 'break';
+const idle = data.status === 'ready' || data.status === 'offline' || data.status === 'break' || data.status === 'wrapping';
 if (idle) {
   data.current_contact_name = null;
   data.current_contact_phone = null;

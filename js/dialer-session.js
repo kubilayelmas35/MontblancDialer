@@ -2044,7 +2044,7 @@ async function updateSessionInDB(status, extra = {}) {
       payload.queue_id = queueId;
       window._mbLiveQueue = queueId;
     }
-    const keepCall = status === 'on_call' || status === 'calling' || status === 'wrapping';
+    const keepCall = status === 'on_call' || status === 'calling';
     if (!keepCall) {
       payload.current_contact_name  = null;
       payload.current_contact_phone = null;

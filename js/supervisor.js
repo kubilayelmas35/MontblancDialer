@@ -95,7 +95,7 @@ function _supRenderCards() {
   const de = lang === 'de';
   const sorted = _supFiltered();
 
-  const calls = sorted.filter((s) => s.status === 'on_call' || (s.status === 'calling' && (s.current_contact_name || s.current_contact_phone)));
+  const calls = sorted.filter((s) => s.status === 'on_call' && (s.current_contact_name || s.current_contact_phone || s.telnyx_call_control_id));
   if (board) {
     if (!calls.length) {
       board.innerHTML = `<div class="sup-live-empty">${de ? 'Gerade keine Gespräche.' : 'Şu an görüşme yok.'}</div>`;
@@ -382,7 +382,8 @@ async function loadSupervisorPanel() {
     _supUpdateSummary();
   }, 1000);
   if (_supPollTimer) clearInterval(_supPollTimer);
-  _supPollTimer = setInterval(() => { _supFetchSessions(); }, 15000);
+  _supPollTimer = null;
+  if (typeof mbStartLiveWatch === 'function') mbStartLiveWatch();
 }
 
 function unloadSupervisorPanel() {
