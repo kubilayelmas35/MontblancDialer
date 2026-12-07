@@ -615,7 +615,7 @@ async function placeCall(admin: SupabaseClient, user: Record<string, any>, body:
 function elementsFor(settings: Record<string, any>, from: string, hook: string) {
   const ai = firmAi(settings);
   const integ = settings.integrations || {};
-  const viaSip = String(integ.voice_provider || '') === 'sip' && String(integ.sip_ai_pass || '').trim() !== '';
+  const viaSip = String(integ.voice_provider || '') === 'sip';
   return {
     firmId: '',
     settings,
