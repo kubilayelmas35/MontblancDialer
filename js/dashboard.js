@@ -1482,16 +1482,6 @@ function mbPaintReportRange(rec) {
       if (sf) sf.value = bounds.from;
       if (st) st.value = bounds.to;
     }
-    const ch = document.getElementById('ch-date-f');
-    if (ch && ['today', 'week', 'month'].includes(mode)) ch.value = mode;
-    else if (ch && (mode === 'custom' || mode === 'year')) ch.value = 'custom';
-    if (typeof toggleCallHistoryRange === 'function') toggleCallHistoryRange();
-    if ((mode === 'custom' || mode === 'year') && bounds) {
-      const cf = document.getElementById('ch-date-from');
-      const ct = document.getElementById('ch-date-to');
-      if (cf) cf.value = bounds.from;
-      if (ct) ct.value = bounds.to;
-    }
     if (bounds && mode !== 'all') {
       const ef = document.getElementById('et-date-from');
       const et = document.getElementById('et-date-to');
@@ -1526,16 +1516,12 @@ function mbStatsRangeChanged() {
   if (typeof loadStats === 'function') loadStats();
 }
 
-function mbCallHistRangeChanged() {
+function mbCallHistRangeChanged(ev) {
   if (_mbRangeApplying) return;
-  const mode = document.getElementById('ch-date-f')?.value || 'week';
-  if (mode === 'custom') {
-    mbCommitReportRange({
-      mode,
-      from: document.getElementById('ch-date-from')?.value,
-      to: document.getElementById('ch-date-to')?.value,
-    });
-  } else mbCommitReportRange({ mode });
+  const sel = document.getElementById('ch-date-f');
+  const fromEl = document.getElementById('ch-date-from');
+  const toEl = document.getElementById('ch-date-to');
+  if (ev && (ev.target === fromEl || ev.target === toEl) && sel) sel.value = 'custom';
   if (typeof toggleCallHistoryRange === 'function') toggleCallHistoryRange();
   if (typeof loadCallHistory === 'function') loadCallHistory();
 }
@@ -2901,15 +2887,30 @@ function chBadge(key) {
   return `<span class="badge ${cls}">${label}</span>`;
 }
 
+function chToday() {
+  if (typeof mbZonedParts === 'function') {
+    const p = mbZonedParts(new Date(), 'Europe/Istanbul');
+    if (p.year && p.month && p.day) return `${p.year}-${p.month}-${p.day}`;
+  }
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function chDayBound(day, end) {
+  const wall = typeof mbWallToIso === 'function' ? mbWallToIso(`${day}T${end ? '23:59' : '00:00'}`, 'Europe/Istanbul') : '';
+  if (!wall) return end ? `${day}T23:59:59` : `${day}T00:00:00`;
+  if (!end) return wall;
+  return new Date(new Date(wall).getTime() + 59999).toISOString();
+}
+
 function toggleCallHistoryRange() {
-  const val = document.getElementById('ch-date-f')?.value || 'week';
   const wrap = document.getElementById('ch-custom-range');
-  if (wrap) wrap.style.display = val === 'custom' ? 'flex' : 'none';
+  if (wrap) wrap.style.display = 'flex';
 }
 
 function chSyncRange() {
-  const today = typeof mbBusinessToday === 'function' ? mbBusinessToday() : new Date().toISOString().split('T')[0];
-  const mode = document.getElementById('ch-date-f')?.value || 'week';
+  const today = chToday();
+  const mode = document.getElementById('ch-date-f')?.value || 'today';
   let from = today;
   let to = today;
   if (mode === 'week') from = statsMonday(today);
@@ -3215,8 +3216,8 @@ async function loadCallHistory() {
     const outcome = document.getElementById('ch-outcome')?.value || '';
     const agentFilter = document.getElementById('ch-agent-f')?.value || '';
     const campFilter = document.getElementById('ch-camp-f')?.value || '';
-    const gte = typeof mbInstantGte === 'function' ? mbInstantGte(range.from) : `${range.from}T00:00:00`;
-    const lte = typeof mbInstantLte === 'function' ? mbInstantLte(range.to) : `${range.to}T23:59:59`;
+    const gte = chDayBound(range.from, false);
+    const lte = chDayBound(range.to, true);
     const pulled = await chPullLogs(ff, gte, lte, campFilter, agentFilter, outcome);
     if (gen !== _chLoadGen) return;
     const logs = pulled.rows || [];
@@ -3441,10 +3442,13 @@ toggleCustomDateRange();
 
 
 function initCallHistoryFilters() {
-  const storedRange = typeof mbEntryReportRange === 'function' ? mbEntryReportRange() : null;
-  if (storedRange) mbPaintReportRange(storedRange);
   const sel = document.getElementById('ch-date-f');
-  if (sel && !sel.value) sel.value = 'week';
+  if (sel) sel.value = 'today';
+  const today = chToday();
+  const from = document.getElementById('ch-date-from');
+  const to = document.getElementById('ch-date-to');
+  if (from) from.value = today;
+  if (to) to.value = today;
   toggleCallHistoryRange();
   chSyncRange();
   if (typeof updateCallHistoryExportVisibility === 'function') updateCallHistoryExportVisibility();
