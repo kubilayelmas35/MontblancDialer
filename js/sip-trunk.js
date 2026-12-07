@@ -141,6 +141,8 @@ function mbWrapSipSession(session, direction, dest) {
     const off = typeof mbPhoneOff === 'function' && mbPhoneOff(call);
     const busy = typeof mbBusyLine === 'function' && mbBusyLine(call);
     if (off || busy) {
+      call.__mbLineCue = off ? 'phone_off' : 'busy';
+      if (typeof mbSilenceLiveAudio === 'function') mbSilenceLiveAudio(call);
       try { session.terminate(); } catch (err) {}
       return;
     }

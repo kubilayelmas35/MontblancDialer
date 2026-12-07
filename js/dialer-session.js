@@ -383,6 +383,8 @@ async function toggleReady() {
       toast(typeof t === 'function' ? t('dial.ping_slow') : 'Bağlantı yavaş. Arama yine de başlıyor.', 'warn', 4000);
     }
     mbClearSavedLine();
+    window._mbBreakHeld = false;
+    window._mbManualHome = '';
     setDialerStatus('ready');
     try {
       await upsertAgentSession({agent_id:currentUser.id,agent_name:currentUser.name,firm_id:currentUser.firm_id,status:'ready',last_seen:new Date().toISOString()});
@@ -866,6 +868,10 @@ function setDialerStatus(s) {
       if (typeof mbTakeHeldCall === 'function' && mbTakeHeldCall()) {
         return;
       }
+      if (typeof mbManualShouldStayBreak === 'function' && mbManualShouldStayBreak() && typeof mbRestoreAfterManual === 'function') {
+        mbRestoreAfterManual();
+        return;
+      }
       if (typeof mbRecoverDialerSurface === 'function') {
         mbRecoverDialerSurface(typeof _autoDial !== 'undefined' && _autoDial ? 'calling' : 'ready');
         return;
@@ -1023,6 +1029,11 @@ function mbRecoverDialerSurface(nextStatus) {
   // Konuşma sürerken kurtarma çalışmasın
   if (dialerStatus === 'on_call' && (typeof _liveCallId !== 'undefined' && _liveCallId)) return;
   if (typeof mbHopperStillUp === 'function' && mbHopperStillUp() && dialerStatus === 'on_call') return;
+  const manualUp = typeof _hopper !== 'undefined' && _hopper.some((r) => r.manual && (r.phase === 'dialing' || r.phase === 'ringing' || r.phase === 'live' || r.phase === 'hold'));
+  if (!manualUp && typeof mbManualShouldStayBreak === 'function' && mbManualShouldStayBreak() && typeof mbRestoreAfterManual === 'function') {
+    mbRestoreAfterManual();
+    return;
+  }
   let next = nextStatus || (typeof _autoDial !== 'undefined' && _autoDial ? 'calling' : 'ready');
   if (next === 'calling' && window.__mbServerAmd && !_testMode && !window.__mbPoolSimulate && !window._mbDialerPreview) {
     const manualWait = (typeof _outboundDialPending !== 'undefined' && _outboundDialPending)
@@ -1652,6 +1663,7 @@ function mbPaintServerPool() {
 function mbPoolCampaignIds() {
   const st = typeof dialerStatus !== 'undefined' ? dialerStatus : 'offline';
   if (st === 'offline' || st === 'break') return [];
+  if (window._mbBreakHeld || window._mbManualHome === 'break') return [];
   if (typeof getAutoDialCampaignIds !== 'function') return [];
   return getAutoDialCampaignIds();
 }
@@ -1735,6 +1747,11 @@ async function mbSyncPool() {
       void mbServerPoolBeat(dialerStatus);
       return;
     }
+  }
+  if (window._mbBreakHeld || window._mbManualHome === 'break') {
+    if (window.__mbServerAmd && !_testMode && !window.__mbPoolSimulate) await mbServerPoolBeat('break', []);
+    if (typeof mbRefreshHopperUi === 'function') mbRefreshHopperUi();
+    return;
   }
   if (window.__mbServerAmd && !_testMode && !window.__mbPoolSimulate && !window._mbDialerPreview) {
     const ids = mbPoolCampaignIds();
@@ -1853,6 +1870,7 @@ async function mbSyncPool() {
 async function dialNext() {
   refreshDialerHealthPanel();
   if (_dialNextLock) return;
+  if (window._mbBreakHeld || window._mbManualHome === 'break') return;
   if (dialerStatus !== 'ready') return;
   if (await mbAgentOpenGate({ force: true })) return;
   if (await mbOpenDueCallback()) return;
@@ -2067,8 +2085,10 @@ async function updateSessionInDB(status, extra = {}) {
     await upsertAgentSession(payload);
     if (status !== 'offline' && typeof mbStartPresenceBeat === 'function') mbStartPresenceBeat();
     if (window.__mbServerAmd && !_testMode && typeof mbServerPoolBeat === 'function') {
-      const ids = (status === 'offline' || status === 'break') ? [] : (typeof mbPoolCampaignIds === 'function' ? mbPoolCampaignIds() : []);
-      void mbServerPoolBeat(status, ids);
+      const heldBreak = !!(window._mbBreakHeld || window._mbManualHome === 'break');
+      const poolStatus = heldBreak ? 'break' : status;
+      const ids = (poolStatus === 'offline' || poolStatus === 'break') ? [] : (typeof mbPoolCampaignIds === 'function' ? mbPoolCampaignIds() : []);
+      void mbServerPoolBeat(poolStatus, ids);
     }
   } catch(e) {}
 }

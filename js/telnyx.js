@@ -784,6 +784,14 @@ function mbRejectScreened(row, why) {
     }
   }
   mbClearAnswerScreen(row);
+  if (call && (row.manual || call.__mbManual)) {
+    const whyCue = why === 'phone_off' ? 'phone_off' : ((mbBusyLine(call) || why === 'busy') ? 'busy' : (call.__mbLineCue || ''));
+    if (whyCue === 'busy' || whyCue === 'phone_off') {
+      call.__mbLineCue = whyCue;
+      if (typeof mbPlayLineCue === 'function') mbPlayLineCue(whyCue);
+    }
+  }
+  mbSilenceLiveAudio(call);
   try { row.call?.hangup(); } catch (e) {}
 }
 
@@ -881,6 +889,11 @@ function mbTickAnswerScreen(row) {
 
 function mbContinueAfterScreen() {
   _outboundDialPending = _hopper.some((r) => r.phase === 'dialing' || r.phase === 'ringing' || r.phase === 'screen');
+  if (!mbHopperStillUp() && (window._mbManualAttempt || (typeof mbManualShouldStayBreak === 'function' && mbManualShouldStayBreak()))) {
+    if (typeof mbRestoreAfterManual === 'function') mbRestoreAfterManual();
+    else mbSilenceLiveAudio();
+    return;
+  }
   if (mbHopperStillUp()) {
     // Canlı görüşmeyi bekleme ekranına çekme
     if (dialerStatus === 'calling' && !(_liveCallId || dialerStatus === 'on_call') && typeof showOutboundWait === 'function') {
@@ -987,8 +1000,11 @@ function mbFinishUnanswered(row) {
   if (row?.manual) {
     if (typeof hideOutboundWait === 'function') hideOutboundWait();
     if (typeof clearCustomerCard === 'function') clearCustomerCard();
-    if (typeof setDialerStatus === 'function') setDialerStatus('offline');
-    if (typeof updateSessionInDB === 'function') updateSessionInDB('offline');
+    if (typeof mbRestoreAfterManual === 'function') mbRestoreAfterManual();
+    else {
+      if (typeof setDialerStatus === 'function') setDialerStatus('offline');
+      if (typeof updateSessionInDB === 'function') updateSessionInDB('offline');
+    }
     return;
   }
   // Personel konuşurken / sonuç girerken boşalan yere yeni arama yok
@@ -1071,7 +1087,10 @@ function mbUnansweredEnded(row) {
     _outboundDialPending = false;
     _telnyxCall = null;
     const byAgent = mbAgentCancelledRing(row);
-    if (!byAgent && typeof mbPlayBusy === 'function') mbPlayBusy();
+    const endNow = mbPoolEndStatus(row);
+    const cue = row?.call?.__mbLineCue || (endNow === 'busy' ? 'busy' : (endNow === 'phone_off' ? 'phone_off' : ''));
+    mbSilenceLiveAudio(row?.call);
+    if (!byAgent && cue && typeof mbPlayLineCue === 'function') mbPlayLineCue(cue);
     else if (typeof mbStopRingback === 'function') mbStopRingback();
     if (!byAgent && (mbFarEndMissed(row) || row?.phase === 'hold')) {
       const endStatus = mbPoolEndStatus(row);
@@ -1235,6 +1254,132 @@ function mbMarkLiveHold(on) {
   }
   _setHoldButton(on);
   _pauseLiveAudio(on);
+}
+
+function mbSilenceLiveAudio(exceptCall) {
+  const still = (typeof _hopper !== 'undefined' ? _hopper : []).some((r) => {
+    if (!r?.call || r.call === exceptCall) return false;
+    if (!mbCallStillUp(r.call)) return false;
+    if (r.phase === 'live' || r.phase === 'hold') return true;
+    return !!(r.manual && (r.phase === 'ringing' || r.phase === 'dialing') && r.call.remoteStream);
+  });
+  if (exceptCall && exceptCall.__mbToneTimer) {
+    clearTimeout(exceptCall.__mbToneTimer);
+    exceptCall.__mbToneTimer = null;
+  }
+  if (still) return;
+  if (typeof mbStopRingback === 'function') mbStopRingback();
+  const audio = document.getElementById('_telnyx_audio');
+  if (audio) {
+    try { audio.pause(); } catch (e) {}
+    try { audio.srcObject = null; } catch (e) {}
+  }
+  window._telnyxRemoteStream = null;
+}
+
+function mbSampleNetTone(call) {
+  if (!call) return null;
+  const remote = typeof mbCallRemoteStream === 'function' ? mbCallRemoteStream(call) : (call.remoteStream || null);
+  if (!remote) return null;
+  try {
+    if (!call.__mbScreenAn) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      const ctx = new Ctx();
+      const src = ctx.createMediaStreamSource(remote);
+      const an = ctx.createAnalyser();
+      an.fftSize = 1024;
+      src.connect(an);
+      call.__mbScreenAn = an;
+      call.__mbScreenCtx = ctx;
+      call.__mbScreenTime = new Uint8Array(an.fftSize);
+      call.__mbScreenFreq = new Uint8Array(an.frequencyBinCount);
+      if (typeof ctx.resume === 'function') void ctx.resume();
+    }
+    const an = call.__mbScreenAn;
+    const time = call.__mbScreenTime;
+    const freq = call.__mbScreenFreq;
+    an.getByteTimeDomainData(time);
+    let sum = 0;
+    for (let i = 0; i < time.length; i++) {
+      const v = (time[i] - 128) / 128;
+      sum += v * v;
+    }
+    const rms = Math.sqrt(sum / time.length);
+    an.getByteFrequencyData(freq);
+    const rate = an.context?.sampleRate || call.__mbScreenCtx?.sampleRate || 48000;
+    const hzPerBin = rate / an.fftSize;
+    let peak = 0;
+    let band = 0;
+    let n = 0;
+    let other = 0;
+    let nOther = 0;
+    for (let i = 0; i < freq.length; i++) {
+      const hz = i * hzPerBin;
+      if (hz >= 360 && hz <= 520) {
+        n += 1;
+        band += freq[i];
+        if (freq[i] > peak) peak = freq[i];
+      } else if (hz >= 200 && hz <= 3000) {
+        nOther += 1;
+        other += freq[i];
+      }
+    }
+    const mean = n ? band / n : 0;
+    const otherMean = nOther ? other / nOther : 0;
+    const tone = rms > 0.02 && peak > 160 && peak > mean * 2.4 && peak > otherMean * 1.8;
+    return { tone };
+  } catch (e) {
+    return null;
+  }
+}
+
+function mbArmManualToneWatch(call, row) {
+  if (!call || !row?.manual || call.__mbToneWatch) return;
+  call.__mbToneWatch = true;
+  let onMs = 0;
+  let offMs = 0;
+  let busyCycles = 0;
+  let fastCycles = 0;
+  let sawLong = false;
+  const step = 120;
+  const tick = () => {
+    call.__mbToneTimer = null;
+    if (!mbCallStillUp(call) || row.phase === 'live' || row.phase === 'hold' || row.phase === 'screen') {
+      call.__mbToneWatch = false;
+      return;
+    }
+    const sample = mbSampleNetTone(call);
+    if (sample) {
+      if (sample.tone) {
+        if (offMs >= 250 && offMs <= 700 && onMs >= 280 && onMs <= 700) busyCycles += 1;
+        if (offMs >= 100 && offMs < 280 && onMs >= 100 && onMs < 320) fastCycles += 1;
+        if (onMs > 750) sawLong = true;
+        offMs = 0;
+        onMs += step;
+      } else {
+        if (onMs > 750) sawLong = true;
+        onMs = 0;
+        offMs += step;
+      }
+      if (!sawLong && busyCycles >= 2) {
+        call.__mbLineCue = 'busy';
+        call.__mbToneWatch = false;
+        mbSilenceLiveAudio(call);
+        try { call.hangup?.(); } catch (e) {}
+        return;
+      }
+      if (!sawLong && fastCycles >= 3) {
+        call.__mbLineCue = 'phone_off';
+        call.__mbToneWatch = false;
+        mbSilenceLiveAudio(call);
+        try { call.hangup?.(); } catch (e) {}
+        return;
+      }
+    }
+    call.__mbToneTimer = setTimeout(tick, step);
+  };
+  call.__mbToneTimer = setTimeout(tick, 400);
 }
 
 function _attachLiveAudio(call) {
@@ -1687,7 +1832,11 @@ function mbOnHopperCall(call) {
         const manual = pending.filter((r) => r.manual);
         doomed = manual.length ? manual : (pending.length === 1 ? pending : []);
       }
-      if (!doomed.length) return;
+      if (!doomed.length) {
+        mbSilenceLiveAudio(call);
+        if (typeof mbStopRingback === 'function') mbStopRingback();
+        return;
+      }
       const sample = doomed[doomed.length - 1];
       _hopper = _hopper.filter((r) => !doomed.includes(r));
       _outboundDialPending = _hopper.some((r) => r.phase === 'dialing' || r.phase === 'ringing');
@@ -1727,6 +1876,7 @@ function mbOnHopperCall(call) {
     if (row.manual && call.remoteStream) {
       _attachLiveAudio(call);
       if (typeof mbStopRingback === 'function') mbStopRingback();
+      mbArmManualToneWatch(call, row);
     } else if (typeof mbStartRingback === 'function') mbStartRingback();
     if (!_agentBusy() && typeof handleCallState === 'function') handleCallState('ringing', row.id);
     if (typeof mbRefreshHopperUi === 'function') mbRefreshHopperUi();
@@ -2076,6 +2226,8 @@ updateSessionInDB('wrapping');
 
 function handleCallEnd(duration) {
 mbNoteCallHangup('customer');
+mbSilenceLiveAudio();
+if (typeof mbStopRingback === 'function') mbStopRingback();
 if (typeof mbMarkLiveHold === 'function') mbMarkLiveHold(false);
 _outboundWaitGen++;
 // ÖNEMLİ: çalan (ringing) hatları hopper'dan SİLME.

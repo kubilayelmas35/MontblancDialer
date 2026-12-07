@@ -58,6 +58,8 @@ style="margin-top:10px;width:100%;padding:8px;background:transparent;border:1px 
 
 async function selectBreakCode(code) {
   _breakCode = code;
+  window._mbBreakHeld = true;
+  window._mbManualHome = '';
   refreshBreakCustEmpty();
   toast(`☕ ${auxDisplay(code)}`, 'ok', 2000);
   if (typeof setDialerStatus === 'function') setDialerStatus('break');
@@ -1817,6 +1819,8 @@ async function testToggleReady() {
   if (!selectedCampId) { toast(typeof t === 'function' ? t('dial.pick_camp_first') : 'Önce kampanya seçin', 'err'); return; }
   if (!allowed.length) { toast(typeof t === 'function' ? t('dial.activate_camps') : 'Önce en az bir kampanyayı aktif edin', 'err'); return; }
   if (dialerStatus === 'offline' || dialerStatus === 'break') {
+    window._mbBreakHeld = false;
+    window._mbManualHome = '';
     setDialerStatus('ready');
     upsertAgentSession({
       agent_id: currentUser.id,

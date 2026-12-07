@@ -208,6 +208,7 @@ async function mbRedialCurrentContact() {
   _outboundDialPending = true;
   _voicemailAutoLogged = false;
   showOutboundWait();
+  mbRememberManualHome();
   setDialerStatus('calling');
   const hop = typeof mbDialSlot === 'function' ? mbDialSlot(currentContact) : 0;
   if (hop > 0) toast(typeof uqSay === 'function' ? uqSay('dial.nextline', 'Sıradaki arama: Telefon {n}', { n: hop + 1 }) : `Telefon ${hop + 1}`, 'ok', 2200);
@@ -254,6 +255,7 @@ async function callStoredPhone(key) {
   _outboundDialPending = true;
   _voicemailAutoLogged = false;
   showOutboundWait();
+  mbRememberManualHome();
   setDialerStatus('calling');
   sendToRTC('MB_CALL', { destination: p2, callerNumber: campaign?.telnyx_did || '', contact: currentContact, work: 'manual' });
   if (typeof switchContactTab === 'function') switchContactTab('info');
@@ -832,23 +834,49 @@ async function playMicDrawerBeep() {
 let _ringbackTimer = null;
 let _ringbackOn = false;
 
+function mbCueOut() {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return null;
+  if (!window._mbCueCtx || window._mbCueCtx.state === 'closed') window._mbCueCtx = new Ctx();
+  const ctx = window._mbCueCtx;
+  if (ctx.state === 'suspended') ctx.resume();
+  let node = ctx.destination;
+  try {
+    const speakerId = localStorage.getItem('mb_spk_device') || '';
+    if (speakerId) {
+      if (!window._mbCueEl) {
+        window._mbCueEl = new Audio();
+        window._mbCueEl.autoplay = true;
+      }
+      if (!window._mbCueDest || window._mbCueDest.context !== ctx) {
+        window._mbCueDest = ctx.createMediaStreamDestination();
+        window._mbCueEl.srcObject = window._mbCueDest.stream;
+      }
+      const el = window._mbCueEl;
+      if (typeof el.setSinkId === 'function' && el.sinkId !== speakerId) {
+        el.setSinkId(speakerId).catch(() => {});
+      }
+      el.play().catch(() => {});
+      node = window._mbCueDest;
+    }
+  } catch (e) {}
+  return { ctx, node };
+}
+
 function mbToneBurst(freq, dur, peak, at) {
   try {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return;
-    if (!window._mbCueCtx || window._mbCueCtx.state === 'closed') window._mbCueCtx = new Ctx();
-    const ctx = window._mbCueCtx;
-    if (ctx.state === 'suspended') ctx.resume();
-    const now = ctx.currentTime + (Number(at) || 0);
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
+    const out = mbCueOut();
+    if (!out) return;
+    const now = out.ctx.currentTime + (Number(at) || 0);
+    const o = out.ctx.createOscillator();
+    const g = out.ctx.createGain();
     o.type = 'sine';
     o.frequency.value = freq;
     g.gain.setValueAtTime(0.0001, now);
     g.gain.exponentialRampToValueAtTime(peak, now + 0.02);
     g.gain.setValueAtTime(peak, now + Math.max(0.05, dur - 0.04));
     g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-    o.connect(g).connect(ctx.destination);
+    o.connect(g).connect(out.node);
     o.start(now);
     o.stop(now + dur + 0.02);
   } catch (e) {}
@@ -886,36 +914,80 @@ function mbStopRingback() {
 
 function mbPlayBusy() {
   mbStopRingback();
+  if (typeof mbSilenceLiveAudio === 'function') mbSilenceLiveAudio();
   window._mbBusyAt = Date.now();
-  [0, 0.72, 1.44].forEach((at) => mbToneBurst(425, 0.32, 0.12, at));
+  [0, 0.5, 1].forEach((at) => mbToneBurst(425, 0.22, 0.28, at));
+}
+
+function mbPlayPhoneOff() {
+  mbStopRingback();
+  if (typeof mbSilenceLiveAudio === 'function') mbSilenceLiveAudio();
+  window._mbBusyAt = Date.now();
+  [0, 0.7].forEach((at) => mbToneBurst(330, 0.42, 0.3, at));
+}
+
+function mbPlayLineCue(kind) {
+  if (window._mbLineCueAt && Date.now() - window._mbLineCueAt < 1800) return;
+  window._mbLineCueAt = Date.now();
+  if (kind === 'busy') mbPlayBusy();
+  else if (kind === 'phone_off') mbPlayPhoneOff();
+  else mbStopRingback();
+}
+
+function mbRememberManualHome() {
+  const st = typeof dialerStatus !== 'undefined' ? dialerStatus : '';
+  if (st === 'break' || window._mbBreakHeld) {
+    window._mbBreakHeld = true;
+    window._mbManualHome = 'break';
+    return;
+  }
+  window._mbManualHome = '';
+}
+
+function mbManualShouldStayBreak() {
+  return window._mbManualHome === 'break' || !!window._mbBreakHeld;
+}
+
+function mbRestoreAfterManual() {
+  const stay = mbManualShouldStayBreak();
+  window._mbManualHome = '';
+  window._mbManualAttempt = false;
+  if (typeof mbSilenceLiveAudio === 'function') mbSilenceLiveAudio();
+  mbStopRingback();
+  if (typeof hideOutboundWait === 'function') hideOutboundWait();
+  if (stay) {
+    if (typeof setDialerStatus === 'function') setDialerStatus('break');
+    if (typeof updateSessionInDB === 'function') updateSessionInDB('break');
+    return;
+  }
+  if (typeof setDialerStatus === 'function') setDialerStatus('offline');
+  if (typeof updateSessionInDB === 'function') updateSessionInDB('offline');
 }
 
 function mbPlayCue(kind) {
-  const notes = {
-    connect: [[660, 0, 0.07], [880, 0.09, 0.1]],
-    hangup: [[494, 0, 0.07], [330, 0.09, 0.13]],
-    hold: [[392, 0, 0.05], [392, 0.1, 0.05]],
-    resume: [[523, 0, 0.06], [698, 0.08, 0.09]],
-    mute: [[247, 0, 0.11]],
-    unmute: [[698, 0, 0.08]],
+  const spec = {
+    connect: { peak: 0.36, notes: [[660, 0, 0.18], [880, 0.22, 0.26]] },
+    hangup: { peak: 0.1, notes: [[494, 0, 0.07], [330, 0.09, 0.13]] },
+    hold: { peak: 0.08, notes: [[392, 0, 0.05], [392, 0.1, 0.05]] },
+    resume: { peak: 0.08, notes: [[523, 0, 0.06], [698, 0.08, 0.09]] },
+    mute: { peak: 0.08, notes: [[247, 0, 0.11]] },
+    unmute: { peak: 0.08, notes: [[698, 0, 0.08]] },
   }[kind];
-  if (!notes) return;
+  if (!spec) return;
   try {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return;
-    if (!window._mbCueCtx || window._mbCueCtx.state === 'closed') window._mbCueCtx = new Ctx();
-    const ctx = window._mbCueCtx;
-    if (ctx.state === 'suspended') ctx.resume();
-    const now = ctx.currentTime;
-    notes.forEach(([freq, at, dur]) => {
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
+    const out = mbCueOut();
+    if (!out) return;
+    const now = out.ctx.currentTime;
+    spec.notes.forEach(([freq, at, dur]) => {
+      const o = out.ctx.createOscillator();
+      const g = out.ctx.createGain();
       o.type = 'sine';
       o.frequency.value = freq;
       g.gain.setValueAtTime(0.0001, now + at);
-      g.gain.exponentialRampToValueAtTime(0.06, now + at + 0.012);
+      g.gain.exponentialRampToValueAtTime(spec.peak, now + at + 0.015);
+      g.gain.setValueAtTime(spec.peak * 0.92, now + at + Math.max(0.03, dur - 0.04));
       g.gain.exponentialRampToValueAtTime(0.0001, now + at + dur);
-      o.connect(g).connect(ctx.destination);
+      o.connect(g).connect(out.node);
       o.start(now + at);
       o.stop(now + at + dur + 0.02);
     });
@@ -1831,17 +1903,17 @@ async function submitOutcome(goBreak) {
   loadMyMiniStats();
   let heldNext = false;
   if (goBreak) {
+    window._mbManualHome = '';
+    window._mbBreakHeld = true;
+    window._mbManualAttempt = false;
     setDialerStatus('break');
     upsertAgentSession({agent_id:currentUser.id,status:'break',last_seen:new Date().toISOString()}).catch(()=>{});
     openBreakModal();
   } else if (typeof mbTakeHeldCall === 'function' && (heldNext = mbTakeHeldCall())) {
     // FIFO hold → anında canlı (yalnız Sonuçlandır sonrası)
     upsertAgentSession({agent_id:currentUser.id,status:'on_call',last_seen:new Date().toISOString()}).catch(()=>{});
-  } else if (manualDialWrap) {
-    if (typeof hideOutboundWait === 'function') hideOutboundWait();
-    setDialerStatus('offline');
-    upsertAgentSession({agent_id:currentUser.id,status:'offline',last_seen:new Date().toISOString()}).catch(()=>{});
-    window._mbManualAttempt = false;
+  } else if (manualDialWrap || mbManualShouldStayBreak()) {
+    mbRestoreAfterManual();
   } else {
     const stillRinging = typeof _hopper !== 'undefined' && _hopper.some((r) => r.phase === 'dialing' || r.phase === 'ringing' || r.phase === 'screen');
     setDialerStatus(stillRinging ? 'calling' : 'ready');
