@@ -1834,7 +1834,13 @@ function mbOnHopperCall(call) {
       if (typeof toast === 'function' && !call.__mbCoachToasted) toast(label, 'ok', 2200);
       call.__mbCoachToasted = true;
     }
-    if (dead && window._mbCoachCall === call) window._mbCoachCall = null;
+    if (dead && window._mbCoachCall === call) {
+      window._mbCoachCall = null;
+      if (!call.__mbCoachToasted && typeof toast === 'function') {
+        const de = typeof currentLang !== 'undefined' && currentLang === 'de';
+        toast(de ? 'Mithören wurde getrennt' : 'Dinleme bağlanamadı', 'warn', 4000);
+      }
+    }
     return;
   }
   const dead = mbCallIsDead(call);

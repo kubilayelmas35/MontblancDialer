@@ -355,7 +355,7 @@ function mbSipConnect(attempt) {
           return;
         }
         const leg = String(req?.getHeader?.('X-MB-Leg') || '').trim();
-        if (leg) {
+        if (leg && leg !== 'spy') {
           mbTakeServerAmdCall(session, leg);
           return;
         }

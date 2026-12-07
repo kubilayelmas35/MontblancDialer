@@ -271,11 +271,11 @@ async function mbSpyCall(agentId, role) {
     toast(de ? 'Deine Leitung ist nicht verbunden' : 'Önce kendi hattını bağla', 'warn');
     return;
   }
-  window._mbCoachExpect = { role, agentId: String(agentId), until: Date.now() + 25000 };
-  toast(de ? 'Mithören wird geöffnet…' : 'Dinleme açılıyor…', 'ok', 12000);
+  window._mbCoachExpect = { role, agentId: String(agentId), until: Date.now() + 30000 };
+  toast(de ? 'Mithören wird geöffnet…' : 'Dinleme açılıyor…', 'ok', 20000);
   let out = null;
   try {
-    out = await mbAmdEdge('spy', { agent_id: agentId, role, my_ext: String(window.__mbSipExtUser || ownExt || '') }, 18000);
+    out = await mbAmdEdge('spy', { agent_id: agentId, role, my_ext: String(window.__mbSipExtUser || ownExt || '') }, 26000);
   } catch (e) {
     out = { error: String(e?.message || 'ami') };
   }
@@ -283,12 +283,13 @@ async function mbSpyCall(agentId, role) {
     if (window._mbSpyTimer) clearTimeout(window._mbSpyTimer);
     window._mbSpyTimer = setTimeout(() => {
       const live = window._mbCoachCall;
-      const still = window._mbCoachExpect && Date.now() < window._mbCoachExpect.until;
-      if (still && (!live || live.state !== 'active')) {
-        window._mbCoachExpect = null;
-        toast(de ? 'Mithören kam nicht an. Ist deine Leitung verbunden?' : 'Dinleme bağlanamadı. Kendi hattın açık mı?', 'err', 5000);
-      }
-    }, 4000);
+      const up = live && (live.state === 'active' || live.state === 'held');
+      if (up) return;
+      window._mbCoachExpect = null;
+      if (live) { try { live.hangup(); } catch (e) {} }
+      window._mbCoachCall = null;
+      toast(de ? 'Mithören kam nicht an. Ist deine Leitung verbunden?' : 'Dinleme bağlanamadı. Kendi hattın açık mı?', 'err', 5000);
+    }, 8000);
     return;
   }
   window._mbCoachExpect = null;
@@ -319,7 +320,10 @@ function mbTakeSpyCall(session, role) {
   call.__mbSupervisorRole = ['monitor', 'whisper', 'barge'].includes(role) ? role : expect.role;
   call.__mbSpyAgent = expect.agentId;
   window._mbCoachCall = call;
+  if (typeof mbFastIce === 'function') mbFastIce(session, 'spy');
   call.answer();
+  const de = typeof currentLang !== 'undefined' && currentLang === 'de';
+  if (typeof toast === 'function') toast(de ? 'Leitung ist offen, Ton kommt…' : 'Hat açıldı, ses geliyor…', 'ok', 4000);
 }
 
 function mbCoachStop() {

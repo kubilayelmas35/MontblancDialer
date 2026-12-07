@@ -487,18 +487,18 @@ Deno.serve(async (req) => {
     }
     const originateLines = [
       'Action: Originate',
-      `Channel: Local/${dialMine}@mb-deliver`,
-      'Application: ChanSpy',
-      `Data: ${spyTarget},qEd${opt}`,
+      `Channel: Local/${dialMine}@mb-spy-ring/n`,
+      'Context: mb-spy',
+      'Exten: s',
+      'Priority: 1',
       'Async: false',
-      'Timeout: 12000',
+      'Timeout: 20000',
       `CallerID: "Dinleme" <${dialMine}>`,
-      // Boş MB_TOKEN, Dial'ın b() başlığını bozar ve INVITE hiç gitmez.
-      `Variable: __MB_DEST=${dialMine},__MB_TOKEN=spy,__MB_SPY_ROLE=${role}`,
+      `Variable: __MB_SPY_ROLE=${role},__MB_SPY_EXT=${spied},__MB_SPY_OPT=${opt},__MB_SPY_CHAN=${spyTarget},__MB_DEST=${dialMine}`,
     ];
     let originated: Record<string, string> = {};
     try {
-      originated = await amiSend(ami, originateLines, 14000);
+      originated = await amiSend(ami, originateLines, 24000);
     } catch (e) {
       const detail = String((e as Error)?.message || '').slice(0, 120);
       let note = '';
