@@ -1332,6 +1332,20 @@ ${Object.entries(dayNames).map(([k, v]) => {
 <label class="form-label">Gün başına maks. slot</label>
 <input type="number" class="form-input" id="ts-max-slots" value="${cfg.max_slots}" min="1" max="40" style="width:80px;">
 </div>
+<div class="form-row">
+<label class="form-label">${escTs(tSay('cal.clear.label', 'Boş slotları kaldır'))}</label>
+<select class="form-input" id="ts-empty-clear">
+${[
+  ['off', tSay('cal.clear.off', 'Kapalı')],
+  ['same_day', tSay('cal.clear.same', 'Aynı gün')],
+  ['after_day', tSay('cal.clear.day', '1 gün sonra')],
+  ['after_time', tSay('cal.clear.time', 'Saati geçince')],
+  ['after_3', tSay('cal.clear.d3', '3 gün sonra')],
+  ['after_7', tSay('cal.clear.d7', '7 gün sonra')],
+].map(([value, label]) => `<option value="${value}"${cfg.empty_slot_clear === value ? ' selected' : ''}>${escTs(label)}</option>`).join('')}
+</select>
+<div style="font-size:11px;color:var(--text-3);margin-top:4px;line-height:1.45;">${escTs(tSay('cal.clear.help', 'Dolu ve kilitli slot durur. Aynı gün: 7’sinde duran 8’in boş slotu, takvim 8’ine dönünce kalkar. 1 gün sonra: 8’in boş slotu 9’unda kalkar. Saati geçince: bitiş saati geçen boş slot kalkar.'))}</div>
+</div>
 <label style="display:flex;align-items:flex-start;gap:8px;font-size:12px;cursor:pointer;">
 <input type="checkbox" id="ts-lock-name" ${cfg.show_lock_name ? 'checked' : ''}>
 <span>${escTs(tSay('cal.lockname', 'Kilitleyenin adı görünsün'))}<br><span style="color:var(--text-3);font-weight:500;">${escTs(tSay('cal.lockname.help', 'Açıksa bildirimde ve takvimde slotu kilitleyenin adı yazar. Kapalıysa kampanya, tarih ve saat yeter.'))}</span></span>
@@ -1424,7 +1438,12 @@ async function saveTakvimSettings(applyAll = false) {
   const bosColor = prevCfg.bos_color || '#3b82f6';
   const confirm_new_slot = !!document.getElementById('ts-confirm-slot')?.checked;
   const show_lock_name = !!document.getElementById('ts-lock-name')?.checked;
+  const empty_slot_clear = typeof mbEmptySlotClearMode === 'function'
+    ? mbEmptySlotClearMode(document.getElementById('ts-empty-clear')?.value)
+    : 'off';
+  const { startH, endH, startM, endM, ...keptTakvim } = prevCfg;
   const takvimSettings = {
+    ...keptTakvim,
     active_days: activeDays,
     start_hour: start,
     end_hour: end,
@@ -1433,7 +1452,8 @@ async function saveTakvimSettings(applyAll = false) {
     max_slots: maxSlots,
     bos_color: bosColor,
     confirm_new_slot,
-    show_lock_name
+    show_lock_name,
+    empty_slot_clear
   };
   if (prevCfg.bos_color_from) takvimSettings.bos_color_from = prevCfg.bos_color_from;
   try {

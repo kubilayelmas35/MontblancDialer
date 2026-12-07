@@ -122,7 +122,53 @@ function mergeTakvimSettings(raw) {
     dist_orange: distHex(tk.dist_orange, '#ea580c'),
     dist_red: distHex(tk.dist_red, '#dc2626'),
     show_lock_name: tk.show_lock_name === true,
+    empty_slot_clear: mbEmptySlotClearMode(tk.empty_slot_clear),
   };
+}
+
+function mbEmptySlotClearMode(raw) {
+  const key = String(raw || 'off');
+  return ['off', 'same_day', 'after_day', 'after_time', 'after_3', 'after_7'].includes(key) ? key : 'off';
+}
+
+function mbBerlinClock(now) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Berlin',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(now).map((part) => [part.type, part.value]));
+  return {
+    day: `${parts.year}-${parts.month}-${parts.day}`,
+    time: `${parts.hour}:${parts.minute}:${parts.second}`,
+  };
+}
+
+function mbShiftIsoDate(iso, days) {
+  const [year, month, day] = String(iso || '').split('-').map(Number);
+  const date = new Date(Date.UTC(year, (month || 1) - 1, day || 1));
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+function mbEmptySlotClearDue(mode, tarih, bitis, now) {
+  const key = mbEmptySlotClearMode(mode);
+  if (key === 'off') return false;
+  const clock = mbBerlinClock(now || new Date());
+  const day = String(tarih || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
+  if (key === 'same_day') return day <= clock.day;
+  if (key === 'after_day') return day < clock.day;
+  if (key === 'after_time') {
+    const end = String(bitis || '23:59:59').slice(0, 8);
+    return day < clock.day || (day === clock.day && end <= clock.time);
+  }
+  const lag = key === 'after_3' ? 3 : 7;
+  return day <= mbShiftIsoDate(clock.day, -lag);
 }
 
 function mbShowLockName(campaignId) {
@@ -718,6 +764,13 @@ async function loadTakvimSlots() {
     endD = `${y}-${String(m+1).padStart(2,'0')}-${new Date(y,m+1,0).getDate()}`;
   }
   try {
+    if (typeof SB_URL !== 'undefined' && typeof mbAuthHeaders === 'function') {
+      await fetch(`${SB_URL}/rest/v1/rpc/mb_clear_empty_slots`, {
+        method: 'POST',
+        headers: mbAuthHeaders(),
+        body: JSON.stringify({ p_campaign: takvimCampId }),
+      }).catch(() => {});
+    }
     if (typeof mbSweepSlotHolds === 'function') await mbSweepSlotHolds();
     const campRow = (typeof campaigns !== 'undefined' && campaigns) ? campaigns.find((x) => x.id === takvimCampId) : null;
     const firmId = campRow?.firm_id || (typeof getActiveFirmId === 'function' ? getActiveFirmId() : null) || currentUser?.firm_id;
