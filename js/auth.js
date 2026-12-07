@@ -147,7 +147,7 @@ _impersonation = null;
 localStorage.setItem('mb_session', JSON.stringify(currentUser));
 localStorage.setItem('mb_base_session', JSON.stringify(_baseUser));
 localStorage.removeItem('mb_impersonation');
-_syncOwnAgentPresence('offline');
+_syncOwnAgentPresence('online');
 document.getElementById('page-login').style.display = 'none';
 document.getElementById('app').style.display = 'flex';
 bootApp();
@@ -184,6 +184,10 @@ headers: mbAuthHeaders(),
 body: '{}'
 });
 } catch (_) {}
+if (window._mbPresenceBeat) {
+  clearInterval(window._mbPresenceBeat);
+  window._mbPresenceBeat = null;
+}
 if (currentUser?.id) {
 await _syncOwnAgentPresence('offline');
 }
@@ -334,6 +338,7 @@ try {
   updateConnectionStatus('disconnected');
 }
 if (typeof reloadMascotStateForUser === 'function') reloadMascotStateForUser();
+if (typeof mbAnnouncePresence === 'function') mbAnnouncePresence();
 }
 
 // ── Süper Admin Global Firma Seçici ──────────────────
@@ -341,8 +346,8 @@ function isSuperAdmin() { return mbIsSuperAdmin(); }
 
 async function _syncOwnAgentPresence(status) {
   if (!currentUser?.id) return;
-  const dial = ['agent', 'qc'].includes(currentUser.role || '');
-  if (!dial) {
+  const dial = ['agent', 'qc', 'firm_admin', 'admin', 'super_admin'].includes(currentUser.role || '');
+  if (!dial || !currentUser.firm_id) {
     await sb(`agent_sessions?agent_id=eq.${currentUser.id}`, {
       method: 'DELETE',
       prefer: 'return=minimal',

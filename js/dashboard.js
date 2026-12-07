@@ -23,7 +23,7 @@ function mbLiveEffectiveStatus(sess) {
   const fresh = Number.isFinite(at) && Date.now() - at <= mbLiveSeenMs();
   if (!fresh) return 'offline';
   if (st === 'calling') return 'calling';
-  if (st === 'on_call' || st === 'ready' || st === 'wrapping' || st === 'break' || st === 'offline') return st;
+  if (st === 'on_call' || st === 'ready' || st === 'wrapping' || st === 'break' || st === 'online' || st === 'offline') return st;
   return 'offline';
 }
 
@@ -49,11 +49,12 @@ function mbStartPresenceBeat() {
   const beat = () => {
     if (!currentUser?.id || typeof sb !== 'function') return;
     const st = typeof dialerStatus === 'string' ? dialerStatus : '';
-    if (!st || st === 'offline') return;
+    const body = { last_seen: new Date().toISOString() };
+    if (!st || st === 'offline') body.status = 'online';
     sb(`agent_sessions?agent_id=eq.${currentUser.id}`, {
       method: 'PATCH',
       prefer: 'return=minimal',
-      body: JSON.stringify({ last_seen: new Date().toISOString() }),
+      body: JSON.stringify(body),
     }).catch(() => {});
   };
   beat();
@@ -65,6 +66,24 @@ function mbWithLiveStatus(rows) {
     const status = mbLiveEffectiveStatus(row);
     return status === row?.status ? row : { ...row, status };
   });
+}
+
+async function mbAnnouncePresence() {
+  if (!currentUser?.id || typeof sb !== 'function') return;
+  const rows = await sb(`agent_sessions?agent_id=eq.${currentUser.id}&select=status&limit=1`).catch(() => []);
+  const st = String(rows?.[0]?.status || '');
+  const onDialer = ['ready', 'calling', 'on_call', 'wrapping', 'break'].includes(st);
+  if (onDialer && typeof setDialerStatus === 'function') {
+    setDialerStatus(st);
+    sb(`agent_sessions?agent_id=eq.${currentUser.id}`, {
+      method: 'PATCH',
+      prefer: 'return=minimal',
+      body: JSON.stringify({ last_seen: new Date().toISOString() }),
+    }).catch(() => {});
+  } else if (typeof _syncOwnAgentPresence === 'function') {
+    await _syncOwnAgentPresence('online');
+  }
+  mbStartPresenceBeat();
 }
 
 function mbTouchOwnPresence() {
@@ -770,6 +789,7 @@ function mbLiveMeta(status) {
     ready: ['tb.live.ready', 'Hazır', '#E65100'],
     wrapping: ['tb.live.wrap', 'Sonuç', '#00838F'],
     break: ['tb.live.break', 'Mola', '#5E35B1'],
+    online: ['tb.live.onl', 'Çevrimiçi', '#1565C0'],
     offline: ['tb.live.off', 'Çevrimdışı', '#616161'],
     all: ['tb.live.all', 'Toplam', '#334155'],
   }[status] || ['tb.live.now', 'Şu an', '#64748b'];
@@ -782,6 +802,7 @@ function mbLiveDot(status) {
     ready: '#FFB74D',
     wrapping: '#00BCD4',
     break: '#7E57C2',
+    online: '#42A5F5',
     offline: '#9E9E9E',
   }[status] || '#94a3b8';
 }
@@ -797,7 +818,7 @@ function mbFillLivePop(pop, status) {
     return String(a.agent_name || '').localeCompare(String(b.agent_name || ''), 'tr');
   });
   const names = window._tbCampNames || {};
-  const order = ['on_call', 'ready', 'wrapping', 'break', 'offline', 'all'];
+  const order = ['on_call', 'ready', 'wrapping', 'break', 'online', 'offline', 'all'];
   const count = (st) => (st === 'all' ? all.length : all.filter((row) => row.status === st).length);
   const tiles = order.map((st) => {
     const meta = mbLiveMeta(st);
@@ -3439,9 +3460,10 @@ const _DASH_LIVE_STATUS = {
   ready:    { tr: 'Hazır', de: 'Bereit' },
   wrapping: { tr: 'Sonuç', de: 'Nacharbeit' },
   break:    { tr: 'Mola', de: 'Pause' },
+  online:   { tr: 'Çevrimiçi', de: 'Online' },
   offline:  { tr: 'Çevrimdışı', de: 'Offline' },
 };
-const _DASH_LIVE_ORDER = { on_call: 0, calling: 1, wrapping: 2, ready: 3, break: 4, offline: 5 };
+const _DASH_LIVE_ORDER = { on_call: 0, calling: 1, wrapping: 2, ready: 3, break: 4, online: 5, offline: 6 };
 
 function _dashLiveEsc(v) {
   return typeof escapeHtml === 'function' ? escapeHtml(v ?? '') : String(v ?? '');
@@ -3530,18 +3552,20 @@ const _LIVE_DOT = {
   ready: '#FFB74D',
   wrapping: '#00BCD4',
   break: '#7E57C2',
+  online: '#42A5F5',
   offline: '#9E9E9E',
 };
 
 function liveFloorStatuses() {
-  return ['on_call', 'calling', 'ready', 'wrapping', 'break', 'offline'];
+  return ['on_call', 'calling', 'ready', 'wrapping', 'break', 'online', 'offline'];
 }
 
 function liveFloorFilter() {
   if (!window._liveFloorOn) {
-    window._liveFloorOn = { on_call: true, calling: true, ready: true, wrapping: true, break: true, offline: true };
+    window._liveFloorOn = { on_call: true, calling: true, ready: true, wrapping: true, break: true, online: true, offline: true };
   }
   if (window._liveFloorOn.calling == null) window._liveFloorOn.calling = true;
+  if (window._liveFloorOn.online == null) window._liveFloorOn.online = true;
   return window._liveFloorOn;
 }
 

@@ -407,7 +407,7 @@ async function toggleReady() {
       void mbServerPoolBeat('offline', []);
     }
     try {
-      await upsertAgentSession({agent_id:currentUser.id,firm_id:currentUser.firm_id,status:'offline',last_seen:new Date().toISOString()});
+      await upsertAgentSession({agent_id:currentUser.id,firm_id:currentUser.firm_id,status:'online',last_seen:new Date().toISOString()});
     } catch(e){}
     if (typeof mbSweepOwnCalling === 'function') void mbSweepOwnCalling('no_answer');
   }
