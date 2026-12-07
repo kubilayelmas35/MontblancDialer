@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="callin.one çağrı merkezi">
-<link rel="icon" href="favicon.svg?v=16.18" type="image/svg+xml">
+<link rel="icon" href="favicon.svg?v=16.19" type="image/svg+xml">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -15,20 +15,20 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/fill/style.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/styles.css?v=16.18">
-<link rel="stylesheet" href="css/styles-dialer.css?v=16.18">
-<link rel="stylesheet" href="css/styles-mascot.css?v=16.18">
-<link rel="stylesheet" href="css/styles-mascot-face.css?v=16.18">
-<link rel="stylesheet" href="css/styles-mascot-shape.css?v=16.18">
-<link rel="stylesheet" href="css/styles-dialer-call.css?v=16.18">
-<link rel="stylesheet" href="css/styles-pages.css?v=16.18">
-<link rel="stylesheet" href="css/styles-aurora.css?v=16.18">
-<link rel="stylesheet" href="css/styles-chat.css?v=16.18">
-<link rel="stylesheet" href="css/styles-pages-late.css?v=16.18">
-<link rel="stylesheet" href="css/styles-responsive.css?v=16.18">
+<link rel="stylesheet" href="css/styles.css?v=16.19">
+<link rel="stylesheet" href="css/styles-dialer.css?v=16.19">
+<link rel="stylesheet" href="css/styles-mascot.css?v=16.19">
+<link rel="stylesheet" href="css/styles-mascot-face.css?v=16.19">
+<link rel="stylesheet" href="css/styles-mascot-shape.css?v=16.19">
+<link rel="stylesheet" href="css/styles-dialer-call.css?v=16.19">
+<link rel="stylesheet" href="css/styles-pages.css?v=16.19">
+<link rel="stylesheet" href="css/styles-aurora.css?v=16.19">
+<link rel="stylesheet" href="css/styles-chat.css?v=16.19">
+<link rel="stylesheet" href="css/styles-pages-late.css?v=16.19">
+<link rel="stylesheet" href="css/styles-responsive.css?v=16.19">
 <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@telnyx/webrtc@2.22.16/lib/bundle.js"></script>
-<script defer src="vendor/jssip.min.js?v=16.18"></script>
+<script defer src="vendor/jssip.min.js?v=16.19"></script>
 </head>
 <body>
 <noscript><p>callin.one için JavaScript gerekir.</p></noscript>
@@ -101,7 +101,7 @@
 </div>
 </div>
 </div>
-<div class="login-version">v16.18 — 2026</div>
+<div class="login-version">v16.19 — 2026</div>
 </div>
 </div>
 <div id="app" style="display:none;">
@@ -521,7 +521,7 @@
 <input type="search" id="sb-nav-search" class="sb-nav-search" data-tr="Sayfa veya kişi" data-de="Seite oder Person" placeholder="Sayfa veya kişi" autocomplete="off" spellcheck="false" oninput="mbNavQuery(this.value)" onkeydown="mbNavSearchKey(event)" onfocus="mbPersonRecent()">
 <kbd class="sb-nav-kbd">Ctrl+K</kbd>
 </div>
-<div class="sb-ver">callin.one v16.18</div>
+<div class="sb-ver">callin.one v16.19</div>
 </div>
 </div>
 </nav>
@@ -2685,11 +2685,19 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 <div id="jm-brief" class="jm-brief"></div>
 <label class="form-label" style="font-size:11px;color:var(--text-3);margin:0;" data-tr="Kampanya" data-de="Kampagne">Kampanya</label>
 <select class="form-input" id="jm-campaign" onchange="onJobCampaignPicked()">
-<option value="" data-tr="Kampanya bağlama" data-de="Keine Kampagne">Kampanya bağlama</option>
+<option value="" data-tr="Kampanya seçin" data-de="Kampagne wählen">Kampanya seçin</option>
 </select>
+<label class="jm-check"><input type="checkbox" id="jm-share-queue"> <span data-tr="İş alanlar senin kuyruğunda çalışabilsin" data-de="Bewerber dürfen in deiner Warteschlange arbeiten">İş alanlar senin kuyruğunda çalışabilsin</span></label>
+<div class="jm-hint" data-tr="Evet dersen kuyruk işi alanda görünür. Onlar yalnızca kendilerinde aktif veya pasif yapar. Senin kuyruğun ve diğer firmalar değişmez." data-de="Dann sieht der Bewerber die Warteschlange. Aktiv oder pausiert gilt nur bei ihm. Deine Firma und andere Bewerber bleiben unverändert.">Evet dersen kuyruk işi alanda görünür. Onlar yalnızca kendilerinde aktif veya pasif yapar. Senin kuyruğun ve diğer firmalar değişmez.</div>
 <div id="jm-camp-cal" class="jm-camp-cal" style="display:none;">
-<div class="jm-hint" data-tr="Randevu yerleri bu kampanyanın takviminden gelir. Ayrı bir ilan takvimi yok." data-de="Termine kommen aus dem Kampagnenkalender. Es gibt keinen zweiten Kalender.">Randevu yerleri bu kampanyanın takviminden gelir. Ayrı bir ilan takvimi yok.</div>
-<div id="jm-camp-slots" class="jm-slot-chips"></div>
+<div class="jm-hint" data-tr="Bu kampanyanın takvimi. Slot seç ya da oluştur. İşi alanlar yalnız bunlara randevu koyar." data-de="Kalender dieser Kampagne. Slots wählen oder anlegen. Bewerber buchen nur diese.">Bu kampanyanın takvimi. Slot seç ya da oluştur. İşi alanlar yalnız bunlara randevu koyar.</div>
+<div class="jm-slot-create">
+<input class="form-input" id="jm-new-slot-date" type="date">
+<input class="form-input" id="jm-new-slot-start" type="time" value="10:00">
+<input class="form-input" id="jm-new-slot-end" type="time" value="12:00">
+<button type="button" class="btn btn-ghost btn-sm" onclick="jmCreateOfferedSlot()" data-tr="Slot oluştur" data-de="Slot anlegen">Slot oluştur</button>
+</div>
+<div id="jm-camp-slots" class="jm-slot-checks"></div>
 </div>
 <textarea class="form-input" id="jm-description" rows="3" placeholder="Açıklama / şartlar" data-tr="Açıklama / şartlar" data-de="Beschreibung / Bedingungen"></textarea>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
@@ -2700,7 +2708,10 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 <option value="call_capacity" data-tr="Çağrı kapasitesi" data-de="Anrufkapazität">Çağrı kapasitesi</option>
 <option value="custom" data-tr="Diğer" data-de="Sonstiges">Diğer</option>
 </select>
-<input class="form-input" id="jm-unit-price" type="number" min="1" placeholder="İşlem başı ücret" oninput="updateJobPricePreview()">
+<div style="display:flex;flex-direction:column;gap:4px;">
+<label class="form-label" id="jm-price-label" style="font-size:11px;color:var(--text-3);margin:0;" data-tr="Randevu başı (€)" data-de="Pro Termin (€)">Randevu başı (€)</label>
+<input class="form-input" id="jm-unit-price" type="number" min="1" placeholder="Randevu başı (€)" oninput="updateJobPricePreview()">
+</div>
 </div>
 <div id="jm-appt-wrap" style="display:none;flex-direction:column;gap:6px;">
 <label class="form-label" style="font-size:11px;color:var(--text-3);margin:0;">Randevu türü (ilan etiketi)</label>
@@ -2737,11 +2748,10 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 <div class="jm-hint" style="margin-top:0;" data-tr="Süre dolunca açık kontenjan kapanır, kalan rezerv iade edilir. Onaylı birimler durur. Kalite kontrol bekleyen teslim varken otomatik kapanmaz." data-de="Danach schließt das offene Kontingent, Restreserve wird frei. Freigegebene Einheiten bleiben. Mit offener QC keine Automatik.">Süre dolunca açık kontenjan kapanır, kalan rezerv iade edilir. Onaylı birimler durur. Kalite kontrol bekleyen teslim varken otomatik kapanmaz.</div>
 </div>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-<select class="form-input" id="jm-qc-mode">
+<select class="form-input" id="jm-qc-mode" disabled>
 <option value="required" data-tr="Zorunlu kontrol — ödeme onayda" data-de="Pflicht-QC — Zahlung nach Freigabe">Zorunlu kontrol — ödeme onayda</option>
-<option value="optional" data-tr="Teslimde öde" data-de="Zahlung bei Lieferung">Teslimde öde</option>
-<option value="none" data-tr="Kontrol yok — teslimde öde" data-de="Ohne QC — Zahlung bei Lieferung">Kontrol yok — teslimde öde</option>
 </select>
+<div class="jm-hint" data-tr="Kalite kontrol sistemden zorunlu. Ses kaydını randevuyu koyan kişi de dinler." data-de="QC ist Pflicht. Wer den Termin legt, hört die Aufnahme.">Kalite kontrol sistemden zorunlu. Ses kaydını randevuyu koyan kişi de dinler.</div>
 <select class="form-input" id="jm-currency" title="Firma ayarından otomatik doldurulur; gerekirse değiştirin.">
 <option value="EUR">EUR</option>
 <option value="TRY">TRY</option>
@@ -2760,9 +2770,6 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 <input type="hidden" id="jm-country" value="Deutschland">
 <input type="hidden" id="jm-city" value="">
 </div>
-<div style="display:grid;grid-template-columns:1fr;gap:8px;">
-<input class="form-input" id="jm-deadline" type="datetime-local" title="İlan son tarihi (opsiyonel)" data-tr-title="İlan son tarihi (opsiyonel)" data-de-title="Frist des Inserats (optional)">
-</div>
 <div class="form-row" style="margin:0;display:none;">
 <label class="form-label" data-tr="Haritadan polygon çiz (opsiyonel)" data-de="Polygon auf der Karte (optional)">Haritadan polygon çiz (opsiyonel)</label>
 <div id="jm-map" style="height:220px;border:1px solid var(--border);border-radius:8px;"></div>
@@ -2775,7 +2782,6 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 <input type="file" id="jm-polygon-file" accept=".json,.geojson,application/json" style="display:none;" onchange="importJobPolygon(this)">
 </div>
 </div>
-<textarea class="form-input" id="jm-polygon" rows="2" placeholder="Polygon GeoJSON (otomatik dolacak)"></textarea>
 <div class="jm-form-foot">
 <button class="btn btn-primary" onclick="createJobPost()" data-tr="İlanı yayınla" data-de="Anzeige veröffentlichen">İlanı yayınla</button>
 </div>
@@ -5790,80 +5796,80 @@ Duyuru metni burada görünecek
 <div id="notif-cats" class="notif-cats"></div>
 <div id="notification-center-list" class="notif-list"></div>
 </div>
-<script src="js/version.js?v=16.18"></script>
-<script src="js/i18n.js?v=16.18"></script>
-<script src="js/config.js?v=16.18"></script>
-<script src="js/state.js?v=16.18"></script>
-<script src="js/api.js?v=16.18"></script>
-<script src="js/access.js?v=16.18"></script>
-<script src="js/auth.js?v=16.18"></script>
-<script src="js/logo.js?v=16.18"></script>
-<script src="js/ui.js?v=16.18"></script>
-<script src="js/chat.js?v=16.18"></script>
-<script src="js/chat-settings.js?v=16.18"></script>
-<script src="js/field-settings.js?v=16.18"></script>
-<script src="js/audit.js?v=16.18"></script>
-<script src="js/feature-flags.js?v=16.18"></script>
-<script src="js/notification-center.js?v=16.18"></script>
+<script src="js/version.js?v=16.19"></script>
+<script src="js/i18n.js?v=16.19"></script>
+<script src="js/config.js?v=16.19"></script>
+<script src="js/state.js?v=16.19"></script>
+<script src="js/api.js?v=16.19"></script>
+<script src="js/access.js?v=16.19"></script>
+<script src="js/auth.js?v=16.19"></script>
+<script src="js/logo.js?v=16.19"></script>
+<script src="js/ui.js?v=16.19"></script>
+<script src="js/chat.js?v=16.19"></script>
+<script src="js/chat-settings.js?v=16.19"></script>
+<script src="js/field-settings.js?v=16.19"></script>
+<script src="js/audit.js?v=16.19"></script>
+<script src="js/feature-flags.js?v=16.19"></script>
+<script src="js/notification-center.js?v=16.19"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="js/wallet.js?v=16.18"></script>
-<script src="js/spend.js?v=16.18"></script>
-<script src="js/job-market.js?v=16.18"></script>
-<script src="js/qc-job-market.js?v=16.18"></script>
-<script src="js/export-admin.js?v=16.18"></script>
-<script src="js/export-termin.js?v=16.18"></script>
-<script src="js/randevular.js?v=16.18"></script>
-<script src="js/performance.js?v=16.18"></script>
-<script src="js/competition.js?v=16.18"></script>
-<script src="js/dashboard.js?v=16.18"></script>
-<script src="js/reports.js?v=16.18"></script>
-<script src="js/dashboard-brief.js?v=16.18"></script>
-<script src="js/campaigns.js?v=16.18"></script>
-<script src="js/campaigns-detail.js?v=16.18"></script>
-<script src="js/campaigns-queue.js?v=16.18"></script>
-<script src="js/queues-page.js?v=16.18"></script>
-<script src="js/contacts-upload.js?v=16.18"></script>
-<script src="js/geocon.js?v=16.18"></script>
-<script src="js/contacts.js?v=16.18"></script>
-<script src="js/contacts-drawer.js?v=16.18"></script>
-<script src="js/telnyx.js?v=16.18"></script>
-<script src="js/sip-trunk.js?v=16.18"></script>
-<script src="js/hold-music.js?v=16.18"></script>
-<script src="js/voice-orb.js?v=16.18"></script>
-<script src="js/dialer.js?v=16.18"></script>
-<script src="js/ops-alerts.js?v=16.18"></script>
-<script src="js/radius-tour.js?v=16.18"></script>
-<script src="js/dialer-mascot.js?v=16.18"></script>
-<script src="js/dialer-mascot-live.js?v=16.18"></script>
-<script src="js/ui-prefs.js?v=16.18"></script>
-<script src="js/mobile-notif.js?v=16.18"></script>
-<script src="js/dialer-session.js?v=16.18"></script>
-<script src="js/dialer-call.js?v=16.18"></script>
-<script src="js/dialer-tools.js?v=16.18"></script>
-<script src="js/appointments.js?v=16.18"></script>
-<script src="js/appointments-actions.js?v=16.18"></script>
-<script src="js/appointments-tools.js?v=16.18"></script>
-<script src="js/field.js?v=16.18"></script>
-<script src="js/field-quote.js?v=16.18"></script>
-<script src="js/field-catalog.js?v=16.18"></script>
-<script src="js/field-ops.js?v=16.18"></script>
-<script src="js/wiedervorlage.js?v=16.18"></script>
-<script src="js/blacklist.js?v=16.18"></script>
-<script src="js/qc.js?v=16.18"></script>
-<script src="js/supervisor.js?v=16.18"></script>
-<script src="js/live-coach.js?v=16.18"></script>
-<script src="js/sms-settings.js?v=16.18"></script>
-<script src="js/line-firms.js?v=16.18"></script>
-<script src="js/ai-staff.js?v=16.18"></script>
-<script src="js/callin-desk.js?v=16.18"></script>
-<script src="js/leave-hr.js?v=16.18"></script>
-<script src="js/attendance.js?v=16.18"></script>
-<script src="js/muhasebe.js?v=16.18"></script>
-<script src="js/muhasebe-books.js?v=16.18"></script>
-<script src="js/agent-self-performance.js?v=16.18"></script>
-<script src="js/agents.js?v=16.18"></script>
-<script src="js/firm-desk.js?v=16.18"></script>
-<script src="js/mimi-brain.js?v=16.18"></script>
+<script src="js/wallet.js?v=16.19"></script>
+<script src="js/spend.js?v=16.19"></script>
+<script src="js/job-market.js?v=16.19"></script>
+<script src="js/qc-job-market.js?v=16.19"></script>
+<script src="js/export-admin.js?v=16.19"></script>
+<script src="js/export-termin.js?v=16.19"></script>
+<script src="js/randevular.js?v=16.19"></script>
+<script src="js/performance.js?v=16.19"></script>
+<script src="js/competition.js?v=16.19"></script>
+<script src="js/dashboard.js?v=16.19"></script>
+<script src="js/reports.js?v=16.19"></script>
+<script src="js/dashboard-brief.js?v=16.19"></script>
+<script src="js/campaigns.js?v=16.19"></script>
+<script src="js/campaigns-detail.js?v=16.19"></script>
+<script src="js/campaigns-queue.js?v=16.19"></script>
+<script src="js/queues-page.js?v=16.19"></script>
+<script src="js/contacts-upload.js?v=16.19"></script>
+<script src="js/geocon.js?v=16.19"></script>
+<script src="js/contacts.js?v=16.19"></script>
+<script src="js/contacts-drawer.js?v=16.19"></script>
+<script src="js/telnyx.js?v=16.19"></script>
+<script src="js/sip-trunk.js?v=16.19"></script>
+<script src="js/hold-music.js?v=16.19"></script>
+<script src="js/voice-orb.js?v=16.19"></script>
+<script src="js/dialer.js?v=16.19"></script>
+<script src="js/ops-alerts.js?v=16.19"></script>
+<script src="js/radius-tour.js?v=16.19"></script>
+<script src="js/dialer-mascot.js?v=16.19"></script>
+<script src="js/dialer-mascot-live.js?v=16.19"></script>
+<script src="js/ui-prefs.js?v=16.19"></script>
+<script src="js/mobile-notif.js?v=16.19"></script>
+<script src="js/dialer-session.js?v=16.19"></script>
+<script src="js/dialer-call.js?v=16.19"></script>
+<script src="js/dialer-tools.js?v=16.19"></script>
+<script src="js/appointments.js?v=16.19"></script>
+<script src="js/appointments-actions.js?v=16.19"></script>
+<script src="js/appointments-tools.js?v=16.19"></script>
+<script src="js/field.js?v=16.19"></script>
+<script src="js/field-quote.js?v=16.19"></script>
+<script src="js/field-catalog.js?v=16.19"></script>
+<script src="js/field-ops.js?v=16.19"></script>
+<script src="js/wiedervorlage.js?v=16.19"></script>
+<script src="js/blacklist.js?v=16.19"></script>
+<script src="js/qc.js?v=16.19"></script>
+<script src="js/supervisor.js?v=16.19"></script>
+<script src="js/live-coach.js?v=16.19"></script>
+<script src="js/sms-settings.js?v=16.19"></script>
+<script src="js/line-firms.js?v=16.19"></script>
+<script src="js/ai-staff.js?v=16.19"></script>
+<script src="js/callin-desk.js?v=16.19"></script>
+<script src="js/leave-hr.js?v=16.19"></script>
+<script src="js/attendance.js?v=16.19"></script>
+<script src="js/muhasebe.js?v=16.19"></script>
+<script src="js/muhasebe-books.js?v=16.19"></script>
+<script src="js/agent-self-performance.js?v=16.19"></script>
+<script src="js/agents.js?v=16.19"></script>
+<script src="js/firm-desk.js?v=16.19"></script>
+<script src="js/mimi-brain.js?v=16.19"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   if (typeof mbApplyChartTheme === 'function') mbApplyChartTheme();

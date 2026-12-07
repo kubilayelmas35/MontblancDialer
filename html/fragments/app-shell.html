@@ -2579,11 +2579,19 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 <div id="jm-brief" class="jm-brief"></div>
 <label class="form-label" style="font-size:11px;color:var(--text-3);margin:0;" data-tr="Kampanya" data-de="Kampagne">Kampanya</label>
 <select class="form-input" id="jm-campaign" onchange="onJobCampaignPicked()">
-<option value="" data-tr="Kampanya bağlama" data-de="Keine Kampagne">Kampanya bağlama</option>
+<option value="" data-tr="Kampanya seçin" data-de="Kampagne wählen">Kampanya seçin</option>
 </select>
+<label class="jm-check"><input type="checkbox" id="jm-share-queue"> <span data-tr="İş alanlar senin kuyruğunda çalışabilsin" data-de="Bewerber dürfen in deiner Warteschlange arbeiten">İş alanlar senin kuyruğunda çalışabilsin</span></label>
+<div class="jm-hint" data-tr="Evet dersen kuyruk işi alanda görünür. Onlar yalnızca kendilerinde aktif veya pasif yapar. Senin kuyruğun ve diğer firmalar değişmez." data-de="Dann sieht der Bewerber die Warteschlange. Aktiv oder pausiert gilt nur bei ihm. Deine Firma und andere Bewerber bleiben unverändert.">Evet dersen kuyruk işi alanda görünür. Onlar yalnızca kendilerinde aktif veya pasif yapar. Senin kuyruğun ve diğer firmalar değişmez.</div>
 <div id="jm-camp-cal" class="jm-camp-cal" style="display:none;">
-<div class="jm-hint" data-tr="Randevu yerleri bu kampanyanın takviminden gelir. Ayrı bir ilan takvimi yok." data-de="Termine kommen aus dem Kampagnenkalender. Es gibt keinen zweiten Kalender.">Randevu yerleri bu kampanyanın takviminden gelir. Ayrı bir ilan takvimi yok.</div>
-<div id="jm-camp-slots" class="jm-slot-chips"></div>
+<div class="jm-hint" data-tr="Bu kampanyanın takvimi. Slot seç ya da oluştur. İşi alanlar yalnız bunlara randevu koyar." data-de="Kalender dieser Kampagne. Slots wählen oder anlegen. Bewerber buchen nur diese.">Bu kampanyanın takvimi. Slot seç ya da oluştur. İşi alanlar yalnız bunlara randevu koyar.</div>
+<div class="jm-slot-create">
+<input class="form-input" id="jm-new-slot-date" type="date">
+<input class="form-input" id="jm-new-slot-start" type="time" value="10:00">
+<input class="form-input" id="jm-new-slot-end" type="time" value="12:00">
+<button type="button" class="btn btn-ghost btn-sm" onclick="jmCreateOfferedSlot()" data-tr="Slot oluştur" data-de="Slot anlegen">Slot oluştur</button>
+</div>
+<div id="jm-camp-slots" class="jm-slot-checks"></div>
 </div>
 <textarea class="form-input" id="jm-description" rows="3" placeholder="Açıklama / şartlar" data-tr="Açıklama / şartlar" data-de="Beschreibung / Bedingungen"></textarea>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
@@ -2594,7 +2602,10 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 <option value="call_capacity" data-tr="Çağrı kapasitesi" data-de="Anrufkapazität">Çağrı kapasitesi</option>
 <option value="custom" data-tr="Diğer" data-de="Sonstiges">Diğer</option>
 </select>
-<input class="form-input" id="jm-unit-price" type="number" min="1" placeholder="İşlem başı ücret" oninput="updateJobPricePreview()">
+<div style="display:flex;flex-direction:column;gap:4px;">
+<label class="form-label" id="jm-price-label" style="font-size:11px;color:var(--text-3);margin:0;" data-tr="Randevu başı (€)" data-de="Pro Termin (€)">Randevu başı (€)</label>
+<input class="form-input" id="jm-unit-price" type="number" min="1" placeholder="Randevu başı (€)" oninput="updateJobPricePreview()">
+</div>
 </div>
 <div id="jm-appt-wrap" style="display:none;flex-direction:column;gap:6px;">
 <label class="form-label" style="font-size:11px;color:var(--text-3);margin:0;">Randevu türü (ilan etiketi)</label>
@@ -2631,11 +2642,10 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 <div class="jm-hint" style="margin-top:0;" data-tr="Süre dolunca açık kontenjan kapanır, kalan rezerv iade edilir. Onaylı birimler durur. Kalite kontrol bekleyen teslim varken otomatik kapanmaz." data-de="Danach schließt das offene Kontingent, Restreserve wird frei. Freigegebene Einheiten bleiben. Mit offener QC keine Automatik.">Süre dolunca açık kontenjan kapanır, kalan rezerv iade edilir. Onaylı birimler durur. Kalite kontrol bekleyen teslim varken otomatik kapanmaz.</div>
 </div>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-<select class="form-input" id="jm-qc-mode">
+<select class="form-input" id="jm-qc-mode" disabled>
 <option value="required" data-tr="Zorunlu kontrol — ödeme onayda" data-de="Pflicht-QC — Zahlung nach Freigabe">Zorunlu kontrol — ödeme onayda</option>
-<option value="optional" data-tr="Teslimde öde" data-de="Zahlung bei Lieferung">Teslimde öde</option>
-<option value="none" data-tr="Kontrol yok — teslimde öde" data-de="Ohne QC — Zahlung bei Lieferung">Kontrol yok — teslimde öde</option>
 </select>
+<div class="jm-hint" data-tr="Kalite kontrol sistemden zorunlu. Ses kaydını randevuyu koyan kişi de dinler." data-de="QC ist Pflicht. Wer den Termin legt, hört die Aufnahme.">Kalite kontrol sistemden zorunlu. Ses kaydını randevuyu koyan kişi de dinler.</div>
 <select class="form-input" id="jm-currency" title="Firma ayarından otomatik doldurulur; gerekirse değiştirin.">
 <option value="EUR">EUR</option>
 <option value="TRY">TRY</option>
@@ -2654,9 +2664,6 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 <input type="hidden" id="jm-country" value="Deutschland">
 <input type="hidden" id="jm-city" value="">
 </div>
-<div style="display:grid;grid-template-columns:1fr;gap:8px;">
-<input class="form-input" id="jm-deadline" type="datetime-local" title="İlan son tarihi (opsiyonel)" data-tr-title="İlan son tarihi (opsiyonel)" data-de-title="Frist des Inserats (optional)">
-</div>
 <div class="form-row" style="margin:0;display:none;">
 <label class="form-label" data-tr="Haritadan polygon çiz (opsiyonel)" data-de="Polygon auf der Karte (optional)">Haritadan polygon çiz (opsiyonel)</label>
 <div id="jm-map" style="height:220px;border:1px solid var(--border);border-radius:8px;"></div>
@@ -2669,7 +2676,6 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 <input type="file" id="jm-polygon-file" accept=".json,.geojson,application/json" style="display:none;" onchange="importJobPolygon(this)">
 </div>
 </div>
-<textarea class="form-input" id="jm-polygon" rows="2" placeholder="Polygon GeoJSON (otomatik dolacak)"></textarea>
 <div class="jm-form-foot">
 <button class="btn btn-primary" onclick="createJobPost()" data-tr="İlanı yayınla" data-de="Anzeige veröffentlichen">İlanı yayınla</button>
 </div>

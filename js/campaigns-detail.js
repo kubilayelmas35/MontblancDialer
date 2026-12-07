@@ -575,7 +575,8 @@ async function loadCampPersonnel() {
   if (!el || !camp) return;
   const esc = typeof escapeHtml === 'function' ? escapeHtml : (v) => String(v ?? '');
   el.innerHTML = `<span style="color:var(--text-3);font-size:12px;">...</span>`;
-  const firmId = camp.firm_id;
+  const guest = typeof jmIsGuestCampaign === 'function' && jmIsGuestCampaign(camp);
+  const firmId = guest ? currentUser?.firm_id : camp.firm_id;
   const roleIn = MB_PERSONNEL_ROLES.join(',');
   const firmQ = firmId ? `&firm_id=eq.${firmId}` : '';
   let users = [];
@@ -590,6 +591,7 @@ async function loadCampPersonnel() {
     sessions = [];
   }
   const off = new Set(typeof mbPersonnelOff === 'function' ? mbPersonnelOff(camp) : []);
+  const assigned = new Set((camp.agent_campaigns || []).map((row) => String(row.agent_id)));
   const live = new Set((sessions || []).filter((s) => {
     const st = typeof mbLiveEffectiveStatus === 'function' ? mbLiveEffectiveStatus(s) : s.status;
     return st && st !== 'offline';
@@ -600,7 +602,7 @@ async function loadCampPersonnel() {
     return;
   }
   el.innerHTML = rows.map((u) => {
-    const on = !off.has(String(u.id));
+    const on = guest ? assigned.has(String(u.id)) : !off.has(String(u.id));
     const name = String(u.name || '').trim() || campT('camp.agent.unnamed', 'Personel');
     const online = live.has(String(u.id)) ? ` <span style="font-size:10px;color:var(--text-3);">(${esc(campT('camp.agent.live', 'çevrimiçi'))})</span>` : '';
     return `<label style="display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--bg-3);border-radius:8px;cursor:pointer;">
@@ -656,6 +658,10 @@ async function campCustomerPick(id) {
 async function campPersonnelToggle(userId, on) {
   const camp = (campaigns || []).find((c) => c.id === currentCampId);
   if (!camp || !userId) return;
+  if (typeof jmIsGuestCampaign === 'function' && jmIsGuestCampaign(camp) && typeof jmGuestPersonnel === 'function') {
+    await jmGuestPersonnel(camp, userId, on);
+    return;
+  }
   const off = new Set(mbPersonnelOff(camp));
   if (on) off.delete(String(userId));
   else off.add(String(userId));
@@ -680,6 +686,12 @@ async function campPersonnelAll(on) {
   const camp = (campaigns || []).find((c) => c.id === currentCampId);
   const el = document.getElementById('cd-agents');
   if (!camp || !el) return;
+  if (typeof jmIsGuestCampaign === 'function' && jmIsGuestCampaign(camp) && typeof jmGuestPersonnel === 'function') {
+    const ids = [...el.querySelectorAll('[data-personnel-id]')].map((box) => box.dataset.personnelId).filter(Boolean);
+    for (const id of ids) await jmGuestPersonnel(camp, id, on);
+    if (typeof loadCampPersonnel === 'function') await loadCampPersonnel();
+    return;
+  }
   const ids = [...el.querySelectorAll('[data-personnel-id]')].map((box) => box.dataset.personnelId).filter(Boolean);
   if (!ids.length) return;
   try {
@@ -1367,6 +1379,10 @@ return typeof s === 'string' ? JSON.parse(s) : s;
 async function saveCampSettingsPatch(newSettings) {
 const camp = campaigns.find(c=>c.id===currentCampId);
 if (!camp) return;
+if (typeof jmIsGuestCampaign === 'function' && jmIsGuestCampaign(camp)) {
+  toast('İş ilanı kampanyası değişmez', 'warn');
+  return;
+}
 const existing = getCampSettings(camp);
 const merged = {...existing, ...newSettings};
 await sb(`campaigns?id=eq.${currentCampId}`,{

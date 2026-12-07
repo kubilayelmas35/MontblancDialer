@@ -47,7 +47,28 @@ test('job board shows unit quota and pay mode', async ({ page }) => {
   await expect(card).toContainText('Ödeme onayda');
   await expect(card.getByRole('button', { name: 'İncele' })).toBeVisible();
   await expect(card.locator('.jm-meter-bar')).toHaveAttribute('style', /width:\s*25%/);
-  await expect(page.locator('#jm-qc-mode option[value="optional"]')).toHaveText(/Teslimde öde/);
+  await expect(page.locator('#jm-qc-mode')).toHaveValue('required');
+  await expect(page.locator('#jm-qc-mode')).toBeDisabled();
+  await expect(page.locator('#jm-polygon')).toHaveCount(0);
+  await expect(page.locator('#jm-deadline')).toHaveCount(0);
+  await expect(page.locator('#jm-campaign option').first()).toHaveText(/Kampanya seçin/);
+  await expect(page.locator('#jm-share-queue')).toHaveCount(1);
+  await page.evaluate(() => {
+    (window as unknown as { openJobCompose: () => void }).openJobCompose();
+    (0, eval)(`
+      _jmCampOpenSlots = [{ id: 'slot-1', tarih: '2026-12-10', baslangic_saat: '10:00:00', gun_kapali: false }];
+      _jmPickedSlotIds = new Set(['slot-1']);
+      const cal = document.getElementById('jm-camp-cal');
+      if (cal) cal.style.display = '';
+      jmPaintCampSlots();
+    `);
+  });
+  await expect(page.locator('#jm-camp-slots')).toContainText('2026-12-10');
+  await expect(page.locator('#jm-camp-slots input')).toBeChecked();
+  await page.locator('#jm-camp-cal').screenshot({ path: '/opt/cursor/artifacts/job-compose-slots.png' });
+  await page.evaluate(() => {
+    (window as unknown as { closeJobCompose: () => void }).closeJobCompose();
+  });
   await expect(page.locator('#page-jobmarket .page-sub')).toContainText('Başvur');
   await page.locator('#page-jobmarket').screenshot({ path: '/opt/cursor/artifacts/job-board-units.png' });
   await page.evaluate(() => {
