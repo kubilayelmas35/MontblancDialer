@@ -19,11 +19,34 @@ function mbLiveSeenMs() {
 function mbLiveEffectiveStatus(sess) {
   if (!sess) return 'offline';
   const at = new Date(sess.last_seen || sess.updated_at || 0).getTime();
-  if (!Number.isFinite(at) || Date.now() - at > mbLiveSeenMs()) return 'offline';
   const st = String(sess.status || '');
-  if (st === 'calling') return 'calling';
-  if (st === 'on_call' || st === 'ready' || st === 'wrapping' || st === 'break' || st === 'offline') return st;
+  const fresh = Number.isFinite(at) && Date.now() - at <= mbLiveSeenMs();
+  if (fresh) {
+    if (st === 'calling') return 'calling';
+    if (st === 'on_call' || st === 'ready' || st === 'wrapping' || st === 'break' || st === 'offline') return st;
+    return 'offline';
+  }
+  if (st === 'on_call' || st === 'calling') {
+    const callAt = new Date(sess.call_started_at || sess.call_start || 0).getTime();
+    if (Number.isFinite(callAt) && Date.now() - callAt < 20 * 60 * 1000) return st;
+  }
   return 'offline';
+}
+
+function mbStartPresenceBeat() {
+  if (window._mbPresenceBeat) return;
+  const beat = () => {
+    if (!currentUser?.id || typeof sb !== 'function') return;
+    const st = typeof dialerStatus === 'string' ? dialerStatus : '';
+    if (!st || st === 'offline') return;
+    sb(`agent_sessions?agent_id=eq.${currentUser.id}`, {
+      method: 'PATCH',
+      prefer: 'return=minimal',
+      body: JSON.stringify({ last_seen: new Date().toISOString() }),
+    }).catch(() => {});
+  };
+  beat();
+  window._mbPresenceBeat = setInterval(beat, 20000);
 }
 
 function mbWithLiveStatus(rows) {
@@ -2154,6 +2177,13 @@ if (costEl) costEl.style.display = onlySelf ? 'none' : '';
 const showLive = ['admin', 'super_admin', 'firm_admin'].includes(currentUser?.role || '');
 if (liveWrap) liveWrap.style.display = showLive ? '' : 'none';
 const liveAgentsP = showLive ? renderDashLiveAgents().catch((e) => console.warn('live', e)) : null;
+if (showLive) {
+  if (window._dashLivePoll) clearInterval(window._dashLivePoll);
+  window._dashLivePoll = setInterval(() => {
+    if (!document.getElementById('page-dashboard')?.classList.contains('active')) return;
+    renderDashLiveAgents().catch(() => {});
+  }, 12000);
+}
 document.querySelectorAll('.dash-range-btn').forEach(b => {
   b.classList.toggle('active', b.dataset.dashRange === _dashGetRange());
 });
@@ -3757,7 +3787,7 @@ async function remoteChangeAgentStatus(agentId, newStatus) {
 try {
 await sb(`agent_sessions?agent_id=eq.${agentId}`,{
 method:'PATCH', prefer:'return=minimal',
-body: JSON.stringify({status:newStatus, updated_at:new Date().toISOString()})
+body: JSON.stringify({status:newStatus, updated_at:new Date().toISOString(), last_seen:new Date().toISOString()})
 });
 const _st = _DASH_LIVE_STATUS[newStatus];
 const _lbl = _st ? (currentLang === 'de' ? _st.de : _st.tr) : newStatus;

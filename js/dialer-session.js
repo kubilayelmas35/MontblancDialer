@@ -2061,6 +2061,7 @@ async function updateSessionInDB(status, extra = {}) {
       }
     }
     await upsertAgentSession(payload);
+    if (status !== 'offline' && typeof mbStartPresenceBeat === 'function') mbStartPresenceBeat();
     if (window.__mbServerAmd && !_testMode && typeof mbServerPoolBeat === 'function') {
       const ids = (status === 'offline' || status === 'break') ? [] : (typeof mbPoolCampaignIds === 'function' ? mbPoolCampaignIds() : []);
       void mbServerPoolBeat(status, ids);
