@@ -140,7 +140,7 @@ function mbWrapSipSession(session, direction, dest) {
     if (resp) mbSipStampFail(call, { message: resp, cause: '' });
     const off = typeof mbPhoneOff === 'function' && mbPhoneOff(call);
     const busy = typeof mbBusyLine === 'function' && mbBusyLine(call);
-    if (off || busy) {
+    if ((off || busy) && !call.__mbManual) {
       call.__mbLineCue = off ? 'phone_off' : 'busy';
       if (typeof mbSilenceLiveAudio === 'function') mbSilenceLiveAudio(call);
       try { session.terminate(); } catch (err) {}
@@ -673,7 +673,8 @@ async function mbAmdPing() {
 }
 
 function mbSipMakeCall(destination, callerNumber, contact, work) {
-  if (window.__mbServerAmd) {
+  // Numara ile ara sunucu elemesinden geçmez: çalma ve telesekreter sesi temsilciye olduğu gibi gelir.
+  if (window.__mbServerAmd && work === 'auto') {
     if (!_sipUa || !telnyxReady) {
       _outboundDialPending = false;
       if (typeof toast === 'function') toast(typeof t === 'function' ? t('dial.no_line') : 'Hat bağlantısı yok', 'err');

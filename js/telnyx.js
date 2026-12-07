@@ -1395,7 +1395,17 @@ function _attachLiveAudio(call) {
     audio.autoplay = true;
     document.body.appendChild(audio);
   }
-  try { if (call?.remoteStream) { audio.srcObject = call.remoteStream; audio.play(); } } catch (e) {}
+  try {
+    if (call?.remoteStream) {
+      audio.srcObject = call.remoteStream;
+      audio.volume = 1;
+      const speakerId = localStorage.getItem('mb_spk_device') || '';
+      const play = () => { audio.play().catch(() => {}); };
+      if (speakerId && typeof audio.setSinkId === 'function' && audio.sinkId !== speakerId) {
+        audio.setSinkId(speakerId).then(play).catch(play);
+      } else play();
+    }
+  } catch (e) {}
   window._telnyxRemoteStream = call?.remoteStream || null;
   if (String(call?.state || '') === 'active') mbArmLocalRecording(call);
 }
@@ -1405,11 +1415,15 @@ function mbConnectHopperRow(row, opts) {
   const fromHold = !!(opts && opts.fromHold);
   // Kişisiz hat → beyaz ekran; bağlama, kapat
   if (!row.contact) {
-    if (typeof mbDialTrace === 'function') mbDialTrace('bridge.no_contact', { id: row.id, fromHold });
-    _hopper = _hopper.filter((r) => r !== row);
-    if (typeof mbStopHoldMusic === 'function') mbStopHoldMusic(row.call);
-    try { row.call?.hangup(); } catch (e) {}
-    return;
+    if (row.manual) {
+      row.contact = (typeof currentContact !== 'undefined' && currentContact) || { phone: row.dest || '', first_name: row.dest || '' };
+    } else {
+      if (typeof mbDialTrace === 'function') mbDialTrace('bridge.no_contact', { id: row.id, fromHold });
+      _hopper = _hopper.filter((r) => r !== row);
+      if (typeof mbStopHoldMusic === 'function') mbStopHoldMusic(row.call);
+      try { row.call?.hangup(); } catch (e) {}
+      return;
+    }
   }
   _liveCallId = row.id;
   _telnyxCall = row.call;
@@ -1870,7 +1884,7 @@ function mbOnHopperCall(call) {
   }
   if (call.id && row.id !== call.id && row.id === _liveCallId) _liveCallId = call.id;
   if (call.id) row.id = call.id;
-  if (call.amd_result === 'machine' && row.phase !== 'live') {
+  if (call.amd_result === 'machine' && row.phase !== 'live' && !row.manual) {
     try { call.hangup(); } catch (e) {}
     return;
   }
@@ -1880,10 +1894,7 @@ function mbOnHopperCall(call) {
     // Otomatik havuzda erken sesi temsilciye verme — meşgul anonsu bağlanmadan duyuluyordu.
     if (row.manual) {
       if (typeof mbStopRingback === 'function') mbStopRingback();
-      if (call.remoteStream) {
-        _attachLiveAudio(call);
-        mbArmManualToneWatch(call, row);
-      }
+      if (call.remoteStream) _attachLiveAudio(call);
       if (typeof showOutboundWait === 'function' && dialerStatus === 'calling') showOutboundWait();
     } else if (typeof mbStartRingback === 'function') mbStartRingback();
     if (!_agentBusy() && typeof handleCallState === 'function') handleCallState('ringing', row.id);
@@ -1918,6 +1929,10 @@ function mbOnHopperCall(call) {
       return;
     }
     if (call.__mbServerHuman) {
+      mbConnectHopperRow(row);
+      return;
+    }
+    if (row.manual) {
       mbConnectHopperRow(row);
       return;
     }
@@ -2014,7 +2029,7 @@ const call = _telnyxClient.newCall({
 destinationNumber: destination,
 callerNumber: callerNumber,
 audio: true, video: false,
-detectAnsweringMachine: true,
+detectAnsweringMachine: work === 'auto',
 });
 call.__mbManual = work !== 'auto';
 _rememberHopper(call, contact || currentContact, destination, call.__mbManual);
@@ -2179,6 +2194,8 @@ label.textContent = subLabels[state][currentLang] || subLabels[state].tr;
 
 function handleAMD(result) {
 amdResult = result;
+const manualAmd = !!(window._mbManualAttempt || (typeof _hopper !== 'undefined' && _hopper.some((r) => r.manual && (r.phase === 'dialing' || r.phase === 'ringing' || r.phase === 'live' || r.phase === 'screen'))));
+if (manualAmd) return;
 if (result === 'machine' && mbScreenMissOn()) {
   const row = _liveCallId
     ? _hopper.find((r) => r.id === _liveCallId)
