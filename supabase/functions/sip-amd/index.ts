@@ -479,42 +479,50 @@ Deno.serve(async (req) => {
     const opt = role === 'whisper' ? 'w' : role === 'barge' ? 'B' : '';
     let spyTarget = `PJSIP/${spied}-`;
     try {
-      const mineDump = await amiCommand(ami, `pjsip show endpoint ${dialMine}`);
-      const agentDump = await amiCommand(ami, `core show channels concise`);
-      if (/unable to find object/i.test(mineDump)) {
-        console.log('[spy]', JSON.stringify({ mine: dialMine, spied, step: 'no-endpoint' }));
-        return json({ error: 'my_offline', detail: 'endpoint' }, 200);
-      }
-      const hasContact = /Contact:\s+\S*sip:/i.test(mineDump);
-      if (/Endpoint:/.test(mineDump) && !hasContact) {
-        console.log('[spy]', JSON.stringify({ mine: dialMine, spied, step: 'no-contact' }));
-      }
+      const agentDump = await amiCommand(ami, 'core show channels concise');
       const hit = agentDump.split('\n').map((line) => line.split('!')[0].trim()).find((name) => name.startsWith(`PJSIP/${spied}-`));
       if (hit) spyTarget = hit;
     } catch (e) {
-      console.log('[spy]', JSON.stringify({ mine: dialMine, spied, step: 'probe', err: String((e as Error)?.message || '').slice(0, 80) }));
+      console.log('[spy]', JSON.stringify({ mine: dialMine, spied, step: 'chans', err: String((e as Error)?.message || '').slice(0, 80) }));
     }
+    const originateLines = [
+      'Action: Originate',
+      `Channel: Local/${dialMine}@mb-deliver`,
+      'Application: ChanSpy',
+      `Data: ${spyTarget},qEd${opt}`,
+      'Async: false',
+      'Timeout: 12000',
+      `CallerID: "Dinleme" <${dialMine}>`,
+      // Boş MB_TOKEN, Dial'ın b() başlığını bozar ve INVITE hiç gitmez.
+      `Variable: __MB_DEST=${dialMine},__MB_TOKEN=spy,__MB_SPY_ROLE=${role}`,
+    ];
     let originated: Record<string, string> = {};
     try {
-      // Personel telefonu Dial(PJSIP/dahili) ile çalıyor. Aynı Dial, yöneticinin hattını da çalar; açılınca ChanSpy başlar.
-      originated = await amiSend(ami, [
-        'Action: Originate',
-        `Channel: Local/${dialMine}@mb-deliver`,
-        'Application: ChanSpy',
-        `Data: ${spyTarget},qEd${opt}`,
-        'Async: false',
-        'Timeout: 12000',
-        `CallerID: "Dinleme" <${dialMine}>`,
-        `Variable: __MB_DEST=${dialMine}`,
-      ], 14000);
+      originated = await amiSend(ami, originateLines, 14000);
     } catch (e) {
       const detail = String((e as Error)?.message || '').slice(0, 120);
-      console.log('[spy]', JSON.stringify({ mine: dialMine, spied, step: 'originate', err: detail }));
-      return json({ error: 'ami', detail }, 200);
+      let note = '';
+      try {
+        const dump = await amiCommand(ami, `pjsip show endpoint ${dialMine}`);
+        const contact = /Contact:\s+\S*sip:/i.test(dump);
+        note = contact ? 'contact' : 'nocontact';
+        console.log('[spy]', JSON.stringify({
+          mine: dialMine,
+          spied,
+          step: 'originate',
+          err: detail,
+          note,
+          dump: dump.replace(/\s+/g, ' ').slice(0, 180),
+        }));
+      } catch (err) {
+        console.log('[spy]', JSON.stringify({ mine: dialMine, spied, step: 'originate', err: detail }));
+      }
+      if (note === 'nocontact') return json({ error: 'my_offline' }, 200);
+      return json({ error: 'no_answer' }, 200);
     }
     if (String(originated.response || '').toLowerCase() !== 'success') {
       console.log('[spy]', JSON.stringify({ mine: dialMine, spied, step: 'no-answer', msg: originated.message || '' }));
-      return json({ error: 'no_answer', detail: String(originated.message || '').slice(0, 120) }, 200);
+      return json({ error: 'no_answer' }, 200);
     }
     console.log('[spy]', JSON.stringify({ mine: dialMine, spied, step: 'up', target: spyTarget }));
     return json({ ok: true });
