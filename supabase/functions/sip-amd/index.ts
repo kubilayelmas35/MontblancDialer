@@ -1278,7 +1278,7 @@ Deno.serve(async (req) => {
       p_status: status || 'offline',
       p_campaigns: camps,
     });
-    if (error || !plan) return json({ error: 'db' }, 500);
+    if (error || !plan) return json({ error: 'db', detail: String(error?.message || '').slice(0, 180) }, 500);
     return json(await drivePool(admin, ami, trunk, firmId, plan as Record<string, any>));
   }
 

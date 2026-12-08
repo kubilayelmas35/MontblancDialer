@@ -399,7 +399,11 @@ async function mbAmdEdge(action, payload, timeoutMs) {
     if (timer) clearTimeout(timer);
   }
   const body = await res.json().catch(() => ({}));
-  if (!res.ok || (body && body.error && action !== 'ping')) throw new Error(body.error || 'amd');
+  if (!res.ok || (body && body.error && action !== 'ping')) {
+    const detail = String(body?.detail || body?.message || '').trim();
+    const code = String(body?.error || 'amd');
+    throw new Error(detail && detail !== code ? `${code}: ${detail}` : code);
+  }
   return body;
 }
 

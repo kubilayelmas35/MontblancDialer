@@ -1644,11 +1644,35 @@ let _mbPoolBeatAt = 0;
 let _mbPoolBeatKey = '';
 let _mbPoolBeatFlight = null;
 let _mbPoolErrAt = 0;
+let _mbPoolRetry = null;
 let _mbPoolLineToastAt = 0;
+
+function mbPoolFaultText(msg) {
+  const raw = String(msg || '');
+  const slow = /abort|timeout|zaman/i.test(raw);
+  const key = raw === 'auth'
+    ? 'login.err.session'
+    : (slow ? 'dial.pool_slow' : (raw === 'ami' ? 'dial.pool_ami' : (raw === 'db' ? 'dial.pool_db' : 'dial.pool_down')));
+  const fallback = raw === 'auth'
+    ? 'Oturum sona erdi. Tekrar giriş yapın.'
+    : (slow
+      ? 'Havuz yanıtı gecikti, yeniden deniyor'
+      : (raw === 'ami' ? 'Santral bağlanamadı' : (raw === 'db' ? 'Havuz listesi alınamadı' : 'Havuz şu an çıkmıyor')));
+  const text = typeof t === 'function' ? t(key) : fallback;
+  if (!raw || raw === 'amd' || raw === 'db' || raw === 'ami' || raw === 'auth' || slow) return text;
+  return `${text}: ${raw.slice(0, 80)}`;
+}
+
+function mbShowPoolFault(msg) {
+  const sub = document.querySelector('#cust-empty .cust-empty-sub');
+  if (!sub) return;
+  sub.dataset.poolFault = '1';
+  sub.textContent = mbPoolFaultText(msg);
+}
 
 function mbPaintServerPool() {
   const sub = document.querySelector('#cust-empty .cust-empty-sub');
-  if (!sub) return;
+  if (!sub || sub.dataset.poolFault) return;
   if (!window._mbWaitTick) {
     window._mbWaitTick = setInterval(() => { if (typeof mbPaintServerPool === 'function') mbPaintServerPool(); }, 1000);
   }
@@ -1724,6 +1748,8 @@ async function mbServerPoolBeat(status, campaigns) {
   _mbPoolBeatFlight = (async () => {
     try {
       const body = await mbAmdEdge('pool', { status: st, campaigns: ids }, 25000);
+      const faultSub = document.querySelector('#cust-empty .cust-empty-sub');
+      if (faultSub) delete faultSub.dataset.poolFault;
       mbPaintServerPool(body);
       if (body?.offer && typeof mbShowPoolOffer === 'function') mbShowPoolOffer(body.offer);
       else if (typeof mbClearStalePoolOffer === 'function') mbClearStalePoolOffer('');
@@ -1733,17 +1759,24 @@ async function mbServerPoolBeat(status, campaigns) {
         if (typeof mbDropDeadSession === 'function') mbDropDeadSession();
         return;
       }
+      const picked = (typeof selectedCampId !== 'undefined' && /^[0-9a-f-]{36}$/i.test(String(selectedCampId || '')))
+        ? [String(selectedCampId)]
+        : [];
+      if (msg === 'db' && ids.length > 1 && picked.length && ids.join(',') !== picked.join(',')) {
+        _mbPoolBeatKey = '';
+        _mbPoolRetry = picked;
+        return;
+      }
+      mbShowPoolFault(msg);
       if (now - _mbPoolErrAt > 20000 && typeof toast === 'function') {
         _mbPoolErrAt = Date.now();
-        const slow = /abort|timeout|zaman/i.test(msg);
-        const key = slow ? 'dial.pool_slow' : (msg === 'ami' ? 'dial.pool_ami' : (msg === 'db' ? 'dial.pool_db' : 'dial.pool_down'));
-        const fallback = slow
-          ? 'Havuz yanıtı gecikti, yeniden deniyor'
-          : (msg === 'ami' ? 'Santral bağlanamadı' : (msg === 'db' ? 'Havuz listesi alınamadı' : 'Havuz şu an çıkmıyor'));
-        toast(typeof t === 'function' ? t(key) : fallback, 'err', 2400);
+        toast(mbPoolFaultText(msg), 'err', 3200);
       }
     } finally {
       _mbPoolBeatFlight = null;
+      const again = _mbPoolRetry;
+      _mbPoolRetry = null;
+      if (again) void mbServerPoolBeat(status, again);
     }
   })();
   return _mbPoolBeatFlight;
