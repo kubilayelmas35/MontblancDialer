@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="callin.one çağrı merkezi">
-<link rel="icon" href="favicon.svg?v=16.49" type="image/svg+xml">
+<link rel="icon" href="favicon.svg?v=16.50" type="image/svg+xml">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -15,20 +15,20 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/fill/style.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/styles.css?v=16.49">
-<link rel="stylesheet" href="css/styles-dialer.css?v=16.49">
-<link rel="stylesheet" href="css/styles-mascot.css?v=16.49">
-<link rel="stylesheet" href="css/styles-mascot-face.css?v=16.49">
-<link rel="stylesheet" href="css/styles-mascot-shape.css?v=16.49">
-<link rel="stylesheet" href="css/styles-dialer-call.css?v=16.49">
-<link rel="stylesheet" href="css/styles-pages.css?v=16.49">
-<link rel="stylesheet" href="css/styles-aurora.css?v=16.49">
-<link rel="stylesheet" href="css/styles-chat.css?v=16.49">
-<link rel="stylesheet" href="css/styles-pages-late.css?v=16.49">
-<link rel="stylesheet" href="css/styles-responsive.css?v=16.49">
+<link rel="stylesheet" href="css/styles.css?v=16.50">
+<link rel="stylesheet" href="css/styles-dialer.css?v=16.50">
+<link rel="stylesheet" href="css/styles-mascot.css?v=16.50">
+<link rel="stylesheet" href="css/styles-mascot-face.css?v=16.50">
+<link rel="stylesheet" href="css/styles-mascot-shape.css?v=16.50">
+<link rel="stylesheet" href="css/styles-dialer-call.css?v=16.50">
+<link rel="stylesheet" href="css/styles-pages.css?v=16.50">
+<link rel="stylesheet" href="css/styles-aurora.css?v=16.50">
+<link rel="stylesheet" href="css/styles-chat.css?v=16.50">
+<link rel="stylesheet" href="css/styles-pages-late.css?v=16.50">
+<link rel="stylesheet" href="css/styles-responsive.css?v=16.50">
 <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@telnyx/webrtc@2.22.16/lib/bundle.js"></script>
-<script defer src="vendor/jssip.min.js?v=16.49"></script>
+<script defer src="vendor/jssip.min.js?v=16.50"></script>
 </head>
 <body>
 <noscript><p>callin.one için JavaScript gerekir.</p></noscript>
@@ -101,7 +101,7 @@
 </div>
 </div>
 </div>
-<div class="login-version">v16.49 — 2026</div>
+<div class="login-version">v16.50 — 2026</div>
 </div>
 </div>
 <div id="app" style="display:none;">
@@ -521,7 +521,7 @@
 <input type="search" id="sb-nav-search" class="sb-nav-search" data-tr="Sayfa veya kişi" data-de="Seite oder Person" placeholder="Sayfa veya kişi" autocomplete="off" spellcheck="false" oninput="mbNavQuery(this.value)" onkeydown="mbNavSearchKey(event)" onfocus="mbPersonRecent()">
 <kbd class="sb-nav-kbd">Ctrl+K</kbd>
 </div>
-<div class="sb-ver">callin.one v16.49</div>
+<div class="sb-ver">callin.one v16.50</div>
 </div>
 </div>
 </nav>
@@ -4964,6 +4964,20 @@ Süper admin olarak yarışı görmek için üstten firma seçin.
 <div style="font-size:11px;color:var(--text-3);margin-bottom:8px;" data-tr="Çalışma günleri, saat aralığı ve slot süresi. Yeni kampanyalar bu varsayılanı alır. Boş slot rengi kalite kontrol sonuçlarındadır." data-de="Arbeitstage, Uhrzeiten und Slotlänge. Neue Kampagnen übernehmen diese Vorgabe. Die Farbe leerer Slots steht bei den QC-Ergebnissen.">Çalışma günleri, saat aralığı ve slot süresi. Yeni kampanyalar bu varsayılanı alır. Boş slot rengi kalite kontrol sonuçlarındadır.</div>
 <div id="default-takvim-firm-body" style="font-size:12px;color:var(--text-3);" data-tr="Yükleniyor…" data-de="Wird geladen…">Yükleniyor…</div>
 </div>
+<div class="card settings-card-wide" id="buy-tariff-card">
+<div class="card-title" style="margin-bottom:8px;" data-tr="Alış ücretleri" data-de="Einkaufspreise">Alış ücretleri</div>
+<div style="font-size:11px;color:var(--text-3);margin-bottom:12px;" data-tr="Bunlar bizim ödediğimiz fiyatlar. Firma tarifesi satış fiyatıdır. Magnus’un yazdığı tutar, satış bölü alış ile çarpılır. Alış ön eki yoksa Magnus tutarı aynen kalır." data-de="Das ist, was wir selbst zahlen. Der Firmentarif ist der Verkauf. Der Magnus-Betrag wird mit Verkauf geteilt durch Einkauf multipliziert. Ohne Einkaufspräfix bleibt der Magnus-Betrag.">Bunlar bizim ödediğimiz fiyatlar. Firma tarifesi satış fiyatıdır. Magnus’un yazdığı tutar, satış bölü alış ile çarpılır. Alış ön eki yoksa Magnus tutarı aynen kalır.</div>
+<div class="form-label" data-tr="AI alış dakikası" data-de="KI-Einkauf pro Minute">AI alış dakikası</div>
+<div style="font-size:11px;color:var(--text-3);margin-bottom:6px;" data-tr="ElevenLabs platform dakikası 0,08 dolar. Model ücreti bunun üstüne biner, hat Magnus’tadır. Tek bir dakika yazmadığı için burası boş kalabilir: boşsa ElevenLabs’in yazdığı tutar aynen düşülür." data-de="Die ElevenLabs-Plattformminute kostet 0,08 Dollar. Das Modell kommt oben drauf, die Leitung liegt bei Magnus. Es gibt keinen einzelnen Minutenpreis, deshalb darf das Feld leer bleiben: dann wird der ElevenLabs-Betrag unverändert abgebucht.">ElevenLabs platform dakikası 0,08 dolar. Model ücreti bunun üstüne biner, hat Magnus’tadır. Tek bir dakika yazmadığı için burası boş kalabilir: boşsa ElevenLabs’in yazdığı tutar aynen düşülür.</div>
+<input class="form-input" id="buy-ai-min" inputmode="decimal" placeholder="0.08" style="max-width:180px;margin-bottom:12px;">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+<div class="form-label" style="margin:0;" data-tr="Hat alışları (dakika)" data-de="Leitungseinkauf (pro Minute)">Hat alışları (dakika)</div>
+<button type="button" class="btn btn-ghost btn-sm" onclick="mbAddBuyRate()" data-tr="Ön ek ekle" data-de="Präfix hinzufügen">Ön ek ekle</button>
+</div>
+<div id="buy-rate-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+<div style="font-size:11px;color:var(--text-3);margin-top:8px;" data-tr="Liste Montblanc tarifesinden alındı. En uzun ön ek eşleşir." data-de="Die Liste stammt aus dem Montblanc-Tarif. Der längste Präfix passt.">Liste Montblanc tarifesinden alındı. En uzun ön ek eşleşir.</div>
+<button type="button" class="btn btn-primary btn-sm" style="align-self:flex-start;margin-top:12px;" onclick="mbSaveBuyTariff()" data-tr="Alış ücretlerini kaydet" data-de="Einkauf speichern">Alış ücretlerini kaydet</button>
+</div>
 <div class="card settings-card-wide" id="line-firms-card">
 <div class="card-title" style="margin-bottom:8px;" data-tr="Hat ve API" data-de="Leitung und API">Hat ve API</div>
 <div style="font-size:11px;color:var(--text-3);margin-bottom:12px;" data-tr="Firma satırına tıklayınca hat, anahtarlar ve SMS açılır. Yeşil bağlı, kırmızı kopuk." data-de="Ein Klick auf die Firma öffnet Leitung, Schlüssel und SMS. Grün ist verbunden, rot ist getrennt.">Firma satırına tıklayınca hat, anahtarlar ve SMS açılır. Yeşil bağlı, kırmızı kopuk.</div>
@@ -5779,80 +5793,80 @@ Duyuru metni burada görünecek
 <div id="notif-cats" class="notif-cats"></div>
 <div id="notification-center-list" class="notif-list"></div>
 </div>
-<script src="js/version.js?v=16.49"></script>
-<script src="js/i18n.js?v=16.49"></script>
-<script src="js/config.js?v=16.49"></script>
-<script src="js/state.js?v=16.49"></script>
-<script src="js/api.js?v=16.49"></script>
-<script src="js/access.js?v=16.49"></script>
-<script src="js/auth.js?v=16.49"></script>
-<script src="js/logo.js?v=16.49"></script>
-<script src="js/ui.js?v=16.49"></script>
-<script src="js/chat.js?v=16.49"></script>
-<script src="js/chat-settings.js?v=16.49"></script>
-<script src="js/field-settings.js?v=16.49"></script>
-<script src="js/audit.js?v=16.49"></script>
-<script src="js/feature-flags.js?v=16.49"></script>
-<script src="js/notification-center.js?v=16.49"></script>
+<script src="js/version.js?v=16.50"></script>
+<script src="js/i18n.js?v=16.50"></script>
+<script src="js/config.js?v=16.50"></script>
+<script src="js/state.js?v=16.50"></script>
+<script src="js/api.js?v=16.50"></script>
+<script src="js/access.js?v=16.50"></script>
+<script src="js/auth.js?v=16.50"></script>
+<script src="js/logo.js?v=16.50"></script>
+<script src="js/ui.js?v=16.50"></script>
+<script src="js/chat.js?v=16.50"></script>
+<script src="js/chat-settings.js?v=16.50"></script>
+<script src="js/field-settings.js?v=16.50"></script>
+<script src="js/audit.js?v=16.50"></script>
+<script src="js/feature-flags.js?v=16.50"></script>
+<script src="js/notification-center.js?v=16.50"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="js/wallet.js?v=16.49"></script>
-<script src="js/spend.js?v=16.49"></script>
-<script src="js/job-market.js?v=16.49"></script>
-<script src="js/qc-job-market.js?v=16.49"></script>
-<script src="js/export-admin.js?v=16.49"></script>
-<script src="js/export-termin.js?v=16.49"></script>
-<script src="js/randevular.js?v=16.49"></script>
-<script src="js/performance.js?v=16.49"></script>
-<script src="js/competition.js?v=16.49"></script>
-<script src="js/dashboard.js?v=16.49"></script>
-<script src="js/reports.js?v=16.49"></script>
-<script src="js/dashboard-brief.js?v=16.49"></script>
-<script src="js/campaigns.js?v=16.49"></script>
-<script src="js/campaigns-detail.js?v=16.49"></script>
-<script src="js/campaigns-queue.js?v=16.49"></script>
-<script src="js/queues-page.js?v=16.49"></script>
-<script src="js/contacts-upload.js?v=16.49"></script>
-<script src="js/geocon.js?v=16.49"></script>
-<script src="js/contacts.js?v=16.49"></script>
-<script src="js/contacts-drawer.js?v=16.49"></script>
-<script src="js/telnyx.js?v=16.49"></script>
-<script src="js/sip-trunk.js?v=16.49"></script>
-<script src="js/hold-music.js?v=16.49"></script>
-<script src="js/voice-orb.js?v=16.49"></script>
-<script src="js/dialer.js?v=16.49"></script>
-<script src="js/ops-alerts.js?v=16.49"></script>
-<script src="js/radius-tour.js?v=16.49"></script>
-<script src="js/dialer-mascot.js?v=16.49"></script>
-<script src="js/dialer-mascot-live.js?v=16.49"></script>
-<script src="js/ui-prefs.js?v=16.49"></script>
-<script src="js/mobile-notif.js?v=16.49"></script>
-<script src="js/dialer-session.js?v=16.49"></script>
-<script src="js/dialer-call.js?v=16.49"></script>
-<script src="js/dialer-tools.js?v=16.49"></script>
-<script src="js/appointments.js?v=16.49"></script>
-<script src="js/appointments-actions.js?v=16.49"></script>
-<script src="js/appointments-tools.js?v=16.49"></script>
-<script src="js/field.js?v=16.49"></script>
-<script src="js/field-quote.js?v=16.49"></script>
-<script src="js/field-catalog.js?v=16.49"></script>
-<script src="js/field-ops.js?v=16.49"></script>
-<script src="js/wiedervorlage.js?v=16.49"></script>
-<script src="js/blacklist.js?v=16.49"></script>
-<script src="js/qc.js?v=16.49"></script>
-<script src="js/supervisor.js?v=16.49"></script>
-<script src="js/live-coach.js?v=16.49"></script>
-<script src="js/sms-settings.js?v=16.49"></script>
-<script src="js/line-firms.js?v=16.49"></script>
-<script src="js/ai-staff.js?v=16.49"></script>
-<script src="js/callin-desk.js?v=16.49"></script>
-<script src="js/leave-hr.js?v=16.49"></script>
-<script src="js/attendance.js?v=16.49"></script>
-<script src="js/muhasebe.js?v=16.49"></script>
-<script src="js/muhasebe-books.js?v=16.49"></script>
-<script src="js/agent-self-performance.js?v=16.49"></script>
-<script src="js/agents.js?v=16.49"></script>
-<script src="js/firm-desk.js?v=16.49"></script>
-<script src="js/mimi-brain.js?v=16.49"></script>
+<script src="js/wallet.js?v=16.50"></script>
+<script src="js/spend.js?v=16.50"></script>
+<script src="js/job-market.js?v=16.50"></script>
+<script src="js/qc-job-market.js?v=16.50"></script>
+<script src="js/export-admin.js?v=16.50"></script>
+<script src="js/export-termin.js?v=16.50"></script>
+<script src="js/randevular.js?v=16.50"></script>
+<script src="js/performance.js?v=16.50"></script>
+<script src="js/competition.js?v=16.50"></script>
+<script src="js/dashboard.js?v=16.50"></script>
+<script src="js/reports.js?v=16.50"></script>
+<script src="js/dashboard-brief.js?v=16.50"></script>
+<script src="js/campaigns.js?v=16.50"></script>
+<script src="js/campaigns-detail.js?v=16.50"></script>
+<script src="js/campaigns-queue.js?v=16.50"></script>
+<script src="js/queues-page.js?v=16.50"></script>
+<script src="js/contacts-upload.js?v=16.50"></script>
+<script src="js/geocon.js?v=16.50"></script>
+<script src="js/contacts.js?v=16.50"></script>
+<script src="js/contacts-drawer.js?v=16.50"></script>
+<script src="js/telnyx.js?v=16.50"></script>
+<script src="js/sip-trunk.js?v=16.50"></script>
+<script src="js/hold-music.js?v=16.50"></script>
+<script src="js/voice-orb.js?v=16.50"></script>
+<script src="js/dialer.js?v=16.50"></script>
+<script src="js/ops-alerts.js?v=16.50"></script>
+<script src="js/radius-tour.js?v=16.50"></script>
+<script src="js/dialer-mascot.js?v=16.50"></script>
+<script src="js/dialer-mascot-live.js?v=16.50"></script>
+<script src="js/ui-prefs.js?v=16.50"></script>
+<script src="js/mobile-notif.js?v=16.50"></script>
+<script src="js/dialer-session.js?v=16.50"></script>
+<script src="js/dialer-call.js?v=16.50"></script>
+<script src="js/dialer-tools.js?v=16.50"></script>
+<script src="js/appointments.js?v=16.50"></script>
+<script src="js/appointments-actions.js?v=16.50"></script>
+<script src="js/appointments-tools.js?v=16.50"></script>
+<script src="js/field.js?v=16.50"></script>
+<script src="js/field-quote.js?v=16.50"></script>
+<script src="js/field-catalog.js?v=16.50"></script>
+<script src="js/field-ops.js?v=16.50"></script>
+<script src="js/wiedervorlage.js?v=16.50"></script>
+<script src="js/blacklist.js?v=16.50"></script>
+<script src="js/qc.js?v=16.50"></script>
+<script src="js/supervisor.js?v=16.50"></script>
+<script src="js/live-coach.js?v=16.50"></script>
+<script src="js/sms-settings.js?v=16.50"></script>
+<script src="js/line-firms.js?v=16.50"></script>
+<script src="js/ai-staff.js?v=16.50"></script>
+<script src="js/callin-desk.js?v=16.50"></script>
+<script src="js/leave-hr.js?v=16.50"></script>
+<script src="js/attendance.js?v=16.50"></script>
+<script src="js/muhasebe.js?v=16.50"></script>
+<script src="js/muhasebe-books.js?v=16.50"></script>
+<script src="js/agent-self-performance.js?v=16.50"></script>
+<script src="js/agents.js?v=16.50"></script>
+<script src="js/firm-desk.js?v=16.50"></script>
+<script src="js/mimi-brain.js?v=16.50"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   if (typeof mbApplyChartTheme === 'function') mbApplyChartTheme();

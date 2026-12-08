@@ -339,7 +339,7 @@ function initSettingsTabs(preferTab) {
     takvim: new Set(['default-takvim-firm-card']),
     mesai: new Set(['mesai-plan-card', 'mesai-settings-card', 'call-hours-card']),
     field: new Set(['field-settings-card']),
-    lines: new Set(['line-firms-card']),
+    lines: new Set(['buy-tariff-card', 'line-firms-card']),
     system: new Set(['feature-flags-card', 'job-permissions-card', 'audit-log-card', 'roles-card', 'sb-settings']),
   };
   cards.forEach((card) => {

@@ -210,6 +210,7 @@ async function mbLoadLineFirms() {
   _lineRows = rows;
   if (_lineOpenId && !_lineRows.some((row) => String(row.id) === String(_lineOpenId))) _lineOpenId = null;
   mbPaintLineList();
+  if (superView) void mbLoadBuyTariff();
   if (!superView && _lineRows.length === 1 && !_lineOpenId) mbToggleLineFirm(_lineRows[0].id);
 }
 
@@ -358,14 +359,7 @@ function mbLineFirmBody(firm) {
       <button type="button" class="btn btn-ghost btn-sm" style="align-self:flex-start;" onclick="mbAddLineNumber()">${mbLineEsc(mbLineT('line.num_add', 'Numara ekle'))}</button>
     </div>
     <div class="line-firm-block">
-      <div class="form-label">${mbLineEsc(mbLineT('line.ai.rate', 'AI dakika fiyatı'))}</div>
-      <div style="font-size:11px;color:var(--text-3);">${mbLineEsc(mbLineT('line.ai.rate_admin', 'Bunu yalnız süper admin yazar. Firma admini personel ekranından değiştiremez.'))}</div>
-      <div style="font-size:11px;color:var(--text-3);">${mbLineEsc(mbLineT('line.ai.rate_hint', ''))}</div>
-      <input class="form-input" id="line-ai-rate" inputmode="decimal" placeholder="0.20" value="${Number(settings.ai?.rate) > 0 ? mbLineEsc(String(settings.ai.rate)) : ''}">
-      <div class="form-label" style="margin-top:12px;">${mbLineEsc(mbLineT('line.ai.buy', 'Alış dakika fiyatı'))}</div>
-      <div style="font-size:11px;color:var(--text-3);">${mbLineEsc(mbLineT('line.ai.buy_hint', ''))}</div>
-      <input class="form-input" id="line-ai-buy" inputmode="decimal" placeholder="0.20" value="${Number(settings.ai?.buy_rate) > 0 ? mbLineEsc(String(settings.ai.buy_rate)) : ''}">
-      <div class="form-label" style="margin-top:12px;">${mbLineEsc(mbLineT('line.ai.daycap', 'Günlük YZ dakika kotası'))}</div>
+      <div class="form-label">${mbLineEsc(mbLineT('line.ai.daycap', 'Günlük YZ dakika kotası'))}</div>
       <div style="font-size:11px;color:var(--text-3);">${mbLineEsc(mbLineT('line.ai.daycap_hint', '0 = limitsiz. Firma Personel kur’dan da değiştirebilir.'))}</div>
       <input class="form-input" id="line-ai-daycap" type="number" min="0" max="1440" step="1" value="${Number(settings.ai?.day_min_cap) > 0 ? mbLineEsc(String(settings.ai.day_min_cap)) : ''}" placeholder="0">
     </div>` : '';
@@ -570,24 +564,10 @@ async function mbSaveLineFirm(firmId) {
     const superView = typeof mbIsSuperAdmin === 'function' && mbIsSuperAdmin();
     const read = (id) => document.getElementById(id)?.value.trim() || '';
     if (superView) {
-      const rateEl = document.getElementById('line-ai-rate');
-      if (rateEl && typeof mbAiRateInput === 'function') {
-        const rate = mbAiRateInput(rateEl.value);
-        if (rate == null || !(rate > 0)) {
-          toast(mbLineT('line.ai.rate_bad', 'Dakika fiyatı sayı olsun, örnek 0.08'), 'err');
-          return;
-        }
-        const buy = mbAiRateInput(document.getElementById('line-ai-buy')?.value || '');
-        if (buy == null) {
-          toast(mbLineT('line.ai.rate_bad', 'Dakika fiyatı sayı olsun, örnek 0.08'), 'err');
-          return;
-        }
+      if (document.getElementById('line-ai-daycap')) {
         const dayCapRaw = Number(document.getElementById('line-ai-daycap')?.value);
         const day_min_cap = Number.isFinite(dayCapRaw) && dayCapRaw > 0 ? Math.min(1440, Math.round(dayCapRaw)) : 0;
-        const ai = { ...(settings.ai || {}), rate, day_min_cap };
-        if (buy > 0) ai.buy_rate = buy;
-        else delete ai.buy_rate;
-        settings.ai = ai;
+        settings.ai = { ...(settings.ai || {}), day_min_cap };
       }
       const prev = typeof mbNormalizeFirmIntegrations === 'function' ? mbNormalizeFirmIntegrations(settings.integrations) : {};
       const voiceProvider = document.getElementById('line-voice-provider')?.value === 'sip' ? 'sip' : 'telnyx';
@@ -770,4 +750,64 @@ async function mbBindNewCampDid(firmId) {
   }
   row.style.display = '';
   mbApplyDidChoice(pick, input, pack, pack.def || '');
+}
+
+function mbBuyRateRow(rate) {
+  const esc = typeof mbLineEsc === 'function' ? mbLineEsc : (v) => String(v ?? '');
+  return `<div class="buy-rate-row">
+<input class="form-input" data-buy="prefix" value="${esc(rate?.prefix || '')}" placeholder="49">
+<input class="form-input" data-buy="name" value="${esc(rate?.name || '')}" placeholder="${esc(mbLineT('firm.bill.dest', 'Hedef'))}">
+<input class="form-input" data-buy="price" value="${rate?.price != null && rate.price !== '' ? esc(rate.price) : ''}" inputmode="decimal" placeholder="0.025">
+<button type="button" class="btn btn-ghost btn-sm" onclick="this.closest('.buy-rate-row')?.remove()">✕</button>
+</div>`;
+}
+
+function mbAddBuyRate() {
+  document.getElementById('buy-rate-list')?.insertAdjacentHTML('beforeend', mbBuyRateRow({}));
+}
+
+async function mbLoadBuyTariff() {
+  const box = document.getElementById('buy-rate-list');
+  if (!box || typeof sb !== 'function') return;
+  const rows = await sb('buy_tariff?id=eq.1&select=rates,ai_per_min').catch(() => null);
+  if (!rows) return;
+  const row = rows[0] || {};
+  const ai = document.getElementById('buy-ai-min');
+  if (ai) ai.value = Number(row.ai_per_min) > 0 ? String(row.ai_per_min) : '';
+  const rates = Array.isArray(row.rates) ? row.rates : [];
+  box.innerHTML = rates.map((rate) => mbBuyRateRow(rate)).join('');
+}
+
+async function mbSaveBuyTariff() {
+  if (!(typeof mbIsSuperAdmin === 'function' && mbIsSuperAdmin())) return;
+  const aiRaw = String(document.getElementById('buy-ai-min')?.value || '').trim().replace(',', '.');
+  let ai_per_min = null;
+  if (aiRaw) {
+    if (typeof mbAiRateInput === 'function') {
+      const parsed = mbAiRateInput(aiRaw);
+      if (parsed == null || !(parsed > 0)) {
+        toast(mbLineT('line.ai.rate_bad', 'Dakika fiyatı sayı olsun, örnek 0.08'), 'err');
+        return;
+      }
+      ai_per_min = parsed;
+    } else {
+      ai_per_min = Number(aiRaw);
+      if (!(ai_per_min > 0)) return;
+    }
+  }
+  const rates = [...document.querySelectorAll('#buy-rate-list .buy-rate-row')].map((row) => ({
+    prefix: String(row.querySelector('[data-buy="prefix"]')?.value || '').replace(/\D/g, ''),
+    name: String(row.querySelector('[data-buy="name"]')?.value || '').trim(),
+    price: Number(String(row.querySelector('[data-buy="price"]')?.value || '').replace(',', '.')) || 0,
+  })).filter((rate) => rate.prefix);
+  try {
+    await sb('buy_tariff?id=eq.1', {
+      method: 'PATCH',
+      prefer: 'return=minimal',
+      body: JSON.stringify({ rates, ai_per_min, updated_at: new Date().toISOString() }),
+    });
+    toast(mbLineT('buy.tariff.saved', 'Alış ücretleri kaydedildi'), 'ok');
+  } catch (e) {
+    toast(mbLineT('buy.tariff.fail', 'Alış ücretleri kaydedilemedi') + ' ' + (e?.message || ''), 'err');
+  }
 }

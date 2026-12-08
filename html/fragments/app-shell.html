@@ -4858,6 +4858,20 @@ Süper admin olarak yarışı görmek için üstten firma seçin.
 <div style="font-size:11px;color:var(--text-3);margin-bottom:8px;" data-tr="Çalışma günleri, saat aralığı ve slot süresi. Yeni kampanyalar bu varsayılanı alır. Boş slot rengi kalite kontrol sonuçlarındadır." data-de="Arbeitstage, Uhrzeiten und Slotlänge. Neue Kampagnen übernehmen diese Vorgabe. Die Farbe leerer Slots steht bei den QC-Ergebnissen.">Çalışma günleri, saat aralığı ve slot süresi. Yeni kampanyalar bu varsayılanı alır. Boş slot rengi kalite kontrol sonuçlarındadır.</div>
 <div id="default-takvim-firm-body" style="font-size:12px;color:var(--text-3);" data-tr="Yükleniyor…" data-de="Wird geladen…">Yükleniyor…</div>
 </div>
+<div class="card settings-card-wide" id="buy-tariff-card">
+<div class="card-title" style="margin-bottom:8px;" data-tr="Alış ücretleri" data-de="Einkaufspreise">Alış ücretleri</div>
+<div style="font-size:11px;color:var(--text-3);margin-bottom:12px;" data-tr="Bunlar bizim ödediğimiz fiyatlar. Firma tarifesi satış fiyatıdır. Magnus’un yazdığı tutar, satış bölü alış ile çarpılır. Alış ön eki yoksa Magnus tutarı aynen kalır." data-de="Das ist, was wir selbst zahlen. Der Firmentarif ist der Verkauf. Der Magnus-Betrag wird mit Verkauf geteilt durch Einkauf multipliziert. Ohne Einkaufspräfix bleibt der Magnus-Betrag.">Bunlar bizim ödediğimiz fiyatlar. Firma tarifesi satış fiyatıdır. Magnus’un yazdığı tutar, satış bölü alış ile çarpılır. Alış ön eki yoksa Magnus tutarı aynen kalır.</div>
+<div class="form-label" data-tr="AI alış dakikası" data-de="KI-Einkauf pro Minute">AI alış dakikası</div>
+<div style="font-size:11px;color:var(--text-3);margin-bottom:6px;" data-tr="ElevenLabs platform dakikası 0,08 dolar. Model ücreti bunun üstüne biner, hat Magnus’tadır. Tek bir dakika yazmadığı için burası boş kalabilir: boşsa ElevenLabs’in yazdığı tutar aynen düşülür." data-de="Die ElevenLabs-Plattformminute kostet 0,08 Dollar. Das Modell kommt oben drauf, die Leitung liegt bei Magnus. Es gibt keinen einzelnen Minutenpreis, deshalb darf das Feld leer bleiben: dann wird der ElevenLabs-Betrag unverändert abgebucht.">ElevenLabs platform dakikası 0,08 dolar. Model ücreti bunun üstüne biner, hat Magnus’tadır. Tek bir dakika yazmadığı için burası boş kalabilir: boşsa ElevenLabs’in yazdığı tutar aynen düşülür.</div>
+<input class="form-input" id="buy-ai-min" inputmode="decimal" placeholder="0.08" style="max-width:180px;margin-bottom:12px;">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+<div class="form-label" style="margin:0;" data-tr="Hat alışları (dakika)" data-de="Leitungseinkauf (pro Minute)">Hat alışları (dakika)</div>
+<button type="button" class="btn btn-ghost btn-sm" onclick="mbAddBuyRate()" data-tr="Ön ek ekle" data-de="Präfix hinzufügen">Ön ek ekle</button>
+</div>
+<div id="buy-rate-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+<div style="font-size:11px;color:var(--text-3);margin-top:8px;" data-tr="Liste Montblanc tarifesinden alındı. En uzun ön ek eşleşir." data-de="Die Liste stammt aus dem Montblanc-Tarif. Der längste Präfix passt.">Liste Montblanc tarifesinden alındı. En uzun ön ek eşleşir.</div>
+<button type="button" class="btn btn-primary btn-sm" style="align-self:flex-start;margin-top:12px;" onclick="mbSaveBuyTariff()" data-tr="Alış ücretlerini kaydet" data-de="Einkauf speichern">Alış ücretlerini kaydet</button>
+</div>
 <div class="card settings-card-wide" id="line-firms-card">
 <div class="card-title" style="margin-bottom:8px;" data-tr="Hat ve API" data-de="Leitung und API">Hat ve API</div>
 <div style="font-size:11px;color:var(--text-3);margin-bottom:12px;" data-tr="Firma satırına tıklayınca hat, anahtarlar ve SMS açılır. Yeşil bağlı, kırmızı kopuk." data-de="Ein Klick auf die Firma öffnet Leitung, Schlüssel und SMS. Grün ist verbunden, rot ist getrennt.">Firma satırına tıklayınca hat, anahtarlar ve SMS açılır. Yeşil bağlı, kırmızı kopuk.</div>
