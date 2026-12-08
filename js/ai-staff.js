@@ -408,7 +408,8 @@ function mbAiStaffNorm(row) {
     greeting: String(row.greeting || '').trim().slice(0, 400),
     greeting_b: String(row.greeting_b || '').trim().slice(0, 400),
     ab_on: row.ab_on === true,
-    prompt: String(row.prompt || '').trim().slice(0, 2000),
+    prompt: String(row.prompt || '').trim().slice(0, 8000),
+    el_agent: /^agent_[A-Za-z0-9]+$/.test(String(row.el_agent || '')) ? String(row.el_agent) : '',
     must_do: String(row.must_do || '').trim().slice(0, 600),
     must_not: String(row.must_not || '').trim().slice(0, 600),
     engine: 'super',
@@ -3181,7 +3182,7 @@ function mbAiStaffCard(row) {
       ${qc ? mbAiQcTaskRow(row) : ''}
       ${mbAiField(`ai-greet-${row.id}`, mbAiSay('ai.staff.greeting', 'İlk cümle'), `${mbAiRichBox(`ai-greet-${row.id}`, row.greeting || '', 400, 2, mbAiSay('ai.staff.greeting_ph', ''), row.id)}<div class="ai-hint">${mbAiEsc(mbAiSay('ai.staff.greeting_hint', ''))}</div>`, true)}
       ${mbAiField(`ai-greetb-${row.id}`, mbAiSay('ai.staff.greeting_b', 'İlk cümle B (A/B)'), `${mbAiRichBox(`ai-greetb-${row.id}`, row.greeting_b || '', 400, 2, mbAiSay('ai.staff.greeting_b_ph', 'İkinci varyant…'), row.id)}${mbAiSwitch(`ai-abon-${id}`, !!row.ab_on, mbAiSay('ai.staff.ab_on', 'A/B dönüşümlü dene'))}${mbAiAbScoreHtml(row.id)}<div class="ai-hint">${mbAiEsc(mbAiSay('ai.staff.ab_hint', 'Açıkken aramalar A ve B arasında sırayla gider. Hangisi daha çok randevu getirir buradan görünür.'))}</div>`, true)}
-      ${mbAiField(`ai-prompt-${row.id}`, mbAiSay('ai.staff.prompt', 'Talimat'), `${mbAiRichBox(`ai-prompt-${row.id}`, row.prompt || '', 2000, 7, mbAiSay('ai.staff.prompt_ph', ''), row.id)}<div class="ai-hint">${mbAiEsc(mbAiSay('ai.staff.prompt_hint', ''))}</div>`, true)}
+      ${mbAiField(`ai-prompt-${row.id}`, mbAiSay('ai.staff.prompt', 'Talimat'), `${mbAiRichBox(`ai-prompt-${row.id}`, row.prompt || '', 8000, 7, mbAiSay('ai.staff.prompt_ph', ''), row.id)}<div class="ai-hint">${mbAiEsc(mbAiSay('ai.staff.prompt_hint', ''))}</div>`, true)}
       ${mbAiRulesFields(row)}
     </div>
     ${mbAiEngineSection(row)}

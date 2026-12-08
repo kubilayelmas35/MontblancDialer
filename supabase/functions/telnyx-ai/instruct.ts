@@ -189,7 +189,7 @@ export function buildAiBrief(input: AiBriefInput): AiBrief {
   const resultLines = choices.map((row) => `- ${row.key}: ${row.label}`).join('\n');
   const known = (input.fields || []).filter((row) => clip(row.value, 180)).map((row) => `- ${clip(row.label, 80)}: ${clip(row.value, 180)}`).join('\n');
   const note = clip(input.note, 800);
-  const prompt = clip(input.prompt, 2000);
+  const prompt = clip(input.prompt, 8000);
   const mustDo = clip(input.mustDo, 600);
   const mustNot = clip(input.mustNot, 600);
   const work = clip(input.work, 800);

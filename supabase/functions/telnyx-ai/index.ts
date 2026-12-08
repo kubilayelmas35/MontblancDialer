@@ -185,12 +185,13 @@ function staffOf(settings: Record<string, any>, staffId: string, campaignId: str
     kind,
     name: clip(hit.name, 80) || staffId,
     userId: uuidRe.test(userId) ? userId : '',
-    prompt: clip(hit.prompt, 2000),
+    prompt: clip(hit.prompt, 8000),
     greeting: clip(hit.greeting, 400),
     results,
     engine,
     llm: clip(hit.llm, 40),
     voiceId: clip(hit.voice_id, 60).replace(/[^A-Za-z0-9]/g, ''),
+    elAgent: /^agent_[a-z0-9]+$/i.test(String(hit.el_agent || '')) ? String(hit.el_agent) : '',
     moveTime: hit.move_time !== false,
     mustDo: clip(hit.must_do, 600),
     mustNot: clip(hit.must_not, 600),
@@ -740,7 +741,8 @@ async function placeEleven(
     callin_voice_used: 'eleven',
   });
   if (!saved) return json({ ok: false, error: 'save' }, 500);
-  const dial = await elDial(key, ready.agentId, ready.phoneId, job.to, {
+  const pinned = !('error' in staffMeta) ? staffMeta.elAgent : '';
+  const dial = await elDial(key, pinned || ready.agentId, ready.phoneId, job.to, {
     brief: job.speech.instructions,
     greeting: job.speech.greeting,
     callin_token: token,
