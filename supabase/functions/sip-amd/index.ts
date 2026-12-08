@@ -209,6 +209,28 @@ function aiWithinHours(row: Record<string, any>) {
   return hhmm >= from && hhmm <= until;
 }
 
+const AI_ALIVE_GRACE_MS = 5 * 60000;
+
+function aiAliveMin(row: Record<string, any>) {
+  const n = Number(row?.alive_min);
+  return [30, 60, 90, 120].includes(n) ? n : 30;
+}
+
+async function patchAiStaff(admin: ReturnType<typeof createClient>, firmId: string, patches: Map<string, Record<string, unknown>>) {
+  if (!patches.size) return;
+  const { data: fresh } = await admin.from('firms').select('settings').eq('id', firmId).maybeSingle();
+  const current = (fresh?.settings || {}) as Record<string, any>;
+  const list = Array.isArray(current.ai_staff) ? current.ai_staff : [];
+  current.ai_staff = list.map((row: any) => {
+    const patch = patches.get(String(row?.id || ''));
+    if (!patch || row?.running !== true) return row;
+    if (patch.running === false && Date.parse(String(row?.alive_at || '')) > Number(patch._seen || 0)) return row;
+    const { _seen, ...rest } = patch;
+    return { ...row, ...rest };
+  });
+  await admin.from('firms').update({ settings: current }).eq('id', firmId);
+}
+
 async function ensureAiSeatUser(admin: ReturnType<typeof createClient>, firmId: string, settings: Record<string, any>, staff: Record<string, any>) {
   const have = String(staff?.user_id || '');
   if (uuidRe.test(have)) return have;
@@ -1005,6 +1027,19 @@ Deno.serve(async (req) => {
       const settings = (firm.settings || {}) as Record<string, any>;
       const staffList = Array.isArray(settings.ai_staff) ? settings.ai_staff : [];
       const ready: { id: string; camps: string[] }[] = [];
+      const alivePatch = new Map<string, Record<string, unknown>>();
+      for (const row of staffList) {
+        if (row?.running === true) {
+          const aliveAt = Date.parse(String(row?.alive_at || ''));
+          if (!Number.isFinite(aliveAt)) {
+            alivePatch.set(String(row.id), { alive_at: new Date().toISOString() });
+          } else if (Date.now() > aliveAt + aiAliveMin(row) * 60000 + AI_ALIVE_GRACE_MS) {
+            row.running = false;
+            alivePatch.set(String(row.id), { running: false, alive_at: '', _seen: aliveAt });
+          }
+        }
+      }
+      if (alivePatch.size) await patchAiStaff(admin, String(firm.id), alivePatch);
       for (const row of staffList) {
         const userId = await ensureAiSeatUser(admin, String(firm.id), settings, row);
         if (!userId) continue;

@@ -115,6 +115,9 @@ function mbAiLlmTag(tag) {
   }[tag] || '';
 }
 
+const MB_AI_ALIVE_MINS = [30, 60, 90, 120];
+const MB_AI_ALIVE_GRACE_MS = 5 * 60000;
+
 function mbAiWithinHours(row) {
   const from = String(row?.call_from || '').slice(0, 5);
   const until = String(row?.call_until || '').slice(0, 5);
@@ -148,6 +151,7 @@ function mbAiStopWhyLabel(staffId) {
     quota: mbAiSay('ai.run.stop.quota', 'Kota doldu, durdu'),
     error: mbAiSay('ai.run.stop.error', 'Hata sonrası durdu'),
     manual: mbAiSay('ai.run.stop.manual', 'Elle durduruldu'),
+    alive: mbAiSay('ai.run.stop.alive', 'Devam onayı gelmedi, durdu'),
     stop_all: mbAiSay('ai.run.stop.all', 'Hepsini durdur'),
   };
   const base = map[row.code] || map.manual;
@@ -428,6 +432,8 @@ function mbAiStaffNorm(row) {
     call_until: mbAiClock(row.call_until),
     move_time: row.move_time !== false,
     running: row.running === true,
+    alive_min: MB_AI_ALIVE_MINS.includes(Number(row.alive_min)) ? Number(row.alive_min) : 30,
+    alive_at: row.running === true && Number.isFinite(Date.parse(String(row.alive_at || ''))) ? String(row.alive_at) : '',
     focus_ids: (() => {
       const allowed = new Set(campaignIds);
       return (Array.isArray(row.focus_ids) ? row.focus_ids : [])
@@ -925,8 +931,9 @@ function mbAiReadDesk() {
       call_statuses: checked('data-ai-call'),
       call_when: checked('data-ai-when'),
       call_on: document.getElementById(`ai-ondate-${row.id}`)?.value,
-      call_from: document.getElementById(`ai-from-${row.id}`)?.value,
-      call_until: document.getElementById(`ai-until-${row.id}`)?.value,
+      call_from: document.getElementById(`ai-from-${row.id}`)?.value ?? row.call_from,
+      call_until: document.getElementById(`ai-until-${row.id}`)?.value ?? row.call_until,
+      alive_min: document.getElementById(`ai-alive-${row.id}`)?.value ?? row.alive_min,
       move_time: moveEl ? !!moveEl.checked : row.move_time !== false,
     });
   }).filter(Boolean);
@@ -1300,7 +1307,27 @@ function mbAiParallelBlock(row) {
     <div class="ai-sec-t">${mbAiEsc(mbAiSay('ai.staff.parallel', 'Aynı anda kaç kişi'))}</div>
     <select class="form-input ai-narrow" id="ai-parallel-${id}">${[1, 2, 3, 4, 5].map((v) => `<option value="${v}"${n === v ? ' selected' : ''}>${v}</option>`).join('')}</select>
     <div class="ai-hint">${mbAiEsc(mbAiSay('ai.staff.parallel_hint', 'Kampanya hızı burada yok. 5 dersen bu personel aynı anda 5 kişi arar. İnsan dialer havuzu kullanılmaz.'))}</div>
+  </div>${mbAiWorkBlock(row)}`;
+}
+
+function mbAiWorkBlock(row) {
+  const id = mbAiEsc(row.id);
+  const alive = Number(row.alive_min) || 30;
+  return `<div class="ai-sec">
+    <div class="ai-sec-t">${mbAiEsc(mbAiSay('ai.staff.work', 'Çalışma saatleri'))}</div>
+    <div class="ai-grid">
+      <div class="ai-field"><label for="ai-from-${id}">${mbAiEsc(mbAiSay('ai.staff.call_hours', 'Hangi saatler arasında'))}</label><div class="ai-hours"><input class="form-input" type="time" id="ai-from-${id}" value="${mbAiEsc(row.call_from || '')}"><span>–</span><input class="form-input" type="time" id="ai-until-${id}" value="${mbAiEsc(row.call_until || '')}"></div></div>
+      <div class="ai-field"><label for="ai-alive-${id}">${mbAiEsc(mbAiSay('ai.staff.alive', 'Devam onayı'))}</label><select class="form-input" id="ai-alive-${id}">${MB_AI_ALIVE_MINS.map((n) => `<option value="${n}"${alive === n ? ' selected' : ''}>${mbAiEsc(mbAiSay('ai.staff.alive_n', 'Her {n} dakikada sor').replace('{n}', String(n)))}</option>`).join('')}</select></div>
+    </div>
+    <div class="ai-hint">${mbAiEsc(mbAiSay('ai.staff.work_hint', 'Saat boşsa gün boyu çalışır. Çalışırken seçtiğin aralıkta yöneticiye “devam edeyim mi?” diye sorar; 5 dakika cevap gelmezse kendini durdurur.'))}</div>
   </div>`;
+}
+
+function mbAiAliveDue(row, now = Date.now()) {
+  if (!row?.running) return 0;
+  const at = Date.parse(String(row.alive_at || ''));
+  if (!Number.isFinite(at)) return 0;
+  return at + (Number(row.alive_min) || 30) * 60000;
 }
 
 const _aiCampNameCache = Object.create(null);
@@ -2110,6 +2137,7 @@ async function mbAiPersistRun() {
       return mbAiStaffNorm({
         ...row,
         running: next.running === true,
+        alive_at: next.running === true ? (row.running === true && row.alive_at ? row.alive_at : new Date().toISOString()) : '',
         campaign_ids: next._focusPick ? picked : (picked.length ? picked : row.campaign_ids),
         campaign_id: next._focusPick ? (picked.length === 1 ? picked[0] : '') : row.campaign_id,
         focus_ids: picked,
@@ -2223,6 +2251,7 @@ async function mbAiRunTick() {
       await mbAiAutoStop(row, 'hours', `${String(row.call_from || '').slice(0, 5)}–${String(row.call_until || '').slice(0, 5)}`);
     }
   }
+  void mbAiAliveCheck(_aiFirmId);
   await mbAiPollLines();
   (_aiDesk.staff || []).forEach((row) => mbAiPaintRunLive(row.id));
   for (const row of list) {
@@ -3485,7 +3514,6 @@ function mbAiQcAuto(row, choices) {
         <div class="ai-field"><label>${mbAiEsc(mbAiSay('ai.staff.call_when', 'Hangi randevuları arasın'))}</label><div class="ai-pills">${day('today', mbAiSay('ai.staff.when.today', 'Bugün'))}${day('tomorrow', mbAiSay('ai.staff.when.tomorrow', 'Yarın'))}${day('past', mbAiSay('ai.staff.when.past', 'Geçmişte kalan'))}</div></div>
         <div class="ai-field"><label for="ai-ondate-${id}">${mbAiEsc(mbAiSay('ai.staff.call_on', 'Şu tarihteki randevular'))}</label><input class="form-input" type="date" id="ai-ondate-${id}" value="${mbAiEsc(row.call_on || '')}"><div class="ai-hint">${mbAiEsc(mbAiSay('ai.staff.call_on_hint', ''))}</div></div>
         <div class="ai-grid">
-          <div class="ai-field"><label for="ai-from-${id}">${mbAiEsc(mbAiSay('ai.staff.call_hours', 'Hangi saatler arasında'))}</label><div class="ai-hours"><input class="form-input" type="time" id="ai-from-${id}" value="${mbAiEsc(row.call_from || '')}"><span>–</span><input class="form-input" type="time" id="ai-until-${id}" value="${mbAiEsc(row.call_until || '')}"></div></div>
           <div class="ai-field"><label for="ai-retry-${id}">${mbAiEsc(mbAiSay('ai.staff.retry', 'Ulaşamazsa kaç dakikada bir'))}</label><select class="form-input" id="ai-retry-${id}">${retry}</select></div>
         </div>
       </div>
@@ -3568,7 +3596,11 @@ async function mbSaveAiStaff() {
       const uid = await mbAiEnsureOperatorUser(row);
       if (uid) row.user_id = uid;
     }
-    settings.ai_staff = _aiDesk.staff.map((row) => mbAiStaffNorm(row)).filter(Boolean);
+    const live = new Map(mbAiStaffList(settings).map((row) => [String(row.id), row]));
+    settings.ai_staff = _aiDesk.staff.map((row) => {
+      const was = live.get(String(row.id));
+      return mbAiStaffNorm(was ? { ...row, running: was.running, alive_at: was.alive_at } : row);
+    }).filter(Boolean);
     await sb(`firms?id=eq.${_aiFirmId}`, {
       method: 'PATCH',
       prefer: 'return=minimal',
@@ -3679,6 +3711,7 @@ function mbAiWriteStaff(firmId, staffId, apply, opts) {
           deskRow.campaign_id = hit.campaign_id;
           deskRow.focus_ids = hit.focus_ids;
           deskRow.user_id = hit.user_id || deskRow.user_id;
+          deskRow.alive_at = hit.alive_at || '';
         } else _aiDesk.staff = mbAiStaffList(settings);
         if (paint && _aiDesk.view === 'run') mbPaintAiRun();
       }
@@ -3711,6 +3744,7 @@ async function mbAiSetRunning(staffId, on, firmId, campIds) {
       const uid = await mbAiEnsureOperatorUser({ ...hit }, fid);
       if (uid) hit.user_id = uid;
       mbAiClearStopWhy(staffId);
+      if (!hit.running || !hit.alive_at) hit.alive_at = new Date().toISOString();
     } else if (!mbAiStopWhyMap()[String(staffId)]) mbAiSetStopWhy(staffId, 'manual');
     hit.running = !!on;
   }, { live: true });
@@ -3747,6 +3781,7 @@ async function mbAiLiveSnapshot(firmId) {
       stopWhy: !row.running ? mbAiStopWhyLabel(row.id) : '',
     };
   });
+  void mbAiAliveCheck(fid);
   const talker = rows.find((row) => row.phase === 'talking' || row.sess?.status === 'on_call')
     || rows.find((row) => row.phase === 'ringing')
     || null;
@@ -3761,6 +3796,126 @@ async function mbAiLiveSnapshot(firmId) {
     talkAt: Number(talker?.at) || 0,
     talkPhase: talker?.phase || '',
   };
+}
+
+const _aiAliveOpen = Object.create(null);
+let _aiAliveBusy = false;
+let _aiAliveClock = null;
+
+async function mbAiAliveCheck(firmId) {
+  const fid = String(firmId || '');
+  if (!fid || _aiAliveBusy) return;
+  if (typeof ariaAdmin === 'function' && !ariaAdmin()) return;
+  const cached = window._aiStaffByFirm?.[fid] || [];
+  const anyDue = cached.some((row) => {
+    const due = mbAiAliveDue(row);
+    return due && Date.now() >= due;
+  });
+  if (!anyDue && !Object.keys(_aiAliveOpen).length) return;
+  _aiAliveBusy = true;
+  try {
+    await mbCacheAiStaff(fid, true);
+    const staff = window._aiStaffByFirm?.[fid] || [];
+    for (const row of staff) {
+      const due = mbAiAliveDue(row);
+      if (!due || Date.now() < due + MB_AI_ALIVE_GRACE_MS) continue;
+      mbAiSetStopWhy(row.id, 'alive');
+      await mbAiSetRunning(row.id, false, fid);
+      mbAiAliveClose(row.id);
+      if (typeof toast === 'function') toast(mbAiSay('ai.alive.stopped', '{name} cevap gelmediği için durdu.').replace('{name}', row.name || 'YZ'), 'warn');
+      if (typeof callinDeskBeep === 'function') callinDeskBeep('stop');
+    }
+    mbAiAlivePaint(fid, window._aiStaffByFirm?.[fid] || []);
+  } finally {
+    _aiAliveBusy = false;
+  }
+}
+
+function mbAiAliveClose(staffId) {
+  const sid = String(staffId || '');
+  delete _aiAliveOpen[sid];
+  document.querySelector(`[data-ai-alive="${CSS.escape(sid)}"]`)?.remove();
+  const stack = document.getElementById('ai-alive-stack');
+  if (stack && !stack.children.length) {
+    stack.remove();
+    clearInterval(_aiAliveClock);
+    _aiAliveClock = null;
+  }
+}
+
+function mbAiAlivePaint(fid, staff) {
+  const now = Date.now();
+  const due = staff.filter((row) => {
+    const at = mbAiAliveDue(row, now);
+    return at && now >= at;
+  });
+  const dueIds = new Set(due.map((row) => String(row.id)));
+  Object.keys(_aiAliveOpen).forEach((sid) => { if (!dueIds.has(sid)) mbAiAliveClose(sid); });
+  if (!due.length) return;
+  let stack = document.getElementById('ai-alive-stack');
+  if (!stack) {
+    stack = document.createElement('div');
+    stack.id = 'ai-alive-stack';
+    stack.className = 'ai-alive-stack';
+    document.body.appendChild(stack);
+  }
+  due.forEach((row) => {
+    const sid = String(row.id);
+    const deadline = mbAiAliveDue(row, now) + MB_AI_ALIVE_GRACE_MS;
+    _aiAliveOpen[sid] = { fid, deadline };
+    if (stack.querySelector(`[data-ai-alive="${CSS.escape(sid)}"]`)) return;
+    const card = document.createElement('div');
+    card.className = 'ai-alive-card';
+    card.setAttribute('role', 'alertdialog');
+    card.dataset.aiAlive = sid;
+    const ask = mbAiSay('ai.alive.ask', '{n} dakikadır çalışıyorum. Devam edeyim mi?').replace('{n}', String(Number(row.alive_min) || 30));
+    card.innerHTML = `<div class="ai-alive-hd">${typeof mbAiMarkHtml === 'function' ? mbAiMarkHtml('is-blink ai-alive-mark', row) : ''}<b>${mbAiEsc(row.name || 'YZ')}</b></div>
+      <p class="ai-alive-q">${mbAiEsc(ask)}</p>
+      <small class="ai-alive-left">${mbAiEsc(mbAiSay('ai.alive.left', 'Cevap gelmezse kalan süre sonunda dururum:'))} <b data-ai-alive-left>5:00</b></small>
+      <div class="ai-alive-acts">
+        <button type="button" class="btn btn-ghost btn-sm" onclick="mbAiAliveAnswer('${mbAiEsc(fid)}','${mbAiEsc(sid)}',false,this)">${mbAiEsc(mbAiSay('ai.alive.stop', 'Durdur'))}</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="mbAiAliveAnswer('${mbAiEsc(fid)}','${mbAiEsc(sid)}',true,this)">${mbAiEsc(mbAiSay('ai.alive.go', 'Devam et'))}</button>
+      </div>`;
+    stack.appendChild(card);
+    if (typeof callinDeskBeep === 'function') callinDeskBeep('stop');
+  });
+  mbAiAliveTick();
+  if (!_aiAliveClock) _aiAliveClock = setInterval(mbAiAliveTick, 1000);
+}
+
+function mbAiAliveTick() {
+  Object.entries(_aiAliveOpen).forEach(([sid, info]) => {
+    const el = document.querySelector(`[data-ai-alive="${CSS.escape(sid)}"] [data-ai-alive-left]`);
+    if (!el) return;
+    const left = Math.max(0, Math.round((info.deadline - Date.now()) / 1000));
+    el.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+    if (!left) void mbAiAliveCheck(info.fid);
+  });
+}
+
+async function mbAiAliveAnswer(fid, staffId, keep, btn) {
+  const card = btn?.closest('.ai-alive-card');
+  card?.querySelectorAll('button').forEach((el) => { el.disabled = true; });
+  const row = (window._aiStaffByFirm?.[fid] || []).find((item) => String(item.id) === String(staffId));
+  const name = row?.name || 'YZ';
+  let ok;
+  if (keep) {
+    ok = await mbAiWriteStaff(fid, staffId, (hit) => {
+      if (!hit.running) return false;
+      hit.alive_at = new Date().toISOString();
+    }, { live: false });
+    if (typeof toast === 'function') {
+      toast(ok
+        ? mbAiSay('ai.alive.kept', '{name} {n} dakika daha çalışacak.').replace('{name}', name).replace('{n}', String(Number(row?.alive_min) || 30))
+        : mbAiSay('ai.alive.gone', '{name} zaten durmuş.').replace('{name}', name), ok ? 'ok' : 'warn');
+    }
+  } else {
+    mbAiSetStopWhy(staffId, 'manual');
+    ok = await mbAiSetRunning(staffId, false, fid);
+    if (ok && typeof toast === 'function') toast(mbAiSay('aria.ai.stopped', 'YZ personel durdu'), 'ok');
+  }
+  mbAiAliveClose(staffId);
+  if (typeof ariaRefreshAi === 'function') void ariaRefreshAi(true);
 }
 
 function qcCallinButton(row) {

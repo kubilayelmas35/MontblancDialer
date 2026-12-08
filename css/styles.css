@@ -3094,6 +3094,15 @@ button.ai-run-score-bit:hover { text-decoration: underline; text-underline-offse
 .ai-auto-body { display: flex; flex-direction: column; gap: 12px; transition: opacity .15s; }
 .ai-auto.is-off .ai-auto-body { opacity: .5; }
 .ai-hours { display: flex; align-items: center; gap: 8px; }
+.ai-alive-stack { position: fixed; top: 72px; left: 50%; transform: translateX(-50%); z-index: 12000; display: flex; flex-direction: column; gap: 10px; width: min(380px, calc(100vw - 24px)); }
+.ai-alive-card { background: var(--bg-2); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 18px 48px rgba(15, 23, 42, .22); padding: 16px 18px; animation: aiAliveIn .2s ease-out; }
+.ai-alive-hd { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 800; }
+.ai-alive-mark { width: 28px; height: 28px; }
+.ai-alive-q { margin: 10px 0 6px; font-size: 14px; font-weight: 600; }
+.ai-alive-left { display: block; color: var(--text-3); font-size: 12px; }
+.ai-alive-left b { color: #b45309; font-variant-numeric: tabular-nums; }
+.ai-alive-acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+@keyframes aiAliveIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
 .ai-hours .form-input { flex: 1; min-width: 0; }
 .ai-bar { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg-2); box-shadow: 0 -4px 16px rgba(0,0,0,.06); }
 .ai-bar-add { display: flex; flex-wrap: wrap; gap: 8px; }
