@@ -1705,6 +1705,7 @@ async function mbServerPoolBeat(status, campaigns) {
   if (!window.__mbServerAmd || (typeof _testMode !== 'undefined' && _testMode) || window.__mbPoolSimulate) return;
   if (window._mbDialerPreview) return;
   if (typeof mbAmdEdge !== 'function') return;
+  if (typeof _mbSessionToken === 'function' && !_mbSessionToken()) return;
   const raw = mbPoolSeatStatus(status);
   const lineDown = typeof telnyxReady !== 'undefined' && !telnyxReady;
   const st = lineDown && (raw === 'ready' || raw === 'calling') ? 'offline' : raw;
@@ -1727,13 +1728,19 @@ async function mbServerPoolBeat(status, campaigns) {
       if (body?.offer && typeof mbShowPoolOffer === 'function') mbShowPoolOffer(body.offer);
       else if (typeof mbClearStalePoolOffer === 'function') mbClearStalePoolOffer('');
     } catch (e) {
+      const msg = String(e?.message || '');
+      if (msg === 'auth') {
+        if (typeof mbDropDeadSession === 'function') mbDropDeadSession();
+        return;
+      }
       if (now - _mbPoolErrAt > 20000 && typeof toast === 'function') {
         _mbPoolErrAt = Date.now();
-        const msg = String(e?.message || '');
         const slow = /abort|timeout|zaman/i.test(msg);
-        toast(typeof t === 'function'
-          ? t(slow ? 'dial.pool_slow' : 'dial.pool_down')
-          : (slow ? 'Havuz yanıtı gecikti, yeniden deniyor' : 'Havuz şu an çıkmıyor'), 'err', 2400);
+        const key = slow ? 'dial.pool_slow' : (msg === 'ami' ? 'dial.pool_ami' : (msg === 'db' ? 'dial.pool_db' : 'dial.pool_down'));
+        const fallback = slow
+          ? 'Havuz yanıtı gecikti, yeniden deniyor'
+          : (msg === 'ami' ? 'Santral bağlanamadı' : (msg === 'db' ? 'Havuz listesi alınamadı' : 'Havuz şu an çıkmıyor'));
+        toast(typeof t === 'function' ? t(key) : fallback, 'err', 2400);
       }
     } finally {
       _mbPoolBeatFlight = null;
