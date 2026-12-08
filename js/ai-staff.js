@@ -320,7 +320,7 @@ async function mbAiCampsMissingSlots(campIds) {
   const today = mbAiTodayYmd();
   const campQ = ids.map(encodeURIComponent).join(',');
   const rows = await sb(
-    `takvim_slots?campaign_id=in.(${campQ})&durum=eq.bos&gun_kapali=eq.false&tarih=gte.${today}&select=campaign_id&limit=800`
+    `takvim_slots?campaign_id=in.(${campQ})&durum=eq.bos&appointment_id=is.null&or=(gun_kapali.eq.false,gun_kapali.is.null)&tarih=gte.${today}&select=campaign_id&limit=800`
   ).catch(() => []) || [];
   const have = new Set((Array.isArray(rows) ? rows : []).map((row) => String(row.campaign_id || '')));
   return ids.filter((id) => !have.has(String(id)));
@@ -746,7 +746,11 @@ function callinTab(name) {
 }
 
 async function mbLoadAiStaff(tab) {
-  const wantRun = tab === 'run';
+  const open = tab === 'run' || tab === 'staff'
+    ? tab
+    : String(document.querySelector('#page-tour .callin-tab.is-on')?.dataset?.callin || '');
+  const wantRun = open === 'run';
+  if (open !== 'run' && open !== 'staff') return;
   const root = document.getElementById(wantRun ? 'ai-run-root' : 'ai-staff-root');
   const pane = document.getElementById(wantRun ? 'callin-pane-run' : 'callin-pane-staff');
   if (!root || !pane || pane.hidden || typeof sb !== 'function') return;
@@ -1059,34 +1063,114 @@ function mbAiRunSelection(row) {
   return active.filter((id) => mbAiRunCampOn(row, id));
 }
 
-async function mbAiRefreshCampHealth() {
+let _aiHealthSeq = 0;
+let _aiHealthWait = null;
+
+function mbAiDayOf(value) {
+  const parts = typeof mbStampParts === 'function' ? mbStampParts(value) : null;
+  if (parts?.year && parts?.month && parts?.day) return `${parts.year}-${parts.month}-${parts.day}`;
+  const text = String(value || '');
+  return /^\d{4}-\d{2}-\d{2}/.test(text) ? text.slice(0, 10) : '';
+}
+
+function mbAiSameIds(a, b) {
+  const left = [...(a || [])].map(String).sort().join(',');
+  const right = [...(b || [])].map(String).sort().join(',');
+  return left === right;
+}
+
+function mbAiTouchCampHealth(campId) {
+  if (!_aiDesk || typeof sb !== 'function') return;
+  const id = mbAiUuid(campId) ? String(campId) : '';
+  clearTimeout(_aiHealthWait);
+  _aiHealthWait = setTimeout(() => { void mbAiRefreshCampHealth(id); }, 180);
+}
+
+async function mbAiRefreshCampHealth(onlyId) {
+  const seq = ++_aiHealthSeq;
   const gen = _aiDesk?.gen;
-  const ids = mbAiActiveCamps().map((camp) => String(camp.id)).filter(mbAiUuid);
+  const only = mbAiUuid(onlyId) ? String(onlyId) : '';
+  const ids = mbAiActiveCamps().map((camp) => String(camp.id)).filter(mbAiUuid).filter((id) => !only || id === only);
   if (!ids.length || !_aiFirmId || typeof sb !== 'function') return;
   const today = typeof mbAiTodayYmd === 'function' ? mbAiTodayYmd() : new Date().toISOString().slice(0, 10);
+  const tomorrow = typeof mbShiftDate === 'function' ? mbShiftDate(today, 1) : today;
   const fid = encodeURIComponent(_aiFirmId);
   const withData = new Set();
   const withCal = new Set();
   const withFree = new Set();
+  const failed = new Set();
+  const qcTomorrow = new Set();
+  const qcLater = new Set();
+  const needQc = (_aiDesk.staff || []).some((row) => row.kind === 'qc');
+  let qcKnown = !needQc;
+  if (needQc) {
+    const from = encodeURIComponent(typeof mbInstantGte === 'function' ? mbInstantGte(tomorrow) : `${tomorrow}T00:00:00`);
+    const campFilter = only ? `&campaign_id=eq.${encodeURIComponent(only)}` : '';
+    try {
+      const rows = await sb(`appointments?select=campaign_id,termin_tarih&firm_id=eq.${fid}&durum=eq.qc_bekleniyor${campFilter}&termin_tarih=gte.${from}&limit=2000`) || [];
+      (Array.isArray(rows) ? rows : []).forEach((row) => {
+        const id = String(row.campaign_id || '');
+        const day = mbAiDayOf(row.termin_tarih);
+        if (!mbAiUuid(id) || !day) return;
+        if (day === tomorrow) qcTomorrow.add(id);
+        else if (day > tomorrow) qcLater.add(id);
+      });
+      qcKnown = true;
+    } catch (e) {
+      qcKnown = false;
+    }
+  }
+  if (seq !== _aiHealthSeq || !_aiDesk || _aiDesk.gen !== gen) return;
   for (let i = 0; i < ids.length; i += 8) {
     const part = ids.slice(i, i + 8);
     await Promise.all(part.map(async (id) => {
       const enc = encodeURIComponent(id);
-      const [people, calendar, free] = await Promise.all([
-        sb(`contacts?select=id&firm_id=eq.${fid}&campaign_id=eq.${enc}&${mbAiFreshFilter()}&limit=1`).catch(() => []),
-        sb(`takvim_slots?select=id&campaign_id=eq.${enc}&limit=1`).catch(() => []),
-        sb(`takvim_slots?select=id&campaign_id=eq.${enc}&durum=eq.bos&gun_kapali=eq.false&tarih=gte.${today}&limit=1`).catch(() => []),
-      ]);
-      if (people?.length) withData.add(id);
-      if (calendar?.length) withCal.add(id);
-      if (free?.length) withFree.add(id);
+      try {
+        const [people, calendar] = await Promise.all([
+          sb(`contacts?select=id&firm_id=eq.${fid}&campaign_id=eq.${enc}&${mbAiFreshFilter()}&limit=1`),
+          sb(`takvim_slots?select=id&campaign_id=eq.${enc}&limit=1`),
+        ]);
+        let free = null;
+        try {
+          free = await sb(`takvim_slots?select=id&campaign_id=eq.${enc}&durum=eq.bos&appointment_id=is.null&or=(gun_kapali.eq.false,gun_kapali.is.null)&tarih=gte.${today}&limit=1`);
+        } catch (e) {
+          free = await sb(`takvim_slots?select=id&campaign_id=eq.${enc}&durum=eq.bos&gun_kapali=eq.false&tarih=gte.${today}&limit=1`);
+        }
+        if (people?.length) withData.add(id);
+        if (calendar?.length) withCal.add(id);
+        if (free?.length) withFree.add(id);
+      } catch (e) {
+        failed.add(id);
+      }
     }));
   }
-  if (!_aiDesk || _aiDesk.gen !== gen) return;
+  if (seq !== _aiHealthSeq || !_aiDesk || _aiDesk.gen !== gen) return;
+  const want = new Set(ids);
   document.querySelectorAll('[data-ai-focus]').forEach((input) => {
     const label = input.closest('.ai-pill');
     if (!label) return;
     const id = String(input.value || '');
+    if (!want.has(id)) return;
+    const staffId = input.getAttribute('data-ai-focus');
+    const staff = (_aiDesk.staff || []).find((row) => String(row.id) === String(staffId));
+    if (staff?.kind === 'qc') {
+      if (!qcKnown) return;
+      const blocked = !qcTomorrow.has(id) && !qcLater.has(id);
+      const warn = !qcTomorrow.has(id) && qcLater.has(id);
+      label.classList.remove('is-both');
+      label.classList.toggle('is-nodata', warn);
+      label.classList.toggle('is-noslot', blocked);
+      label.classList.toggle('is-blocked', blocked);
+      input.disabled = blocked;
+      if (blocked) input.checked = false;
+      if (blocked) label.title = mbAiSay('ai.run.camp.qc.none', 'Yarın ve sonrası için kalite bekleyen yok');
+      else if (warn) label.title = mbAiSay('ai.run.camp.qc.tomorrow', 'Yarın için kalite bekleyen yok');
+      else label.removeAttribute('title');
+      return;
+    }
+    if (failed.has(id)) return;
+    input.disabled = false;
+    label.classList.remove('is-blocked');
     const nodata = !withData.has(id);
     const noslot = withCal.has(id) && !withFree.has(id);
     label.classList.toggle('is-nodata', nodata && !noslot);
@@ -1098,6 +1182,24 @@ async function mbAiRefreshCampHealth() {
     if (tips.length) label.title = tips.join('. ');
     else label.removeAttribute('title');
   });
+  if (!qcKnown) return;
+  let persist = false;
+  (_aiDesk.staff || []).filter((row) => row.kind === 'qc').forEach((row) => {
+    const boxes = [...document.querySelectorAll(`[data-ai-focus="${row.id}"]`)];
+    if (!boxes.length) return;
+    const on = boxes.filter((el) => el.checked && !el.disabled).map((el) => el.value).filter(mbAiUuid);
+    const prev = (Array.isArray(row.focus_ids) ? row.focus_ids : []).map(String).filter(mbAiUuid);
+    const blockedOn = prev.filter((id) => boxes.some((el) => el.value === id && el.disabled));
+    const implicitRunning = row.running && !prev.length && boxes.some((el) => el.disabled);
+    if (!blockedOn.length && !implicitRunning) return;
+    if (mbAiSameIds(prev, on) && !implicitRunning) return;
+    row.focus_ids = on;
+    row.campaign_ids = on;
+    row.campaign_id = on.length === 1 ? on[0] : '';
+    row._focusPick = true;
+    if (row.running) persist = true;
+  });
+  if (persist) void mbAiPersistRun();
 }
 
 function mbAiAllowedCamps(row) {
@@ -1741,7 +1843,9 @@ function mbAiRunCard(row) {
     <div class="ai-sec">
       <div class="ai-sec-t">${mbAiEsc(mbAiSay('ai.run.focus', 'Hangi kampanyalarda çalışsın'))}</div>
       <div class="ai-pills" id="ai-focus-${id}">${pills}</div>
-      <div class="ai-hint">${mbAiEsc(mbAiSay('ai.run.focus_hint', 'Aktif kampanyalar. İşaretlediklerin çalışır.'))}</div>
+      <div class="ai-hint">${mbAiEsc(qc
+        ? mbAiSay('ai.run.focus_hint_qc', 'Turuncu: yarın kalite yok. Kırmızı: yarın ve sonrası yok, seçilemez.')
+        : mbAiSay('ai.run.focus_hint', 'Aktif kampanyalar. İşaretlediklerin çalışır.'))}</div>
       <div class="ai-hint">${mbAiEsc(mbAiSay('ai.run.parallel', 'Aynı anda {n} hat — kampanya hızı yok, havuz yok.').replace('{n}', String(max)))}</div>
     </div>
     <div class="ai-sec ai-run-board">
@@ -1761,10 +1865,11 @@ function mbAiFocusPick(staffId) {
   const row = _aiDesk.staff.find((item) => String(item.id) === String(staffId));
   if (!row) return;
   const boxes = [...document.querySelectorAll(`[data-ai-focus="${staffId}"]`)];
-  let on = boxes.filter((el) => el.checked).map((el) => el.value).filter(mbAiUuid);
-  if (!on.length) {
-    boxes.forEach((el) => { el.checked = true; });
-    on = boxes.map((el) => el.value).filter(mbAiUuid);
+  const open = boxes.filter((el) => !el.disabled);
+  let on = open.filter((el) => el.checked).map((el) => el.value).filter(mbAiUuid);
+  if (!on.length && open.length) {
+    open.forEach((el) => { el.checked = true; });
+    on = open.map((el) => el.value).filter(mbAiUuid);
   }
   row.focus_ids = on;
   row.campaign_ids = on;
@@ -1810,7 +1915,12 @@ async function mbAiRunToggle(staffId) {
   }
   if (on && !mbAiRunSelection(row).length) {
     if (document.getElementById(`ai-run-${staffId}`)) document.getElementById(`ai-run-${staffId}`).checked = false;
-    if (typeof toast === 'function') toast(mbAiSay('ai.run.no_camp', 'Aktif kampanya yok.'), 'err');
+    const blocked = row.kind === 'qc' && document.querySelector(`[data-ai-focus="${staffId}"]:disabled`);
+    if (typeof toast === 'function') {
+      toast(blocked
+        ? mbAiSay('ai.run.qc.none_pick', 'Seçilebilir kampanya yok. Kırmızılarda yarın ve sonrası için kalite bekleyen yok.')
+        : mbAiSay('ai.run.no_camp', 'Aktif kampanya yok.'), 'err');
+    }
     return;
   }
   if (on && !mbAiWithinHours(row)) {
@@ -1897,11 +2007,14 @@ async function mbAiPersistRun() {
     settings.ai_staff = prev.map((row) => {
       const next = byId.get(row.id);
       if (!next) return row;
-      const picked = (next.focus_ids && next.focus_ids.length) ? next.focus_ids : mbAiCampIds(row);
+      const picked = next._focusPick
+        ? (Array.isArray(next.focus_ids) ? next.focus_ids.filter(mbAiUuid).slice(0, 80) : [])
+        : ((next.focus_ids && next.focus_ids.length) ? next.focus_ids : mbAiCampIds(row));
       return mbAiStaffNorm({
         ...row,
         running: next.running === true,
-        campaign_ids: picked.length ? picked : row.campaign_ids,
+        campaign_ids: next._focusPick ? picked : (picked.length ? picked : row.campaign_ids),
+        campaign_id: next._focusPick ? (picked.length === 1 ? picked[0] : '') : row.campaign_id,
         focus_ids: picked,
         user_id: next.user_id || row.user_id || '',
       });

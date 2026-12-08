@@ -3053,6 +3053,8 @@ button.ai-run-score-bit:hover { text-decoration: underline; text-underline-offse
 .ai-pill.is-nodata span, .ai-pill.is-nodata input:checked + span { background: #ffedd5; border-color: #f59e0b; color: #9a3412; }
 .ai-pill.is-noslot span, .ai-pill.is-noslot input:checked + span { background: #fee2e2; border-color: #ef4444; color: #991b1b; }
 .ai-pill.is-both span, .ai-pill.is-both input:checked + span { background: linear-gradient(90deg, #ffedd5, #fee2e2); border-color: #ea580c; color: #9a3412; }
+.ai-pill.is-blocked { cursor: not-allowed; }
+.ai-pill.is-blocked span, .ai-pill.is-blocked input:disabled + span { cursor: not-allowed; }
 .ai-token { display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 10px; border: 1px dashed var(--border); border-radius: 8px; background: var(--bg); color: var(--text-2); font-size: 12px; cursor: pointer; }
 .ai-token b { font-weight: 700; }
 .ai-token code { font-family: ui-monospace, Consolas, monospace; font-size: 10px; opacity: .65; }

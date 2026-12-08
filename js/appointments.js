@@ -811,6 +811,7 @@ async function loadTakvimSlots() {
     if (typeof takvimContinuePlzMeasure === 'function') takvimContinuePlzMeasure();
     if (typeof jmRestylePickedSlots === 'function') jmRestylePickedSlots();
     if (typeof jmPaintJobCalBar === 'function' && typeof jmJobPickOn === 'function' && jmJobPickOn()) jmPaintJobCalBar();
+    if (typeof mbAiTouchCampHealth === 'function') mbAiTouchCampHealth(takvimCampId);
   } catch(e) { toast('Takvim hatası: '+e.message,'err'); }
 }
 
