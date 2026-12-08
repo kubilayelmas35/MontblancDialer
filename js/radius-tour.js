@@ -1917,6 +1917,22 @@ async function tourNotify(plan, row) {
       body: JSON.stringify({ active_for_agents: true, notif_ts: Date.now(), notif_message: msg }),
     });
   }
+  const firms = await sb(`firms?id=eq.${firmId}&select=settings:settings_public`).catch(() => []);
+  const existing = firms?.[0]?.settings || {};
+  const work_directive = {
+    ids: [String(row.id)],
+    at: new Date().toISOString(),
+    by: ariaName() || (typeof currentUser !== 'undefined' ? (currentUser?.name || '') : ''),
+  };
+  await sb(`firms?id=eq.${firmId}`, {
+    method: 'PATCH',
+    prefer: 'return=minimal',
+    body: JSON.stringify({ settings: { ...existing, work_directive } }),
+  });
+  if (typeof _opsDirective !== 'undefined') _opsDirective = work_directive;
+  if (row?.name && typeof _opsCampNames !== 'undefined') _opsCampNames[row.id] = row.name;
+  if (typeof opsEnsureCampNames === 'function') await opsEnsureCampNames(work_directive.ids);
+  if (typeof opsPaintCampWarn === 'function') opsPaintCampWarn();
   if (typeof logAuditEvent === 'function') {
     void logAuditEvent('radius_tour_notify', 'campaign', row.id, { day: plan.day, bos: row.bos, kind: plan.pick.kind });
   }
@@ -2083,18 +2099,13 @@ async function tourApply(plan, force) {
   }
   const pref = tourPref();
   const now = Date.now();
-  if (!force && pref.lastTickAt && now - Number(pref.lastTickAt) < 50000) {
-    tourPaintLive(plan, null, false);
-    return;
-  }
+  const inCooldown = !force && pref.lastTickAt && now - Number(pref.lastTickAt) < 50000;
   const row = plan.rows.find((item) => item.id === plan.pick.id) || heldEarly;
   if (!row) {
     tourPaintLive(plan, null, !!force);
     return;
   }
-  await tourSave({ lastTickAt: now });
   const changeCamp = pref.kampanyaDegis !== false;
-  const fillQueue = pref.kuyrukYenile !== false;
   let work = row;
   if (!changeCamp) {
     work = plan.rows.find((item) => item.id === plan.activeId) || null;
@@ -2103,8 +2114,18 @@ async function tourApply(plan, force) {
       return;
     }
   }
+  const directed = (typeof _opsDirective !== 'undefined' && Array.isArray(_opsDirective.ids))
+    ? _opsDirective.ids.map(String).filter(Boolean)
+    : [];
+  const pillBehind = changeCamp && (directed.length !== 1 || directed[0] !== String(work.id));
+  if (inCooldown && !pillBehind) {
+    tourPaintLive(plan, null, false);
+    return;
+  }
+  if (!inCooldown) await tourSave({ lastTickAt: now });
+  const fillQueue = !inCooldown && pref.kuyrukYenile !== false;
   let told = false;
-  if (changeCamp && (work.id !== pref.lastCampId || plan.day !== pref.lastDay)) {
+  if (changeCamp && (work.id !== pref.lastCampId || plan.day !== pref.lastDay || pillBehind)) {
     await tourNotify(plan, work);
     await tourSave({ lastCampId: work.id, lastDay: plan.day, lastTickAt: now });
     told = true;
