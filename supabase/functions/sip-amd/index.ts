@@ -193,8 +193,10 @@ async function amiMany(cfg: Ami, batches: string[][], waitMs = 8000) {
 }
 
 function aiCampIds(row: Record<string, any>) {
+  const focus = Array.isArray(row?.focus_ids) ? row.focus_ids.map((id: unknown) => String(id || '')).filter((id: string) => uuidRe.test(id)) : [];
+  if (focus.length) return focus.slice(0, 80);
   const many = Array.isArray(row?.campaign_ids) ? row.campaign_ids.map((id: unknown) => String(id || '')).filter((id: string) => uuidRe.test(id)) : [];
-  if (many.length) return many.slice(0, 24);
+  if (many.length) return many.slice(0, 80);
   const one = String(row?.campaign_id || '');
   return uuidRe.test(one) ? [one] : [];
 }

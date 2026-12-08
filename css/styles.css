@@ -3050,6 +3050,9 @@ button.ai-run-score-bit:hover { text-decoration: underline; text-underline-offse
 .ai-pill input:checked + span { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); }
 .ai-pill input:checked + span::before { content: '\2713'; font-weight: 900; }
 .ai-pill input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ai-pill.is-nodata span, .ai-pill.is-nodata input:checked + span { background: #ffedd5; border-color: #f59e0b; color: #9a3412; }
+.ai-pill.is-noslot span, .ai-pill.is-noslot input:checked + span { background: #fee2e2; border-color: #ef4444; color: #991b1b; }
+.ai-pill.is-both span, .ai-pill.is-both input:checked + span { background: linear-gradient(90deg, #ffedd5, #fee2e2); border-color: #ea580c; color: #9a3412; }
 .ai-token { display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 10px; border: 1px dashed var(--border); border-radius: 8px; background: var(--bg); color: var(--text-2); font-size: 12px; cursor: pointer; }
 .ai-token b { font-weight: 700; }
 .ai-token code { font-family: ui-monospace, Consolas, monospace; font-size: 10px; opacity: .65; }

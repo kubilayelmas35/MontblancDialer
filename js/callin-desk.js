@@ -756,7 +756,6 @@ function callinDeskPaint() {
     : '';
   root.hidden = false;
   root.innerHTML = `
-  ${callinDeskBriefHtml()}
   ${callinDeskWeekHtml()}
   <div class="callin-desk-top">
     <div class="callin-kpi">
@@ -770,13 +769,8 @@ function callinDeskPaint() {
       <button type="button" class="btn btn-ghost btn-sm" onclick="callinDeskGoLive()">${mark} ${callinDeskEsc(callinDeskSay('callin.desk.live', 'Canlıya git'))}</button>
       <button type="button" class="btn btn-ghost btn-sm" onclick="callinDeskToggleOutChips()">${callinDeskEsc(chipsOn ? callinDeskSay('callin.desk.out.hide', 'Sonuçları gizle') : callinDeskSay('callin.desk.out.show', 'Sonuç dağılımı'))}</button>
       <button type="button" class="btn btn-ghost btn-sm${callinDeskSoundOn() ? ' is-on' : ''}" onclick="callinDeskToggleSound()">${callinDeskEsc(callinDeskSoundOn() ? callinDeskSay('callin.desk.sound.on', 'Ses açık') : callinDeskSay('callin.desk.sound.off', 'Ses kapalı'))}</button>
-      <button type="button" class="btn btn-ghost btn-sm${callinDeskEveningOn() ? ' is-on' : ''}" onclick="callinDeskToggleEvening()">${callinDeskEsc(callinDeskEveningOn() ? callinDeskSay('callin.desk.evening.btn_on', '18:00 rapor açık') : callinDeskSay('callin.desk.evening.btn_off', '18:00 rapor'))}</button>
-      <button type="button" class="btn btn-ghost btn-sm${callinDeskMorningOn() ? ' is-on' : ''}" onclick="callinDeskToggleMorning()">${callinDeskEsc(callinDeskMorningOn() ? callinDeskSay('callin.desk.morning.btn_on', '08:00 özet açık') : callinDeskSay('callin.desk.morning.btn_off', '08:00 özet'))}</button>
-      <button type="button" class="btn btn-ghost btn-sm${callinDeskWeeklyOn() ? ' is-on' : ''}" onclick="callinDeskToggleWeekly()">${callinDeskEsc(callinDeskWeeklyOn() ? callinDeskSay('callin.desk.weekly.btn_on', 'Pzt özet açık') : callinDeskSay('callin.desk.weekly.btn_off', 'Pzt özet'))}</button>
-      <button type="button" class="btn btn-ghost btn-sm${callinDeskTrustOn() ? ' is-on' : ''}" onclick="callinDeskToggleTrust()">${callinDeskEsc(callinDeskTrustOn() ? callinDeskSay('callin.desk.trust.btn_on', 'Güvenilir başlat') : callinDeskSay('callin.desk.trust.btn_off', 'Slot onayı'))}</button>
       ${live.running ? `<button type="button" class="btn btn-ghost btn-sm is-danger" onclick="callinDeskStopAll()">${callinDeskEsc(callinDeskSay('callin.desk.stop_all', 'Hepsini durdur'))}</button>` : ''}
       <button type="button" class="btn btn-ghost btn-sm" onclick="callinDeskRefresh()">${callinDeskEsc(callinDeskSay('callin.desk.refresh', 'Yenile'))}</button>
-      <button type="button" class="btn btn-primary btn-sm" onclick="callinTab('run'); callinDeskAskNow()">${callinDeskEsc(callinDeskSay('callin.desk.now', 'Şimdi bir kişi ara'))}</button>
     </div>
   </div>
   ${callinDeskOutChipsHtml(stats)}
@@ -1034,18 +1028,6 @@ function callinDeskStart() {
     _callinDesk.retryTimer = setInterval(() => {
       callinDeskTickRetries();
     }, 20000);
-  }
-  if (!_callinDesk.eveningTimer) {
-    callinDeskEveningTick();
-    _callinDesk.eveningTimer = setInterval(() => { callinDeskEveningTick(); }, 60000);
-  }
-  if (!_callinDesk.morningTimer) {
-    void callinDeskMorningTick();
-    _callinDesk.morningTimer = setInterval(() => { void callinDeskMorningTick(); }, 60000);
-  }
-  if (!_callinDesk.weeklyTimer) {
-    void callinDeskWeeklyTick();
-    _callinDesk.weeklyTimer = setInterval(() => { void callinDeskWeeklyTick(); }, 60000);
   }
 }
 

@@ -502,10 +502,8 @@ function ariaAiTodayHtml() {
 
 function ariaAiToolsHtml() {
   const soundOn = typeof callinDeskSoundOn === 'function' && callinDeskSoundOn();
-  const trustOn = typeof callinDeskTrustOn === 'function' && callinDeskTrustOn();
   return `<div class="aria-ai-tools">
     <button type="button" class="aria-ai-tool${soundOn ? ' is-on' : ''}" onclick="ariaToggleSound()">${tourEsc(soundOn ? tourSay('callin.desk.sound.on', 'Ses açık') : tourSay('callin.desk.sound.off', 'Ses kapalı'))}</button>
-    <button type="button" class="aria-ai-tool${trustOn ? ' is-on' : ''}" onclick="ariaToggleTrust()" title="${tourEsc(tourSay('aria.ai.trust_tip', 'Açıkken boş slot uyarısı sorulmaz.'))}">${tourEsc(trustOn ? tourSay('aria.ai.trust_on', 'Güvenilir başlat') : tourSay('aria.ai.trust_off', 'Slot onayı'))}</button>
   </div>`;
 }
 
@@ -538,9 +536,7 @@ function ariaAiBlockHtml(snap) {
     const pinned = pins.includes(String(row.id));
     const phaseCls = talk ? ' is-talk' : (ring ? ' is-ring' : (on ? ' is-run' : ''));
     const whyCls = !on && row.stopWhy ? ' is-why' : '';
-    const nowBtn = row.kind !== 'qc'
-      ? `<button type="button" class="aria-ai-now" onclick="ariaAiCallNow('${tourEsc(row.id)}')">${tourEsc(tourSay('callin.desk.now', 'Şimdi ara'))}</button>`
-      : '';
+    const nowBtn = '';
     return `<div class="aria-ai-row${on ? ' is-on' : ''}${phaseCls}${whyCls}${pinned ? ' is-pin' : ''}">
       <div class="aria-ai-main">
         <b><button type="button" class="aria-ai-pin${pinned ? ' is-on' : ''}" onclick="ariaAiTogglePin('${tourEsc(row.id)}')" title="${tourEsc(tourSay('aria.ai.pin', 'Üste sabitle'))}">${pinned ? '★' : '☆'}</button><span class="aria-ai-dot" aria-hidden="true"></span>${typeof mbAiMarkHtml === 'function' ? mbAiMarkHtml('is-blink') : ''}${tourEsc(row.name || row.id)}</b>
@@ -681,7 +677,6 @@ async function ariaAiGateStart(row) {
       return false;
     }
   }
-  if (typeof callinDeskTrustOn === 'function' && callinDeskTrustOn()) return true;
   if (typeof mbAiCampsMissingSlots !== 'function') return true;
   const missing = await mbAiCampsMissingSlots(pool);
   if (!missing.length) return true;

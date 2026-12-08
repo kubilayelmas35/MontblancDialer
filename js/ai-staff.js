@@ -76,7 +76,7 @@ function mbAiFocusIds(row) {
   const allowed = new Set(mbAiCampIds(row));
   const focus = (Array.isArray(row?.focus_ids) ? row.focus_ids : []).map((id) => String(id || '')).filter(mbAiUuid);
   const picked = focus.filter((id) => !allowed.size || allowed.has(id));
-  if (picked.length) return [...new Set(picked)].slice(0, 24);
+  if (picked.length) return [...new Set(picked)].slice(0, 80);
   return [...allowed];
 }
 
@@ -363,7 +363,7 @@ function mbAiFreshFilter() {
 function mbAiCampIds(row) {
   const many = Array.isArray(row?.campaign_ids) ? row.campaign_ids : [];
   const ids = many.map((id) => String(id || '')).filter(mbAiUuid);
-  if (ids.length) return [...new Set(ids)].slice(0, 24);
+  if (ids.length) return [...new Set(ids)].slice(0, 80);
   return mbAiUuid(row?.campaign_id) ? [String(row.campaign_id)] : [];
 }
 
@@ -423,7 +423,7 @@ function mbAiStaffNorm(row) {
       return (Array.isArray(row.focus_ids) ? row.focus_ids : [])
         .map((id) => String(id || ''))
         .filter((id) => mbAiUuid(id) && (!allowed.size || allowed.has(id)))
-        .slice(0, 24);
+        .slice(0, 80);
     })(),
   };
 }
@@ -778,7 +778,7 @@ async function mbAiLoadFirm(gen) {
   _aiDesk.settings = firm?.settings || {};
   _aiDesk.staff = mbAiStaffList(_aiDesk.settings);
   _aiDesk.camps = _aiFirmId && typeof sb === 'function'
-    ? await sb(`campaigns?firm_id=eq.${_aiFirmId}&select=id,name,settings&order=name.asc`).catch(() => []) || []
+    ? await sb(`campaigns?firm_id=eq.${_aiFirmId}&select=id,name,status,settings&order=name.asc`).catch(() => []) || []
     : [];
   (_aiDesk.camps || []).forEach((camp) => mbAiCampNameRemember(camp.id, camp.name));
   if (!_aiDesk || _aiDesk.gen !== gen) return;
@@ -841,12 +841,11 @@ function mbAiReadDesk() {
   _aiDesk.staff = _aiDesk.staff.map((row) => {
     const checked = (attr) => [...document.querySelectorAll(`[${attr}="${row.id}"]`)].filter((el) => el.checked).map((el) => el.value);
     const moveEl = document.getElementById(`ai-move-${row.id}`);
-    const campIds = checked('data-ai-camp').filter((id) => id !== '*');
     return mbAiStaffNorm({
       ...row,
       name: document.getElementById(`ai-name-${row.id}`)?.value,
-      campaign_ids: campIds,
-      campaign_id: campIds.length === 1 ? campIds[0] : '',
+      campaign_ids: row.campaign_ids,
+      campaign_id: row.campaign_id,
       parallel: document.getElementById(`ai-parallel-${row.id}`)?.value,
       auto: !!document.getElementById(`ai-auto-${row.id}`)?.checked,
       retry_min: document.getElementById(`ai-retry-${row.id}`)?.value,
@@ -1038,6 +1037,67 @@ function mbAiSwitch(id, on, label, onchange) {
 
 function mbAiField(forId, label, control, wide) {
   return `<div class="ai-field${wide ? ' is-wide' : ''}"><label for="${forId}">${mbAiEsc(label)}</label>${control}</div>`;
+}
+
+function mbAiActiveCamps() {
+  return (_aiDesk?.camps || []).filter((camp) => String(camp?.status || 'active') === 'active');
+}
+
+function mbAiRunCampOn(row, campId) {
+  const active = mbAiActiveCamps().map((camp) => String(camp.id));
+  const focus = (Array.isArray(row?.focus_ids) ? row.focus_ids : []).map(String).filter((id) => active.includes(id));
+  if (focus.length) return focus.includes(String(campId));
+  const allowed = mbAiCampIds(row).filter((id) => active.includes(id));
+  if (allowed.length && allowed.length < active.length) return allowed.includes(String(campId));
+  return true;
+}
+
+function mbAiRunSelection(row) {
+  const active = mbAiActiveCamps().map((camp) => String(camp.id));
+  const boxes = [...document.querySelectorAll(`[data-ai-focus="${row?.id}"]`)];
+  if (boxes.length) return boxes.filter((el) => el.checked).map((el) => el.value).filter(mbAiUuid);
+  return active.filter((id) => mbAiRunCampOn(row, id));
+}
+
+async function mbAiRefreshCampHealth() {
+  const gen = _aiDesk?.gen;
+  const ids = mbAiActiveCamps().map((camp) => String(camp.id)).filter(mbAiUuid);
+  if (!ids.length || !_aiFirmId || typeof sb !== 'function') return;
+  const today = typeof mbAiTodayYmd === 'function' ? mbAiTodayYmd() : new Date().toISOString().slice(0, 10);
+  const fid = encodeURIComponent(_aiFirmId);
+  const withData = new Set();
+  const withCal = new Set();
+  const withFree = new Set();
+  for (let i = 0; i < ids.length; i += 8) {
+    const part = ids.slice(i, i + 8);
+    await Promise.all(part.map(async (id) => {
+      const enc = encodeURIComponent(id);
+      const [people, calendar, free] = await Promise.all([
+        sb(`contacts?select=id&firm_id=eq.${fid}&campaign_id=eq.${enc}&${mbAiFreshFilter()}&limit=1`).catch(() => []),
+        sb(`takvim_slots?select=id&campaign_id=eq.${enc}&limit=1`).catch(() => []),
+        sb(`takvim_slots?select=id&campaign_id=eq.${enc}&durum=eq.bos&gun_kapali=eq.false&tarih=gte.${today}&limit=1`).catch(() => []),
+      ]);
+      if (people?.length) withData.add(id);
+      if (calendar?.length) withCal.add(id);
+      if (free?.length) withFree.add(id);
+    }));
+  }
+  if (!_aiDesk || _aiDesk.gen !== gen) return;
+  document.querySelectorAll('[data-ai-focus]').forEach((input) => {
+    const label = input.closest('.ai-pill');
+    if (!label) return;
+    const id = String(input.value || '');
+    const nodata = !withData.has(id);
+    const noslot = withCal.has(id) && !withFree.has(id);
+    label.classList.toggle('is-nodata', nodata && !noslot);
+    label.classList.toggle('is-noslot', noslot && !nodata);
+    label.classList.toggle('is-both', nodata && noslot);
+    const tips = [];
+    if (nodata) tips.push(mbAiSay('ai.run.camp.nodata', 'Veri yok'));
+    if (noslot) tips.push(mbAiSay('ai.run.camp.noslot', 'Takvimde boş saat yok'));
+    if (tips.length) label.title = tips.join('. ');
+    else label.removeAttribute('title');
+  });
 }
 
 function mbAiAllowedCamps(row) {
@@ -1577,24 +1637,11 @@ function mbAiPaintRunLive(staffId) {
 function mbPaintAiRun() {
   const root = document.getElementById('ai-run-root');
   if (!root || !_aiDesk) return;
-  const mode = mbAiRunMode(_aiDesk.settings);
   const firms = _aiDesk.firms || [];
   const firmPick = firms.length > 1
     ? `<div class="ai-field is-wide"><label for="ai-run-firm">${mbAiEsc(mbAiSay('ai.staff.firm', 'Firma'))}</label><select class="form-input" id="ai-run-firm" onchange="mbAiFirmPicked(this.value)">${firms.map((row) => `<option value="${mbAiEsc(row.id)}"${String(row.id) === String(_aiFirmId) ? ' selected' : ''}>${mbAiEsc(row.name || '')}</option>`).join('')}</select></div>`
     : '';
-  const both = mbAiRunAllowBoth(_aiDesk.settings);
-  const modeNote = both
-    ? mbAiSay('ai.run.mode.both', 'Süper admin iki yolu da açmış. Bu firmada hangisini kullanacağını sen seçersin.')
-    : (mode === 'server'
-      ? mbAiSay('ai.run.mode.server', 'Bu firmada Çalışsın sunucuya yazılır. Sayfa açıkken kalite araması çalışır. Kapalıyken tarama sonraki adımda bağlanır.')
-      : mbAiSay('ai.run.mode.page', 'Bu firmada yalnız Başlat sayfası açıkken arar. Sayfa veya bilgisayar kapanınca yeni arama çıkmaz.'));
-  const modePick = both
-    ? `<div class="ai-run-mode-pick" role="group" aria-label="${mbAiEsc(mbAiSay('line.ai.run', 'YZ otomatik arama'))}">
-        <button type="button" class="ai-run-mode-btn${mode === 'page' ? ' is-on' : ''}" onclick="mbAiPickRunMode('page')">${mbAiEsc(mbAiSay('line.ai.run.page', 'Sayfa açıkken'))}</button>
-        <button type="button" class="ai-run-mode-btn${mode === 'server' ? ' is-on' : ''}" onclick="mbAiPickRunMode('server')">${mbAiEsc(mbAiSay('line.ai.run.server', 'Sunucudan'))}</button>
-      </div>`
-    : `<div class="ai-run-mode ${mode === 'server' ? 'is-server' : 'is-page'}">${mbAiEsc(mode === 'server' ? mbAiSay('line.ai.run.server', 'Sunucudan') : mbAiSay('line.ai.run.page', 'Sayfa açıkken'))}</div>`;
-  const cards = (_aiDesk.staff || []).map((row) => mbAiRunCard(row, mode)).join('');
+  const cards = (_aiDesk.staff || []).map((row) => mbAiRunCard(row)).join('');
   const empty = _aiDesk.staff.length ? '' : `<p class="ai-note">${mbAiEsc(mbAiSay('ai.run.empty', 'Önce Personel kur sekmesinden personel ekleyin.'))}</p>`;
   const staffOpts = (_aiDesk.staff || []).map((row) => `<option value="${mbAiEsc(row.id)}"${String(_aiRunHist.staff) === String(row.id) ? ' selected' : ''}>${mbAiEsc(row.name || row.id)}</option>`).join('');
   const anyRun = (_aiDesk.staff || []).some((row) => row.running);
@@ -1610,9 +1657,8 @@ function mbPaintAiRun() {
         <p class="ai-note">${mbAiEsc(mbAiSay('ai.run.intro', 'Çalışsın deyince personel havuza oturur. Telesekreter elenir, insan açınca çağrı onun dahilisina düşer.'))}</p>
         <label class="ai-run-human"><input type="checkbox"${mbAiHumanFirst(_aiDesk.settings) ? ' checked' : ''} onchange="mbAiSetHumanFirst(this.checked)"><span>${mbAiEsc(mbAiSay('ai.run.human_first', 'Boşta temsilci varsa çağrı önce ona düşsün'))}<small>${mbAiEsc(mbAiSay('ai.run.human_first_hint', 'Açıkken hazır bir insan varken yapay zeka çağrı almaz. İnsan yoksa yapay zeka alır.'))}</small></span></label>
       </div>
-      <div class="ai-run-hero-tools">${stopAll}${modePick}</div>
+      <div class="ai-run-hero-tools">${stopAll}</div>
     </header>
-    <p class="ai-note ${mode === 'server' && !both ? 'ai-note-warn' : ''}">${mbAiEsc(modeNote)}</p>
     ${firmPick}
     <div class="ai-run-list">${empty}${cards}</div>
   </div>
@@ -1664,19 +1710,18 @@ function mbPaintAiRun() {
   mbAiPaintRunHist();
   void mbAiLoadRunHist();
   if (_aiHistJump) setTimeout(() => mbAiApplyHistJump(), 80);
+  void mbAiRefreshCampHealth();
 }
 
-function mbAiRunCard(row, mode) {
+function mbAiRunCard(row) {
   const id = mbAiEsc(row.id);
   const qc = row.kind === 'qc';
   const kindLabel = qc ? mbAiSay('ai.staff.qc', 'Kalite') : mbAiSay('ai.staff.sales', 'Randevu');
-  const allowed = mbAiAllowedCamps(row);
-  const focus = new Set(row.focus_ids || []);
-  const noFocus = !focus.size;
+  const active = mbAiActiveCamps();
   const max = Math.max(1, Number(row.parallel) || 1);
-  const pills = allowed.length
-    ? allowed.map((camp) => mbAiPill('data-ai-focus', row.id, camp.id, camp.name || '', noFocus || focus.has(camp.id), `mbAiFocusPick('${id}')`)).join('')
-    : `<span class="ai-hint">${mbAiEsc(mbAiSay('ai.run.no_camp', 'Önce personel kartında kampanya seçin.'))}</span>`;
+  const pills = active.length
+    ? active.map((camp) => mbAiPill('data-ai-focus', row.id, camp.id, camp.name || '', mbAiRunCampOn(row, camp.id), `mbAiFocusPick('${id}')`)).join('')
+    : `<span class="ai-hint">${mbAiEsc(mbAiSay('ai.run.no_camp', 'Aktif kampanya yok.'))}</span>`;
   const job = qc
     ? mbAiSay('ai.run.job.qc', 'Odaktaki kampanyalarda kalite bekleyen randevuları arar. Konuşur, sonucu yazar.')
     : mbAiSay('ai.run.job.sales', 'Odaktaki kampanyaların kuyruğundan kişileri arar. Randevu yazarsa kaliteye düşer.');
@@ -1694,15 +1739,14 @@ function mbAiRunCard(row, mode) {
     ${mbAiStaffScoreHtml(row.id)}
     <p class="ai-run-job">${mbAiEsc(job)}</p>
     <div class="ai-sec">
-      <div class="ai-sec-t">${mbAiEsc(mbAiSay('ai.run.focus', 'Şimdi bu kampanyalarda'))}</div>
+      <div class="ai-sec-t">${mbAiEsc(mbAiSay('ai.run.focus', 'Hangi kampanyalarda çalışsın'))}</div>
       <div class="ai-pills" id="ai-focus-${id}">${pills}</div>
-      <div class="ai-hint">${mbAiEsc(mbAiSay('ai.run.focus_hint', 'Kartta izinli kampanyalardan seç. Hiçbiri işaretli değilse izinli olanların hepsinde çalışır.'))}</div>
+      <div class="ai-hint">${mbAiEsc(mbAiSay('ai.run.focus_hint', 'Aktif kampanyalar. İşaretlediklerin çalışır.'))}</div>
       <div class="ai-hint">${mbAiEsc(mbAiSay('ai.run.parallel', 'Aynı anda {n} hat — kampanya hızı yok, havuz yok.').replace('{n}', String(max)))}</div>
     </div>
     <div class="ai-sec ai-run-board">
       <div class="ai-run-now-hd">
         <div class="ai-sec-t">${mbAiEsc(mbAiSay('ai.run.now', 'Şu an'))}</div>
-        ${qc ? '' : `<button type="button" class="btn btn-ghost btn-sm" onclick="mbAskRunCallNow('${id}')"><i class="ph ph-phone-call"></i> ${mbAiEsc(mbAiSay('callin.desk.now', 'Şimdi bir kişi ara'))}</button>`}
         <button type="button" class="btn btn-ghost btn-sm" onclick="mbAiDryRun('${id}')"><i class="ph ph-eye"></i> ${mbAiEsc(mbAiSay('ai.run.dry', 'Kuru koşum'))}</button>
         <button type="button" class="btn btn-ghost btn-sm" onclick="mbAiGoLiveFocus()">${mbAiEsc(mbAiSay('callin.desk.live', 'Canlıya git'))}</button>
       </div>
@@ -1722,7 +1766,9 @@ function mbAiFocusPick(staffId) {
     boxes.forEach((el) => { el.checked = true; });
     on = boxes.map((el) => el.value).filter(mbAiUuid);
   }
-  row.focus_ids = on.length === boxes.length ? [] : on;
+  row.focus_ids = on;
+  row.campaign_ids = on;
+  row.campaign_id = on.length === 1 ? on[0] : '';
   void mbAiPersistRun();
 }
 
@@ -1762,9 +1808,9 @@ async function mbAiRunToggle(staffId) {
     if (typeof toast === 'function') toast(mbAiSay('ai.run.not_ready', 'Önce şirket adı ve dakika fiyatı hazır olsun.'), 'err');
     return;
   }
-  if (on && !mbAiAllowedCamps(row).length) {
+  if (on && !mbAiRunSelection(row).length) {
     if (document.getElementById(`ai-run-${staffId}`)) document.getElementById(`ai-run-${staffId}`).checked = false;
-    if (typeof toast === 'function') toast(mbAiSay('ai.run.no_camp', 'Önce personel kartında kampanya seçin.'), 'err');
+    if (typeof toast === 'function') toast(mbAiSay('ai.run.no_camp', 'Aktif kampanya yok.'), 'err');
     return;
   }
   if (on && !mbAiWithinHours(row)) {
@@ -1782,8 +1828,7 @@ async function mbAiRunToggle(staffId) {
     return;
   }
   if (on && row.kind !== 'qc') {
-    const focus = mbAiFocusIds(row);
-    const pool = focus.length ? focus : mbAiCampIds(row);
+    const pool = mbAiRunSelection(row);
     if (!(await mbAiCampsHaveQueue(_aiFirmId, pool))) {
       if (document.getElementById(`ai-run-${staffId}`)) document.getElementById(`ai-run-${staffId}`).checked = false;
       if (typeof toast === 'function') {
@@ -1791,25 +1836,29 @@ async function mbAiRunToggle(staffId) {
       }
       return;
     }
-    if (!(typeof callinDeskTrustOn === 'function' && callinDeskTrustOn())) {
-      const missing = await mbAiCampsMissingSlots(pool);
-      if (missing.length) {
-        const labels = await mbAiResolveCampNames(missing);
-        const names = labels.filter(Boolean).join(', ');
-        const ask = mbAiSay('ai.run.noslot_ask', 'Şu takvimlerde boş slot yok: {names}. Yine de başlatılsın mı?')
-          .replace('{names}', names || '—');
-        const ok = typeof mbConfirm === 'function'
-          ? await mbConfirm(ask, mbAiSay('ai.run.work', 'Çalışsın'))
-          : window.confirm(ask);
-        if (!ok) {
-          if (document.getElementById(`ai-run-${staffId}`)) document.getElementById(`ai-run-${staffId}`).checked = false;
-          return;
-        }
+    const missing = await mbAiCampsMissingSlots(pool);
+    if (missing.length) {
+      const labels = await mbAiResolveCampNames(missing);
+      const names = labels.filter(Boolean).join(', ');
+      const ask = mbAiSay('ai.run.noslot_ask', 'Şu takvimlerde boş slot yok: {names}. Yine de başlatılsın mı?')
+        .replace('{names}', names || '—');
+      const ok = typeof mbConfirm === 'function'
+        ? await mbConfirm(ask, mbAiSay('ai.run.work', 'Çalışsın'))
+        : window.confirm(ask);
+      if (!ok) {
+        if (document.getElementById(`ai-run-${staffId}`)) document.getElementById(`ai-run-${staffId}`).checked = false;
+        return;
       }
     }
   }
   if (on) mbAiClearStopWhy(staffId);
   else mbAiSetStopWhy(staffId, 'manual');
+  const selected = mbAiRunSelection(row);
+  if (selected.length) {
+    row.focus_ids = selected;
+    row.campaign_ids = selected;
+    row.campaign_id = selected.length === 1 ? selected[0] : '';
+  }
   row.running = on;
   const card = document.querySelector(`[data-ai-run="${staffId}"]`);
   if (card) card.classList.toggle('is-on', on);
@@ -1848,10 +1897,12 @@ async function mbAiPersistRun() {
     settings.ai_staff = prev.map((row) => {
       const next = byId.get(row.id);
       if (!next) return row;
+      const picked = (next.focus_ids && next.focus_ids.length) ? next.focus_ids : mbAiCampIds(row);
       return mbAiStaffNorm({
         ...row,
         running: next.running === true,
-        focus_ids: next.focus_ids || [],
+        campaign_ids: picked.length ? picked : row.campaign_ids,
+        focus_ids: picked,
         user_id: next.user_id || row.user_id || '',
       });
     }).filter(Boolean);
@@ -2406,9 +2457,6 @@ function mbAiStaffWizard(kind) {
   }
   document.getElementById('ai-staff-wiz')?.remove();
   const qc = kind === 'qc';
-  const camps = _aiDesk.camps || [];
-  const campOpts = camps.map((camp) => `<label class="ai-wiz-check"><input type="checkbox" value="${mbAiEsc(camp.id)}" checked> ${mbAiEsc(camp.name || '')}</label>`).join('')
-    || `<div class="ai-hint">${mbAiEsc(mbAiSay('ai.staff.wiz.nocamp', 'Kampanya yok — sonra ekleyebilirsin.'))}</div>`;
   const pop = document.createElement('div');
   pop.id = 'ai-staff-wiz';
   pop.className = 'ai-callin';
@@ -2417,11 +2465,9 @@ function mbAiStaffWizard(kind) {
       <b>${mbAiEsc(mbAiSay('ai.staff.wiz.title', 'Hızlı personel'))}</b>
       <button type="button" class="btn btn-ghost btn-sm" onclick="mbAiStaffWizardClose()">${mbAiEsc(mbAiSay('qc.callin.cancel', 'Vazgeç'))}</button>
     </div>
-    <p class="ai-hint">${mbAiEsc(mbAiSay('ai.staff.wiz.hint', '3 adım: ad, kampanya, ilk cümle. Detayları karttan sonra açarsın.'))}</p>
+    <p class="ai-hint">${mbAiEsc(mbAiSay('ai.staff.wiz.hint', 'Ad ve ilk cümle yeter. Hangi kampanyada çalışacağını YZ arama’dan seçersin.'))}</p>
     <label class="form-label">${mbAiEsc(mbAiSay('ai.staff.name', 'Personel adı'))}</label>
     <input class="form-input" id="ai-wiz-name" maxlength="40" value="${mbAiEsc(qc ? mbAiSay('ai.staff.qc', 'Kalite') : mbAiSay('ai.staff.sales', 'Randevu'))}">
-    <div class="ai-wiz-sec-t">${mbAiEsc(mbAiSay('ai.staff.camps', 'Kampanyalar'))}</div>
-    <div class="ai-wiz-camps" id="ai-wiz-camps">${campOpts}</div>
     <label class="form-label">${mbAiEsc(mbAiSay('ai.staff.greeting', 'İlk cümle'))}</label>
     <textarea class="form-input" id="ai-wiz-greet" rows="3" maxlength="400" placeholder="${mbAiEsc(mbAiSay('ai.staff.greeting_ph', ''))}"></textarea>
     <div class="ai-wiz-foot">
@@ -2442,8 +2488,6 @@ function mbAiStaffWizardDone(kind) {
   if (!_aiDesk || _aiDesk.staff.length >= 8) return;
   const name = String(document.getElementById('ai-wiz-name')?.value || '').trim().slice(0, 40);
   const greeting = String(document.getElementById('ai-wiz-greet')?.value || '').trim().slice(0, 400);
-  const campIds = [...document.querySelectorAll('#ai-wiz-camps input[type="checkbox"]:checked')].map((el) => el.value).filter(mbAiUuid);
-  const allCamps = (_aiDesk.camps || []).map((camp) => camp.id).filter(mbAiUuid);
   const results = kind === 'qc'
     ? (_aiDesk.results || []).map((row) => row.key).filter((key) => key && key !== 'qc_bekleniyor')
     : (typeof DEFAULT_OUTCOMES !== 'undefined' ? DEFAULT_OUTCOMES.map((row) => row.key) : []);
@@ -2452,7 +2496,6 @@ function mbAiStaffWizardDone(kind) {
     kind,
     name: name || (kind === 'qc' ? mbAiSay('ai.staff.qc', 'Kalite') : mbAiSay('ai.staff.sales', 'Randevu')),
     greeting,
-    campaign_ids: campIds.length && campIds.length < allCamps.length ? campIds : [],
     results,
     call_statuses: kind === 'qc' ? ['qc_bekleniyor'] : [],
     call_when: ['today'],
@@ -2976,13 +3019,9 @@ function mbAiMoveHint(staffId) {
 
 function mbAiStaffCard(row) {
   const id = mbAiEsc(row.id);
-  const camps = _aiDesk?.camps || [];
-  const pickedCamps = new Set(mbAiCampIds(row));
-  const campAll = mbAiPill('data-ai-camp', row.id, '*', mbAiSay('ai.staff.camps_all', 'Tümü'), pickedCamps.size === 0, 'mbAiCampPick(this)');
-  const campRest = camps.map((camp) => mbAiPill('data-ai-camp', row.id, camp.id, camp.name || '', pickedCamps.has(camp.id), 'mbAiCampPick(this)')).join('');
   const qc = row.kind === 'qc';
   const kindLabel = qc ? mbAiSay('ai.staff.qc', 'Kalite') : mbAiSay('ai.staff.sales', 'Randevu');
-  const choices = qc ? mbAiQcChoices() : mbAiSalesChoicesMany(pickedCamps);
+  const choices = qc ? mbAiQcChoices() : mbAiSalesChoicesMany(new Set());
   const picked = new Set(row.results || []);
   const resultPills = choices.map((item) => mbAiPill('data-ai-result', row.id, item.key, item.label, picked.has(item.key), `mbAiMoveHint('${id}')`)).join('');
   const tokens = mbAiTokensFor(row).map(([token, label]) => `<button type="button" class="ai-token" title="${mbAiEsc(token)}" onclick="mbAiInsertToken('${id}','${mbAiEsc(token)}')"><b>${mbAiEsc(label)}</b><code>${mbAiEsc(token)}</code></button>`).join('');
@@ -2993,12 +3032,10 @@ function mbAiStaffCard(row) {
       <div class="ai-hint" id="ai-move-hint-${id}">${mbAiEsc(mbAiMoveHintText(row.move_time !== false, row.results || []))}</div>
     </div>` : '';
   const open = _aiOpen.has(row.id) ? ' open' : '';
-  const campCount = pickedCamps.size || camps.length;
   const engineLab = mbAiStaffEngineLabel(row);
   const hours = row.call_from && row.call_until ? `${row.call_from.slice(0, 5)}–${row.call_until.slice(0, 5)}` : '';
   const blurb = [
     engineLab,
-    mbAiSay('ai.staff.sum.n_camps', '{n} kampanya').replace('{n}', String(campCount || 0)),
     mbAiSay('ai.run.parallel', 'Aynı anda {n} hat').replace('{n}', String(Math.max(1, Number(row.parallel) || 1))),
     hours,
   ].filter(Boolean).join(' · ');
@@ -3015,11 +3052,6 @@ function mbAiStaffCard(row) {
       <button type="button" class="ai-copy" title="${mbAiEsc(mbAiSay('ai.staff.copy', 'Kopyala'))}" aria-label="${mbAiEsc(mbAiSay('ai.staff.copy', 'Kopyala'))}" onclick="event.preventDefault(); event.stopPropagation(); mbAiCopyStaff('${id}')"><i class="ph ph-copy"></i></button>
     </summary>
     <div class="ai-fold-body">
-    <div class="ai-sec">
-      <div class="ai-sec-t">${mbAiEsc(mbAiSay('ai.staff.camps', 'Kampanyalar'))}</div>
-      <div class="ai-camp-pick"><div class="ai-pills">${campAll}</div>${campRest ? `<div class="ai-camp-box"><div class="ai-pills">${campRest}</div></div>` : ''}</div>
-      <div class="ai-hint">${mbAiEsc(mbAiSay('ai.staff.camps_hint', ''))}</div>
-    </div>
     <div class="ai-sec">
       <div class="ai-sec-t">${mbAiEsc(mbAiSay('ai.staff.sec.talk', 'Konuşma'))}</div>
       <div class="ai-tokens-lab">${mbAiEsc(mbAiSay('ai.staff.tokens', 'Kişi kartından ekle'))}</div>
