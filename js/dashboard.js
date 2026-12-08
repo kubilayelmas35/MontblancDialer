@@ -136,6 +136,11 @@ document.getElementById('sb-badge-camp').textContent = cs.length;
 try { await mbPaintTodayResults(); } catch (e) {}
 if (window._tbChip) mbFillChipPop();
 try {
+if (typeof mbIsSuperAdmin === 'function' && mbIsSuperAdmin()) {
+  await mbLoadProviderBal();
+  const pop = document.getElementById('tb-bal-pop');
+  if (pop && !pop.hidden) mbFillBalPop(pop);
+} else {
 const fid = getActiveFirmId() || currentUser?.firm_id;
 if (fid) {
   const [wallet, cur] = await Promise.all([
@@ -149,6 +154,7 @@ if (fid) {
   if (typeof mbKickBilling === 'function') mbKickBilling(fid);
   const pop = document.getElementById('tb-bal-pop');
   if (pop && !pop.hidden) mbFillBalPop(pop);
+}
 }
 } catch(e){}
 }
@@ -188,13 +194,16 @@ function mbPaintBalChip(bal, cur) {
   const n = Number(bal);
   const safe = Number.isFinite(n) ? n : 0;
   const shown = mbChipMoney(safe, cur);
-  if (mark) mark.textContent = shown.sym;
+  if (mark) {
+    mark.hidden = false;
+    mark.textContent = shown.sym;
+  }
   if (balEl) {
     balEl.textContent = shown.text;
     balEl.title = shown.title;
   }
   if (!btn) return;
-  btn.classList.remove('is-ok', 'is-warn', 'is-low', 'is-neg');
+  btn.classList.remove('is-ok', 'is-warn', 'is-low', 'is-neg', 'is-pair');
   btn.style.background = '';
   btn.style.borderColor = '';
   btn.style.color = '';
@@ -274,8 +283,119 @@ async function mbTodayAiSpend(fid) {
   return { cost, sec, n: (logs || []).length, estimate: cost, rate };
 }
 
+// Starter paket: 75 dahil dakika, dakika 0,08 $. Dönem her ayın son günü 03:01 UTC'de biter.
+const MB_EL_PLAN_MIN = 75;
+const MB_EL_MIN_USD = 0.08;
+const MB_MAGNUS_SEED = { credit: 2.6414, at: '2026-12-08T11:45:00.000Z' };
+
+function mbElPeriodStart(now) {
+  const at = now instanceof Date ? now : new Date();
+  const end = new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + 1, 0, 3, 1, 43));
+  if (at >= end) return end.toISOString();
+  return new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), 0, 3, 1, 43)).toISOString();
+}
+
+function mbProvMoney(n, cur) {
+  return typeof formatMoney === 'function' ? formatMoney(n, cur) : Number(n || 0).toFixed(2);
+}
+
+function mbProvMin(mins) {
+  const n = Math.max(0, Number(mins) || 0);
+  const rounded = n >= 10 ? Math.round(n) : Math.round(n * 10) / 10;
+  return String(rounded).replace('.', ',');
+}
+
+async function mbLoadProviderBal() {
+  const cached = window._tbProv;
+  if (cached && Date.now() - cached.at < 60000) {
+    mbPaintProviderChip(cached);
+    return cached;
+  }
+  let magnus = null;
+  try {
+    const live = await sb('rpc/mb_provider_cash', { method: 'POST', body: '{}' });
+    const saved = Number(live?.magnus);
+    if (live && live.magnus != null && Number.isFinite(saved)) magnus = saved;
+  } catch (e) { magnus = null; }
+  if (magnus == null) {
+    const rows = await mbFetchAll(`magnus_cdr?select=id,bill&started_at=gt.${encodeURIComponent(MB_MAGNUS_SEED.at)}`).catch(() => []);
+    const spent = (rows || []).reduce((sum, row) => sum + (Number(row.bill) || 0), 0);
+    magnus = Math.round((MB_MAGNUS_SEED.credit - spent) * 10000) / 10000;
+  }
+  let usedSec = 0;
+  try {
+    const start = mbElPeriodStart(new Date());
+    const rows = await mbFetchAll(`call_logs?select=id,duration_sec&started_at=gte.${encodeURIComponent(start)}&or=(work_type.eq.ai_sales,work_type.eq.ai_qc,ai_staff_id.not.is.null)`);
+    (rows || []).forEach((row) => { usedSec += Number(row.duration_sec) || 0; });
+  } catch (e) {
+    usedSec = 0;
+  }
+  const usedMin = usedSec / 60;
+  const leftMin = MB_EL_PLAN_MIN - usedMin;
+  const el = Math.max(0, Math.round(leftMin * MB_EL_MIN_USD * 100) / 100);
+  const prov = { at: Date.now(), magnus, el, leftMin, usedMin };
+  window._tbProv = prov;
+  mbPaintProviderChip(prov);
+  return prov;
+}
+
+function mbPaintProviderChip(prov) {
+  const btn = document.getElementById('pill-bal-btn');
+  const balEl = document.getElementById('pill-bal');
+  const mark = document.getElementById('pill-bal-mark');
+  const text = `${mbProvMoney(prov.magnus, 'EUR')} · ${mbProvMoney(prov.el, 'USD')}`;
+  if (mark) mark.hidden = true;
+  if (balEl) {
+    balEl.textContent = text;
+    balEl.title = text;
+  }
+  if (!btn) return;
+  btn.classList.remove('is-ok', 'is-warn', 'is-low', 'is-neg');
+  btn.classList.add('is-pair');
+  btn.style.background = '';
+  btn.style.borderColor = '';
+  btn.style.color = '';
+  btn.style.removeProperty('--bal-rest');
+  btn.style.removeProperty('--bal-ink');
+  btn.title = text;
+  const low = prov.magnus < 1 || prov.leftMin < 5;
+  const warn = prov.magnus < 5 || prov.leftMin < 20;
+  btn.classList.add(low ? 'is-low' : warn ? 'is-warn' : 'is-ok');
+}
+
+function mbFillProviderPop(pop) {
+  const esc = typeof statsEsc === 'function' ? statsEsc : (v) => String(v ?? '');
+  const prov = window._tbProv || { magnus: null, el: null, leftMin: MB_EL_PLAN_MIN, usedMin: 0 };
+  const elSub = prov.leftMin < 0
+    ? tReplace('tb.prov.el_over', { min: mbProvMin(-prov.leftMin) })
+    : tReplace('tb.prov.el_sub', { min: mbProvMin(prov.leftMin) });
+  pop.innerHTML = `
+<div class="tb-bal-split">
+  <div class="tb-bal-line">
+    <div class="tb-bal-line-kicker">${esc(t('tb.prov.magnus'))}</div>
+    <div class="tb-bal-today">${esc(prov.magnus == null ? '—' : mbProvMoney(prov.magnus, 'EUR'))}</div>
+    <div class="tb-bal-sub">${esc(t('tb.prov.magnus_sub'))}</div>
+  </div>
+  <div class="tb-bal-ai">
+    <div class="tb-bal-ai-kicker">${esc(t('tb.prov.el'))}</div>
+    <div class="tb-bal-ai-val">${esc(prov.el == null ? '—' : mbProvMoney(prov.el, 'USD'))}</div>
+    <div class="tb-bal-ai-sub">${esc(elSub)} · ${esc(t('tb.prov.el_rate'))}</div>
+  </div>
+</div>
+<p class="tb-bal-note">${esc(t('tb.prov.note'))}</p>`;
+}
+
 function mbFillBalPop(pop) {
   if (!pop) return;
+  if (typeof mbIsSuperAdmin === 'function' && mbIsSuperAdmin()) {
+    if (!window._tbProv) {
+      pop.innerHTML = `<div class="tb-bal-empty">${typeof t === 'function' ? t('tb.bal_loading') : '…'}</div>`;
+      mbLoadProviderBal().then(() => { if (!pop.hidden) mbFillProviderPop(pop); }).catch(() => {});
+      return;
+    }
+    mbFillProviderPop(pop);
+    return;
+  }
   const esc = typeof statsEsc === 'function' ? statsEsc : (v) => String(v ?? '');
   const fid = window._tbBalFid || (typeof getActiveFirmId === 'function' ? getActiveFirmId() : '') || currentUser?.firm_id;
   const cur = window._tbBalCur || 'EUR';

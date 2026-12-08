@@ -819,6 +819,14 @@ Deno.serve(async (req) => {
       await admin.from('magnus_auth').update({ last_error: problem }).eq('id', 1);
       return json({ ok: true });
     }
+    const credit = Number(body.credit);
+    if (body.credit != null && body.credit !== '' && Number.isFinite(credit)) {
+      const saved = await admin.from('magnus_auth').update({
+        credit: Math.round(credit * 10000) / 10000,
+        credit_at: new Date().toISOString(),
+      }).eq('id', 1);
+      if (saved.error) console.error('magnus credit', saved.error.message);
+    }
     const list = Array.isArray(body.rows) ? (body.rows as Record<string, unknown>[]).slice(0, 2000) : [];
     const rows = list.map((row) => ({
       id: Number(row.id) || 0,

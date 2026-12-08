@@ -46,8 +46,19 @@ def magnus_login():
             raise RuntimeError("login")
     # Yetkiler bu istekle oturuma yüklenir; atlanırsa call/read "Access denied" döner.
     with opener.open(base + "/authentication/check", timeout=20) as res:
-        res.read()
-    return base, opener
+        info = json.loads(res.read().decode() or "{}")
+    try:
+        credit = round(float(info.get("credit")), 4)
+    except (TypeError, ValueError):
+        credit = None
+    return base, opener, credit
+
+
+def magnus_payload(rows, credit):
+    payload = {"rows": rows}
+    if credit is not None:
+        payload["credit"] = credit
+    return payload
 
 
 def magnus_rows(base, opener, mark):
@@ -85,11 +96,11 @@ def note_error(text):
 def main():
     # Panel kapalıysa ya da şifre değiştiyse anlık ücret sürer, düzeltme panel açılınca kaldığı yerden devam eder.
     try:
-        base, opener = magnus_login()
+        base, opener, credit = magnus_login()
     except Exception as exc:
         note_error(str(exc)[:150])
         return
-    mark = int(edge({"rows": []}).get("mark") or 0)
+    mark = int(edge(magnus_payload([], credit)).get("mark") or 0)
     try:
         rows = magnus_rows(base, opener, mark)
     except Exception as exc:
@@ -97,7 +108,7 @@ def main():
         return
     note_error("")
     if rows:
-        out = edge({"rows": rows})
+        out = edge(magnus_payload(rows, credit))
         print("magnus", json.dumps({k: v for k, v in out.items() if k != "ok"}))
 
 
