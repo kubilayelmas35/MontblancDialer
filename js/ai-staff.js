@@ -1851,7 +1851,7 @@ function mbAiRunCard(row) {
     <div class="ai-sec ai-run-board">
       <div class="ai-run-now-hd">
         <div class="ai-sec-t">${mbAiEsc(mbAiSay('ai.run.now', 'Şu an'))}</div>
-        <button type="button" class="btn btn-ghost btn-sm" onclick="mbAiDryRun('${id}')"><i class="ph ph-eye"></i> ${mbAiEsc(mbAiSay('ai.run.dry', 'Kuru koşum'))}</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="mbAiDryRun('${id}')"><i class="ph ph-eye"></i> ${mbAiEsc(mbAiSay('ai.run.dry', 'Önizle'))}</button>
         <button type="button" class="btn btn-ghost btn-sm" onclick="mbAiGoLiveFocus()">${mbAiEsc(mbAiSay('callin.desk.live', 'Canlıya git'))}</button>
       </div>
       <div class="ai-run-live" id="ai-run-live-${id}"></div>
@@ -2226,10 +2226,10 @@ async function mbAiDryRun(staffId) {
   pop.className = 'ai-callin';
   pop.innerHTML = `<div class="ai-callin-card ai-wiz-card" role="dialog" aria-modal="true">
     <div class="ai-wiz-hd">
-      <b>${mbAiEsc(mbAiSay('ai.run.dry.title', 'Kuru koşum'))}</b>
+      <b>${mbAiEsc(mbAiSay('ai.run.dry.title', 'Önizleme'))}</b>
       <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('ai-dry-pop')?.remove()">${mbAiEsc(mbAiSay('qc.callin.cancel', 'Vazgeç'))}</button>
     </div>
-    <p class="ai-hint">${mbAiEsc(mbAiSay('ai.run.dry.hint', 'Gerçek arama yok. Sıradaki kişi ve script önizlemesi.'))}</p>
+    <p class="ai-hint">${mbAiEsc(mbAiSay('ai.run.dry.hint', 'Arama yapmaz. Sıradaki kişiyi ve açılış cümlesini gösterir.'))}</p>
     ${who ? `<div class="ai-dry-who"><b>${mbAiEsc(name)}</b>
       <div class="ai-hint">${mbAiEsc(phone)}${camp ? ` · ${mbAiEsc(camp)}` : ''}</div></div>`
       : `<p class="ai-note">${mbAiEsc(mbAiSay('ai.run.dry.empty', 'Sırada kişi yok.'))}</p>`}
