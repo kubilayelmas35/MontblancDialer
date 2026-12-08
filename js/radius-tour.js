@@ -402,6 +402,10 @@ let _ariaAiTimer = null;
 let _ariaCamps = [];
 let _ariaCampsFirm = '';
 let _ariaCampsAt = 0;
+let _ariaHealth = null;
+let _ariaHealthFirm = '';
+let _ariaHealthAt = 0;
+let _ariaHealthBusy = false;
 const _ariaCampPick = Object.create(null);
 const _ariaCampTimer = Object.create(null);
 let _ariaAiBgTimer = null;
@@ -631,11 +635,37 @@ function ariaPaintAiState(snap) {
 
 function ariaAiCampOn(row, campId, active) {
   const id = String(campId || '');
+  if (ariaAiCampTone(row, id).blocked) return false;
   const focus = (Array.isArray(row?.focus_ids) ? row.focus_ids : []).map(String).filter((item) => active.includes(item));
   if (focus.length) return focus.includes(id);
   const allowed = (typeof mbAiCampIds === 'function' ? mbAiCampIds(row) : []).filter((item) => active.includes(item));
   if (allowed.length && allowed.length < active.length) return allowed.includes(id);
   return true;
+}
+
+function ariaAiCampTone(row, campId) {
+  const health = _ariaHealth;
+  const id = String(campId || '');
+  if (!health || !id || health.failed?.has(id)) return { cls: '', title: '', blocked: false };
+  if (row?.kind === 'qc') {
+    if (!health.qcKnown) return { cls: '', title: '', blocked: false };
+    const tomorrow = health.qcTomorrow?.has(id);
+    const later = health.qcLater?.has(id);
+    if (!tomorrow && !later) {
+      return { cls: 'is-noslot is-blocked', title: tourSay('ai.run.camp.qc.none', 'Yarın ve sonrası için kalite bekleyen yok'), blocked: true };
+    }
+    if (!tomorrow && later) {
+      return { cls: 'is-nodata', title: tourSay('ai.run.camp.qc.tomorrow', 'Yarın için kalite bekleyen yok'), blocked: false };
+    }
+    return { cls: '', title: '', blocked: false };
+  }
+  const nodata = !health.data?.has(id);
+  const noslot = !!health.cal?.has(id) && !health.free?.has(id);
+  const tips = [];
+  if (nodata) tips.push(tourSay('ai.run.camp.nodata', 'Veri yok'));
+  if (noslot) tips.push(tourSay('ai.run.camp.noslot', 'Takvimde boş saat yok'));
+  const cls = nodata && noslot ? 'is-both' : nodata ? 'is-nodata' : noslot ? 'is-noslot' : '';
+  return { cls, title: tips.join('. '), blocked: false };
 }
 
 function ariaAiCampsHtml(row) {
@@ -648,10 +678,12 @@ function ariaAiCampsHtml(row) {
   const staffId = tourEsc(row.id);
   return camps.map((camp) => {
     const cid = String(camp.id);
-    const on = Array.isArray(local) ? local.includes(cid) : ariaAiCampOn(row, cid, active);
+    const tone = ariaAiCampTone(row, cid);
+    const on = !tone.blocked && (Array.isArray(local) ? local.includes(cid) : ariaAiCampOn(row, cid, active));
     const name = String(camp.name || '').trim() || cid.slice(0, 6);
     const short = name.length > 16 ? `${name.slice(0, 15)}…` : name;
-    return `<button type="button" class="aria-ai-camp${on ? ' is-on' : ''}" data-aria-camp="${staffId}" data-camp="${tourEsc(cid)}" aria-pressed="${on ? 'true' : 'false'}" title="${tourEsc(name)}" onclick="ariaAiCampToggle('${staffId}','${tourEsc(cid)}')">${tourEsc(short)}</button>`;
+    const title = tone.title ? `${name} · ${tone.title}` : name;
+    return `<button type="button" class="aria-ai-camp${on ? ' is-on' : ''}${tone.cls ? ` ${tone.cls}` : ''}" data-aria-camp="${staffId}" data-camp="${tourEsc(cid)}" aria-pressed="${on ? 'true' : 'false'}" title="${tourEsc(title)}" onclick="ariaAiCampToggle('${staffId}','${tourEsc(cid)}')">${tourEsc(short)}</button>`;
   }).join('');
 }
 
@@ -661,7 +693,7 @@ function ariaAiPack(row) {
   const savedAll = typeof mbAiCampIds === 'function' ? mbAiCampIds(row) : savedFocus;
   const local = _ariaCampPick[String(row?.id || '')];
   let focus;
-  if (Array.isArray(local)) focus = local.filter((id) => !active.length || active.includes(id));
+  if (Array.isArray(local)) focus = local.filter((id) => (!active.length || active.includes(id)) && !ariaAiCampTone(row, id).blocked);
   else if (active.length) focus = active.filter((id) => ariaAiCampOn(row, id, active));
   else focus = savedFocus.length ? savedFocus : savedAll;
   const hidden = savedAll.filter((id) => !active.includes(id));
@@ -695,9 +727,36 @@ async function ariaLoadCamps(firmId) {
   return _ariaCamps;
 }
 
+async function ariaLoadCampHealth(firmId) {
+  const fid = String(firmId || '');
+  if (!fid || typeof mbAiCampHealth !== 'function' || _ariaHealthBusy) return _ariaHealth;
+  if (_ariaHealth && _ariaHealthFirm === fid && Date.now() - _ariaHealthAt < 20000) return _ariaHealth;
+  _ariaHealthBusy = true;
+  try {
+    const ids = (_ariaCamps || []).map((camp) => camp.id);
+    const needQc = (_ariaAiSnap?.staff || []).some((row) => row.kind === 'qc');
+    const health = await mbAiCampHealth(fid, ids, needQc);
+    if (String(_ariaAiSnap?.firmId || '') !== fid) return _ariaHealth;
+    _ariaHealth = health;
+    _ariaHealthFirm = fid;
+    _ariaHealthAt = Date.now();
+    const pop = document.getElementById('aria-pop');
+    const host = pop && !pop.hidden ? pop.querySelector('[data-aria-ai]') : null;
+    if (host && _ariaAiSnap) host.innerHTML = ariaAiBlockHtml(_ariaAiSnap);
+  } finally {
+    _ariaHealthBusy = false;
+  }
+  return _ariaHealth;
+}
+
 function ariaAiCampToggle(staffId, campId) {
   const row = (_ariaAiSnap?.staff || []).find((item) => String(item.id) === String(staffId));
   if (!row) return;
+  const tone = ariaAiCampTone(row, campId);
+  if (tone.blocked) {
+    if (typeof toast === 'function') toast(tone.title || tourSay('ai.run.camp.qc.none', 'Yarın ve sonrası için kalite bekleyen yok'), 'warn');
+    return;
+  }
   const active = (_ariaCamps || []).map((camp) => String(camp.id));
   const current = Array.isArray(_ariaCampPick[String(staffId)])
     ? _ariaCampPick[String(staffId)].slice()
@@ -730,7 +789,10 @@ async function ariaAiCampCommit(staffId) {
 async function ariaRefreshAi(forcePaint) {
   if (typeof mbAiLiveSnapshot !== 'function') return null;
   _ariaAiSnap = await mbAiLiveSnapshot().catch(() => null);
-  if (forcePaint) await ariaLoadCamps(_ariaAiSnap?.firmId);
+  if (forcePaint) {
+    await ariaLoadCamps(_ariaAiSnap?.firmId);
+    void ariaLoadCampHealth(_ariaAiSnap?.firmId);
+  }
   const desk = typeof _callinDesk !== 'undefined' ? _callinDesk : null;
   if ((!desk?.stats || desk.firmId !== _ariaAiSnap?.firmId) && typeof callinDeskLoadStats === 'function') {
     try { await callinDeskLoadStats(); } catch (_) {}

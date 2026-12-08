@@ -302,9 +302,18 @@ function mbFillBalPop(pop) {
   const hold = Number(w.reserved_balance) > 0 ? `<p class="tb-bal-note">${esc(t('firm.desk.hold_hint'))}</p>` : '';
   pop.innerHTML = `
 <div class="tb-bal-kicker">${esc(t('tb.bal_today'))}</div>
-<div class="tb-bal-today" id="tb-bal-today">${esc(t('tb.bal_loading'))}</div>
-<div class="tb-bal-sub" id="tb-bal-sub"></div>
-<div class="tb-bal-ai" id="tb-bal-ai" hidden></div>
+<div class="tb-bal-split">
+  <div class="tb-bal-line">
+    <div class="tb-bal-line-kicker">${esc(t('tb.bal_line'))}</div>
+    <div class="tb-bal-today" id="tb-bal-today">${esc(t('tb.bal_loading'))}</div>
+    <div class="tb-bal-sub" id="tb-bal-sub"></div>
+  </div>
+  <div class="tb-bal-ai" id="tb-bal-ai">
+    <div class="tb-bal-ai-kicker">${esc(t('tb.bal_ai'))}</div>
+    <div class="tb-bal-ai-val" id="tb-bal-ai-val">${esc(t('tb.bal_loading'))}</div>
+    <div class="tb-bal-ai-sub" id="tb-bal-ai-sub"></div>
+  </div>
+</div>
 <div class="tb-bal-rows">${rows.join('')}</div>
 ${hold}
 <p class="tb-bal-note">${esc(t('tb.bal_note'))}</p>`;
@@ -316,22 +325,18 @@ ${hold}
     if (seq !== window._tbBalSeq || pop.hidden) return;
     const todayEl = document.getElementById('tb-bal-today');
     const subEl = document.getElementById('tb-bal-sub');
-    const aiEl = document.getElementById('tb-bal-ai');
+    const aiVal = document.getElementById('tb-bal-ai-val');
+    const aiSub = document.getElementById('tb-bal-ai-sub');
     if (todayEl) todayEl.textContent = money(spend.cost);
     if (subEl) subEl.textContent = `${tReplace('tb.bal_calls', { n: spend.n })} · ${tReplace('tb.bal_talk', { t: statsHms(spend.sec) })}`;
-    if (aiEl) {
-      const show = (aiSpend?.n > 0) || (aiSpend?.estimate > 0) || (aiSpend?.cost > 0);
-      aiEl.hidden = !show;
-      if (show) {
-        const est = money(aiSpend.cost || 0);
-        aiEl.innerHTML = `<div class="tb-bal-ai-kicker">${esc(t('tb.bal_ai') || 'Bugün YZ')}</div>
-          <div class="tb-bal-ai-val">${esc(est)}</div>
-          <div class="tb-bal-ai-sub">${esc(tReplace('tb.bal_ai_sub', { n: aiSpend.n, t: statsHms(aiSpend.sec), rate: aiSpend.rate > 0 ? money(aiSpend.rate) : '—' }))}</div>`;
-      }
-    }
+    if (aiVal) aiVal.textContent = money(aiSpend?.cost || 0);
+    if (aiSub) aiSub.textContent = tReplace('tb.bal_ai_sub', { n: aiSpend?.n || 0, t: statsHms(aiSpend?.sec || 0) });
   }).catch(() => {
+    if (seq !== window._tbBalSeq) return;
     const todayEl = document.getElementById('tb-bal-today');
-    if (todayEl && seq === window._tbBalSeq) todayEl.textContent = money(0);
+    const aiVal = document.getElementById('tb-bal-ai-val');
+    if (todayEl) todayEl.textContent = money(0);
+    if (aiVal) aiVal.textContent = money(0);
   });
   if (!window._tbBalPlan && fid) {
     sb(`firms?id=eq.${fid}&select=settings:settings_public`).then((rows) => {

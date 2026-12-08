@@ -2599,7 +2599,11 @@ visibility: visible;
 .ai-run-human { display: flex; align-items: flex-start; gap: 8px; margin-top: 10px; max-width: 520px; font-size: 13px; font-weight: 700; cursor: pointer; }
 .ai-run-human input { margin-top: 3px; }
 .ai-run-human small { display: block; margin-top: 2px; font-size: 12px; font-weight: 500; color: var(--text-2); }
-.tb-bal-ai { margin: 8px 0 4px; padding: 8px 10px; border-radius: 12px; background: color-mix(in srgb, var(--accent-soft) 55%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 20%, var(--border)); }
+.tb-bal-split { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.tb-bal-line { padding: 8px 10px; border-radius: 12px; background: var(--bg-3); border: 1px solid var(--border); }
+.tb-bal-line-kicker { font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); }
+.tb-bal-line .tb-bal-today { font-size: 22px; }
+.tb-bal-ai { margin: 0; padding: 8px 10px; border-radius: 12px; background: color-mix(in srgb, var(--accent-soft) 55%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 20%, var(--border)); }
 .tb-bal-ai-kicker { font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-text); }
 .tb-bal-ai-val { font-size: 18px; font-weight: 800; color: var(--text); }
 .tb-bal-ai-sub { font-size: 11px; font-weight: 600; color: var(--text-3); margin-top: 2px; }
@@ -3627,6 +3631,13 @@ button.ai-run-score-bit:hover { text-decoration: underline; text-underline-offse
   background: color-mix(in srgb, var(--accent) 14%, var(--bg));
   color: var(--accent-text);
 }
+.aria-ai-camp.is-nodata,
+.aria-ai-camp.is-on.is-nodata { background: #ffedd5; border-color: #f59e0b; color: #9a3412; }
+.aria-ai-camp.is-noslot,
+.aria-ai-camp.is-on.is-noslot { background: #fee2e2; border-color: #ef4444; color: #991b1b; }
+.aria-ai-camp.is-both,
+.aria-ai-camp.is-on.is-both { background: linear-gradient(90deg, #ffedd5, #fee2e2); border-color: #ea580c; color: #9a3412; }
+.aria-ai-camp.is-blocked { cursor: not-allowed; }
 .aria-ai-camp:hover { filter: brightness(1.03); }
 .aria-ai-camp-empty { font-size: 11px; font-weight: 700; color: var(--text-3); }
 .aria-ai-now {

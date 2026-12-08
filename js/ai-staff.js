@@ -1084,32 +1084,30 @@ function mbAiTouchCampHealth(campId) {
   _aiHealthWait = setTimeout(() => { void mbAiRefreshCampHealth(id); }, 180);
 }
 
-async function mbAiRefreshCampHealth(onlyId) {
-  const seq = ++_aiHealthSeq;
-  const gen = _aiDesk?.gen;
-  const only = mbAiUuid(onlyId) ? String(onlyId) : '';
-  const ids = mbAiActiveCamps().map((camp) => String(camp.id)).filter(mbAiUuid).filter((id) => !only || id === only);
-  if (!ids.length || !_aiFirmId || typeof sb !== 'function') return;
-  const today = typeof mbAiTodayYmd === 'function' ? mbAiTodayYmd() : new Date().toISOString().slice(0, 10);
-  const tomorrow = typeof mbShiftDate === 'function' ? mbShiftDate(today, 1) : today;
-  const fid = encodeURIComponent(_aiFirmId);
+async function mbAiCampHealth(firmId, campIds, needQc) {
+  const ids = [...new Set((campIds || []).map((id) => String(id || '')).filter(mbAiUuid))];
   const withData = new Set();
   const withCal = new Set();
   const withFree = new Set();
   const failed = new Set();
   const qcTomorrow = new Set();
   const qcLater = new Set();
-  const needQc = (_aiDesk.staff || []).some((row) => row.kind === 'qc');
   let qcKnown = !needQc;
+  if (!ids.length || !firmId || typeof sb !== 'function') {
+    return { data: withData, cal: withCal, free: withFree, failed, qcTomorrow, qcLater, qcKnown };
+  }
+  const today = typeof mbAiTodayYmd === 'function' ? mbAiTodayYmd() : new Date().toISOString().slice(0, 10);
+  const tomorrow = typeof mbShiftDate === 'function' ? mbShiftDate(today, 1) : today;
+  const fid = encodeURIComponent(firmId);
   if (needQc) {
     const from = encodeURIComponent(typeof mbInstantGte === 'function' ? mbInstantGte(tomorrow) : `${tomorrow}T00:00:00`);
-    const campFilter = only ? `&campaign_id=eq.${encodeURIComponent(only)}` : '';
+    const only = ids.length === 1 ? `&campaign_id=eq.${encodeURIComponent(ids[0])}` : '';
     try {
-      const rows = await sb(`appointments?select=campaign_id,termin_tarih&firm_id=eq.${fid}&durum=eq.qc_bekleniyor${campFilter}&termin_tarih=gte.${from}&limit=2000`) || [];
+      const rows = await sb(`appointments?select=campaign_id,termin_tarih&firm_id=eq.${fid}&durum=eq.qc_bekleniyor${only}&termin_tarih=gte.${from}&limit=2000`) || [];
       (Array.isArray(rows) ? rows : []).forEach((row) => {
         const id = String(row.campaign_id || '');
         const day = mbAiDayOf(row.termin_tarih);
-        if (!mbAiUuid(id) || !day) return;
+        if (!mbAiUuid(id) || !ids.includes(id) || !day) return;
         if (day === tomorrow) qcTomorrow.add(id);
         else if (day > tomorrow) qcLater.add(id);
       });
@@ -1118,7 +1116,6 @@ async function mbAiRefreshCampHealth(onlyId) {
       qcKnown = false;
     }
   }
-  if (seq !== _aiHealthSeq || !_aiDesk || _aiDesk.gen !== gen) return;
   for (let i = 0; i < ids.length; i += 8) {
     const part = ids.slice(i, i + 8);
     await Promise.all(part.map(async (id) => {
@@ -1142,7 +1139,25 @@ async function mbAiRefreshCampHealth(onlyId) {
       }
     }));
   }
+  return { data: withData, cal: withCal, free: withFree, failed, qcTomorrow, qcLater, qcKnown };
+}
+
+async function mbAiRefreshCampHealth(onlyId) {
+  const seq = ++_aiHealthSeq;
+  const gen = _aiDesk?.gen;
+  const only = mbAiUuid(onlyId) ? String(onlyId) : '';
+  const ids = mbAiActiveCamps().map((camp) => String(camp.id)).filter(mbAiUuid).filter((id) => !only || id === only);
+  if (!ids.length || !_aiFirmId || typeof sb !== 'function') return;
+  const needQc = (_aiDesk.staff || []).some((row) => row.kind === 'qc');
+  const health = await mbAiCampHealth(_aiFirmId, ids, needQc);
   if (seq !== _aiHealthSeq || !_aiDesk || _aiDesk.gen !== gen) return;
+  const withData = health.data;
+  const withCal = health.cal;
+  const withFree = health.free;
+  const failed = health.failed;
+  const qcTomorrow = health.qcTomorrow;
+  const qcLater = health.qcLater;
+  const qcKnown = health.qcKnown;
   const want = new Set(ids);
   document.querySelectorAll('[data-ai-focus]').forEach((input) => {
     const label = input.closest('.ai-pill');
