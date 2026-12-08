@@ -3925,7 +3925,7 @@ function _paintDashLive() {
     const agentAi = typeof _supIsAiAgent === 'function' && _supIsAiAgent(s.agent_id);
     const agentName = _dashLiveEsc(agentRaw);
     const avatar = agentAi
-      ? (typeof mbAiMarkHtml === 'function' ? mbAiMarkHtml('is-blink is-on-dark') : _dashLiveEsc(String(agentRaw).trim().charAt(0).toUpperCase() || '?'))
+      ? (typeof mbAiMarkHtml === 'function' ? mbAiMarkHtml('is-blink is-on-dark', s.agent_id) : _dashLiveEsc(String(agentRaw).trim().charAt(0).toUpperCase() || '?'))
       : _dashLiveEsc(String(agentRaw).trim().charAt(0).toUpperCase() || '?');
     const camp = _dashLiveEsc(_dashLiveCamps[s.campaign_id] || '—');
     const queueName = (window._mbQueueNames || {})[s.queue_id]

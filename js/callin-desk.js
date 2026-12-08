@@ -377,6 +377,7 @@ async function callinDeskLoadStats() {
   _callinDesk.compare = { ai, human };
   _callinDesk.byStaff = byStaff;
   window._callinStaffToday = byStaff;
+  window._callinStaffWeek = weekByStaff;
   _callinDesk.week = {
     ...weekTally,
     mins: weekMins,

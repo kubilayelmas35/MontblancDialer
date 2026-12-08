@@ -29,9 +29,26 @@ function mbOperatorName(row, fallback) {
   return fallback || '—';
 }
 
-/** Callin göz-kırpan markası — AI / Callin yerlerinde robot yerine. */
-function mbAiMarkHtml(extraClass) {
-  const cls = ['mb-ai-mark', extraClass].filter(Boolean).join(' ');
+/** Personel id, oturum kullanıcısı veya adıyla YZ personelinin ses cinsiyeti. */
+function mbAiStaffGender(key) {
+  const want = String(key || '').trim();
+  if (!want) return '';
+  const lists = [];
+  if (typeof _aiDesk !== 'undefined' && Array.isArray(_aiDesk?.staff)) lists.push(_aiDesk.staff);
+  Object.values(window._aiStaffByFirm || {}).forEach((list) => { if (Array.isArray(list)) lists.push(list); });
+  for (const list of lists) {
+    const hit = list.find((row) => [row?.id, row?.user_id, row?.name].some((v) => v && String(v) === want));
+    if (hit) return hit.gender === 'female' ? 'female' : 'male';
+  }
+  return '';
+}
+
+/** Callin göz-kırpan markası — AI / Callin yerlerinde robot yerine. Kadın sesli personelde sağ göz pembe. */
+function mbAiMarkHtml(extraClass, who) {
+  const gender = who && typeof who === 'object'
+    ? (who.gender === 'female' ? 'female' : mbAiStaffGender(who.id || who.user_id || who.name))
+    : mbAiStaffGender(who);
+  const cls = ['mb-ai-mark', extraClass, gender === 'female' ? 'is-female' : ''].filter(Boolean).join(' ');
   return `<span class="${cls}" aria-hidden="true"><svg viewBox="0 0 64 64" focusable="false"><g transform="rotate(-38 32 32)"><rect class="mb-ai-mark-l" x="12" y="18" width="16" height="28" rx="8"/><rect class="mb-ai-mark-r" x="36" y="18" width="16" height="28" rx="8"/></g></svg></span>`;
 }
 
@@ -44,7 +61,7 @@ function mbOperatorHtml(row, opts) {
     : '';
   const cls = ai ? ' mb-op is-ai' : ' mb-op';
   const mark = ai
-    ? mbAiMarkHtml('is-blink')
+    ? mbAiMarkHtml('is-blink', row.ai_staff_id || row.agent_id || name)
     : `<i class="ph ${opts?.icon || 'ph-user'}"></i>`;
   return `<span class="${cls.trim()}"${title ? ` title="${esc(title)}"` : ''}>${mark}<span class="mb-op-label">${esc(name)}</span></span>`;
 }
@@ -148,6 +165,7 @@ try {
   window.mbOperatorName = mbOperatorName;
   window.mbOperatorHtml = mbOperatorHtml;
   window.mbAiMarkHtml = mbAiMarkHtml;
+  window.mbAiStaffGender = mbAiStaffGender;
   window.mbFitMarquee = mbFitMarquee;
   window.mbFitLiveNames = mbFitLiveNames;
   window.mbAiMarkLockBlink = mbAiMarkLockBlink;

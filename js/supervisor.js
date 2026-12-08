@@ -111,7 +111,7 @@ function _supRenderCards() {
       </tr></thead><tbody>${calls.map((s) => {
         const agentRaw = s.agent_name || s.agent_id?.slice(0, 8) || '?';
         const agentAi = typeof _supIsAiAgent === 'function' && _supIsAiAgent(s.agent_id);
-        const mark = agentAi && typeof mbAiMarkHtml === 'function' ? mbAiMarkHtml('is-blink') : '';
+        const mark = agentAi && typeof mbAiMarkHtml === 'function' ? mbAiMarkHtml('is-blink', s.agent_id) : '';
         const agent = escapeHtml(agentRaw);
         const name = escapeHtml(s.current_contact_name || '—');
         const phone = escapeHtml(s.current_contact_phone || '—');
@@ -151,7 +151,7 @@ function _supRenderCards() {
     const agentAi = typeof _supIsAiAgent === 'function' && _supIsAiAgent(s.agent_id);
     const agentName = escapeHtml(agentRaw);
     const avatar = agentAi
-      ? (typeof mbAiMarkHtml === 'function' ? mbAiMarkHtml('is-blink is-on-dark') : escapeHtml(String(agentRaw).trim().charAt(0).toUpperCase() || '?'))
+      ? (typeof mbAiMarkHtml === 'function' ? mbAiMarkHtml('is-blink is-on-dark', s.agent_id) : escapeHtml(String(agentRaw).trim().charAt(0).toUpperCase() || '?'))
       : escapeHtml(String(agentRaw).trim().charAt(0).toUpperCase() || '?');
     const tone = _SUP_STATUS_LABEL[s.status] ? s.status : 'offline';
     const withCustomer = tone === 'on_call' || tone === 'calling' || tone === 'wrapping';

@@ -408,6 +408,8 @@ let _ariaHealthAt = 0;
 let _ariaHealthBusy = false;
 const _ariaCampPick = Object.create(null);
 const _ariaCampTimer = Object.create(null);
+const _ariaAiBusy = Object.create(null);
+let _ariaAiScroll = 0;
 let _ariaAiBgTimer = null;
 
 function ariaStartAiWatch() {
@@ -485,8 +487,11 @@ function ariaQueueChipHtml() {
   const pref = typeof tourPref === 'function' ? tourPref() : {};
   const esik = Math.max(1, Number(pref.veriEsik) || 500);
   const pick = plan?.pick || null;
-  const rows = Array.isArray(plan?.rows) ? plan.rows : (pick ? [pick] : []);
-  const pending = rows.reduce((sum, row) => sum + (Number(row.pending) || 0), Number(pick?.pending) || 0);
+  const rows = Array.isArray(plan?.rows) ? plan.rows : [];
+  const focus = pick?.id ? (rows.find((row) => row.id === pick.id) || pick) : null;
+  const pending = focus
+    ? Number(focus.pending) || 0
+    : rows.reduce((sum, row) => sum + (Number(row.pending) || 0), 0);
   if (!plan && !pending) return '';
   if (!(pending > 0)) {
     const empty = tourSay('aria.pop.queue_empty', 'Kuyruk boş — aranacak kişi yok');
@@ -522,12 +527,18 @@ function ariaAiBlockHtml(snap) {
     return `<div class="aria-ai-box"><div class="aria-ai-hd">${tourEsc(tourSay('aria.ai.title', 'YZ personel'))}</div><p class="aria-pop-job">${tourEsc(tourSay('aria.ai.empty', 'Henüz YZ personel yok. Callin → Personel kur’dan ekle.'))}</p></div>`;
   }
   const pins = ariaAiPins();
+  const today = window._callinStaffToday || {};
+  const week = window._callinStaffWeek || {};
+  const used = (row) => [Number(today[String(row.id)]?.dialed) || 0, Number(week[String(row.id)]?.dialed) || 0];
   const ordered = [...staff].sort((a, b) => {
     const pa = pins.indexOf(String(a.id));
     const pb = pins.indexOf(String(b.id));
     const wa = pa >= 0 ? pa : 99;
     const wb = pb >= 0 ? pb : 99;
-    return wa - wb;
+    if (wa !== wb) return wa - wb;
+    const [ta, ka] = used(a);
+    const [tb, kb] = used(b);
+    return (tb - ta) || (kb - ka) || String(a.name || '').localeCompare(String(b.name || ''), 'tr');
   });
   const sum = tourSay('aria.ai.sum', '{run} çalışıyor · {talk} konuşuyor · {ring} arıyor')
     .replace('{run}', String(snap.running || 0))
@@ -546,9 +557,10 @@ function ariaAiBlockHtml(snap) {
     const phaseCls = talk ? ' is-talk' : (ring ? ' is-ring' : (on ? ' is-run' : ''));
     const whyCls = !on && row.stopWhy ? ' is-why' : '';
     const nowBtn = '';
+    const busy = !!_ariaAiBusy[String(row.id)];
     return `<div class="aria-ai-row${on ? ' is-on' : ''}${phaseCls}${whyCls}${pinned ? ' is-pin' : ''}">
       <div class="aria-ai-main">
-        <b><button type="button" class="aria-ai-pin${pinned ? ' is-on' : ''}" onclick="ariaAiTogglePin('${tourEsc(row.id)}')" title="${tourEsc(tourSay('aria.ai.pin', 'Üste sabitle'))}">${pinned ? '★' : '☆'}</button><span class="aria-ai-dot" aria-hidden="true"></span>${typeof mbAiMarkHtml === 'function' ? mbAiMarkHtml('is-blink') : ''}${tourEsc(row.name || row.id)}</b>
+        <b><button type="button" class="aria-ai-pin${pinned ? ' is-on' : ''}" onclick="ariaAiTogglePin('${tourEsc(row.id)}')" title="${tourEsc(tourSay('aria.ai.pin', 'Üste sabitle'))}">${pinned ? '★' : '☆'}</button><span class="aria-ai-dot" aria-hidden="true"></span>${typeof mbAiMarkHtml === 'function' ? mbAiMarkHtml('is-blink', row) : ''}${tourEsc(row.name || row.id)}</b>
         <span class="aria-ai-kind">${tourEsc(kind)}</span>
         <small class="aria-ai-phase${whyCls}">${tourEsc(ariaAiPhaseWord(row))}</small>
         ${who}
@@ -556,7 +568,10 @@ function ariaAiBlockHtml(snap) {
       <div class="aria-ai-acts">
         <div class="aria-ai-camps" role="group" aria-label="${tourEsc(tourSay('aria.ai.camps', 'Aktif kampanyalar'))}">${ariaAiCampsHtml(row)}</div>
         ${nowBtn}
-        <button type="button" class="aria-ai-toggle${on ? ' is-on' : ''}" onclick="ariaAiToggle('${tourEsc(row.id)}', ${on ? 'false' : 'true'})">${tourEsc(on ? tourSay('aria.ai.pause', 'Durdur') : tourSay('aria.ai.start', 'Başlat'))}</button>
+        <div class="aria-ai-run${busy ? ' is-busy' : ''}">
+          <span class="ai-run-cap${on ? ' is-on' : ''}">${tourEsc(on ? tourSay('aria.ai.run', 'Çalışıyor') : tourSay('ai.run.idle', 'Duruyor.'))}</span>
+          <label class="ai-switch"><input type="checkbox"${on ? ' checked' : ''}${busy ? ' disabled' : ''} onchange="ariaAiToggle('${tourEsc(row.id)}', this.checked)"><i></i><span>${tourEsc(tourSay('ai.run.work', 'Çalışsın'))}</span></label>
+        </div>
       </div>
     </div>`;
   }).join('');
@@ -567,8 +582,34 @@ function ariaAiBlockHtml(snap) {
     ${ariaAiTodayHtml()}
     ${ariaAiToolsHtml()}
     ${stopAll}
-    <div class="aria-ai-list">${rows}</div>
+    <div class="aria-ai-list" onscroll="_ariaAiScroll=this.scrollTop">${rows}</div>
   </div>`;
+}
+
+/** Listede iki personel tam, üçüncünün yarısı görünür; kalanı kaydırılır. */
+function ariaAiFitList(root) {
+  const list = (root || document).querySelector?.('#aria-pop .aria-ai-list, .aria-ai-list');
+  if (!list) return;
+  const rows = list.querySelectorAll('.aria-ai-row');
+  if (rows.length <= 2) {
+    list.style.maxHeight = '';
+    list.classList.remove('is-scroll');
+    return;
+  }
+  const top = list.getBoundingClientRect().top;
+  const third = rows[2].getBoundingClientRect();
+  const cap = Math.round(third.top - top + Math.min(third.height * 0.45, 48));
+  if (cap > 40) {
+    list.style.maxHeight = `${cap}px`;
+    list.classList.add('is-scroll');
+  }
+  list.scrollTop = _ariaAiScroll;
+}
+
+function ariaAiPaintHost(host) {
+  if (!host || !_ariaAiSnap) return;
+  host.innerHTML = ariaAiBlockHtml(_ariaAiSnap);
+  ariaAiFitList(host);
 }
 
 function ariaPaintAiState(snap) {
@@ -742,7 +783,7 @@ async function ariaLoadCampHealth(firmId) {
     _ariaHealthAt = Date.now();
     const pop = document.getElementById('aria-pop');
     const host = pop && !pop.hidden ? pop.querySelector('[data-aria-ai]') : null;
-    if (host && _ariaAiSnap) host.innerHTML = ariaAiBlockHtml(_ariaAiSnap);
+    ariaAiPaintHost(host);
   } finally {
     _ariaHealthBusy = false;
   }
@@ -800,8 +841,7 @@ async function ariaRefreshAi(forcePaint) {
   ariaPaintAiState(_ariaAiSnap);
   const pop = document.getElementById('aria-pop');
   if (forcePaint && pop && !pop.hidden) {
-    const host = pop.querySelector('[data-aria-ai]');
-    if (host) host.innerHTML = ariaAiBlockHtml(_ariaAiSnap);
+    ariaAiPaintHost(pop.querySelector('[data-aria-ai]'));
   }
   return _ariaAiSnap;
 }
@@ -858,29 +898,43 @@ async function ariaAiGateStart(row) {
 }
 
 async function ariaAiToggle(staffId, on) {
-  if (typeof mbAiSetRunning !== 'function') return;
+  const sid = String(staffId || '');
+  if (typeof mbAiSetRunning !== 'function' || !sid || _ariaAiBusy[sid]) return;
   const want = on === true || on === 'true';
-  const row = (_ariaAiSnap?.staff || []).find((item) => String(item.id) === String(staffId));
-  clearTimeout(_ariaCampTimer[staffId]);
+  const row = (_ariaAiSnap?.staff || []).find((item) => String(item.id) === sid);
+  clearTimeout(_ariaCampTimer[sid]);
   const pack = row ? ariaAiPack(row) : { focus: [], all: [] };
-  if (want) {
-    if (!pack.focus.length) {
-      if (typeof toast === 'function') toast(tourSay('aria.ai.pick', 'Önce bir kampanya seç.'), 'err');
-      return;
+  const repaint = () => {
+    const pop = document.getElementById('aria-pop');
+    if (pop && !pop.hidden) ariaAiPaintHost(pop.querySelector('[data-aria-ai]'));
+  };
+  _ariaAiBusy[sid] = true;
+  repaint();
+  let ok = false;
+  try {
+    if (want) {
+      if (row?.kind !== 'qc' && !pack.focus.length) {
+        if (typeof toast === 'function') toast(tourSay('aria.ai.pick', 'Önce bir kampanya seç.'), 'err');
+        return;
+      }
+      if (row && pack.focus.length) {
+        row.focus_ids = pack.focus.slice();
+        row.campaign_ids = pack.all.slice();
+        row.campaign_id = pack.all.length === 1 ? pack.all[0] : '';
+      }
+      const gate = await ariaAiGateStart(row);
+      if (!gate) return;
+    } else if (typeof mbAiSetStopWhy === 'function') {
+      mbAiSetStopWhy(sid, 'manual');
     }
-    if (row) {
-      row.focus_ids = pack.focus.slice();
-      row.campaign_ids = pack.all.slice();
-      row.campaign_id = pack.all.length === 1 ? pack.all[0] : '';
-    }
-    const gate = await ariaAiGateStart(row);
-    if (!gate) return;
-  } else if (typeof mbAiSetStopWhy === 'function') {
-    mbAiSetStopWhy(staffId, 'manual');
+    const firmId = _ariaAiSnap?.firmId || (typeof tourFirmId === 'function' ? tourFirmId() : '') || '';
+    ok = await mbAiSetRunning(sid, want, firmId, want && pack.focus.length ? pack : undefined);
+    if (!ok && typeof toast === 'function') toast(tourSay('aria.ai.err', 'YZ personel güncellenemedi'), 'err');
+    if (ok && row) row.running = want;
+  } finally {
+    delete _ariaAiBusy[sid];
+    if (!ok) repaint();
   }
-  const firmId = _ariaAiSnap?.firmId || (typeof tourFirmId === 'function' ? tourFirmId() : '') || '';
-  const ok = await mbAiSetRunning(staffId, want, firmId, want ? pack : undefined);
-  if (!ok && typeof toast === 'function') toast(tourSay('aria.ai.err', 'YZ personel güncellenemedi'), 'err');
   await ariaRefreshAi(true);
   if (typeof toast === 'function' && ok) {
     toast(want
@@ -997,6 +1051,7 @@ ${now.queue ? `<div class="aria-pop-meta">${tourEsc(now.queue)}</div><div class=
 <div data-aria-ai>${ariaAiBlockHtml(_ariaAiSnap)}</div>
 ${earlier.length ? `<div class="aria-pop-earlier"><span>${tourEsc(tourSay('aria.earlier', 'Bugün daha önce'))}</span>${earlier.map((item) => `<p><b>${tourEsc(item.at)}</b> ${tourEsc(item.text)}</p>`).join('')}</div>` : ''}
 <button type="button" class="aria-pop-go" onclick="ariaOpenAiRun()">${tourEsc(tourSay('aria.pop.go_run', 'Callin · YZ arama'))}</button>`;
+  ariaAiFitList(pop);
   void ariaRefreshAi(true);
 }
 
@@ -2573,7 +2628,8 @@ else tourBoot();
 document.addEventListener('click', (ev) => {
   const pop = document.getElementById('aria-pop');
   if (!pop || pop.hidden) return;
-  if (ev.target.closest && ev.target.closest('#aria-pop, #aria-live')) return;
+  if (!ev.target?.isConnected) return;
+  if (ev.target.closest && ev.target.closest('#aria-pop, #aria-live, .modal-overlay, .mb-confirm')) return;
   ariaClosePop();
 });
 

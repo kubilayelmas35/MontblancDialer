@@ -419,6 +419,7 @@ function mbAiStaffNorm(row) {
     llm: mbAiLlmId(row.llm),
     voice_id: String(row.voice_id || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 40),
     voice_name: String(row.voice_name || '').trim().slice(0, 60),
+    gender: row.gender === 'female' ? 'female' : 'male',
     results: mbAiKeys(row.results),
     call_statuses: mbAiKeys(row.call_statuses),
     call_when: when.length ? when : ['today'],
@@ -919,6 +920,7 @@ function mbAiReadDesk() {
       llm: document.getElementById(`ai-llm-${row.id}`)?.value ?? row.llm,
       voice_id: document.getElementById(`ai-evoice-${row.id}`)?.value ?? row.voice_id,
       voice_name: document.getElementById(`ai-evname-${row.id}`)?.value ?? row.voice_name,
+      gender: document.getElementById(`ai-gender-${row.id}`)?.value ?? row.gender,
       results: checked('data-ai-result'),
       call_statuses: checked('data-ai-call'),
       call_when: checked('data-ai-when'),
@@ -1693,7 +1695,7 @@ function mbAiPaintRunHist() {
           ${script ? `<div class="qc-callin-note">${mbAiEsc(script.slice(0, 2500))}</div>` : ''}
         </details>`
       : '';
-    const staff = row.staffName ? `<div class="ai-run-hist-staff">${typeof mbAiMarkHtml === 'function' ? mbAiMarkHtml() : ''}${mbAiEsc(row.staffName)}</div>` : '';
+    const staff = row.staffName ? `<div class="ai-run-hist-staff">${typeof mbAiMarkHtml === 'function' ? mbAiMarkHtml('', row.staffId || row.staffName) : ''}${mbAiEsc(row.staffName)}</div>` : '';
     return `<tr class="${mbAiRunTone(row)}">
       <td class="td-mono" style="font-size:11px;">${mbAiEsc(when)}</td>
       <td style="font-weight:600;">${mbAiEsc(row.name || row.phone || '—')}${staff}${talk}</td>
@@ -1926,7 +1928,7 @@ function mbAiRunCard(row) {
     <header class="ai-run-hd">
       <div class="ai-run-who">
         <span class="ai-badge ${qc ? 'is-qc' : 'is-sales'}"><i class="ph ${qc ? 'ph-seal-check' : 'ph-calendar-check'}"></i> ${mbAiEsc(kindLabel)}</span>
-        <div class="ai-card-title">${mbAiEsc(row.name || kindLabel)}</div>
+        <div class="ai-card-title">${typeof mbAiMarkHtml === 'function' ? mbAiMarkHtml('is-blink', row) : ''}${mbAiEsc(row.name || kindLabel)}</div>
       </div>
       <div class="ai-run-tools">
         <span class="ai-run-cap" id="ai-run-cap-${id}">${mbAiEsc(row.running ? mbAiSay('ai.run.cap', '{open} / {max} hat').replace('{open}', '0').replace('{max}', String(max)) : mbAiSay('ai.run.idle', 'Duruyor.'))}</span>
@@ -3271,6 +3273,7 @@ function mbAiStaffCard(row) {
     <details class="ai-fold"${open} ontoggle="mbAiFold('${id}', this.open)">
     <summary class="ai-card-hd">
       <span class="ai-badge ${qc ? 'is-qc' : 'is-sales'}"><i class="ph ${qc ? 'ph-seal-check' : 'ph-calendar-check'}"></i> ${mbAiEsc(kindLabel)}</span>
+      ${typeof mbAiMarkHtml === 'function' ? mbAiMarkHtml('is-blink ai-card-mark', row) : ''}
       <div class="ai-card-sum">
         <input class="ai-name" id="ai-name-${id}" maxlength="40" value="${mbAiEsc(row.name)}" placeholder="${mbAiEsc(mbAiSay('ai.staff.name', 'Personel adı'))}" aria-label="${mbAiEsc(mbAiSay('ai.staff.name', 'Personel adı'))}" onclick="event.stopPropagation()">
         <span class="ai-card-blurb">${mbAiEsc(blurb)}</span>
@@ -3323,6 +3326,12 @@ function mbAiEngineSection(row) {
         <button type="button" class="btn btn-ghost btn-sm" onclick="mbAiVoicePick('${id}')"><i class="ph ph-speaker-high"></i> ${mbAiEsc(mbAiSay('ai.voice.pick', 'Ses seç ve dinle'))}</button>
         <button type="button" class="btn btn-ghost btn-sm" onclick="mbAiVoiceClear('${id}')">${mbAiEsc(mbAiSay('ai.voice.clear', 'Otomatik'))}</button>
       </div>
+      <label class="ai-hint" style="display:flex;gap:8px;align-items:center;margin-top:8px;">${mbAiEsc(mbAiSay('ai.voice.gender', 'Ses cinsiyeti'))}
+        <select class="form-input" id="ai-gender-${id}" style="width:auto;">
+          ${opt('male', row.gender === 'female' ? 'female' : 'male', mbAiSay('ai.voice.male', 'Erkek'))}
+          ${opt('female', row.gender === 'female' ? 'female' : 'male', mbAiSay('ai.voice.female', 'Kadın'))}
+        </select>
+      </label>
       <button type="button" class="btn btn-ghost btn-sm" style="margin-top:8px;" onclick="mbAiElevenSetup(this)"><i class="ph ph-plugs-connected"></i> ${mbAiEsc(mbAiSay('ai.eleven.test', 'ElevenLabs bağlantısını dene'))}</button>
     </div>
   </div>`;
@@ -3453,6 +3462,9 @@ async function mbAiVoiceUse(index, btn) {
   if (idEl) idEl.value = item.id;
   if (nameEl) nameEl.value = item.name;
   if (label) label.textContent = item.name;
+  const genderEl = document.getElementById('ai-gender-' + st.sid);
+  const said = String(item.gender || '').toLowerCase();
+  if (genderEl && (said === 'female' || said === 'male')) genderEl.value = said;
   mbAiVoiceClose();
   if (typeof toast === 'function') toast(mbAiSay('ai.voice.picked', 'Ses seçildi. Kaydet düğmesine basın.'), 'ok');
 }
