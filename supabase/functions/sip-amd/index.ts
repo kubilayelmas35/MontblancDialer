@@ -346,6 +346,93 @@ function packLine(value: string, max: number) {
   return String(value || '').replace(/[\r\n^~,()"\\]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 }
 
+function aiLogOutcome(appt: Record<string, any>, secs: number) {
+  const durum = String(appt?.durum || '').toLowerCase();
+  if (durum === 'qc_bekleniyor' || durum === 'appointment') return 'appointment';
+  if (['negative', 'callback', 'no_answer', 'voicemail', 'dnc', 'busy', 'phone_off', 'basarili', 'basarisiz', 'beklemede', 'ulasilamadi', 'iptal'].includes(durum)) return durum;
+  return secs > 0 ? 'callback' : 'no_answer';
+}
+
+// Havuzdan ElevenLabs'e düşen konuşmanın sesi. Telesekreter ve açılmayan aramada süre yok, onlar yazılmaz.
+async function pullAiRecordings(admin: ReturnType<typeof createClient>, firmId: string, settings: Record<string, any>) {
+  const key = String(settings?.integrations?.elevenlabs_api_key || '').slice(0, 300);
+  const hasAi = Array.isArray(settings?.ai_staff) && settings.ai_staff.length > 0;
+  if (!key || !hasAi) return;
+  const listed = await elJson(key, 'GET', '/v1/convai/conversations?page_size=12');
+  const rows = Array.isArray(listed.data?.conversations) ? listed.data.conversations : [];
+  const fresh = Math.floor(Date.now() / 1000) - 45 * 60;
+  let saved = 0;
+  let looked = 0;
+  for (const row of rows) {
+    if (saved >= 2 || looked >= 4) break;
+    const conv = String(row?.conversation_id || '');
+    if (!conv || String(row?.status || '').toLowerCase() !== 'done') continue;
+    const start = Number(row?.start_time_unix_secs || 0);
+    if (start && start < fresh) continue;
+    if (row?.call_duration_secs === 0) continue;
+    const tag = `el:${conv}`;
+    const { data: dup } = await admin.from('call_logs').select('id,recording_url').eq('telnyx_call_id', tag).maybeSingle();
+    if (dup?.recording_url) continue;
+    looked += 1;
+    const detail = await elJson(key, 'GET', `/v1/convai/conversations/${encodeURIComponent(conv)}`);
+    if (!detail.ok) continue;
+    const meta = detail.data?.metadata || {};
+    const rawSecs = meta.call_duration_secs ?? meta.duration_secs ?? detail.data?.call_duration_secs ?? row?.call_duration_secs;
+    if (rawSecs == null || rawSecs === '') continue;
+    const secs = Math.round(Number(rawSecs));
+    if (!(secs > 0)) continue;
+    const dyn = detail.data?.conversation_initiation_client_data?.dynamic_variables || {};
+    const token = String(dyn.sip_callin_token || dyn.callin_token || dyn.sip_x_callin_token || '').trim();
+    if (!/^[a-f0-9]{32}$/i.test(token)) continue;
+    const { data: appt } = await admin.from('appointments').select('id,firm_id,campaign_id,contact_id,telefonnummer,durum,form_ek').eq('firm_id', firmId).filter('form_ek->>callin_token', 'eq', token).maybeSingle();
+    if (!appt?.id) continue;
+    const audioRes = await fetch(`https://api.elevenlabs.io/v1/convai/conversations/${encodeURIComponent(conv)}/audio`, { headers: { 'xi-api-key': key } });
+    if (!audioRes.ok) continue;
+    const bytes = new Uint8Array(await audioRes.arrayBuffer());
+    if (bytes.byteLength < 500) continue;
+    const path = `${firmId}/el-${conv}.mp3`;
+    const up = await admin.storage.from('call-recordings').upload(path, bytes, { contentType: audioRes.headers.get('content-type') || 'audio/mpeg', upsert: true });
+    if (up.error) continue;
+    const url = admin.storage.from('call-recordings').getPublicUrl(path).data.publicUrl;
+    if (!url) continue;
+    const turns = Array.isArray(detail.data?.transcript) ? detail.data.transcript : [];
+    const transcript = turns.filter((line: any) => line?.message).map((line: any) => `${line.role === 'agent' ? 'YZ' : 'Kisi'}: ${String(line.message).slice(0, 400)}`).join('\n').slice(0, 2800);
+    const summary = String(detail.data?.analysis?.transcript_summary || '').slice(0, 600);
+    const ek = appt.form_ek && typeof appt.form_ek === 'object' ? appt.form_ek : {};
+    const staffId = String(ek.callin_staff_id || '').slice(0, 40);
+    const opName = String(ek.callin_staff_name || staffId || 'YZ').slice(0, 80);
+    const by = String(ek.callin_user_id || '');
+    const kind = ek.callin_kind === 'qc' ? 'ai_qc' : 'ai_sales';
+    const notes = [summary, transcript].filter(Boolean).join('\n\n').slice(0, 3500);
+    const started = Number(meta.start_time_unix_secs) > 0 ? new Date(Number(meta.start_time_unix_secs) * 1000).toISOString() : new Date(Date.now() - secs * 1000).toISOString();
+    const log = {
+      contact_id: appt.contact_id || null,
+      campaign_id: appt.campaign_id || null,
+      firm_id: firmId,
+      agent_id: uuidRe.test(by) ? by : null,
+      operator_name: opName,
+      ai_staff_id: staffId || null,
+      phone: String(appt.telefonnummer || '').slice(0, 40) || null,
+      outcome: aiLogOutcome(appt, secs),
+      duration_sec: secs,
+      notes,
+      telnyx_call_id: tag,
+      started_at: started,
+      ended_at: new Date().toISOString(),
+      recording_url: url,
+      work_type: kind,
+    };
+    if (dup?.id) {
+      await admin.from('call_logs').update({ recording_url: url, notes, duration_sec: secs, outcome: log.outcome, operator_name: opName, ai_staff_id: staffId || null, work_type: kind }).eq('id', dup.id);
+    } else {
+      const { data: made, error } = await admin.from('call_logs').insert(log).select('id').maybeSingle();
+      if (error) console.error('ai recording log', error.message);
+      if (made?.id) await admin.from('appointments').update({ form_ek: { ...ek, callin_conv: conv, callin_log: made.id, callin_sec: secs } }).eq('id', appt.id);
+    }
+    saved += 1;
+  }
+}
+
 async function elJson(key: string, method: string, path: string, payload?: unknown) {
   const res = await fetch(`https://api.elevenlabs.io${path}`, {
     method,
@@ -851,28 +938,32 @@ Deno.serve(async (req) => {
         await ensureAiLine(admin, String(firm.id), settings, String(ext || ''), row);
       }
       await bumpAiAgents(admin, String(firm.id), settings);
-      if (!ready.length) continue;
-      const ami = await loadAmi(admin, String(firm.id));
-      if (!ami) continue;
-      const leader = ready[0];
-      const { data: plan, error } = await admin.rpc('mb_pool_plan', {
-        p_firm: firm.id,
-        p_agent: leader.id,
-        p_status: 'ready',
-        p_campaigns: leader.camps,
-      });
-      if (error || !plan) continue;
-      const extra = await admin.from('amd_legs').select('id,token,dest,campaign_id,contact_id').eq('firm_id', firm.id).eq('status', 'queued').is('asterisk_channel', null).in('agent_id', ready.map((row) => row.id));
-      const queued = (extra.data || []).map((row) => ({
-        id: String(row.id),
-        token: String(row.token || ''),
-        dest: String(row.dest || ''),
-        caller: '',
-        campaign_id: String(row.campaign_id || ''),
-        contact_id: String(row.contact_id || ''),
-      }));
-      const merged = { ...(plan as Record<string, unknown>), dial: [...(Array.isArray((plan as any).dial) ? (plan as any).dial : []), ...queued] };
-      await drivePool(admin, ami, ami.trunk, String(firm.id), merged);
+      if (ready.length) {
+        const ami = await loadAmi(admin, String(firm.id));
+        if (ami) {
+          const leader = ready[0];
+          const { data: plan, error } = await admin.rpc('mb_pool_plan', {
+            p_firm: firm.id,
+            p_agent: leader.id,
+            p_status: 'ready',
+            p_campaigns: leader.camps,
+          });
+          if (!error && plan) {
+            const extra = await admin.from('amd_legs').select('id,token,dest,campaign_id,contact_id').eq('firm_id', firm.id).eq('status', 'queued').is('asterisk_channel', null).in('agent_id', ready.map((row) => row.id));
+            const queued = (extra.data || []).map((row) => ({
+              id: String(row.id),
+              token: String(row.token || ''),
+              dest: String(row.dest || ''),
+              caller: '',
+              campaign_id: String(row.campaign_id || ''),
+              contact_id: String(row.contact_id || ''),
+            }));
+            const merged = { ...(plan as Record<string, unknown>), dial: [...(Array.isArray((plan as any).dial) ? (plan as any).dial : []), ...queued] };
+            await drivePool(admin, ami, ami.trunk, String(firm.id), merged);
+          }
+        }
+      }
+      await pullAiRecordings(admin, String(firm.id), settings).catch(() => undefined);
     }
     return json({ ok: true, seated });
   }
