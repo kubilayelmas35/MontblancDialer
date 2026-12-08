@@ -201,7 +201,7 @@ async function mbLoadLineFirms() {
   if (!superView && !firmAdmin) return;
   const gen = ++_lineLoadGen;
   box.innerHTML = `<div style="font-size:12px;color:var(--text-3);padding:8px;">${mbLineEsc(mbLineT('line.loading', 'Yükleniyor…'))}</div>`;
-  let rows = await sb('firms?select=id,name,settings:settings_public&order=name.asc').catch(() => []) || [];
+  let rows = await sb('firms?select=id,name,slug,settings:settings_public&order=name.asc').catch(() => []) || [];
   if (gen !== _lineLoadGen) return;
   if (!superView) {
     const mine = String(currentUser?.firm_id || '');
@@ -766,15 +766,28 @@ function mbAddBuyRate() {
   document.getElementById('buy-rate-list')?.insertAdjacentHTML('beforeend', mbBuyRateRow({}));
 }
 
+function mbMontblancBuyRates() {
+  const firm = (_lineRows || []).find((row) => {
+    const name = String(row?.name || '').toLowerCase();
+    const slug = String(row?.slug || '').toLowerCase();
+    return slug === 'montblanc' || name.includes('montblanc');
+  });
+  const rates = firm?.settings?.billing?.rates;
+  return Array.isArray(rates) ? rates.map((rate) => ({
+    prefix: String(rate?.prefix || '').replace(/\D/g, ''),
+    name: String(rate?.name || ''),
+    price: rate?.price,
+  })).filter((rate) => rate.prefix) : [];
+}
+
 async function mbLoadBuyTariff() {
   const box = document.getElementById('buy-rate-list');
   if (!box || typeof sb !== 'function') return;
   const rows = await sb('buy_tariff?id=eq.1&select=rates,ai_per_min').catch(() => null);
-  if (!rows) return;
-  const row = rows[0] || {};
+  const stored = Array.isArray(rows) && rows[0] && Array.isArray(rows[0].rates) ? rows[0].rates : [];
+  const rates = stored.length ? stored : mbMontblancBuyRates();
   const ai = document.getElementById('buy-ai-min');
-  if (ai) ai.value = Number(row.ai_per_min) > 0 ? String(row.ai_per_min) : '';
-  const rates = Array.isArray(row.rates) ? row.rates : [];
+  if (ai) ai.value = Number(rows?.[0]?.ai_per_min) > 0 ? String(rows[0].ai_per_min) : '';
   box.innerHTML = rates.map((rate) => mbBuyRateRow(rate)).join('');
 }
 

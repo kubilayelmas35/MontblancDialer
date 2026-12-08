@@ -10,38 +10,7 @@ create table if not exists public.buy_tariff (
 );
 
 insert into public.buy_tariff (id, rates)
-values (
-  1,
-  '[
-    {"prefix":"491371","name":"Almanya özel","price":5},
-    {"prefix":"491372","name":"Almanya özel","price":5},
-    {"prefix":"491373","name":"Almanya özel","price":5},
-    {"prefix":"491374","name":"Almanya özel","price":5},
-    {"prefix":"491375","name":"Almanya özel","price":5},
-    {"prefix":"491376","name":"Almanya özel","price":5},
-    {"prefix":"491377","name":"Almanya özel","price":5},
-    {"prefix":"491378","name":"Almanya özel","price":5},
-    {"prefix":"491379","name":"Almanya özel","price":5},
-    {"prefix":"491802","name":"Almanya özel","price":5},
-    {"prefix":"491804","name":"Almanya özel","price":5},
-    {"prefix":"491806","name":"Almanya özel","price":5},
-    {"prefix":"49160","name":"Almanya mobil","price":0.055},
-    {"prefix":"49170","name":"Almanya mobil","price":0.055},
-    {"prefix":"4915","name":"Almanya mobil","price":0.055},
-    {"prefix":"4916","name":"Almanya mobil","price":0.055},
-    {"prefix":"4917","name":"Almanya mobil","price":0.055},
-    {"prefix":"491","name":"Almanya mobil","price":0.055},
-    {"prefix":"492","name":"Almanya sabit","price":0.025},
-    {"prefix":"493","name":"Almanya sabit","price":0.025},
-    {"prefix":"494","name":"Almanya sabit","price":0.025},
-    {"prefix":"495","name":"Almanya sabit","price":0.025},
-    {"prefix":"496","name":"Almanya sabit","price":0.025},
-    {"prefix":"497","name":"Almanya sabit","price":0.025},
-    {"prefix":"498","name":"Almanya sabit","price":0.025},
-    {"prefix":"499","name":"Almanya sabit","price":0.025},
-    {"prefix":"49","name":"Almanya sabit","price":0.025}
-  ]'::jsonb
-)
+values (1, '[]'::jsonb)
 on conflict (id) do nothing;
 
 alter table public.buy_tariff enable row level security;
