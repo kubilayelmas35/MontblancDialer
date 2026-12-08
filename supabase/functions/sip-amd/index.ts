@@ -346,11 +346,33 @@ function packLine(value: string, max: number) {
   return String(value || '').replace(/[\r\n^~,()"\\]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 }
 
-function aiLogOutcome(appt: Record<string, any>, secs: number) {
+const mailboxRe = /anrufbeantworter|mailbox|sprachbox|voicemail|signalton|piepton|nach dem ton|nachricht hinterlassen|hinterlassen sie|vielen dank f(ü|u)r ihren anruf|danke f(ü|u)r ihren anruf|nicht erreichbar|nicht zu erreichen|kein anschluss|der teilnehmer|the person you|not available/i;
+
+// Sonucu yalnız personel sonuc_yaz ile yazar; yazmadıysa konuşma olmamış sayılır.
+function aiLogOutcome(appt: Record<string, any>, userText: string, ended: string) {
   const durum = String(appt?.durum || '').toLowerCase();
   if (durum === 'qc_bekleniyor' || durum === 'appointment') return 'appointment';
   if (['negative', 'callback', 'no_answer', 'voicemail', 'dnc', 'busy', 'phone_off', 'basarili', 'basarisiz', 'beklemede', 'ulasilamadi', 'iptal'].includes(durum)) return durum;
-  return secs > 0 ? 'callback' : 'no_answer';
+  if (/voicemail/i.test(ended) || mailboxRe.test(userText)) return 'voicemail';
+  return 'no_answer';
+}
+
+async function closeAiContact(admin: ReturnType<typeof createClient>, contactId: string, outcome: string) {
+  if (!uuidRe.test(contactId)) return;
+  const status = ['appointment', 'basarili', 'qc_bekleniyor'].includes(outcome) ? 'appointment'
+    : ['negative', 'basarisiz', 'dnc', 'iptal'].includes(outcome) ? 'negative'
+    : ['callback', 'beklemede'].includes(outcome) ? 'callback'
+    : outcome === 'voicemail' ? 'voicemail'
+    : 'no_answer';
+  const { data: row } = await admin.from('contacts').select('attempt_count').eq('id', contactId).eq('status', 'calling').maybeSingle();
+  if (!row) return;
+  await admin.from('contacts').update({
+    status,
+    locked_by: null,
+    locked_at: null,
+    attempt_count: (Number(row.attempt_count) || 0) + 1,
+    last_called_at: new Date().toISOString(),
+  }).eq('id', contactId).eq('status', 'calling');
 }
 
 // Havuzdan ElevenLabs'e düşen konuşmanın sesi. Telesekreter ve açılmayan aramada süre yok, onlar yazılmaz.
@@ -358,7 +380,7 @@ async function pullAiRecordings(admin: ReturnType<typeof createClient>, firmId: 
   const key = String(settings?.integrations?.elevenlabs_api_key || '').slice(0, 300);
   const hasAi = Array.isArray(settings?.ai_staff) && settings.ai_staff.length > 0;
   if (!key || !hasAi) return;
-  const listed = await elJson(key, 'GET', '/v1/convai/conversations?page_size=12');
+  const listed = await elJson(key, 'GET', '/v1/convai/conversations?page_size=20');
   const rows = Array.isArray(listed.data?.conversations) ? listed.data.conversations : [];
   const fresh = Math.floor(Date.now() / 1000) - 45 * 60;
   let saved = 0;
@@ -403,6 +425,10 @@ async function pullAiRecordings(admin: ReturnType<typeof createClient>, firmId: 
     if (!url && !rawOk && !dup?.id) continue;
     const turns = Array.isArray(detail.data?.transcript) ? detail.data.transcript : [];
     const transcript = turns.filter((line: any) => line?.message).map((line: any) => `${line.role === 'agent' ? 'YZ' : 'Kisi'}: ${String(line.message).slice(0, 400)}`).join('\n').slice(0, 2800);
+    const userText = turns.filter((line: any) => line?.role === 'user' && line?.message).map((line: any) => String(line.message)).join(' ').slice(0, 1200);
+    const ended = String(meta.termination_reason || detail.data?.termination_reason || '');
+    const calls = turns.flatMap((line: any) => Array.isArray(line?.tool_calls) ? line.tool_calls : []);
+    const vmTool = calls.some((call: any) => String(call?.tool_name || call?.name || '') === 'voicemail_detection');
     const summary = String(detail.data?.analysis?.transcript_summary || '').slice(0, 600);
     const ek = appt.form_ek && typeof appt.form_ek === 'object' ? appt.form_ek : {};
     const staffId = String(ek.callin_staff_id || '').slice(0, 40);
@@ -419,7 +445,7 @@ async function pullAiRecordings(admin: ReturnType<typeof createClient>, firmId: 
       operator_name: opName,
       ai_staff_id: staffId || null,
       phone: String(appt.telefonnummer || '').slice(0, 40) || null,
-      outcome: aiLogOutcome(appt, secs),
+      outcome: aiLogOutcome(appt, userText, vmTool ? `voicemail ${ended}` : ended),
       duration_sec: secs,
       notes,
       telnyx_call_id: tag,
@@ -437,13 +463,34 @@ async function pullAiRecordings(admin: ReturnType<typeof createClient>, firmId: 
       const { data: made, error } = await admin.from('call_logs').insert(log).select('id').maybeSingle();
       if (error) console.error('ai recording log', error.message);
       logId = String(made?.id || '');
-      if (logId) await admin.from('appointments').update({ form_ek: { ...ek, callin_conv: conv, callin_log: logId, callin_sec: secs } }).eq('id', appt.id);
     }
+    if (logId && (ek.callin_state !== 'done' || ek.callin_log !== logId)) {
+      await admin.from('appointments').update({ form_ek: { ...ek, callin_conv: conv, callin_log: logId, callin_sec: secs, callin_state: 'done' } }).eq('id', appt.id);
+    }
+    await closeAiContact(admin, String(appt.contact_id || ''), log.outcome);
+    if (ek.callin_leg) await admin.from('amd_legs').update({ logged: true }).eq('token', String(ek.callin_leg)).eq('status', 'done');
     if (logId && rawOk && !dup?.ai_cost_settled) {
       const charged = await admin.rpc('mb_ai_charge', { p_log: logId, p_raw: rawCost });
       if (charged.error) console.error('ai charge', charged.error.message);
     }
     if (url) saved += 1;
+  }
+}
+
+// ElevenLabs kaydı gelmeyen (hemen kapanan) YZ görüşmesinde kişi "aranıyor"da kalmasın.
+async function closeQuietAiLegs(admin: ReturnType<typeof createClient>, firmId: string, staffList: Record<string, any>[]) {
+  const ids = staffList.map((row) => String(row?.user_id || '')).filter((id) => uuidRe.test(id));
+  if (!ids.length) return;
+  const { data: legs } = await admin.from('amd_legs').select('id,token,contact_id')
+    .eq('firm_id', firmId).eq('pool', true).eq('status', 'done').eq('logged', false).in('agent_id', ids)
+    .lt('created_at', new Date(Date.now() - 20 * 60000).toISOString()).limit(20);
+  for (const leg of legs || []) {
+    await closeAiContact(admin, String(leg.contact_id || ''), 'no_answer');
+    const { data: appt } = await admin.from('appointments').select('id,form_ek').eq('firm_id', firmId).filter('form_ek->>callin_leg', 'eq', String(leg.token || '')).maybeSingle();
+    if (appt?.id && appt.form_ek?.callin_state === 'dialing') {
+      await admin.from('appointments').update({ form_ek: { ...appt.form_ek, callin_state: 'done' } }).eq('id', appt.id);
+    }
+    await admin.from('amd_legs').update({ logged: true }).eq('id', leg.id);
   }
 }
 
@@ -481,7 +528,8 @@ async function ensureAiLine(admin: ReturnType<typeof createClient>, firmId: stri
     const voice = String(staff?.voice_id || '').replace(/[^A-Za-z0-9]/g, '');
     const hit = Object.entries(agents).find(([name, row]) => voice && name.includes(voice) && (row as any)?.id)
       || Object.entries(agents).find(([, row]) => (row as any)?.id);
-    const agentId = String((hit?.[1] as any)?.id || '');
+    const own = String(staff?.el_agent || '');
+    const agentId = /^agent_[a-z0-9]{10,60}$/i.test(own) ? own : String((hit?.[1] as any)?.id || '');
     if (!agentId) return;
     const number = `ai${ext}`;
     const trunk = {
@@ -582,23 +630,21 @@ async function bumpAiAgents(admin: ReturnType<typeof createClient>, firmId: stri
       const got = await elJson(key, 'GET', `/v1/convai/agents/${encodeURIComponent(id)}`);
       const cfg = got.data?.conversation_config;
       if (!got.ok || !cfg?.agent) return;
-      cfg.agent.first_message = '{{sip_greeting}}{{greeting}}';
+      cfg.agent.first_message = '{{sip_greeting}}';
       const have = Array.isArray(cfg.agent.prompt?.tool_ids) ? cfg.agent.prompt.tool_ids.map((id: unknown) => String(id || '')) : [];
       const handId = String(tools.insana_aktar || '');
       const toolIds = handId && !have.includes(handId) ? [...have, handId] : have;
       cfg.agent.prompt = {
         ...(cfg.agent.prompt || {}),
-        prompt: '{{sip_brief}}{{brief}}\n\nIf the caller asks for a person or you cannot continue, call insana_aktar once. transferred: one short sentence that a colleague is taking the call, then stay silent. no_agent: nobody is free. Save a callback or wait result with sonuc_yaz and end the call.',
+        prompt: '{{sip_brief}}\n\nIf the caller asks for a person or you cannot continue, call insana_aktar once. transferred: one short sentence that a colleague is taking the call, then stay silent. no_agent: nobody is free. Save a callback result with sonuc_yaz only if the person asked for a later call, then end the call.',
         tool_ids: toolIds,
       };
+      // ElevenLabs boş yer tutucuyu eksik sayar ve ilk mesajda çağrıyı düşürür.
       const placeholders = {
         ...(cfg.agent.dynamic_variables?.dynamic_variable_placeholders || {}),
-        brief: '',
-        greeting: '',
-        callin_token: '',
-        sip_brief: '',
-        sip_greeting: '',
-        sip_callin_token: '',
+        sip_brief: 'No context.',
+        sip_greeting: 'Hallo, guten Tag.',
+        sip_callin_token: 'none',
       };
       cfg.agent.dynamic_variables = { ...(cfg.agent.dynamic_variables || {}), dynamic_variable_placeholders: placeholders };
       const pushed = await elJson(key, 'PATCH', `/v1/convai/agents/${encodeURIComponent(id)}`, { conversation_config: cfg });
@@ -908,8 +954,23 @@ Deno.serve(async (req) => {
       });
     }
     const who = [contact?.first_name, contact?.last_name].map((part) => String(part || '').trim()).filter(Boolean).join(' ');
+    const phone = String(contact?.phone || leg.dest || '');
+    if (uuidRe.test(String(leg.agent_id || ''))) {
+      const now = new Date().toISOString();
+      await admin.from('agent_sessions').update({
+        status: 'on_call',
+        campaign_id: leg.campaign_id || null,
+        current_contact_id: leg.contact_id || null,
+        current_contact_name: (who || phone).slice(0, 120),
+        current_contact_phone: phone.slice(0, 40),
+        call_started_at: now,
+        call_start: now,
+        last_seen: now,
+      }).eq('agent_id', leg.agent_id);
+    }
     const fields: Record<string, string> = {
       ad: who, isim: who, name: who,
+      vorname: String(contact?.first_name || '').trim(), nachname: String(contact?.last_name || '').trim(), soyad: String(contact?.last_name || '').trim(),
       telefon: String(contact?.phone || leg.dest || ''), phone: String(contact?.phone || leg.dest || ''),
       plz: String(contact?.plz || ''),
       sehir: String(contact?.city || ''), city: String(contact?.city || ''), ort: String(contact?.city || ''),
@@ -921,7 +982,7 @@ Deno.serve(async (req) => {
       .replace(/\s{2,}/g, ' ')
       .trim();
     const greet = packLine(fill(String(staff?.greeting || 'Guten Tag.')), 160);
-    const brief = packLine(`Takilirsan veya insan isterse insana_aktar cagir. no_agent ise geri arama yazip kapat. ${fill(String(staff?.prompt || ''))} Kisi: ${who || 'musteri'}. Numara: ${String(contact?.phone || leg.dest || '')}. Sonucu sonuc_yaz ile yaz ve kapat.`, 480);
+    const brief = packLine(`Contact: ${who || 'unknown'}. Phone: ${phone}. Answering machine or announcement: call voicemail_detection at once. Real talk: always save the result with sonuc_yaz before end_call. ${fill(String(staff?.prompt || ''))}`, 480);
     return new Response(`${callin}^${greet}^${brief}`, { status: 200, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
   }
 
@@ -971,15 +1032,39 @@ Deno.serve(async (req) => {
         };
         if (String(seat?.status || '') !== 'ready') patch.ready_since = now;
         await admin.from('pool_seats').upsert(patch, { onConflict: 'agent_id' });
-        const { data: face } = await admin.from('agent_sessions').select('status').eq('agent_id', userId).maybeSingle();
-        const faceStatus = String(face?.status || '');
+        const { data: talk } = await admin.from('amd_legs').select('contact_id,campaign_id,dest,bridged_at').eq('agent_id', userId).eq('pool', true).eq('status', 'bridged').gt('bridged_at', new Date(Date.now() - 15 * 60000).toISOString()).order('bridged_at', { ascending: false }).limit(1);
+        const line = talk?.[0];
         const facePatch: Record<string, unknown> = {
           firm_id: firm.id,
-          campaign_id: camps[0] || null,
+          campaign_id: line?.campaign_id || camps[0] || null,
           last_seen: now,
           agent_name: String(row?.name || 'YZ').slice(0, 40),
+          status: line ? 'on_call' : 'ready',
         };
-        if (faceStatus !== 'on_call' && faceStatus !== 'calling') facePatch.status = 'ready';
+        if (line) {
+          const { data: face } = await admin.from('agent_sessions').select('current_contact_id').eq('agent_id', userId).maybeSingle();
+          if (String(face?.current_contact_id || '') !== String(line.contact_id || '')) {
+            const { data: person } = line.contact_id
+              ? await admin.from('contacts').select('first_name,last_name,phone').eq('id', line.contact_id).maybeSingle()
+              : { data: null };
+            const phone = String(person?.phone || line.dest || '');
+            const name = [person?.first_name, person?.last_name].map((part) => String(part || '').trim()).filter(Boolean).join(' ');
+            Object.assign(facePatch, {
+              current_contact_id: line.contact_id || null,
+              current_contact_name: (name || phone).slice(0, 120),
+              current_contact_phone: phone.slice(0, 40),
+              call_started_at: line.bridged_at || now,
+              call_start: line.bridged_at || now,
+            });
+          }
+        } else {
+          Object.assign(facePatch, {
+            current_contact_id: null,
+            current_contact_name: null,
+            current_contact_phone: null,
+            call_started_at: null,
+          });
+        }
         await admin.from('agent_sessions').update(facePatch).eq('agent_id', userId);
         ready.push({ id: userId, camps });
         seated += 1;
@@ -1013,6 +1098,7 @@ Deno.serve(async (req) => {
         }
       }
       await pullAiRecordings(admin, String(firm.id), settings).catch(() => undefined);
+      await closeQuietAiLegs(admin, String(firm.id), staffList).catch(() => undefined);
     }
     return json({ ok: true, seated });
   }

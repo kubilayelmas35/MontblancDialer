@@ -484,6 +484,11 @@ function mbAiSeatCamp(staff) {
 async function mbAiSyncLiveSession(staff, meta) {
   if (!staff?.user_id || typeof upsertAgentSession !== 'function') return;
   const open = meta && !meta.doneAt;
+  if (!open && staff.running && typeof sb === 'function') {
+    // Havuz görüşmesini sunucu yazar; sayfa onu "hazır" diye ezmesin.
+    const rows = await sb(`agent_sessions?agent_id=eq.${staff.user_id}&select=status&limit=1`).catch(() => []) || [];
+    if (rows[0]?.status === 'on_call') return;
+  }
   const camp = open && mbAiUuid(meta?.campId) ? meta.campId : (staff.running ? mbAiSeatCamp(staff) : null);
   const payload = {
     agent_id: staff.user_id,
@@ -1786,7 +1791,21 @@ function mbAiPaintRunLive(staffId) {
   }
   if (!staff) return;
   const max = mbAiPoolLineMax(staff);
-  const rows = mbAiRunLiveRows(staffId);
+  const rows = mbAiRunLiveRows(staffId).slice();
+  const face = staff.running ? staff._live : null;
+  if (face && !rows.some((row) => !row.doneAt)) {
+    const at = Date.parse(String(face.call_started_at || '')) || Date.now();
+    rows.unshift({
+      key: `face:${staffId}`,
+      name: String(face.current_contact_name || '').trim(),
+      phone: String(face.current_contact_phone || '').trim(),
+      camp: mbAiCampName(face.campaign_id),
+      phase: 'talking',
+      secs: Math.max(0, Math.round((Date.now() - at) / 1000)),
+      at,
+      doneAt: 0,
+    });
+  }
   const open = Math.max(rows.filter((row) => !row.doneAt).length, Number(staff._lines) || 0);
   if (cap) {
     cap.textContent = staff.running
@@ -2178,7 +2197,7 @@ async function mbAiPickRunMode(mode) {
 function mbAiStartRunLoop() {
   mbAiStopRunLoop();
   if (!_aiDesk || _aiDesk.view !== 'run') return;
-  _aiRunTimer = setInterval(() => { void mbAiRunTick(); }, 20000);
+  _aiRunTimer = setInterval(() => { void mbAiRunTick(); }, 8000);
   void mbAiRunTick();
 }
 
@@ -2218,7 +2237,14 @@ async function mbAiPollLines() {
     const rows = await sb(`contacts?select=campaign_id&campaign_id=in.(${ids.join(',')})&status=eq.calling&last_called_at=gte.${since}&limit=40`).catch(() => []) || [];
     rows.forEach((row) => { counts[row.campaign_id] = (counts[row.campaign_id] || 0) + 1; });
   }
+  const users = running.map((row) => row.user_id).filter(mbAiUuid);
+  const faces = users.length && typeof sb === 'function'
+    ? await sb(`agent_sessions?agent_id=in.(${users.join(',')})&select=agent_id,status,campaign_id,current_contact_name,current_contact_phone,call_started_at`).catch(() => []) || []
+    : [];
+  const faceOf = new Map(faces.map((row) => [String(row.agent_id), row]));
   (_aiDesk?.staff || []).forEach((row) => {
+    const face = row.running ? faceOf.get(String(row.user_id || '')) : null;
+    row._live = face?.status === 'on_call' ? face : null;
     if (!row.running || row.kind === 'qc') {
       row._lines = 0;
       return;
@@ -3686,7 +3712,7 @@ async function mbAiLiveSnapshot(firmId) {
   const userIds = staff.map((row) => row.user_id).filter(mbAiUuid);
   let sessions = [];
   if (userIds.length && typeof sb === 'function') {
-    sessions = await sb(`agent_sessions?agent_id=in.(${userIds.join(',')})&select=agent_id,status,agent_name,current_contact_name,current_contact_phone,last_seen`).catch(() => []) || [];
+    sessions = await sb(`agent_sessions?agent_id=in.(${userIds.join(',')})&select=agent_id,status,agent_name,current_contact_name,current_contact_phone,call_started_at,last_seen`).catch(() => []) || [];
   }
   const byUser = new Map(sessions.map((row) => [String(row.agent_id), row]));
   let talking = 0;
@@ -3705,7 +3731,7 @@ async function mbAiLiveSnapshot(firmId) {
       phase,
       who: live[0]?.name || sess?.current_contact_name || '',
       phone: live[0]?.phone || sess?.current_contact_phone || '',
-      at: Number(live[0]?.at) || 0,
+      at: Number(live[0]?.at) || (sess?.status === 'on_call' ? Date.parse(String(sess.call_started_at || '')) || 0 : 0),
       stopWhy: !row.running ? mbAiStopWhyLabel(row.id) : '',
     };
   });
