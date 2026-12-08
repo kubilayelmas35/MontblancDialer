@@ -567,7 +567,7 @@ function openCampRules(campId) {
   if (typeof openModal === 'function') openModal('m-camp-rules');
 }
 
-const MB_PERSONNEL_ROLES = ['agent', 'qc', 'firm_admin', 'field_agent', 'admin', 'super_admin'];
+const MB_PERSONNEL_ROLES = ['agent', 'qc', 'firm_admin', 'field_agent', 'admin', 'super_admin', 'ai'];
 
 async function loadCampPersonnel() {
   const el = document.getElementById('cd-agents');
@@ -602,9 +602,17 @@ async function loadCampPersonnel() {
     return;
   }
   el.innerHTML = rows.map((u) => {
-    const on = guest ? assigned.has(String(u.id)) : !off.has(String(u.id));
+    const isAi = String(u.role || '') === 'ai';
+    const onCamp = live.has(String(u.id));
+    if (isAi && !onCamp) return '';
+    const on = isAi ? true : (guest ? assigned.has(String(u.id)) : !off.has(String(u.id)));
     const name = String(u.name || '').trim() || campT('camp.agent.unnamed', 'Personel');
-    const online = live.has(String(u.id)) ? ` <span style="font-size:10px;color:var(--text-3);">(${esc(campT('camp.agent.live', 'çevrimiçi'))})</span>` : '';
+    const online = onCamp ? ` <span style="font-size:10px;color:var(--text-3);">(${esc(campT('camp.agent.live', 'çevrimiçi'))})</span>` : '';
+    if (isAi) {
+      return `<div style="display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--bg-3);border-radius:8px;">
+<span style="font-size:13px;font-weight:700;">${esc(name)}</span>${online}
+</div>`;
+    }
     return `<label style="display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--bg-3);border-radius:8px;cursor:pointer;">
 <input type="checkbox" data-personnel-id="${esc(u.id)}" ${on ? 'checked' : ''} onchange="campPersonnelToggle(this.dataset.personnelId, this.checked)" style="width:16px;height:16px;">
 <span style="font-size:13px;font-weight:700;">${esc(name)}</span>${online}

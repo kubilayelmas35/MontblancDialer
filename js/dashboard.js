@@ -41,7 +41,13 @@ function mbStartLiveWatch() {
     } catch (_) {}
     finally { window._mbLiveWatchBusy = false; }
   };
-  window._mbLiveWatch = setInterval(pull, 1000);
+  window._mbLiveWatch = setInterval(() => {
+    pull();
+    const dashOn = !!document.getElementById('page-dashboard')?.classList.contains('active');
+    if (!dashOn) return;
+    window._mbLineRefresh = (window._mbLineRefresh || 0) + 1;
+    if (window._mbLineRefresh % 8 === 0 && typeof mbDashRefreshLines === 'function') void mbDashRefreshLines();
+  }, 1000);
 }
 
 function mbStartPresenceBeat() {
@@ -3833,6 +3839,7 @@ async function renderDashLiveAgents() {
   (Array.isArray(camps) ? camps : []).forEach((c) => { if (c?.id) _dashLiveCamps[c.id] = c.name || ''; });
   (Array.isArray(queues) ? queues : []).forEach((q) => { if (q?.id) window._mbQueueNames[q.id] = q.name || ''; });
   _dashLiveCache = mbWithLiveStatus(sessions).slice().sort(compareLiveAgents);
+  window._dashLiveCache = _dashLiveCache;
   _paintDashLive();
 }
 

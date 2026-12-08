@@ -203,24 +203,32 @@ async function mbDashRemainMap(ids) {
   return { map, ok: true };
 }
 
-function mbDashPaceTarget(camps, seatsByFirm) {
-  const byFirm = {};
+function mbDashPaceTarget(camps, seats) {
+  const speedOf = {};
   (camps || []).forEach((camp) => {
-    const key = camp.firm_id || '_';
-    if (!byFirm[key]) byFirm[key] = [];
-    byFirm[key].push(camp);
+    if (!camp?.id) return;
+    speedOf[camp.id] = Math.min(10, Math.max(1, parseInt(camp.dial_speed, 10) || 1));
   });
   let target = 0;
-  Object.keys(byFirm).forEach((key) => {
-    const group = byFirm[key];
-    const seats = seatsByFirm[key] || 0;
-    const openN = Math.max(1, group.length);
-    group.forEach((camp) => {
-      const speed = Math.min(10, Math.max(1, parseInt(camp.dial_speed, 10) || 1));
-      target += seats * Math.max(1, Math.floor(speed / openN));
-    });
+  (Array.isArray(seats) ? seats : []).forEach((seat) => {
+    if (seat?.status !== 'ready' && seat?.status !== 'calling') return;
+    const speed = speedOf[seat.campaign_id];
+    if (!speed) return;
+    target += speed;
   });
   return target;
+}
+
+async function mbDashRefreshLines() {
+  const ops = window._dashBriefSnap?.ops;
+  if (!ops) return;
+  const rows = window._dashLiveCache || window._tbLiveRows || [];
+  const live = typeof mbWithLiveStatus === 'function' ? mbWithLiveStatus(rows) : rows;
+  ops.liveSeats = live;
+  ops.ready = live.filter((row) => row.status === 'ready').length;
+  ops.onCall = live.filter((row) => row.status === 'on_call').length;
+  if (ops.ids?.length) ops.ringing = await mbDashLinesOut(ops.ids);
+  mbDashPaintPills(ops);
 }
 
 async function mbDashLinesOut(ids) {
@@ -236,7 +244,7 @@ async function mbDashLinesOut(ids) {
 async function mbDashOps(ff) {
   const [camps, seatRows, firms] = await Promise.all([
     sb(`campaigns?select=id,name,dial_speed,firm_id&status=eq.active${ff}&order=name.asc&limit=40`).catch(() => []),
-    sb(`agent_sessions?select=agent_id,firm_id,status,last_seen,updated_at&status=in.(ready,calling,on_call)${ff}&limit=300`).catch(() => []),
+    sb(`agent_sessions?select=agent_id,firm_id,status,campaign_id,last_seen,updated_at&status=in.(ready,calling,on_call)${ff}&limit=300`).catch(() => []),
     sb(`firms?select=id,name&limit=100`).catch(() => []),
   ]);
   const list = camps || [];
@@ -261,7 +269,8 @@ async function mbDashOps(ff) {
     paceCamps: list,
     seatsByFirm,
     onCall,
-    target: mbDashPaceTarget(list, seatsByFirm),
+    liveSeats,
+    target: mbDashPaceTarget(list, liveSeats),
     ringing: ringing == null ? 0 : ringing,
     pool: null,
     firmName,
@@ -295,7 +304,7 @@ function mbDashFillRemain(ops) {
 function mbDashPaintPills(ops) {
   const host = document.getElementById('dash-live-pace');
   if (!host || !ops) return;
-  if (ops.paceCamps && ops.seatsByFirm) ops.target = mbDashPaceTarget(ops.paceCamps, ops.seatsByFirm);
+  if (ops.paceCamps && ops.liveSeats) ops.target = mbDashPaceTarget(ops.paceCamps, ops.liveSeats);
   const shown = (value) => (value == null || value === '' ? '—' : value);
   const pill = (cls, label, value) => `<span class="dash-live-pill dash-live-pill--${cls}">${label}: <b>${shown(value)}</b></span>`;
   host.innerHTML = [

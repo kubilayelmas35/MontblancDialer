@@ -473,21 +473,65 @@ async function mbAiEnsureOperatorUser(staff, firmId) {
   return mbAiUuid(id) ? id : '';
 }
 
+function mbAiSeatCamp(staff) {
+  const ids = mbAiFocusIds(staff);
+  return ids.length ? ids[0] : null;
+}
+
 async function mbAiSyncLiveSession(staff, meta) {
   if (!staff?.user_id || typeof upsertAgentSession !== 'function') return;
   const open = meta && !meta.doneAt;
+  const camp = open && mbAiUuid(meta?.campId) ? meta.campId : (staff.running ? mbAiSeatCamp(staff) : null);
   const payload = {
     agent_id: staff.user_id,
     agent_name: staff.name || staff.id,
-    firm_id: _aiFirmId || null,
+    firm_id: _aiFirmId || (typeof currentUser !== 'undefined' ? currentUser?.firm_id : null) || null,
     status: staff.running ? (open ? 'on_call' : 'ready') : 'offline',
     last_seen: new Date().toISOString(),
     current_contact_name: open ? (meta.name || meta.phone || '') : null,
     current_contact_phone: open ? (meta.phone || '') : null,
-    campaign_id: open && mbAiUuid(meta.campId) ? meta.campId : null,
+    campaign_id: camp,
     call_started_at: open ? new Date(meta.at || Date.now()).toISOString() : null,
   };
   await upsertAgentSession(payload).catch(() => null);
+}
+
+async function mbAiTouchSeats() {
+  if (typeof sb !== 'function' || typeof upsertAgentSession !== 'function') return;
+  if (window._aiSeatBeatBusy) return;
+  const now = Date.now();
+  if (now - (window._aiSeatBeatAt || 0) < 15000) return;
+  window._aiSeatBeatAt = now;
+  window._aiSeatBeatBusy = true;
+  const prevFirm = _aiFirmId;
+  try {
+    const fid = (typeof getActiveFirmId === 'function' && getActiveFirmId())
+      || _aiFirmId
+      || (typeof currentUser !== 'undefined' && currentUser?.firm_id)
+      || '';
+    if (!mbAiUuid(fid)) return;
+    let list = window._aiStaffByFirm?.[fid];
+    if (!Array.isArray(list)) {
+      const rows = await sb(`firms?id=eq.${fid}&select=settings:settings_public`).catch(() => []);
+      list = mbAiStaffList(rows?.[0]?.settings || {});
+      window._aiStaffByFirm = window._aiStaffByFirm || {};
+      window._aiStaffByFirm[fid] = list;
+    }
+    _aiFirmId = fid;
+    for (const row of list) {
+      if (!row?.running || !row.user_id || !mbAiWithinHours(row)) continue;
+      await mbAiSyncLiveSession(row, null);
+    }
+  } finally {
+    _aiFirmId = prevFirm;
+    window._aiSeatBeatBusy = false;
+  }
+}
+
+function mbAiStartSeatBeat() {
+  if (window._aiSeatBeatTimer) return;
+  window._aiSeatBeatTimer = setInterval(() => { void mbAiTouchSeats(); }, 15000);
+  void mbAiTouchSeats();
 }
 
 function mbAiStaffList(settings) {
@@ -1730,7 +1774,7 @@ function mbAiPaintRunLive(staffId) {
   if (!staff) return;
   const max = Math.max(1, Number(staff.parallel) || 1);
   const rows = mbAiRunLiveRows(staffId);
-  const open = rows.filter((row) => !row.doneAt).length;
+  const open = Math.max(rows.filter((row) => !row.doneAt).length, Number(staff._lines) || 0);
   if (cap) {
     cap.textContent = staff.running
       ? mbAiSay('ai.run.cap', '{open} / {max} hat').replace('{open}', String(open)).replace('{max}', String(max))
@@ -2145,7 +2189,29 @@ async function mbAiRunTick() {
       await mbAiAutoStop(row, 'hours', `${String(row.call_from || '').slice(0, 5)}–${String(row.call_until || '').slice(0, 5)}`);
     }
   }
+  await mbAiPollLines();
   (_aiDesk.staff || []).forEach((row) => mbAiPaintRunLive(row.id));
+  for (const row of list) {
+    if (row.running) void mbAiSyncLiveSession(row, null);
+  }
+}
+
+async function mbAiPollLines() {
+  const running = (_aiDesk?.staff || []).filter((row) => row.running && row.kind !== 'qc');
+  const ids = [...new Set(running.flatMap((row) => mbAiFocusIds(row)))].filter(mbAiUuid);
+  const counts = {};
+  if (ids.length && typeof sb === 'function') {
+    const since = encodeURIComponent(new Date(Date.now() - 90000).toISOString());
+    const rows = await sb(`contacts?select=campaign_id&campaign_id=in.(${ids.join(',')})&status=eq.calling&last_called_at=gte.${since}&limit=40`).catch(() => []) || [];
+    rows.forEach((row) => { counts[row.campaign_id] = (counts[row.campaign_id] || 0) + 1; });
+  }
+  (_aiDesk?.staff || []).forEach((row) => {
+    if (!row.running || row.kind === 'qc') {
+      row._lines = 0;
+      return;
+    }
+    row._lines = mbAiFocusIds(row).reduce((sum, id) => sum + (counts[id] || 0), 0);
+  });
 }
 
 async function mbAiDryWhy(staff, pool, kind, who) {
@@ -3851,3 +3917,5 @@ async function mbAiWatchCall(apptId) {
     return;
   }
 }
+
+mbAiStartSeatBeat();

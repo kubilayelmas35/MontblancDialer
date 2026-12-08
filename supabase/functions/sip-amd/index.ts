@@ -938,6 +938,11 @@ Deno.serve(async (req) => {
         const on = row?.running === true && aiWithinHours(row);
         if (!on) {
           await admin.from('pool_seats').update({ status: 'offline' }).eq('agent_id', userId);
+          await admin.from('agent_sessions').update({
+            status: 'offline',
+            campaign_id: null,
+            last_seen: new Date().toISOString(),
+          }).eq('agent_id', userId);
           continue;
         }
         const { data: ext } = await admin.rpc('mb_ai_extension', { p_user: userId, p_firm: firm.id });
@@ -954,6 +959,16 @@ Deno.serve(async (req) => {
         };
         if (String(seat?.status || '') !== 'ready') patch.ready_since = now;
         await admin.from('pool_seats').upsert(patch, { onConflict: 'agent_id' });
+        const { data: face } = await admin.from('agent_sessions').select('status').eq('agent_id', userId).maybeSingle();
+        const faceStatus = String(face?.status || '');
+        const facePatch: Record<string, unknown> = {
+          firm_id: firm.id,
+          campaign_id: camps[0] || null,
+          last_seen: now,
+          agent_name: String(row?.name || 'YZ').slice(0, 40),
+        };
+        if (faceStatus !== 'on_call' && faceStatus !== 'calling') facePatch.status = 'ready';
+        await admin.from('agent_sessions').update(facePatch).eq('agent_id', userId);
         ready.push({ id: userId, camps });
         seated += 1;
         if (String(row?.kind || '') === 'qc') await queueQcLegs(admin, String(firm.id), userId, row);

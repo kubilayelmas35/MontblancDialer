@@ -117,9 +117,19 @@ async function attachCampaignPeople() {
     });
     (sessions || []).forEach((s) => {
       if (s.campaign_id !== c.id) return;
+      const live = !!(s.status && s.status !== 'offline');
       const prev = people.get(s.agent_id);
-      if (!prev) return;
-      if (s.status && s.status !== 'offline') prev.live = true;
+      if (prev) {
+        if (live) prev.live = true;
+        return;
+      }
+      if (!live) return;
+      people.set(s.agent_id, {
+        agent_id: s.agent_id,
+        name: s.agent_name || nameById[s.agent_id] || '',
+        assigned: false,
+        live: true,
+      });
     });
     c._people = [...people.values()];
   });

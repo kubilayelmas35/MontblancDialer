@@ -277,11 +277,13 @@ async function callinDeskLoadStats() {
   const week = callinDeskWeekRange();
   const aiQ = `call_logs?firm_id=eq.${firmId}&started_at=gte.${gte}&started_at=lt.${lt}&or=(work_type.eq.ai_sales,work_type.eq.ai_qc,ai_staff_id.not.is.null)&select=id,outcome,duration_sec,cost_usd,ai_cost,work_type,ai_staff_id,campaign_id&limit=800`;
   const aiPlain = aiQ.replace(',ai_cost', '');
-  const huQ = `call_logs?firm_id=eq.${firmId}&started_at=gte.${gte}&started_at=lt.${lt}&ai_staff_id=is.null&work_type=not.in.(ai_sales,ai_qc)&select=id,outcome,duration_sec,cost_usd&limit=800`;
+  const poolQ = `call_logs?firm_id=eq.${firmId}&started_at=gte.${gte}&started_at=lt.${lt}&work_type=eq.auto&ai_staff_id=is.null&select=id,outcome,duration_sec,campaign_id&limit=800`;
+  const huQ = `call_logs?firm_id=eq.${firmId}&started_at=gte.${gte}&started_at=lt.${lt}&ai_staff_id=is.null&work_type=not.in.(ai_sales,ai_qc,auto)&select=id,outcome,duration_sec,cost_usd&limit=800`;
   const weekQ = `call_logs?firm_id=eq.${firmId}&started_at=gte.${week.gte}&started_at=lt.${week.lt}&or=(work_type.eq.ai_sales,work_type.eq.ai_qc,ai_staff_id.not.is.null)&select=id,outcome,duration_sec,cost_usd,ai_cost,ai_staff_id&limit=2000`;
   const weekPlain = weekQ.replace(',ai_cost', '');
-  const [aiRows, huRows, weekRows, firmRows, camps] = await Promise.all([
+  const [aiRows, poolRows, huRows, weekRows, firmRows, camps] = await Promise.all([
     sb(aiQ).catch(() => sb(aiPlain).catch(() => [])),
+    sb(poolQ).catch(() => []),
     sb(huQ).catch(() => []),
     sb(weekQ).catch(() => sb(weekPlain).catch(() => [])),
     sb(`firms?id=eq.${firmId}&select=settings:settings_public`).catch(() => []),
@@ -290,9 +292,24 @@ async function callinDeskLoadStats() {
   const settings = firmRows?.[0]?.settings || window._aiFirmSettings?.[firmId] || {};
   window._aiFirmSettings = window._aiFirmSettings || {};
   window._aiFirmSettings[firmId] = settings;
+  const staffRows = typeof mbAiStaffList === 'function' ? mbAiStaffList(settings) : [];
+  const poolOwner = {};
+  staffRows.forEach((row) => {
+    if (!row?.running || row.kind === 'qc') return;
+    const ids = typeof mbAiFocusIds === 'function' ? mbAiFocusIds(row) : (row.campaign_ids || []);
+    ids.forEach((id) => {
+      if (!poolOwner[id]) poolOwner[id] = row.id;
+      else if (poolOwner[id] !== row.id) poolOwner[id] = '';
+    });
+  });
+  const ownedPool = (Array.isArray(poolRows) ? poolRows : []).map((row) => {
+    const sid = poolOwner[String(row.campaign_id || '')];
+    return sid ? { ...row, ai_staff_id: sid, work_type: 'auto' } : null;
+  }).filter(Boolean);
+  const aiAll = [...(Array.isArray(aiRows) ? aiRows : []), ...ownedPool];
   const campNames = {};
   (Array.isArray(camps) ? camps : []).forEach((c) => { if (c?.id) campNames[c.id] = c.name || c.id; });
-  const ai = callinDeskTally(aiRows);
+  const ai = callinDeskTally(aiAll);
   const human = callinDeskTally(huRows);
   const weekTally = callinDeskTally(weekRows);
   const rate = callinDeskRate(settings);
@@ -300,7 +317,7 @@ async function callinDeskLoadStats() {
   const estimate = rate > 0 ? mins * rate : 0;
   const byStaff = {};
   const byCampMap = {};
-  (Array.isArray(aiRows) ? aiRows : []).forEach((row) => {
+  aiAll.forEach((row) => {
     const sid = String(row.ai_staff_id || '');
     const cid = String(row.campaign_id || '') || '_';
     if (!byCampMap[cid]) byCampMap[cid] = { id: cid, name: campNames[cid] || (cid === '_' ? '—' : cid), dialed: 0, appt: 0 };
