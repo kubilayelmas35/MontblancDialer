@@ -156,7 +156,7 @@ function firmAi(settings: Record<string, any>) {
     forbidContract: ai.forbid_contract !== false,
     forbidOther: ai.forbid_other !== false,
     qcAssistant: clip(ai.qc_assistant_id, 80),
-    engine: ai.engine === 'super' ? 'super' as const : 'std' as const,
+    engine: 'super' as const,
     llm: llmOf(ai.llm),
   };
 }
@@ -178,7 +178,7 @@ function staffOf(settings: Record<string, any>, staffId: string, campaignId: str
   const ids = campIds(hit);
   if (ids.length && campaignId && !ids.includes(campaignId)) return { error: 'staff' as const };
   const results = Array.isArray(hit.results) ? hit.results.map((key: unknown) => normKey(key)).filter(Boolean) : [];
-  const engine = hit.engine === 'super' ? 'super' as const : hit.engine === 'std' ? 'std' as const : '';
+  const engine = 'super' as const;
   const userId = String(hit.user_id || '');
   return {
     id: staffId,

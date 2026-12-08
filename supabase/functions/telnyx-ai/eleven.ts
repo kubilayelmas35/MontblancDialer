@@ -4,14 +4,18 @@ import { clip, normDid } from './instruct.ts';
 
 const EL = 'https://api.elevenlabs.io';
 
-export const EL_LLMS = ['gemini-3.6-flash', 'gpt-5.4-mini', 'claude-haiku-5-5', 'gpt-5.4', 'claude-sonnet-5'];
-export const EL_DEFAULT_LLM = 'gemini-3.6-flash';
+export const EL_LLMS = ['gemini-3.8-flash', 'gpt-5.4-mini', 'gemini-3.5-flash-lite', 'claude-haiku-5-5', 'gpt-5-nano'];
+export const EL_DEFAULT_LLM = 'gemini-3.8-flash';
 const EL_LLM_ALIAS: Record<string, string> = {
-  'gemini-2.5-flash': 'gemini-3.6-flash',
+  'gemini-3.6-flash': 'gemini-3.8-flash',
+  'gemini-3.7-flash': 'gemini-3.8-flash',
+  'gemini-2.5-flash': 'gemini-3.8-flash',
   'gpt-4o-mini': 'gpt-5.4-mini',
   'claude-haiku-4-5': 'claude-haiku-5-5',
-  'gpt-4o': 'gpt-5.4',
-  'claude-sonnet-4-5': 'claude-sonnet-5',
+  'gpt-4o': 'gemini-3.8-flash',
+  'gpt-5.4': 'gemini-3.8-flash',
+  'claude-sonnet-4-5': 'gemini-3.8-flash',
+  'claude-sonnet-5': 'gemini-3.8-flash',
 };
 // v4 turbo is the current realtime voice: expressive, about 100ms, 90+ languages.
 const TTS_MODEL = 'eleven_v4_turbo';

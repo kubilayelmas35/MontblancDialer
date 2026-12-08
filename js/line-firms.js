@@ -787,7 +787,16 @@ async function mbLoadBuyTariff() {
   const stored = Array.isArray(rows) && rows[0] && Array.isArray(rows[0].rates) ? rows[0].rates : [];
   const rates = stored.length ? stored : mbMontblancBuyRates();
   const ai = document.getElementById('buy-ai-min');
-  if (ai) ai.value = Number(rows?.[0]?.ai_per_min) > 0 ? String(rows[0].ai_per_min) : '';
+  const buy = typeof MB_AI_BUY_MIN === 'number' ? MB_AI_BUY_MIN : 0.087;
+  const storedAi = Number(rows?.[0]?.ai_per_min);
+  if (ai) ai.value = storedAi > 0 ? String(storedAi) : String(buy);
+  if (Array.isArray(rows) && rows[0] && !(storedAi > 0) && typeof mbIsSuperAdmin === 'function' && mbIsSuperAdmin()) {
+    sb('buy_tariff?id=eq.1', {
+      method: 'PATCH',
+      prefer: 'return=minimal',
+      body: JSON.stringify({ ai_per_min: buy, updated_at: new Date().toISOString() }),
+    }).catch(() => null);
+  }
   box.innerHTML = rates.map((rate) => mbBuyRateRow(rate)).join('');
 }
 

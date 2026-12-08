@@ -718,12 +718,10 @@ function callinDeskFixAlert(kind) {
     callinTab('staff');
     setTimeout(() => {
       if (kind === 'eleven' || kind === 'nokey_el') {
-        const eng = [...document.querySelectorAll('[id^="ai-engine-"]')].find((el) => el.value === 'super')
-          || document.querySelector('[id^="ai-engine-"]');
-        const card = eng?.closest('.ai-card');
+        const btn = document.querySelector('button[onclick*="mbAiElevenSetup"]');
+        const card = btn?.closest('.ai-card');
         card?.classList.add('is-flash');
         card?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        const btn = card?.querySelector('button[onclick*="mbAiElevenSetup"]');
         btn?.classList.add('is-flash');
         setTimeout(() => { card?.classList.remove('is-flash'); btn?.classList.remove('is-flash'); }, 3500);
         return;

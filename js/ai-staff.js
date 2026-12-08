@@ -33,7 +33,7 @@ function mbFirmAi(settings) {
     forbid_price: ai.forbid_price !== false,
     forbid_contract: ai.forbid_contract !== false,
     forbid_other: ai.forbid_other !== false,
-    engine: ai.engine === 'super' ? 'super' : 'std',
+    engine: 'super',
     llm: mbAiLlmId(ai.llm) || MB_AI_LLMS[0].id,
     eagerness: ai.eagerness === 'patient' || ai.eagerness === 'eager' ? ai.eagerness : 'normal',
     silence_sec: [30, 60, 120, 300].includes(Number(ai.silence_sec)) ? Number(ai.silence_sec) : 60,
@@ -80,19 +80,24 @@ function mbAiFocusIds(row) {
   return [...allowed];
 }
 
+const MB_AI_BUY_MIN = 0.087;
 const MB_AI_LLMS = [
-  { id: 'gemini-3.6-flash', label: 'Gemini 3.6 Flash', tag: 'rec' },
-  { id: 'gpt-5.4-mini', label: 'GPT-5.4 mini', tag: 'eco' },
-  { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5', tag: 'smart' },
-  { id: 'gpt-5.4', label: 'GPT-5.4', tag: 'strong' },
-  { id: 'claude-sonnet-5', label: 'Claude Sonnet 5', tag: 'best' },
+  { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash', tag: 'rec' },
+  { id: 'gpt-5.4-mini', label: 'GPT-5.4 mini', tag: 'close' },
+  { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite', tag: 'lite' },
+  { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5', tag: 'eco' },
+  { id: 'gpt-5-nano', label: 'GPT-5 Nano', tag: 'nano' },
 ];
 const MB_AI_LLM_ALIAS = {
-  'gemini-2.5-flash': 'gemini-3.6-flash',
+  'gemini-3.6-flash': 'gemini-3.8-flash',
+  'gemini-3.7-flash': 'gemini-3.8-flash',
+  'gemini-2.5-flash': 'gemini-3.8-flash',
   'gpt-4o-mini': 'gpt-5.4-mini',
   'claude-haiku-4-5': 'claude-haiku-5-5',
-  'gpt-4o': 'gpt-5.4',
-  'claude-sonnet-4-5': 'claude-sonnet-5',
+  'gpt-4o': 'gemini-3.8-flash',
+  'gpt-5.4': 'gemini-3.8-flash',
+  'claude-sonnet-4-5': 'gemini-3.8-flash',
+  'claude-sonnet-5': 'gemini-3.8-flash',
 };
 
 function mbAiLlmId(value) {
@@ -102,11 +107,11 @@ function mbAiLlmId(value) {
 
 function mbAiLlmTag(tag) {
   return {
-    rec: mbAiSay('ai.llm.rec', 'dengeli ve hızlı, önerilen · yaklaşık 0,003 $/dk'),
-    eco: mbAiSay('ai.llm.eco', 'en ekonomik, basit konuşmalar için · yaklaşık 0,001 $/dk'),
-    smart: mbAiSay('ai.llm.smart', 'daha iyi anlar, orta fiyat · yaklaşık 0,01 $/dk'),
-    strong: mbAiSay('ai.llm.strong', 'güçlü, pahalı · yaklaşık 0,02 $/dk'),
-    best: mbAiSay('ai.llm.best', 'en yüksek kalite, en pahalı · yaklaşık 0,03 $/dk'),
+    rec: mbAiSay('ai.llm.rec', 'dengeli ve hızlı, önerilen · yaklaşık 0,007 $/dk'),
+    close: mbAiSay('ai.llm.close', 'biraz daha ucuz · yaklaşık 0,007 $/dk'),
+    lite: mbAiSay('ai.llm.lite', 'daha ucuz, kısa işler · yaklaşık 0,003 $/dk'),
+    eco: mbAiSay('ai.llm.eco', 'çok ucuz · yaklaşık 0,001 $/dk'),
+    nano: mbAiSay('ai.llm.nano', 'en ucuz · yaklaşık 0,0005 $/dk'),
   }[tag] || '';
 }
 
@@ -406,7 +411,7 @@ function mbAiStaffNorm(row) {
     prompt: String(row.prompt || '').trim().slice(0, 2000),
     must_do: String(row.must_do || '').trim().slice(0, 600),
     must_not: String(row.must_not || '').trim().slice(0, 600),
-    engine: row.engine === 'super' ? 'super' : (row.engine === 'std' ? 'std' : ''),
+    engine: 'super',
     llm: mbAiLlmId(row.llm),
     voice_id: String(row.voice_id || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 40),
     voice_name: String(row.voice_name || '').trim().slice(0, 60),
@@ -499,7 +504,7 @@ function mbAiQcStaffFor(firmId, campaignId) {
   }) || null;
 }
 
-// Personelde motor seçilmediyse firmanın eski genel seçimi geçerli olur; sunucu da aynısını yapar.
+// Motor seçimi yok. Arama ElevenLabs üzerinden gider; model personelde durur.
 function mbAiResolveEngine(list, settings) {
   const fallback = mbFirmAi(settings || {});
   return (list || []).map((row) => ({ ...row, engine: row.engine || fallback.engine, llm: row.llm || fallback.llm }));
@@ -857,7 +862,7 @@ function mbAiReadDesk() {
       prompt: mbAiRichValue(document.getElementById(`ai-prompt-${row.id}`)),
       must_do: document.getElementById(`ai-must-${row.id}`)?.value,
       must_not: document.getElementById(`ai-mustnot-${row.id}`)?.value,
-      engine: document.getElementById(`ai-engine-${row.id}`)?.value ?? row.engine,
+      engine: 'super',
       llm: document.getElementById(`ai-llm-${row.id}`)?.value ?? row.llm,
       voice_id: document.getElementById(`ai-evoice-${row.id}`)?.value ?? row.voice_id,
       voice_name: document.getElementById(`ai-evname-${row.id}`)?.value ?? row.voice_name,
@@ -2696,15 +2701,8 @@ function mbPaintAiStaff() {
 }
 
 function mbAiEngineChanged(sid) {
-  const sup = document.getElementById('ai-engine-' + sid)?.value === 'super';
   const wrap = document.getElementById('ai-llm-wrap-' + sid);
-  if (wrap) wrap.style.display = sup ? 'block' : 'none';
-  const hint = document.getElementById('ai-engine-hint-' + sid);
-  if (hint) {
-    hint.textContent = sup
-      ? mbAiSay('ai.engine.super.desc', 'Gelişmiş: ElevenLabs. Daha doğal ses, daha akıllı konuşma, model seçilebilir. Dakika maliyeti daha yüksek. Telnyx yalnız hat olarak kullanılır. ElevenLabs anahtarı gerekir.')
-      : mbAiSay('ai.engine.std.desc', 'Standart: Telnyx yapay zekası. Ek kurulum yok, dakika maliyeti düşük, ses kalitesi orta.');
-  }
+  if (wrap) wrap.style.display = 'block';
   mbAiReadDesk();
   const fresh = (_aiDesk?.staff || []).find((row) => String(row.id) === String(sid));
   const jobs = document.getElementById(`ai-jobs-${sid}`);
@@ -3031,10 +3029,8 @@ function mbAiRichBox(id, value, max, rows, placeholder, staffId) {
   return `<div class="ai-rich form-input" id="${mbAiEsc(id)}" contenteditable="true" role="textbox" aria-multiline="true" spellcheck="true" data-max="${max}" data-rows="${rows}" data-staff="${mbAiEsc(staffId)}" data-placeholder="${mbAiEsc(placeholder)}" onfocus="mbAiTokenFocus(this.id)" oninput="mbAiRichSync(this)" onblur="mbAiRichSync(this)" onpaste="mbAiRichPaste(event,this)" onkeydown="mbAiRichKey(event,this)">${html}</div>`;
 }
 
-function mbAiRowSuper(row) {
-  const live = document.getElementById(`ai-engine-${row?.id}`)?.value;
-  const engine = live || row?.engine || mbFirmAi(_aiDesk?.settings || {}).engine;
-  return engine === 'super';
+function mbAiRowSuper() {
+  return true;
 }
 
 function mbAiInsertTask(staffId, key) {
@@ -3206,14 +3202,10 @@ function mbAiStaffCard(row) {
 function mbAiEngineSection(row) {
   const id = mbAiEsc(row.id);
   const fallback = mbFirmAi(_aiDesk?.settings || {});
-  const engine = row.engine || fallback.engine;
-  const llm = row.llm || fallback.llm;
+  const llm = mbAiLlmId(row.llm || fallback.llm) || MB_AI_LLMS[0].id;
   const opt = (value, cur, label) => `<option value="${value}"${value === cur ? ' selected' : ''}>${mbAiEsc(label)}</option>`;
   return `<div class="ai-sec">
-    <div class="ai-sec-t">${mbAiEsc(mbAiSay('ai.engine', 'Motor'))}</div>
-    <select class="form-input ai-narrow" id="ai-engine-${id}" onchange="mbAiEngineChanged('${id}')">${opt('std', engine, mbAiSay('ai.engine.std', 'Standart'))}${opt('super', engine, mbAiSay('ai.engine.super', 'Gelişmiş'))}</select>
-    <div class="ai-hint" id="ai-engine-hint-${id}"></div>
-    <div id="ai-llm-wrap-${id}" style="display:${engine === 'super' ? 'block' : 'none'};margin-top:8px;">
+    <div id="ai-llm-wrap-${id}">
       <div class="ai-sec-t">${mbAiEsc(mbAiSay('ai.llm', 'Yapay zeka modeli'))}</div>
       <select class="form-input" id="ai-llm-${id}" onchange="mbAiEngineChanged('${id}')">${MB_AI_LLMS.map((item) => opt(item.id, llm, item.label)).join('')}</select>
       <div class="ai-hint" id="ai-llm-hint-${id}"></div>
@@ -3427,7 +3419,7 @@ async function mbSaveAiStaff() {
     work: String(draft.work || '').trim().slice(0, 800),
     lang: draft.lang === 'tr' ? 'tr' : 'de',
     voice: draft.voice === 'female' || draft.voice === 'male' ? draft.voice : '',
-    engine: draft.engine === 'super' ? 'super' : 'std',
+    engine: 'super',
     llm: MB_AI_LLMS.some((row) => row.id === draft.llm) ? draft.llm : MB_AI_LLMS[0].id,
     rate: Number(draft.rate) > 0 ? Number(draft.rate) : 0,
     transfer,
@@ -3772,7 +3764,8 @@ function qcAskCallin(apptId) {
 }
 
 function mbAiStaffEngineLabel(staff) {
-  return staff.engine === 'super' ? mbAiSay('ai.engine.super', 'Gelişmiş') : mbAiSay('ai.engine.std', 'Standart');
+  const id = mbAiLlmId(staff?.llm) || MB_AI_LLMS[0].id;
+  return MB_AI_LLMS.find((row) => row.id === id)?.label || MB_AI_LLMS[0].label;
 }
 
 function qcCloseCallin() {

@@ -9,9 +9,13 @@ create table if not exists public.buy_tariff (
   constraint buy_tariff_singleton check (id = 1)
 );
 
-insert into public.buy_tariff (id, rates)
-values (1, '[]'::jsonb)
+insert into public.buy_tariff (id, rates, ai_per_min)
+values (1, '[]'::jsonb, 0.087)
 on conflict (id) do nothing;
+
+update public.buy_tariff
+set ai_per_min = 0.087
+where id = 1 and (ai_per_min is null or ai_per_min <= 0);
 
 alter table public.buy_tariff enable row level security;
 grant select, update on public.buy_tariff to anon, authenticated;
