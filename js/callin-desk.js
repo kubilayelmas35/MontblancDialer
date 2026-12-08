@@ -215,19 +215,21 @@ function callinDeskTally(rows) {
   let vm = 0;
   let secs = 0;
   let costUsd = 0;
+  let aiCost = 0;
   list.forEach((row) => {
     const out = String(row.outcome || '').toLowerCase();
     const sec = Number(row.duration_sec) || 0;
     if (sec > 0) talk += 1;
     secs += sec;
     if (row.cost_usd != null && row.cost_usd !== '') costUsd += Number(row.cost_usd) || 0;
+    if (row.ai_cost != null && row.ai_cost !== '') aiCost += Number(row.ai_cost) || 0;
     if (['appointment', 'basarili', 'qc_bekleniyor'].includes(out)) appt += 1;
     else if (out === 'voicemail') vm += 1;
     else if (['callback', 'geri_arama', 'wiedervorlage'].includes(out)) cb += 1;
     else if (['no_answer', 'ulasilamadi'].includes(out)) miss += 1;
     else if (['negative', 'basarisiz', 'dnc'].includes(out)) neg += 1;
   });
-  return { dialed, appt, miss, neg, talk, cb, vm, secs, costUsd };
+  return { dialed, appt, miss, neg, talk, cb, vm, secs, costUsd, aiCost };
 }
 
 function callinDeskRate(settings) {
@@ -273,13 +275,15 @@ async function callinDeskLoadStats() {
   _callinDesk.loading = true;
   const { gte, lt } = callinDeskDayRange();
   const week = callinDeskWeekRange();
-  const aiQ = `call_logs?firm_id=eq.${firmId}&started_at=gte.${gte}&started_at=lt.${lt}&or=(work_type.eq.ai_sales,work_type.eq.ai_qc,ai_staff_id.not.is.null)&select=id,outcome,duration_sec,cost_usd,work_type,ai_staff_id,campaign_id&limit=800`;
+  const aiQ = `call_logs?firm_id=eq.${firmId}&started_at=gte.${gte}&started_at=lt.${lt}&or=(work_type.eq.ai_sales,work_type.eq.ai_qc,ai_staff_id.not.is.null)&select=id,outcome,duration_sec,cost_usd,ai_cost,work_type,ai_staff_id,campaign_id&limit=800`;
+  const aiPlain = aiQ.replace(',ai_cost', '');
   const huQ = `call_logs?firm_id=eq.${firmId}&started_at=gte.${gte}&started_at=lt.${lt}&ai_staff_id=is.null&work_type=not.in.(ai_sales,ai_qc)&select=id,outcome,duration_sec,cost_usd&limit=800`;
-  const weekQ = `call_logs?firm_id=eq.${firmId}&started_at=gte.${week.gte}&started_at=lt.${week.lt}&or=(work_type.eq.ai_sales,work_type.eq.ai_qc,ai_staff_id.not.is.null)&select=id,outcome,duration_sec,cost_usd,ai_staff_id&limit=2000`;
+  const weekQ = `call_logs?firm_id=eq.${firmId}&started_at=gte.${week.gte}&started_at=lt.${week.lt}&or=(work_type.eq.ai_sales,work_type.eq.ai_qc,ai_staff_id.not.is.null)&select=id,outcome,duration_sec,cost_usd,ai_cost,ai_staff_id&limit=2000`;
+  const weekPlain = weekQ.replace(',ai_cost', '');
   const [aiRows, huRows, weekRows, firmRows, camps] = await Promise.all([
-    sb(aiQ).catch(() => []),
+    sb(aiQ).catch(() => sb(aiPlain).catch(() => [])),
     sb(huQ).catch(() => []),
-    sb(weekQ).catch(() => []),
+    sb(weekQ).catch(() => sb(weekPlain).catch(() => [])),
     sb(`firms?id=eq.${firmId}&select=settings:settings_public`).catch(() => []),
     sb(`campaigns?firm_id=eq.${firmId}&select=id,name&order=name.asc`).catch(() => []),
   ]);
@@ -348,7 +352,7 @@ async function callinDeskLoadStats() {
     }
   });
   const weekMins = weekTally.secs / 60;
-  const weekEst = rate > 0 ? weekMins * rate : weekTally.costUsd;
+  const weekEst = weekTally.aiCost || 0;
   _callinDesk.stats = ai;
   _callinDesk.compare = { ai, human };
   _callinDesk.byStaff = byStaff;
@@ -376,7 +380,7 @@ async function callinDeskLoadStats() {
     secs: ai.secs,
     mins,
     estimate,
-    billed: ai.costUsd,
+    billed: ai.aiCost || 0,
     n: ai.dialed,
     currency: (typeof window._tbBalCur === 'string' && window._tbBalCur) || 'EUR',
     fresh: true,
@@ -615,9 +619,9 @@ function callinDeskBriefText() {
       .replace('{n}', String(errs.length))
       .replace('{why}', errs[0].code || 'fail')
     : callinDeskSay('callin.desk.brief.b.ok', 'Son 30 dk’da hata yok.');
-  if (cost && (cost.estimate > 0 || cost.billed > 0)) {
-    b += ' ' + callinDeskSay('callin.desk.brief.cost', 'YZ tahmini {m}.')
-      .replace('{m}', callinDeskMoney(cost.estimate || cost.billed, cost.currency));
+  if (cost && cost.billed > 0) {
+    b += ' ' + callinDeskSay('callin.desk.brief.cost', 'YZ maliyeti {m}.')
+      .replace('{m}', callinDeskMoney(cost.billed, cost.currency));
   }
   return { a, b };
 }
@@ -749,7 +753,7 @@ function callinDeskPaint() {
   const mark = typeof mbAiMarkHtml === 'function' ? mbAiMarkHtml('is-blink') : '';
   const chipsOn = callinDeskOutChipsOn();
   const costLabel = cost
-    ? callinDeskMoney(cost.estimate || cost.billed || 0, cost.currency)
+    ? callinDeskMoney(cost.billed || 0, cost.currency)
     : '—';
   const costSub = cost && cost.mins > 0
     ? `${cost.mins.toFixed(1)} ${callinDeskSay('callin.desk.kpi.min', 'dk')}`
@@ -1005,7 +1009,7 @@ async function callinDeskWeeklyTick() {
       .replace('{n}', String(week.bestAppt || 0))
     : callinDeskSay('callin.desk.weekly.bn', 'Henüz öne çıkan personel yok.');
   if (week.estimate > 0) {
-    b += ' ' + callinDeskSay('callin.desk.brief.cost', 'YZ tahmini {m}.')
+    b += ' ' + callinDeskSay('callin.desk.brief.cost', 'YZ maliyeti {m}.')
       .replace('{m}', callinDeskMoney(week.estimate, _callinDesk.cost?.currency));
   }
   callinDeskShowReportPop('callin-weekly-pop', callinDeskSay('callin.desk.weekly.title', 'Pazartesi YZ özeti'), a, b);

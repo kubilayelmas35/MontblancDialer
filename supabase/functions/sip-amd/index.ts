@@ -371,8 +371,8 @@ async function pullAiRecordings(admin: ReturnType<typeof createClient>, firmId: 
     if (start && start < fresh) continue;
     if (row?.call_duration_secs === 0) continue;
     const tag = `el:${conv}`;
-    const { data: dup } = await admin.from('call_logs').select('id,recording_url').eq('telnyx_call_id', tag).maybeSingle();
-    if (dup?.recording_url) continue;
+    const { data: dup } = await admin.from('call_logs').select('id,recording_url,ai_cost_settled').eq('telnyx_call_id', tag).maybeSingle();
+    if (dup?.recording_url && dup?.ai_cost_settled) continue;
     looked += 1;
     const detail = await elJson(key, 'GET', `/v1/convai/conversations/${encodeURIComponent(conv)}`);
     if (!detail.ok) continue;
@@ -386,15 +386,21 @@ async function pullAiRecordings(admin: ReturnType<typeof createClient>, firmId: 
     if (!/^[a-f0-9]{32}$/i.test(token)) continue;
     const { data: appt } = await admin.from('appointments').select('id,firm_id,campaign_id,contact_id,telefonnummer,durum,form_ek').eq('firm_id', firmId).filter('form_ek->>callin_token', 'eq', token).maybeSingle();
     if (!appt?.id) continue;
-    const audioRes = await fetch(`https://api.elevenlabs.io/v1/convai/conversations/${encodeURIComponent(conv)}/audio`, { headers: { 'xi-api-key': key } });
-    if (!audioRes.ok) continue;
-    const bytes = new Uint8Array(await audioRes.arrayBuffer());
-    if (bytes.byteLength < 500) continue;
-    const path = `${firmId}/el-${conv}.mp3`;
-    const up = await admin.storage.from('call-recordings').upload(path, bytes, { contentType: audioRes.headers.get('content-type') || 'audio/mpeg', upsert: true });
-    if (up.error) continue;
-    const url = admin.storage.from('call-recordings').getPublicUrl(path).data.publicUrl;
-    if (!url) continue;
+    const rawCost = Number(meta.cost_fiat ?? row?.cost_fiat);
+    const rawOk = Number.isFinite(rawCost) && rawCost > 0;
+    let url = String(dup?.recording_url || '');
+    if (!url) {
+      const audioRes = await fetch(`https://api.elevenlabs.io/v1/convai/conversations/${encodeURIComponent(conv)}/audio`, { headers: { 'xi-api-key': key } });
+      if (audioRes.ok) {
+        const bytes = new Uint8Array(await audioRes.arrayBuffer());
+        if (bytes.byteLength >= 500) {
+          const path = `${firmId}/el-${conv}.mp3`;
+          const up = await admin.storage.from('call-recordings').upload(path, bytes, { contentType: audioRes.headers.get('content-type') || 'audio/mpeg', upsert: true });
+          if (!up.error) url = admin.storage.from('call-recordings').getPublicUrl(path).data.publicUrl || '';
+        }
+      }
+    }
+    if (!url && !rawOk && !dup?.id) continue;
     const turns = Array.isArray(detail.data?.transcript) ? detail.data.transcript : [];
     const transcript = turns.filter((line: any) => line?.message).map((line: any) => `${line.role === 'agent' ? 'YZ' : 'Kisi'}: ${String(line.message).slice(0, 400)}`).join('\n').slice(0, 2800);
     const summary = String(detail.data?.analysis?.transcript_summary || '').slice(0, 600);
@@ -419,17 +425,25 @@ async function pullAiRecordings(admin: ReturnType<typeof createClient>, firmId: 
       telnyx_call_id: tag,
       started_at: started,
       ended_at: new Date().toISOString(),
-      recording_url: url,
+      recording_url: url || null,
       work_type: kind,
     };
-    if (dup?.id) {
-      await admin.from('call_logs').update({ recording_url: url, notes, duration_sec: secs, outcome: log.outcome, operator_name: opName, ai_staff_id: staffId || null, work_type: kind }).eq('id', dup.id);
+    let logId = String(dup?.id || '');
+    if (logId) {
+      const patch: Record<string, unknown> = { notes, duration_sec: secs, outcome: log.outcome, operator_name: opName, ai_staff_id: staffId || null, work_type: kind };
+      if (url) patch.recording_url = url;
+      await admin.from('call_logs').update(patch).eq('id', logId);
     } else {
       const { data: made, error } = await admin.from('call_logs').insert(log).select('id').maybeSingle();
       if (error) console.error('ai recording log', error.message);
-      if (made?.id) await admin.from('appointments').update({ form_ek: { ...ek, callin_conv: conv, callin_log: made.id, callin_sec: secs } }).eq('id', appt.id);
+      logId = String(made?.id || '');
+      if (logId) await admin.from('appointments').update({ form_ek: { ...ek, callin_conv: conv, callin_log: logId, callin_sec: secs } }).eq('id', appt.id);
     }
-    saved += 1;
+    if (logId && rawOk && !dup?.ai_cost_settled) {
+      const charged = await admin.rpc('mb_ai_charge', { p_log: logId, p_raw: rawCost });
+      if (charged.error) console.error('ai charge', charged.error.message);
+    }
+    if (url) saved += 1;
   }
 }
 

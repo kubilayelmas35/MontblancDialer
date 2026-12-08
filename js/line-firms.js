@@ -360,7 +360,11 @@ function mbLineFirmBody(firm) {
     <div class="line-firm-block">
       <div class="form-label">${mbLineEsc(mbLineT('line.ai.rate', 'AI dakika fiyatı'))}</div>
       <div style="font-size:11px;color:var(--text-3);">${mbLineEsc(mbLineT('line.ai.rate_admin', 'Bunu yalnız süper admin yazar. Firma admini personel ekranından değiştiremez.'))}</div>
-      <input class="form-input" id="line-ai-rate" inputmode="decimal" placeholder="0.08" value="${Number(settings.ai?.rate) > 0 ? mbLineEsc(String(settings.ai.rate)) : ''}">
+      <div style="font-size:11px;color:var(--text-3);">${mbLineEsc(mbLineT('line.ai.rate_hint', ''))}</div>
+      <input class="form-input" id="line-ai-rate" inputmode="decimal" placeholder="0.20" value="${Number(settings.ai?.rate) > 0 ? mbLineEsc(String(settings.ai.rate)) : ''}">
+      <div class="form-label" style="margin-top:12px;">${mbLineEsc(mbLineT('line.ai.buy', 'Alış dakika fiyatı'))}</div>
+      <div style="font-size:11px;color:var(--text-3);">${mbLineEsc(mbLineT('line.ai.buy_hint', ''))}</div>
+      <input class="form-input" id="line-ai-buy" inputmode="decimal" placeholder="0.20" value="${Number(settings.ai?.buy_rate) > 0 ? mbLineEsc(String(settings.ai.buy_rate)) : ''}">
       <div class="form-label" style="margin-top:12px;">${mbLineEsc(mbLineT('line.ai.daycap', 'Günlük YZ dakika kotası'))}</div>
       <div style="font-size:11px;color:var(--text-3);">${mbLineEsc(mbLineT('line.ai.daycap_hint', '0 = limitsiz. Firma Personel kur’dan da değiştirebilir.'))}</div>
       <input class="form-input" id="line-ai-daycap" type="number" min="0" max="1440" step="1" value="${Number(settings.ai?.day_min_cap) > 0 ? mbLineEsc(String(settings.ai.day_min_cap)) : ''}" placeholder="0">
@@ -569,13 +573,21 @@ async function mbSaveLineFirm(firmId) {
       const rateEl = document.getElementById('line-ai-rate');
       if (rateEl && typeof mbAiRateInput === 'function') {
         const rate = mbAiRateInput(rateEl.value);
-        if (rate == null) {
+        if (rate == null || !(rate > 0)) {
+          toast(mbLineT('line.ai.rate_bad', 'Dakika fiyatı sayı olsun, örnek 0.08'), 'err');
+          return;
+        }
+        const buy = mbAiRateInput(document.getElementById('line-ai-buy')?.value || '');
+        if (buy == null) {
           toast(mbLineT('line.ai.rate_bad', 'Dakika fiyatı sayı olsun, örnek 0.08'), 'err');
           return;
         }
         const dayCapRaw = Number(document.getElementById('line-ai-daycap')?.value);
         const day_min_cap = Number.isFinite(dayCapRaw) && dayCapRaw > 0 ? Math.min(1440, Math.round(dayCapRaw)) : 0;
-        settings.ai = { ...(settings.ai || {}), rate, day_min_cap };
+        const ai = { ...(settings.ai || {}), rate, day_min_cap };
+        if (buy > 0) ai.buy_rate = buy;
+        else delete ai.buy_rate;
+        settings.ai = ai;
       }
       const prev = typeof mbNormalizeFirmIntegrations === 'function' ? mbNormalizeFirmIntegrations(settings.integrations) : {};
       const voiceProvider = document.getElementById('line-voice-provider')?.value === 'sip' ? 'sip' : 'telnyx';

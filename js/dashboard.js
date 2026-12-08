@@ -261,19 +261,17 @@ async function mbTodayAiSpend(fid) {
   const gte = typeof mbInstantGte === 'function' ? mbInstantGte(today) : `${today}T00:00:00`;
   const lte = typeof mbInstantLte === 'function' ? mbInstantLte(today) : `${today}T23:59:59`;
   const [logs, firms] = await Promise.all([
-    mbFetchAll(`call_logs?select=id,duration_sec,cost_usd&firm_id=eq.${fid}&started_at=gte.${gte}&started_at=lte.${lte}&or=(work_type.eq.ai_sales,work_type.eq.ai_qc,ai_staff_id.not.is.null)&order=started_at.asc`).catch(() => []),
+    mbFetchAll(`call_logs?select=id,duration_sec,cost_usd,ai_cost&firm_id=eq.${fid}&started_at=gte.${gte}&started_at=lte.${lte}&or=(work_type.eq.ai_sales,work_type.eq.ai_qc,ai_staff_id.not.is.null)&order=started_at.asc`).catch(() => mbFetchAll(`call_logs?select=id,duration_sec,cost_usd&firm_id=eq.${fid}&started_at=gte.${gte}&started_at=lte.${lte}&or=(work_type.eq.ai_sales,work_type.eq.ai_qc,ai_staff_id.not.is.null)&order=started_at.asc`).catch(() => [])),
     sb(`firms?id=eq.${fid}&select=settings:settings_public`).catch(() => []),
   ]);
   let cost = 0;
   let sec = 0;
   (logs || []).forEach((l) => {
     sec += Number(l.duration_sec) || 0;
-    if (l.cost_usd == null || l.cost_usd === '') return;
-    cost += Number(l.cost_usd) || 0;
+    if (l.ai_cost != null && l.ai_cost !== '') cost += Number(l.ai_cost) || 0;
   });
   const rate = Number(firms?.[0]?.settings?.ai?.rate) || 0;
-  const estimate = rate > 0 ? (sec / 60) * rate : cost;
-  return { cost, sec, n: (logs || []).length, estimate, rate };
+  return { cost, sec, n: (logs || []).length, estimate: cost, rate };
 }
 
 function mbFillBalPop(pop) {
@@ -325,7 +323,7 @@ ${hold}
       const show = (aiSpend?.n > 0) || (aiSpend?.estimate > 0) || (aiSpend?.cost > 0);
       aiEl.hidden = !show;
       if (show) {
-        const est = money(aiSpend.estimate > 0 ? aiSpend.estimate : aiSpend.cost);
+        const est = money(aiSpend.cost || 0);
         aiEl.innerHTML = `<div class="tb-bal-ai-kicker">${esc(t('tb.bal_ai') || 'Bugün YZ')}</div>
           <div class="tb-bal-ai-val">${esc(est)}</div>
           <div class="tb-bal-ai-sub">${esc(tReplace('tb.bal_ai_sub', { n: aiSpend.n, t: statsHms(aiSpend.sec), rate: aiSpend.rate > 0 ? money(aiSpend.rate) : '—' }))}</div>`;
@@ -2944,6 +2942,7 @@ function chColumns() {
     pair('caller', 'Arayan numara', 'Anrufernummer', 'text'),
     pair('camp', 'Kuyruk', 'Warteschlange', 'text'),
     pair('cost', 'Ücret', 'Kosten', 'num'),
+    pair('aicost', 'YZ ücreti', 'KI-Kosten', 'num'),
     pair('rate', 'Tarife', 'Tarif', 'text'),
     pair('outcome', 'Sonuç', 'Ergebnis', 'text'),
     pair('who', 'Sonlandıran', 'Aufgelegt von', 'text'),
@@ -3074,7 +3073,7 @@ async function chPullLogs(ff, gte, lte, camp, agent, outcome) {
   const gteQ = encodeURIComponent(gte);
   const lteQ = encodeURIComponent(lte);
   const tail = `${ff}&started_at=gte.${gteQ}&started_at=lte.${lteQ}${camp ? `&campaign_id=eq.${camp}` : ''}${agent ? `&agent_id=eq.${agent}` : ''}${outcomeQ}&order=started_at.desc`;
-  const fields = 'id,started_at,ended_at,dial_at,answered_at,outcome,agent_id,operator_name,ai_staff_id,campaign_id,firm_id,phone,caller_number,work_type,hangup_by,duration_sec,cost_usd,cost_settled,contact_id,recording_url,notes,callback_at,telnyx_call_id';
+  const fields = 'id,started_at,ended_at,dial_at,answered_at,outcome,agent_id,operator_name,ai_staff_id,campaign_id,firm_id,phone,caller_number,work_type,hangup_by,duration_sec,cost_usd,cost_settled,ai_cost,ai_cost_settled,contact_id,recording_url,notes,callback_at,telnyx_call_id';
   const legacy = 'id,started_at,ended_at,outcome,agent_id,campaign_id,firm_id,phone,duration_sec,cost_usd,contact_id,recording_url,notes,callback_at,telnyx_call_id';
   const rich = `call_logs?select=${fields},users(id,name,role),campaigns(name,telnyx_did),contacts(first_name,last_name,phone)${tail}`;
   const mid = `call_logs?select=${legacy},users(id,name,role),campaigns(name,telnyx_did),contacts(first_name,last_name,phone)${tail}`;
@@ -3145,7 +3144,7 @@ function chPaint() {
   const dir = _chSort.dir === 'asc' ? 1 : -1;
   const key = _chSort.key;
   filtered.sort((a, b) => {
-    if (key === 'when' || key === 'answer' || key === 'end' || key === 'dur' || key === 'cost') return ((a[key] || 0) - (b[key] || 0)) * dir;
+    if (key === 'when' || key === 'answer' || key === 'end' || key === 'dur' || key === 'cost' || key === 'aicost') return ((a[key] || 0) - (b[key] || 0)) * dir;
     return chCellText(a, key).localeCompare(chCellText(b, key), 'tr', { numeric: true, sensitivity: 'base' }) * dir;
   });
   const span = cols.length + 1;
@@ -3169,6 +3168,7 @@ function chCellText(row, key) {
   if (key === 'rec') return row.recText || '';
   if (key === 'outcome') return row.outcomeText || '';
   if (key === 'cost') return row.costText || '';
+  if (key === 'aicost') return row.aicostText || '';
   if (key === 'id') return row.idText || '';
   return String(row[key] || '');
 }
@@ -3263,6 +3263,8 @@ async function loadCallHistory() {
       const endIso = chEndIso(l);
       const dialIso = l.dial_at || l.started_at;
       const money = chMoney(l, ratesByFirm);
+      const aiN = l.ai_cost != null && l.ai_cost !== '' ? Number(l.ai_cost) || 0 : 0;
+      const aiShown = l.ai_cost_settled === true || aiN > 0;
       const callNo = String(l.telnyx_call_id || '');
       return {
         raw: l,
@@ -3289,6 +3291,8 @@ async function loadCallHistory() {
         durText: sec ? statsClock(sec) : '00:00',
         cost: money.n,
         costText: money.text,
+        aicost: aiShown ? aiN : 0,
+        aicostText: aiShown ? chEuro(aiN) : '—',
         rate: money.unit,
         recText: l.recording_url ? 'Kayıt' : '—',
         outcomeText: (!l.outcome && sec >= 3) ? ((typeof currentLang !== 'undefined' && currentLang === 'de') ? 'Gesprochen' : 'Konuşuldu') : chOutcomeText(l.outcome, _chLabelMap),

@@ -1438,10 +1438,12 @@ function firmBilling(firm) {
 function firmRateRow(rate) {
   const init = Math.max(1, parseInt(rate?.initblock, 10) || 1);
   const block = Math.max(1, parseInt(rate?.billingblock, 10) || 1);
+  const buy = rate?.buy != null && rate.buy !== '' ? escapeHtml(rate.buy) : '';
   return `<div class="firm-rate-row" data-init="${init}" data-block="${block}">
 <input class="form-input" data-rate="prefix" value="${escapeHtml(rate?.prefix || '')}" placeholder="49">
 <input class="form-input" data-rate="name" value="${escapeHtml(rate?.name || '')}" placeholder="${escapeHtml(t('firm.bill.dest'))}">
-<input class="form-input" data-rate="price" value="${rate?.price != null && rate.price !== '' ? escapeHtml(rate.price) : ''}" inputmode="decimal" placeholder="0.025">
+<input class="form-input" data-rate="buy" value="${buy}" inputmode="decimal" placeholder="${escapeHtml(t('firm.bill.buy'))}">
+<input class="form-input" data-rate="price" value="${rate?.price != null && rate.price !== '' ? escapeHtml(rate.price) : ''}" inputmode="decimal" placeholder="${escapeHtml(t('firm.bill.sell'))}">
 <button type="button" class="btn btn-ghost btn-sm" data-rate-del>✕</button>
 </div>`;
 }
@@ -1458,7 +1460,7 @@ function openFirmBilling(firmId) {
   modal.style.zIndex = '3001';
   const rates = bill.rates.length ? bill.rates : [{ prefix: '', name: '', price: '' }];
   modal.innerHTML = `
-<div class="modal" style="max-width:560px;">
+<div class="modal" style="max-width:680px;">
 <div class="modal-hdr">
 <div class="modal-title">${escapeHtml(t('firm.bill.title'))} — ${escapeHtml(f.name || '')}</div>
 <button class="modal-close" onclick="document.getElementById('m-firm-billing').remove()">✕</button>
@@ -1515,13 +1517,19 @@ async function saveFirmBilling(firmId) {
   const number_fee = Math.max(0, Number(modal.querySelector('[data-bill="number"]')?.value) || 0);
   const bill_day = Math.min(28, Math.max(1, parseInt(modal.querySelector('[data-bill="day"]')?.value, 10) || 1));
   const grace_days = Math.max(0, parseInt(modal.querySelector('[data-bill="grace"]')?.value, 10) || 0);
-  const rates = [...modal.querySelectorAll('.firm-rate-row')].map((row) => ({
-    prefix: String(row.querySelector('[data-rate="prefix"]')?.value || '').replace(/\D/g, ''),
-    name: String(row.querySelector('[data-rate="name"]')?.value || '').trim(),
-    price: Number(String(row.querySelector('[data-rate="price"]')?.value || '').replace(',', '.')) || 0,
-    initblock: Math.max(1, parseInt(row.dataset.init, 10) || 1),
-    billingblock: Math.max(1, parseInt(row.dataset.block, 10) || 1),
-  })).filter((r) => r.prefix);
+  const rates = [...modal.querySelectorAll('.firm-rate-row')].map((row) => {
+    const buyRaw = String(row.querySelector('[data-rate="buy"]')?.value || '').trim().replace(',', '.');
+    const buy = buyRaw === '' ? 0 : Number(buyRaw);
+    const rate = {
+      prefix: String(row.querySelector('[data-rate="prefix"]')?.value || '').replace(/\D/g, ''),
+      name: String(row.querySelector('[data-rate="name"]')?.value || '').trim(),
+      price: Number(String(row.querySelector('[data-rate="price"]')?.value || '').replace(',', '.')) || 0,
+      initblock: Math.max(1, parseInt(row.dataset.init, 10) || 1),
+      billingblock: Math.max(1, parseInt(row.dataset.block, 10) || 1),
+    };
+    if (buy > 0) rate.buy = buy;
+    return rate;
+  }).filter((r) => r.prefix);
   try {
     const firms = await sb(`firms?id=eq.${firmId}&select=settings:settings_public`);
     const settings = firms?.[0]?.settings && typeof firms[0].settings === 'object' ? firms[0].settings : {};
