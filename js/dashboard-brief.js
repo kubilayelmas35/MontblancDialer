@@ -234,11 +234,15 @@ async function mbDashRefreshLines() {
 async function mbDashLinesOut(ids) {
   if (!ids.length || typeof sb !== 'function') return 0;
   const camp = ids.map((id) => encodeURIComponent(id)).join(',');
-  const since = encodeURIComponent(new Date(Date.now() - 90000).toISOString());
-  const n = await mbDashCount(
-    `contacts?select=id&status=eq.calling&campaign_id=in.(${camp})&last_called_at=gte.${since}`
-  );
-  return n == null ? 0 : n;
+  const sinceCall = encodeURIComponent(new Date(Date.now() - 3 * 60 * 1000).toISOString());
+  const sinceLog = encodeURIComponent(new Date(Date.now() - 90 * 1000).toISOString());
+  const [calling, recent] = await Promise.all([
+    mbDashCount(`contacts?select=id&status=eq.calling&campaign_id=in.(${camp})&last_called_at=gte.${sinceCall}`),
+    mbDashCount(`call_logs?select=id&campaign_id=in.(${camp})&started_at=gte.${sinceLog}`),
+  ]);
+  const live = calling == null ? 0 : calling;
+  const just = recent == null ? 0 : recent;
+  return Math.max(live, just);
 }
 
 async function mbDashOps(ff) {

@@ -50,13 +50,37 @@ function mbStartLiveWatch() {
   }, 1000);
 }
 
+function mbPresenceLeave() {
+  if (!currentUser?.id || typeof sb !== 'function' || typeof SB_URL !== 'string') return;
+  const st = typeof dialerStatus === 'string' ? dialerStatus : '';
+  if (st === 'on_call' || st === 'calling') return;
+  const now = new Date().toISOString();
+  fetch(`${SB_URL}/rest/v1/agent_sessions?agent_id=eq.${currentUser.id}`, {
+    method: 'PATCH',
+    keepalive: true,
+    headers: typeof mbAuthHeaders === 'function' ? mbAuthHeaders({ Prefer: 'return=minimal' }) : { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: 'offline', last_seen: now, updated_at: now }),
+  }).catch(() => {});
+}
+
 function mbStartPresenceBeat() {
   if (window._mbPresenceBeat) return;
-  const beat = () => {
+  const beat = async () => {
     if (!currentUser?.id || typeof sb !== 'function') return;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
     const st = typeof dialerStatus === 'string' ? dialerStatus : '';
-    const body = { last_seen: new Date().toISOString() };
-    if (!st || st === 'offline') body.status = 'online';
+    const rows = await sb(`agent_sessions?agent_id=eq.${currentUser.id}&select=status,last_seen&limit=1`).catch(() => []);
+    const prev = rows?.[0] || {};
+    const seenMs = new Date(prev.last_seen || 0).getTime();
+    const stale = !Number.isFinite(seenMs) || Date.now() - seenMs > mbLiveSeenMs();
+    const now = new Date().toISOString();
+    const body = { last_seen: now };
+    const dialerLive = ['ready', 'calling', 'on_call', 'wrapping', 'break'].includes(st);
+    const want = dialerLive ? st : 'online';
+    if (stale || String(prev.status || '') !== want) {
+      body.status = want;
+      body.updated_at = now;
+    }
     sb(`agent_sessions?agent_id=eq.${currentUser.id}`, {
       method: 'PATCH',
       prefer: 'return=minimal',
@@ -65,6 +89,10 @@ function mbStartPresenceBeat() {
   };
   beat();
   window._mbPresenceBeat = setInterval(beat, 20000);
+  if (!window._mbPresenceLeave) {
+    window._mbPresenceLeave = true;
+    window.addEventListener('pagehide', mbPresenceLeave);
+  }
 }
 
 function mbWithLiveStatus(rows) {
@@ -3832,12 +3860,19 @@ async function renderDashLiveAgents() {
   const [sessions, camps, queues] = await Promise.all([
     sb(`agent_sessions?select=*&order=agent_name.asc${ff}`).catch(() => []),
     sb(`campaigns?select=id,name${ff}`).catch(() => []),
-    sb(`queues?select=id,name&limit=2000`).catch(() => []),
+    sb(`queues?select=id,name,campaign_id&limit=2000`).catch(() => []),
   ]);
   _dashLiveCamps = {};
   window._mbQueueNames = window._mbQueueNames || {};
+  window._mbQueueByCamp = {};
   (Array.isArray(camps) ? camps : []).forEach((c) => { if (c?.id) _dashLiveCamps[c.id] = c.name || ''; });
-  (Array.isArray(queues) ? queues : []).forEach((q) => { if (q?.id) window._mbQueueNames[q.id] = q.name || ''; });
+  (Array.isArray(queues) ? queues : []).forEach((q) => {
+    if (!q?.id) return;
+    window._mbQueueNames[q.id] = q.name || '';
+    if (!q.campaign_id) return;
+    if (!window._mbQueueByCamp[q.campaign_id]) window._mbQueueByCamp[q.campaign_id] = [];
+    if (q.name) window._mbQueueByCamp[q.campaign_id].push(q.name);
+  });
   _dashLiveCache = mbWithLiveStatus(sessions).slice().sort(compareLiveAgents);
   window._dashLiveCache = _dashLiveCache;
   _paintDashLive();
@@ -3893,7 +3928,9 @@ function _paintDashLive() {
       ? (typeof mbAiMarkHtml === 'function' ? mbAiMarkHtml('is-blink is-on-dark') : _dashLiveEsc(String(agentRaw).trim().charAt(0).toUpperCase() || '?'))
       : _dashLiveEsc(String(agentRaw).trim().charAt(0).toUpperCase() || '?');
     const camp = _dashLiveEsc(_dashLiveCamps[s.campaign_id] || '—');
-    const queue = _dashLiveEsc((window._mbQueueNames || {})[s.queue_id] || '—');
+    const queueName = (window._mbQueueNames || {})[s.queue_id]
+      || ((window._mbQueueByCamp || {})[s.campaign_id] || []).slice(0, 2).join(', ');
+    const queue = _dashLiveEsc(queueName || '—');
     const withCustomer = st === 'on_call' || st === 'calling' || st === 'wrapping';
     const who = _dashLiveEsc(withCustomer ? (s.current_contact_name || '—') : '—');
     const phone = _dashLiveEsc(withCustomer ? (s.current_contact_phone || '—') : '—');
