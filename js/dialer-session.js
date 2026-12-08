@@ -1698,7 +1698,10 @@ function mbPoolCampaignIds() {
   if (st === 'offline' || st === 'break') return [];
   if (window._mbBreakHeld || window._mbManualHome === 'break') return [];
   if (typeof getAutoDialCampaignIds !== 'function') return [];
-  return getAutoDialCampaignIds();
+  const all = getAutoDialCampaignIds().map((id) => String(id || '')).filter((id) => /^[0-9a-f-]{36}$/i.test(id));
+  const picked = typeof selectedCampId !== 'undefined' ? String(selectedCampId || '') : '';
+  if (/^[0-9a-f-]{36}$/i.test(picked) && all.some((id) => id === picked)) return [picked];
+  return all;
 }
 
 function mbPoolSeatStatus(status) {
