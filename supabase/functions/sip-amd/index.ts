@@ -364,6 +364,34 @@ async function drivePool(admin: ReturnType<typeof createClient>, ami: Ami, trunk
   return { ok: true, offer: plan.offer || null, waiting: plan.waiting || 0, ringing: plan.ringing || 0 };
 }
 
+// İnsan açtığında 8 sn'lik taramayı beklemeden boş koltuğa verir. Planlayıcı firma kilidiyle çalışır.
+async function deliverNow(admin: ReturnType<typeof createClient>, firmId: string) {
+  if (!uuidRe.test(firmId)) return;
+  const fresh = new Date(Date.now() - 12000).toISOString();
+  const { data: seats } = await admin.from('pool_seats').select('agent_id,campaigns').eq('firm_id', firmId).eq('status', 'ready').gt('last_seen', fresh).order('ready_since', { ascending: true }).limit(1);
+  const seat = seats?.[0];
+  if (!seat?.agent_id) return;
+  const ami = await loadAmi(admin, firmId);
+  if (!ami) return;
+  const { data: plan, error } = await admin.rpc('mb_pool_plan', {
+    p_firm: firmId,
+    p_agent: seat.agent_id,
+    p_status: 'ready',
+    p_campaigns: Array.isArray(seat.campaigns) ? seat.campaigns : [],
+  });
+  if (error || !plan) return;
+  await drivePool(admin, ami, ami.trunk, firmId, plan as Record<string, any>);
+}
+
+function aiSalutation(first: string, last: string) {
+  const f = String(first || '').trim();
+  const l = String(last || '').trim();
+  if (!l) return f;
+  const couple = /(^|\s)(u\.|und)(\s|$)|[&,+/]/i.test(f);
+  const initials = !f || /^([A-Za-zÄÖÜäöü]\.\s*)+$/.test(f) || f.replace(/[^A-Za-zÄÖÜäöüß]/g, '').length <= 1;
+  return couple || initials ? `Familie ${l}` : `${f} ${l}`;
+}
+
 function packLine(value: string, max: number) {
   return String(value || '').replace(/[\r\n^~,()"\\]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 }
@@ -803,6 +831,16 @@ Deno.serve(async (req) => {
       if (next === 'stuck') patch.agent_id = null;
     }
     await admin.from('amd_legs').update(patch).eq('id', row.id);
+    if (next === 'human' && current !== 'human' && row.pool) {
+      // Asterisk müşteri kanalını bu yanıttan sonra bekleme köprüsüne alır; yönlendirme ondan sonra yapılmalı.
+      const job = (async () => {
+        await new Promise((done) => setTimeout(done, 900));
+        await deliverNow(admin, String(row.firm_id));
+      })().catch(() => undefined);
+      const rt = (globalThis as any).EdgeRuntime;
+      if (rt?.waitUntil) rt.waitUntil(job);
+      else await job;
+    }
     return json({ ok: true, status: next });
   }
 
@@ -990,8 +1028,9 @@ Deno.serve(async (req) => {
         last_seen: now,
       }).eq('agent_id', leg.agent_id);
     }
+    const spoken = aiSalutation(String(contact?.first_name || ''), String(contact?.last_name || '')) || who;
     const fields: Record<string, string> = {
-      ad: who, isim: who, name: who,
+      ad: spoken, isim: spoken, name: spoken, anrede: spoken,
       vorname: String(contact?.first_name || '').trim(), nachname: String(contact?.last_name || '').trim(), soyad: String(contact?.last_name || '').trim(),
       telefon: String(contact?.phone || leg.dest || ''), phone: String(contact?.phone || leg.dest || ''),
       plz: String(contact?.plz || ''),

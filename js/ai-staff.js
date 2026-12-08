@@ -2879,6 +2879,7 @@ function mbAiTokensFor(row) {
   add('{tarih}', mbAiSay('ai.staff.tok.date', 'Tarih'));
   add('{saat}', mbAiSay('ai.staff.tok.time', 'Saat'));
   add('{ad}', mbAiSay('ai.staff.tok.name', 'Ad'));
+  add('{anrede}', mbAiSay('ai.staff.tok.anrede', 'Hitap'));
   const use = camps.length ? camps : [{ field_config: {}, settings: {} }];
   use.forEach((camp) => {
     const fc = typeof mbParseFieldConfig === 'function' ? mbParseFieldConfig(camp) : {};
