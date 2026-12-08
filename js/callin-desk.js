@@ -325,7 +325,7 @@ async function callinDeskLoadStats() {
     const out = String(row.outcome || '').toLowerCase();
     if (['appointment', 'basarili', 'qc_bekleniyor'].includes(out)) byCampMap[cid].appt += 1;
     if (!sid) return;
-    if (!byStaff[sid]) byStaff[sid] = { dialed: 0, appt: 0, miss: 0, neg: 0, cb: 0, vm: 0, secs: 0, camps: {} };
+    if (!byStaff[sid]) byStaff[sid] = { dialed: 0, appt: 0, miss: 0, neg: 0, cb: 0, vm: 0, off: 0, stuck: 0, unused: 0, secs: 0, camps: {} };
     byStaff[sid].dialed += 1;
     byStaff[sid].secs += Number(row.duration_sec) || 0;
     if (!byStaff[sid].camps[cid]) byStaff[sid].camps[cid] = { dialed: 0, appt: 0 };
@@ -337,6 +337,9 @@ async function callinDeskLoadStats() {
     else if (['callback', 'geri_arama', 'wiedervorlage'].includes(out)) byStaff[sid].cb += 1;
     else if (['no_answer', 'ulasilamadi'].includes(out)) byStaff[sid].miss += 1;
     else if (['negative', 'basarisiz', 'dnc'].includes(out)) byStaff[sid].neg += 1;
+    else if (out === 'phone_off') byStaff[sid].off += 1;
+    else if (out === 'stuck') byStaff[sid].stuck += 1;
+    else if (out === 'unused') byStaff[sid].unused += 1;
   });
   const staffNames = {};
   const bag = window._aiStaffByFirm?.[firmId] || (typeof _aiDesk !== 'undefined' ? _aiDesk?.staff : null) || [];

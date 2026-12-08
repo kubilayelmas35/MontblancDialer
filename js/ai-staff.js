@@ -197,7 +197,7 @@ function mbAiScoreFlip(staffId, out, cls, nKey, pKey, nLab, pLab, count, dialed)
 
 function mbAiStaffScoreHtml(staffId) {
   const bag = window._callinStaffToday || {};
-  const s = bag[String(staffId)] || { dialed: 0, appt: 0, miss: 0, neg: 0, cb: 0, vm: 0 };
+  const s = bag[String(staffId)] || { dialed: 0, appt: 0, miss: 0, neg: 0, cb: 0, vm: 0, off: 0, stuck: 0, unused: 0 };
   const d = Number(s.dialed) || 0;
   const sid = mbAiEsc(staffId);
   return `<div class="ai-run-score" id="ai-run-score-${sid}" data-ai-score="1">
@@ -207,6 +207,9 @@ function mbAiStaffScoreHtml(staffId) {
     ${mbAiScoreFlip(staffId, 'miss', 'is-miss', 'ai.run.score.miss_n', 'ai.run.score.miss', '{n} cevapsız', '%{n} cevapsız', s.miss, d)}
     ${mbAiScoreFlip(staffId, 'cb', 'is-cb', 'ai.run.score.cb', 'ai.run.score.cb_pct', '{n} geri arama', '%{n} geri arama', s.cb, d)}
     ${mbAiScoreFlip(staffId, 'vm', 'is-vm', 'ai.run.score.vm', 'ai.run.score.vm_pct', '{n} telesekreter', '%{n} telesekreter', s.vm, d)}
+    ${mbAiScoreFlip(staffId, 'off', 'is-miss', 'ai.run.score.off', 'ai.run.score.off_pct', '{n} kapalı', '%{n} kapalı', s.off, d)}
+    ${mbAiScoreFlip(staffId, 'stuck', 'is-miss', 'ai.run.score.stuck', 'ai.run.score.stuck_pct', '{n} tıkanık', '%{n} tıkanık', s.stuck, d)}
+    ${mbAiScoreFlip(staffId, 'unused', 'is-miss', 'ai.run.score.unused', 'ai.run.score.unused_pct', '{n} kullanım dışı', '%{n} kullanım dışı', s.unused, d)}
   </div>`;
 }
 
@@ -832,7 +835,7 @@ async function mbAiLoadFirm(gen) {
   _aiDesk.settings = firm?.settings || {};
   _aiDesk.staff = mbAiStaffList(_aiDesk.settings);
   _aiDesk.camps = _aiFirmId && typeof sb === 'function'
-    ? await sb(`campaigns?firm_id=eq.${_aiFirmId}&select=id,name,status,settings&order=name.asc`).catch(() => []) || []
+    ? await sb(`campaigns?firm_id=eq.${_aiFirmId}&select=id,name,status,dial_speed,settings&order=name.asc`).catch(() => []) || []
     : [];
   (_aiDesk.camps || []).forEach((camp) => mbAiCampNameRemember(camp.id, camp.name));
   if (!_aiDesk || _aiDesk.gen !== gen) return;
@@ -1093,6 +1096,16 @@ function mbAiField(forId, label, control, wide) {
 
 function mbAiActiveCamps() {
   return (_aiDesk?.camps || []).filter((camp) => String(camp?.status || 'active') === 'active');
+}
+
+function mbAiPoolLineMax(staff) {
+  const ids = new Set(mbAiFocusIds(staff).map(String));
+  const speeds = (_aiDesk?.camps || [])
+    .filter((camp) => ids.has(String(camp.id)))
+    .map((camp) => Math.min(10, Math.max(1, parseInt(camp.dial_speed, 10) || 0)))
+    .filter((n) => n > 0);
+  if (staff?.kind !== 'qc' && speeds.length) return Math.max(...speeds);
+  return Math.max(1, Number(staff?.parallel) || 1);
 }
 
 function mbAiRunCampOn(row, campId) {
@@ -1772,7 +1785,7 @@ function mbAiPaintRunLive(staffId) {
     try { callinDeskPaint(); } catch (_) {}
   }
   if (!staff) return;
-  const max = Math.max(1, Number(staff.parallel) || 1);
+  const max = mbAiPoolLineMax(staff);
   const rows = mbAiRunLiveRows(staffId);
   const open = Math.max(rows.filter((row) => !row.doneAt).length, Number(staff._lines) || 0);
   if (cap) {
@@ -1883,7 +1896,7 @@ function mbAiRunCard(row) {
   const qc = row.kind === 'qc';
   const kindLabel = qc ? mbAiSay('ai.staff.qc', 'Kalite') : mbAiSay('ai.staff.sales', 'Randevu');
   const active = mbAiActiveCamps();
-  const max = Math.max(1, Number(row.parallel) || 1);
+  const max = mbAiPoolLineMax(row);
   const pills = active.length
     ? active.map((camp) => mbAiPill('data-ai-focus', row.id, camp.id, camp.name || '', mbAiRunCampOn(row, camp.id), `mbAiFocusPick('${id}')`)).join('')
     : `<span class="ai-hint">${mbAiEsc(mbAiSay('ai.run.no_camp', 'Aktif kampanya yok.'))}</span>`;

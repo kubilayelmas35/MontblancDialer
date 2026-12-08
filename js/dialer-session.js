@@ -1722,14 +1722,18 @@ async function mbServerPoolBeat(status, campaigns) {
   _mbPoolBeatAt = now;
   _mbPoolBeatFlight = (async () => {
     try {
-      const body = await mbAmdEdge('pool', { status: st, campaigns: ids });
+      const body = await mbAmdEdge('pool', { status: st, campaigns: ids }, 25000);
       mbPaintServerPool(body);
       if (body?.offer && typeof mbShowPoolOffer === 'function') mbShowPoolOffer(body.offer);
       else if (typeof mbClearStalePoolOffer === 'function') mbClearStalePoolOffer('');
     } catch (e) {
       if (now - _mbPoolErrAt > 20000 && typeof toast === 'function') {
         _mbPoolErrAt = Date.now();
-        toast('Havuz şu an çıkmıyor', 'err', 2400);
+        const msg = String(e?.message || '');
+        const slow = /abort|timeout|zaman/i.test(msg);
+        toast(typeof t === 'function'
+          ? t(slow ? 'dial.pool_slow' : 'dial.pool_down')
+          : (slow ? 'Havuz yanıtı gecikti, yeniden deniyor' : 'Havuz şu an çıkmıyor'), 'err', 2400);
       }
     } finally {
       _mbPoolBeatFlight = null;
