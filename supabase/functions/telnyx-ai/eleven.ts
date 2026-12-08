@@ -15,8 +15,8 @@ const EL_LLM_ALIAS: Record<string, string> = {
 };
 // v4 turbo is the current realtime voice: expressive, about 100ms, 90+ languages.
 const TTS_MODEL = 'eleven_v4_turbo';
-const AGENT_REV = 'v10';
-const TOOL_REV = 'sip1';
+const AGENT_REV = 'v11';
+const TOOL_REV = 'sip2';
 // Premade multilingual voices, used only when no Turkish library voice can be attached.
 const FALLBACK_VOICES: Record<string, string> = { female: '21m00Tcm4TlvDq8ikWAM', male: 'pNInz6obpgDQGcFmaJgB' };
 
@@ -99,7 +99,12 @@ async function ensureTools(key: string, saved: Record<string, any>, hook: string
         fields_json: 'Corrected form fields as JSON text, optional',
       }),
     },
-
+    {
+      name: 'insana_aktar',
+      make: () => webhookTool('insana_aktar', 'Hand the live call to a ready human on this campaign. Call once when the person asks for a human or you cannot continue. transferred: a colleague is taking the line, say one short sentence and stop. no_agent: nobody is free, save a callback or wait result and end the call.', hook, {
+        why: 'One short reason, optional',
+      }),
+    },
   ];
   const current = String(saved.tool_rev || '');
   for (const def of defs) {
@@ -180,7 +185,7 @@ function agentConfig(lang: string, llm: string, toolIds: string[], voiceId: stri
       disable_first_message_interruptions: false,
       dynamic_variables: { dynamic_variable_placeholders: { brief: '', greeting: '', callin_token: '', sip_brief: '', sip_greeting: '', sip_callin_token: '' } },
       prompt: {
-        prompt: '{{sip_brief}}{{brief}}',
+        prompt: '{{sip_brief}}{{brief}}\n\nIf the caller asks for a person or you cannot continue, call insana_aktar once. transferred: one short sentence that a colleague is taking the call, then stay silent. no_agent: nobody is free. Save a callback or wait result with sonuc_yaz and end the call.',
         llm,
         temperature: 0.5,
         timezone: 'Europe/Berlin',
@@ -310,7 +315,7 @@ export async function ensureEleven(admin: SupabaseClient, ctx: ElevenSetup) {
   const tools = await ensureTools(ctx.key, saved, ctx.hook);
   if (tools.why) return fail(tools.why);
   saved = await saveEl(admin, ctx.firmId, { tools: tools.ids, tool_rev: tools.rev || TOOL_REV });
-  const toolIds = [tools.ids.takvim_bak, tools.ids.sonuc_yaz].filter(Boolean);
+  const toolIds = [tools.ids.takvim_bak, tools.ids.sonuc_yaz, tools.ids.insana_aktar].filter(Boolean);
   log.push('tools ok');
 
   // One agent per language model and pinned voice, so staff with different choices never overwrite each other.

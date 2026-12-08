@@ -630,6 +630,8 @@ function mbTakeServerAmdCall(session, leg) {
       try { session.terminate(); } catch (e) {}
       return;
     }
+    const handoff = String(body.handoff || '').trim();
+    if (handoff && typeof toast === 'function') toast(handoff, 'info', 7000);
     legId = String(body.id || '');
     if (session.isEnded?.()) close();
     mbShowPoolOffer({ token, id: body.id, dest: body.dest, contact: body.contact });

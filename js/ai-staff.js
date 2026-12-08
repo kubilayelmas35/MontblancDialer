@@ -810,7 +810,6 @@ async function mbAiLoadFirm(gen) {
 
 function mbAiReadDesk() {
   if (!_aiDesk) return;
-  const transferRaw = String(document.getElementById('ai-transfer')?.value || '').trim();
   const prev = mbFirmAi(_aiDesk.settings);
   _aiDesk.settings = {
     ..._aiDesk.settings,
@@ -822,8 +821,7 @@ function mbAiReadDesk() {
       voice: ['female', 'male'].includes(document.getElementById('ai-voice')?.value) ? document.getElementById('ai-voice').value : '',
       rate: prev.rate,
       draft: true,
-      transfer: transferRaw ? (typeof mbNormDid === 'function' ? mbNormDid(transferRaw) : '') : '',
-      transfer_raw: transferRaw,
+      transfer: prev.transfer || '',
       forbid_price: !!document.getElementById('ai-price')?.checked,
       forbid_contract: !!document.getElementById('ai-contract')?.checked,
       forbid_other: !!document.getElementById('ai-other')?.checked,
@@ -2645,7 +2643,7 @@ function mbPaintAiStaff() {
       ${firmPick}
       ${mbAiField('ai-spoken', mbAiSay('line.ai.name', 'Söylenecek şirket adı'), `<input class="form-input" id="ai-spoken" maxlength="80" value="${mbAiEsc(ai.spoken_name || '')}" placeholder="${mbAiEsc(mbAiSay('line.ai.name_ph', ''))}">`)}
       ${mbAiField('ai-work', mbAiSay('line.ai.work', 'Yaptığımız iş'), `<textarea class="form-input" id="ai-work" rows="5" maxlength="800" placeholder="${mbAiEsc(mbAiSay('line.ai.work_ph', ''))}">${mbAiEsc(ai.work || '')}</textarea><div class="ai-hint">${mbAiEsc(mbAiSay('line.ai.work_hint', ''))}</div>`, true)}
-      ${mbAiField('ai-transfer', mbAiSay('line.ai.transfer', 'İnsana aktar'), `<input class="form-input" id="ai-transfer" maxlength="20" placeholder="+49301234567" value="${mbAiEsc(ai.transfer || ai.transfer_raw || '')}">`)}
+      ${mbAiField('ai-handoff', mbAiSay('line.ai.transfer', 'İnsana aktar'), `<div class="ai-hint">${mbAiEsc(mbAiSay('line.ai.transfer_live', 'Görüşme takılırsa aynı kampanyada hazır bekleyen temsilciye geçer. Kimse yoksa geri arama yazılır.'))}</div>`, true)}
       ${mbAiField('ai-lang', mbAiSay('line.ai.lang', 'Dil'), `<select class="form-input" id="ai-lang">${opt('de', ai.lang, mbAiSay('line.ai.lang.de', 'Almanca'))}${opt('tr', ai.lang, mbAiSay('line.ai.lang.tr', 'Türkçe'))}</select>`)}
       ${mbAiField('ai-voice', mbAiSay('line.ai.voice', 'Ses'), `<select class="form-input" id="ai-voice">${opt('', ai.voice || '', mbAiSay('line.ai.voice.default', 'Varsayılan'))}${opt('female', ai.voice || '', mbAiSay('line.ai.voice.female', 'Kadın'))}${opt('male', ai.voice || '', mbAiSay('line.ai.voice.male', 'Erkek'))}</select>`)}
       ${mbAiField('ai-eager', mbAiSay('ai.talk.eager', 'Ne kadar çabuk cevap versin'), `<select class="form-input" id="ai-eager">${opt('patient', ai.eagerness || 'normal', mbAiSay('ai.talk.patient', 'Sabırlı, bekler'))}${opt('normal', ai.eagerness || 'normal', mbAiSay('ai.talk.normal', 'Normal'))}${opt('eager', ai.eagerness || 'normal', mbAiSay('ai.talk.eager_fast', 'Hemen cevaplar'))}</select>`)}

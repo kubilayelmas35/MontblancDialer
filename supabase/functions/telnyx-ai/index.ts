@@ -1121,16 +1121,35 @@ async function writeResult(admin: SupabaseClient, appt: Record<string, any>, arg
   return { result: `saved ${key}${timeNote}` };
 }
 
-async function transferCall(admin: SupabaseClient, appt: Record<string, any>) {
+async function transferCall(admin: SupabaseClient, appt: Record<string, any>, args: Record<string, any> = {}) {
+  const leg = String(appt.form_ek?.callin_leg || '');
+  if (/^[a-f0-9]{24,64}$/i.test(leg)) {
+    const why = clip(args.why || args.note || '', 180);
+    const { data: auth } = await admin.from('sip_sync_auth').select('token').eq('id', 1).maybeSingle();
+    const base = String(Deno.env.get('SUPABASE_URL') || '').replace(/\/$/, '');
+    const anon = String(Deno.env.get('SUPABASE_ANON_KEY') || '');
+    if (!auth?.token || !base || !anon) return { result: 'no_agent' };
+    const res = await fetch(`${base}/functions/v1/sip-amd`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: anon,
+        Authorization: `Bearer ${anon}`,
+        'x-mb-sync': String(auth.token),
+      },
+      body: JSON.stringify({ action: 'handoff', token: leg, why }),
+    }).catch(() => null);
+    const data = await res?.json().catch(() => ({}));
+    return { result: data?.result === 'transferred' ? 'transferred' : 'no_agent' };
+  }
   const { data: firm } = await admin.from('firms').select('settings').eq('id', appt.firm_id).maybeSingle();
   const settings = (firm?.settings || {}) as Record<string, any>;
   const to = firmAi(settings).transfer;
   const key = clip(settings.integrations?.telnyx_api_key, 200);
   const control = clip(appt.form_ek?.callin_control, 120);
-  if (!to) return { result: 'no_transfer_number' };
-  if (!key || !control) return { result: 'no_call' };
+  if (!to || !key || !control) return { result: 'no_agent' };
   const moved = await telnyx(key, `calls/${encodeURIComponent(control)}/actions/transfer`, { to });
-  return { result: moved.ok ? 'transferred' : 'transfer_failed' };
+  return { result: moved.ok ? 'transferred' : 'no_agent' };
 }
 
 function toolRequest(body: Record<string, any>, hinted: string) {
@@ -1211,7 +1230,7 @@ Deno.serve(async (req) => {
     }
     if (tool?.name === 'takvim_bak') return json(await freeSlots(admin, appt, tool.args));
     if (tool?.name === 'sonuc_yaz') return json(await writeResult(admin, appt, tool.args));
-    if (tool?.name === 'insana_aktar') return json(await transferCall(admin, appt));
+    if (tool?.name === 'insana_aktar') return json(await transferCall(admin, appt, tool.args));
     return json({ ok: true });
   }
 

@@ -429,10 +429,10 @@ async function bumpAiAgents(admin: ReturnType<typeof createClient>, firmId: stri
     const key = String(settings?.integrations?.elevenlabs_api_key || '').slice(0, 300);
     if (!key) return;
     const eleven = settings?.ai?.eleven && typeof settings.ai.eleven === 'object' ? settings.ai.eleven : {};
-    if (String(eleven.prompt_rev || '') === 'v10' && String(eleven.tool_rev || '') === 'sip1') return;
-    const tools = eleven.tools && typeof eleven.tools === 'object' ? eleven.tools : {};
+    if (String(eleven.prompt_rev || '') === 'v11' && String(eleven.tool_rev || '') === 'sip2') return;
+    const tools = { ...(eleven.tools && typeof eleven.tools === 'object' ? eleven.tools : {}) } as Record<string, string>;
     for (const name of ['takvim_bak', 'sonuc_yaz']) {
-      const id = String((tools as Record<string, string>)[name] || '');
+      const id = String(tools[name] || '');
       if (!id) continue;
       const got = await elJson(key, 'GET', `/v1/convai/tools/${encodeURIComponent(id)}`);
       const cfg = got.data?.tool_config;
@@ -442,6 +442,39 @@ async function bumpAiAgents(admin: ReturnType<typeof createClient>, firmId: stri
       const patched = await elJson(key, 'PATCH', `/v1/convai/tools/${encodeURIComponent(id)}`, { tool_config: cfg });
       if (!patched.ok) return;
     }
+    const sampleId = String(tools.takvim_bak || tools.sonuc_yaz || '');
+    const sample = sampleId ? await elJson(key, 'GET', `/v1/convai/tools/${encodeURIComponent(sampleId)}`) : { ok: false, data: null };
+    const sampleUrl = String(sample.data?.tool_config?.api_schema?.url || '');
+    if (!tools.insana_aktar && !sampleUrl) return;
+    if (!tools.insana_aktar && sampleUrl) {
+      const made = await elJson(key, 'POST', '/v1/convai/tools', {
+        tool_config: {
+          type: 'webhook',
+          name: 'insana_aktar',
+          description: 'Hand the live call to a ready human on this campaign. transferred: a colleague takes the line. no_agent: nobody is free.',
+          response_timeout_secs: 20,
+          api_schema: {
+            url: sampleUrl,
+            method: 'POST',
+            query_params_schema: {
+              properties: {
+                callin: { type: 'string', dynamic_variable: 'sip_callin_token' },
+                tool: { type: 'string', constant_value: 'insana_aktar' },
+              },
+            },
+            request_body_schema: {
+              type: 'object',
+              properties: { why: { type: 'string', description: 'One short reason, optional' } },
+            },
+          },
+        },
+      });
+      const newId = String(made.data?.id || '');
+      if (!made.ok || !newId) return;
+      tools.insana_aktar = newId;
+      await saveEleven(admin, firmId, { tools });
+      eleven.tools = tools;
+    }
     const agents = eleven.agents && typeof eleven.agents === 'object' ? eleven.agents : {};
     const ids = [...new Set(Object.values(agents).map((row: any) => String(row?.id || '')).filter(Boolean))];
     for (const id of ids) {
@@ -449,7 +482,14 @@ async function bumpAiAgents(admin: ReturnType<typeof createClient>, firmId: stri
       const cfg = got.data?.conversation_config;
       if (!got.ok || !cfg?.agent) return;
       cfg.agent.first_message = '{{sip_greeting}}{{greeting}}';
-      cfg.agent.prompt = { ...(cfg.agent.prompt || {}), prompt: '{{sip_brief}}{{brief}}' };
+      const have = Array.isArray(cfg.agent.prompt?.tool_ids) ? cfg.agent.prompt.tool_ids.map((id: unknown) => String(id || '')) : [];
+      const handId = String(tools.insana_aktar || '');
+      const toolIds = handId && !have.includes(handId) ? [...have, handId] : have;
+      cfg.agent.prompt = {
+        ...(cfg.agent.prompt || {}),
+        prompt: '{{sip_brief}}{{brief}}\n\nIf the caller asks for a person or you cannot continue, call insana_aktar once. transferred: one short sentence that a colleague is taking the call, then stay silent. no_agent: nobody is free. Save a callback or wait result with sonuc_yaz and end the call.',
+        tool_ids: toolIds,
+      };
       const placeholders = {
         ...(cfg.agent.dynamic_variables?.dynamic_variable_placeholders || {}),
         brief: '',
@@ -463,10 +503,66 @@ async function bumpAiAgents(admin: ReturnType<typeof createClient>, firmId: stri
       const pushed = await elJson(key, 'PATCH', `/v1/convai/agents/${encodeURIComponent(id)}`, { conversation_config: cfg });
       if (!pushed.ok) return;
     }
-    await saveEleven(admin, firmId, { prompt_rev: 'v10', tool_rev: 'sip1' });
-    eleven.prompt_rev = 'v10';
-    eleven.tool_rev = 'sip1';
+    await saveEleven(admin, firmId, { prompt_rev: 'v11', tool_rev: 'sip2', tools });
+    eleven.prompt_rev = 'v11';
+    eleven.tool_rev = 'sip2';
   } catch { /* sonraki tur dener */ }
+}
+
+async function handoffToHuman(admin: ReturnType<typeof createClient>, legToken: string, why: string) {
+  const { data: leg } = await admin.from('amd_legs').select('id,firm_id,campaign_id,token,status,asterisk_channel,agent_id,pool,dest,contact_id').eq('token', legToken).maybeSingle();
+  if (!leg?.pool || !uuidRe.test(String(leg.campaign_id || ''))) return { result: 'no_call' };
+  if (!['human', 'bridged'].includes(String(leg.status || ''))) return { result: 'no_call' };
+  const channel = clean(leg.asterisk_channel, 160);
+  if (!channel) return { result: 'no_call' };
+  const since = new Date(Date.now() - 12000).toISOString();
+  const { data: seats } = await admin.from('pool_seats').select('agent_id,ready_since').eq('firm_id', leg.firm_id).eq('status', 'ready').gt('last_seen', since).contains('campaigns', [leg.campaign_id]);
+  const ids = (seats || []).map((row) => String(row.agent_id || '')).filter((id) => uuidRe.test(id) && id !== String(leg.agent_id || ''));
+  if (!ids.length) return { result: 'no_agent' };
+  const { data: sips } = await admin.from('user_sip').select('user_id,extension').in('user_id', ids);
+  const extOf = new Map((sips || []).map((row) => [String(row.user_id), String(row.extension || '')]));
+  const now = new Date().toISOString();
+  const { data: waiting } = await admin.from('wiedervorlage').select('agent_id').eq('firm_id', leg.firm_id).eq('durum', 'bekliyor').lte('termin_zaman', now).in('agent_id', ids);
+  const held = new Set((waiting || []).map((row) => String(row.agent_id || '')));
+  const recent = new Date(Date.now() - 40000).toISOString();
+  const { data: busyLegs } = await admin.from('amd_legs').select('agent_id').eq('firm_id', leg.firm_id).eq('pool', true).eq('status', 'bridged').gt('bridged_at', recent).in('agent_id', ids);
+  const busy = new Set((busyLegs || []).map((row) => String(row.agent_id || '')));
+  const order = new Map((seats || []).map((row) => [String(row.agent_id), String(row.ready_since || '')]));
+  const pick = ids
+    .map((id) => ({ id, ext: extOf.get(id) || '', since: order.get(id) || '' }))
+    .filter((row) => /^[0-9]{3,6}$/.test(row.ext) && !row.ext.startsWith('8') && !held.has(row.id) && !busy.has(row.id))
+    .sort((a, b) => (a.since < b.since ? -1 : 1))[0];
+  if (!pick) return { result: 'no_agent' };
+  const note = clean(why, 180) || 'YZ görüşmeyi hazır temsilciye aktardı';
+  const { data: appt } = await admin.from('appointments').select('id,form_ek').eq('firm_id', leg.firm_id).filter('form_ek->>callin_leg', 'eq', leg.token).maybeSingle();
+  if (appt?.id) {
+    const ek = { ...(appt.form_ek && typeof appt.form_ek === 'object' ? appt.form_ek : {}), callin_handoff: note };
+    await admin.from('appointments').update({ form_ek: ek }).eq('id', appt.id);
+  }
+  const { data: locked } = await admin.from('amd_legs').update({
+    agent_id: pick.id,
+    status: 'bridged',
+    bridged_at: new Date().toISOString(),
+  }).eq('id', leg.id).eq('agent_id', leg.agent_id).in('status', ['human', 'bridged']).select('id');
+  if (!locked?.length) return { result: 'no_agent' };
+  const ami = await loadAmi(admin, String(leg.firm_id));
+  if (!ami) {
+    await admin.from('amd_legs').update({ agent_id: leg.agent_id, status: 'bridged' }).eq('id', leg.id);
+    return { result: 'no_agent' };
+  }
+  try {
+    await amiSend(ami, [
+      'Action: Redirect',
+      `Channel: ${channel}`,
+      'Context: mb-deliver',
+      `Exten: ${pick.ext}`,
+      'Priority: 1',
+    ]);
+  } catch {
+    await admin.from('amd_legs').update({ agent_id: leg.agent_id, status: 'bridged', bridged_at: new Date().toISOString() }).eq('id', leg.id);
+    return { result: 'no_agent' };
+  }
+  return { result: 'transferred' };
 }
 
 Deno.serve(async (req) => {
@@ -704,8 +800,17 @@ Deno.serve(async (req) => {
     }
     const who = [contact?.first_name, contact?.last_name].map((part) => String(part || '').trim()).filter(Boolean).join(' ');
     const greet = packLine(String(staff?.greeting || 'Guten Tag.'), 160);
-    const brief = packLine(`${String(staff?.prompt || '')} Kisi: ${who || 'musteri'}. Numara: ${String(contact?.phone || leg.dest || '')}. Sonucu sonuc_yaz ile yaz ve kapat.`, 480);
+    const brief = packLine(`Takilirsan veya insan isterse insana_aktar cagir. no_agent ise geri arama yazip kapat. ${String(staff?.prompt || '')} Kisi: ${who || 'musteri'}. Numara: ${String(contact?.phone || leg.dest || '')}. Sonucu sonuc_yaz ile yaz ve kapat.`, 480);
     return new Response(`${callin}^${greet}^${brief}`, { status: 200, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+  }
+
+  if (action === 'handoff') {
+    const got = String(req.headers.get('x-mb-sync') || '');
+    const { data: authRow } = await admin.from('sip_sync_auth').select('token').eq('id', 1).maybeSingle();
+    if (!authRow?.token || got !== String(authRow.token)) return json({ error: 'auth' }, 401);
+    const legToken = clean(body.token, 80);
+    if (!/^[a-f0-9]{24,64}$/i.test(legToken)) return json({ result: 'no_call' });
+    return json(await handoffToHuman(admin, legToken, clean(body.why, 180)));
   }
 
   if (action === 'ai') {
@@ -1028,7 +1133,10 @@ Deno.serve(async (req) => {
     const { data: contact } = leg.contact_id
       ? await admin.from('contacts').select('*').eq('id', leg.contact_id).maybeSingle()
       : { data: null };
-    return json({ ok: true, id: leg.id, token: leg.token, dest: leg.dest, campaign_id: leg.campaign_id, contact });
+    const card = contact || { phone: leg.dest, campaign_id: leg.campaign_id, last_name: String(leg.dest || '') };
+    const { data: appt } = await admin.from('appointments').select('form_ek').eq('firm_id', firmId).filter('form_ek->>callin_leg', 'eq', leg.token).maybeSingle();
+    const handoff = clean(appt?.form_ek?.callin_handoff, 180);
+    return json({ ok: true, id: leg.id, token: leg.token, dest: leg.dest, campaign_id: leg.campaign_id, contact: card, handoff });
   }
 
   if (action === 'pool') {

@@ -194,7 +194,6 @@ export function buildAiBrief(input: AiBriefInput): AiBrief {
   const mustNot = clip(input.mustNot, 600);
   const work = clip(input.work, 800);
   const when = clip(input.when, 40);
-  const transfer = normDid(input.transfer);
   const job = kind === 'qc'
     ? (de
       ? 'Du rufst einen bestehenden Termin erneut an. Bestätige die Angaben. Du öffnest keinen neuen Termin und verkaufst nicht.'
@@ -222,8 +221,8 @@ export function buildAiBrief(input: AiBriefInput): AiBrief {
     : held;
   const tools = sup
     ? (de
-      ? `Werkzeuge: takvim_bak für freie Zeiten, sonuc_yaz nur mit einem erlaubten Schlüssel (fields_json nur für korrigierte Angaben als JSON-Text). ${move} Nach sonuc_yaz verabschiede dich kurz und rufe end_call. Wenn die Person noch spricht, nachdenkt oder um einen Moment bittet, rufe skip_turn und bleib still. Wenn ein Anrufbeantworter oder eine Bandansage rangeht, rufe sofort voicemail_detection und lege ohne Nachricht auf.`
-      : `Araçlar: takvim_bak boş saatleri verir, sonuc_yaz yalnız izinli anahtarla sonuç yazar (düzeltilen bilgiler için fields_json, JSON metni). ${move} sonuc_yaz yazdıktan sonra kısaca vedalaş ve end_call ile aramayı bitir. Kişi hâlâ konuşuyor, düşünüyor veya bir saniye istiyorsa skip_turn çağır ve sus. Telesekreter veya otomatik anons açılırsa hemen voicemail_detection çağır, mesaj bırakmadan kapat.`)
+      ? `Werkzeuge: takvim_bak für freie Zeiten, sonuc_yaz nur mit einem erlaubten Schlüssel (fields_json nur für korrigierte Angaben als JSON-Text), insana_aktar wenn ein Mensch übernehmen soll. ${move} Nach sonuc_yaz verabschiede dich kurz und rufe end_call. Wenn die Person noch spricht, nachdenkt oder um einen Moment bittet, rufe skip_turn und bleib still. Wenn ein Anrufbeantworter oder eine Bandansage rangeht, rufe sofort voicemail_detection und lege ohne Nachricht auf.`
+      : `Araçlar: takvim_bak boş saatleri verir, sonuc_yaz yalnız izinli anahtarla sonuç yazar (düzeltilen bilgiler için fields_json, JSON metni), insana_aktar insan devralacaksa kullanılır. ${move} sonuc_yaz yazdıktan sonra kısaca vedalaş ve end_call ile aramayı bitir. Kişi hâlâ konuşuyor, düşünüyor veya bir saniye istiyorsa skip_turn çağır ve sus. Telesekreter veya otomatik anons açılırsa hemen voicemail_detection çağır, mesaj bırakmadan kapat.`)
     : (de
       ? `Werkzeuge: takvim_bak für freie Zeiten, sonuc_yaz nur mit einem erlaubten Schlüssel, insana_aktar nur wenn ein Mensch übernehmen soll. ${move}`
       : `Araçlar: takvim_bak boş saatleri verir, sonuc_yaz yalnız izinli anahtarla sonuç yazar, insana_aktar insan devralacaksa kullanılır. ${move}`);
@@ -232,11 +231,9 @@ export function buildAiBrief(input: AiBriefInput): AiBrief {
       ? 'Sprechstil: wie ein echter Mensch am Telefon. Kurze, natürliche Sätze, keine Listen. Zahlen und Uhrzeiten so sagen, wie man sie spricht. Wichtig: nicht nach jedem Satz "verstehe", "genau", "okay" oder "alles klar" sagen — das klingt roboterhaft. Höre zu, antworte direkt mit der nächsten sinnvollen Frage oder Info. Dieselbe Floskel nie wiederholen. Nicht ins Wort fallen. Eine kurze Pause ist besser als zu früh zu antworten.'
       : 'Konuşma tarzı: telefonda gerçek bir insan gibi. Kısa, doğal cümleler; madde madde sayma. Saat ve rakamları konuşurken söylendiği gibi söyle. Önemli: her cümleden sonra "anladım", "tamam", "pekala", "tabii" deme — yapay durur. Dinle, doğrudan sonraki soruya veya bilgiye geç. Aynı kalıbı tekrar etme. Söz kesme. Erken cevap vermektense kısa sessizlik daha iyi.')
     : '';
-  const handoff = sup
-    ? (de ? 'Es gibt keine Weiterleitung. Wähle nur ein erlaubtes Ergebnis, das Warten oder Rückruf bedeutet, falls vorhanden.' : 'Aktarma yok. Varsa yalnız bekleme veya geri arama anlamına gelen izinli sonucu seç.')
-    : transfer
-    ? (de ? 'Wenn du nicht weiterkommst, rufe insana_aktar.' : 'İlerleyemezsen insana_aktar çağır.')
-    : (de ? 'Es gibt keine Weiterleitungsnummer. Wähle nur ein erlaubtes Ergebnis, das Warten oder Rückruf bedeutet, falls vorhanden.' : 'Aktarma numarası yok. Varsa yalnız bekleme veya geri arama anlamına gelen izinli sonucu seç.');
+  const handoff = de
+    ? 'Wenn die Person einen Menschen will oder du nicht weiterkommst, rufe insana_aktar genau einmal auf. transferred: ein Kollege übernimmt, sag einen kurzen Satz und schweige. no_agent: niemand ist frei. Speichere Warten oder Rückruf mit sonuc_yaz und beende das Gespräch.'
+    : 'Kişi insan isterse veya ilerleyemezsen insana_aktar aracını bir kez çağır. transferred: bir temsilci hattı alıyor, tek kısa cümle söyle ve sus. no_agent: hazır kimse yok. sonuc_yaz ile bekleme veya geri arama yaz ve görüşmeyi bitir.';
   const instructions = [
     de ? `Du telefonierst für ${company}. Sprich Deutsch.` : `${company} adına telefon edersin. Türkçe konuş.`,
     job,
