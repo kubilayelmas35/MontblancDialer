@@ -908,8 +908,20 @@ Deno.serve(async (req) => {
       });
     }
     const who = [contact?.first_name, contact?.last_name].map((part) => String(part || '').trim()).filter(Boolean).join(' ');
-    const greet = packLine(String(staff?.greeting || 'Guten Tag.'), 160);
-    const brief = packLine(`Takilirsan veya insan isterse insana_aktar cagir. no_agent ise geri arama yazip kapat. ${String(staff?.prompt || '')} Kisi: ${who || 'musteri'}. Numara: ${String(contact?.phone || leg.dest || '')}. Sonucu sonuc_yaz ile yaz ve kapat.`, 480);
+    const fields: Record<string, string> = {
+      ad: who, isim: who, name: who,
+      telefon: String(contact?.phone || leg.dest || ''), phone: String(contact?.phone || leg.dest || ''),
+      plz: String(contact?.plz || ''),
+      sehir: String(contact?.city || ''), city: String(contact?.city || ''), ort: String(contact?.city || ''),
+      adres: String(contact?.address || ''), address: String(contact?.address || ''),
+    };
+    const fill = (text: string) => text
+      .replace(/\{\{?\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*\}?\}/g, (_all, key) => fields[String(key).toLowerCase()] || '')
+      .replace(/\s+([?.!,])/g, '$1')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+    const greet = packLine(fill(String(staff?.greeting || 'Guten Tag.')), 160);
+    const brief = packLine(`Takilirsan veya insan isterse insana_aktar cagir. no_agent ise geri arama yazip kapat. ${fill(String(staff?.prompt || ''))} Kisi: ${who || 'musteri'}. Numara: ${String(contact?.phone || leg.dest || '')}. Sonucu sonuc_yaz ile yaz ve kapat.`, 480);
     return new Response(`${callin}^${greet}^${brief}`, { status: 200, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
   }
 
