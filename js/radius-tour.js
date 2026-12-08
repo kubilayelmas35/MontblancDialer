@@ -399,6 +399,11 @@ function ariaPlacePop() {
 
 let _ariaAiSnap = null;
 let _ariaAiTimer = null;
+let _ariaCamps = [];
+let _ariaCampsFirm = '';
+let _ariaCampsAt = 0;
+const _ariaCampPick = Object.create(null);
+const _ariaCampTimer = Object.create(null);
 let _ariaAiBgTimer = null;
 
 function ariaStartAiWatch() {
@@ -545,6 +550,7 @@ function ariaAiBlockHtml(snap) {
         ${who}
       </div>
       <div class="aria-ai-acts">
+        <div class="aria-ai-camps" role="group" aria-label="${tourEsc(tourSay('aria.ai.camps', 'Aktif kampanyalar'))}">${ariaAiCampsHtml(row)}</div>
         ${nowBtn}
         <button type="button" class="aria-ai-toggle${on ? ' is-on' : ''}" onclick="ariaAiToggle('${tourEsc(row.id)}', ${on ? 'false' : 'true'})">${tourEsc(on ? tourSay('aria.ai.pause', 'Durdur') : tourSay('aria.ai.start', 'Başlat'))}</button>
       </div>
@@ -623,9 +629,108 @@ function ariaPaintAiState(snap) {
   }
 }
 
+function ariaAiCampOn(row, campId, active) {
+  const id = String(campId || '');
+  const focus = (Array.isArray(row?.focus_ids) ? row.focus_ids : []).map(String).filter((item) => active.includes(item));
+  if (focus.length) return focus.includes(id);
+  const allowed = (typeof mbAiCampIds === 'function' ? mbAiCampIds(row) : []).filter((item) => active.includes(item));
+  if (allowed.length && allowed.length < active.length) return allowed.includes(id);
+  return true;
+}
+
+function ariaAiCampsHtml(row) {
+  const camps = _ariaCamps || [];
+  if (!camps.length) {
+    return `<span class="aria-ai-camp-empty">${tourEsc(tourSay('aria.ai.no_camp', 'Aktif kampanya yok.'))}</span>`;
+  }
+  const active = camps.map((camp) => String(camp.id));
+  const local = _ariaCampPick[String(row.id)];
+  const staffId = tourEsc(row.id);
+  return camps.map((camp) => {
+    const cid = String(camp.id);
+    const on = Array.isArray(local) ? local.includes(cid) : ariaAiCampOn(row, cid, active);
+    const name = String(camp.name || '').trim() || cid.slice(0, 6);
+    const short = name.length > 16 ? `${name.slice(0, 15)}…` : name;
+    return `<button type="button" class="aria-ai-camp${on ? ' is-on' : ''}" data-aria-camp="${staffId}" data-camp="${tourEsc(cid)}" aria-pressed="${on ? 'true' : 'false'}" title="${tourEsc(name)}" onclick="ariaAiCampToggle('${staffId}','${tourEsc(cid)}')">${tourEsc(short)}</button>`;
+  }).join('');
+}
+
+function ariaAiPack(row) {
+  const active = (_ariaCamps || []).map((camp) => String(camp.id)).filter((id) => typeof mbAiUuid !== 'function' || mbAiUuid(id));
+  const savedFocus = (Array.isArray(row?.focus_ids) ? row.focus_ids : []).map(String).filter((id) => typeof mbAiUuid !== 'function' || mbAiUuid(id));
+  const savedAll = typeof mbAiCampIds === 'function' ? mbAiCampIds(row) : savedFocus;
+  const local = _ariaCampPick[String(row?.id || '')];
+  let focus;
+  if (Array.isArray(local)) focus = local.filter((id) => !active.length || active.includes(id));
+  else if (active.length) focus = active.filter((id) => ariaAiCampOn(row, id, active));
+  else focus = savedFocus.length ? savedFocus : savedAll;
+  const hidden = savedAll.filter((id) => !active.includes(id));
+  return { focus, all: [...focus, ...hidden] };
+}
+
+async function ariaLoadCamps(firmId) {
+  const fid = String(firmId || '');
+  if (!fid) {
+    _ariaCamps = [];
+    return _ariaCamps;
+  }
+  if (_ariaCampsFirm === fid && Date.now() - _ariaCampsAt < 20000) return _ariaCamps;
+  let rows = [];
+  if (typeof _aiDesk !== 'undefined' && _aiDesk && String(typeof _aiFirmId !== 'undefined' ? _aiFirmId : '') === fid) {
+    rows = (_aiDesk.camps || []).filter((camp) => String(camp?.status || 'active') === 'active');
+  }
+  if (!rows.length && typeof sb === 'function') {
+    rows = await sb(`campaigns?firm_id=eq.${encodeURIComponent(fid)}&status=eq.active&select=id,name,status&order=name.asc`).catch(() => []) || [];
+  }
+  _ariaCamps = (Array.isArray(rows) ? rows : []).filter((camp) => camp?.id).map((camp) => ({
+    id: String(camp.id),
+    name: String(camp.name || '').trim(),
+    status: camp.status || 'active',
+  }));
+  _ariaCamps.forEach((camp) => {
+    if (typeof mbAiCampNameRemember === 'function') mbAiCampNameRemember(camp.id, camp.name);
+  });
+  _ariaCampsFirm = fid;
+  _ariaCampsAt = Date.now();
+  return _ariaCamps;
+}
+
+function ariaAiCampToggle(staffId, campId) {
+  const row = (_ariaAiSnap?.staff || []).find((item) => String(item.id) === String(staffId));
+  if (!row) return;
+  const active = (_ariaCamps || []).map((camp) => String(camp.id));
+  const current = Array.isArray(_ariaCampPick[String(staffId)])
+    ? _ariaCampPick[String(staffId)].slice()
+    : active.filter((id) => ariaAiCampOn(row, id, active));
+  const id = String(campId || '');
+  const next = current.includes(id) ? current.filter((item) => item !== id) : [...current, id];
+  _ariaCampPick[String(staffId)] = next;
+  document.querySelectorAll(`[data-aria-camp="${CSS.escape(String(staffId))}"]`).forEach((btn) => {
+    const on = next.includes(String(btn.getAttribute('data-camp') || ''));
+    btn.classList.toggle('is-on', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  clearTimeout(_ariaCampTimer[staffId]);
+  _ariaCampTimer[staffId] = setTimeout(() => { void ariaAiCampCommit(staffId); }, 350);
+}
+
+async function ariaAiCampCommit(staffId) {
+  const ids = _ariaCampPick[String(staffId)];
+  if (!Array.isArray(ids) || typeof mbAiSaveStaffCamps !== 'function') return;
+  const row = (_ariaAiSnap?.staff || []).find((item) => String(item.id) === String(staffId));
+  const pack = ariaAiPack(row || { id: staffId, focus_ids: ids, campaign_ids: ids });
+  const firmId = _ariaAiSnap?.firmId || (typeof tourFirmId === 'function' ? tourFirmId() : '') || '';
+  const ok = await mbAiSaveStaffCamps(staffId, pack, firmId);
+  if (!ok || !row) return;
+  row.focus_ids = pack.focus.slice();
+  row.campaign_ids = pack.all.slice();
+  row.campaign_id = pack.all.length === 1 ? pack.all[0] : '';
+}
+
 async function ariaRefreshAi(forcePaint) {
   if (typeof mbAiLiveSnapshot !== 'function') return null;
   _ariaAiSnap = await mbAiLiveSnapshot().catch(() => null);
+  if (forcePaint) await ariaLoadCamps(_ariaAiSnap?.firmId);
   const desk = typeof _callinDesk !== 'undefined' ? _callinDesk : null;
   if ((!desk?.stats || desk.firmId !== _ariaAiSnap?.firmId) && typeof callinDeskLoadStats === 'function') {
     try { await callinDeskLoadStats(); } catch (_) {}
@@ -694,13 +799,25 @@ async function ariaAiToggle(staffId, on) {
   if (typeof mbAiSetRunning !== 'function') return;
   const want = on === true || on === 'true';
   const row = (_ariaAiSnap?.staff || []).find((item) => String(item.id) === String(staffId));
+  clearTimeout(_ariaCampTimer[staffId]);
+  const pack = row ? ariaAiPack(row) : { focus: [], all: [] };
   if (want) {
+    if (!pack.focus.length) {
+      if (typeof toast === 'function') toast(tourSay('aria.ai.pick', 'Önce bir kampanya seç.'), 'err');
+      return;
+    }
+    if (row) {
+      row.focus_ids = pack.focus.slice();
+      row.campaign_ids = pack.all.slice();
+      row.campaign_id = pack.all.length === 1 ? pack.all[0] : '';
+    }
     const gate = await ariaAiGateStart(row);
     if (!gate) return;
   } else if (typeof mbAiSetStopWhy === 'function') {
     mbAiSetStopWhy(staffId, 'manual');
   }
-  const ok = await mbAiSetRunning(staffId, want);
+  const firmId = _ariaAiSnap?.firmId || (typeof tourFirmId === 'function' ? tourFirmId() : '') || '';
+  const ok = await mbAiSetRunning(staffId, want, firmId, want ? pack : undefined);
   if (!ok && typeof toast === 'function') toast(tourSay('aria.ai.err', 'YZ personel güncellenemedi'), 'err');
   await ariaRefreshAi(true);
   if (typeof toast === 'function' && ok) {

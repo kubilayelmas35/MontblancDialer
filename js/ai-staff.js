@@ -3504,49 +3504,91 @@ function mbAiCallLogHtml(log) {
   return `<details ${shell}><summary><b>${mbAiEsc(text)}</b></summary>${noteHtml}${scriptHtml}</details>`;
 }
 
-async function mbAiSetRunning(staffId, on, firmId) {
+function mbAiApplyCampIds(hit, campIds) {
+  const focusSrc = Array.isArray(campIds?.focus) ? campIds.focus : (Array.isArray(campIds) ? campIds : null);
+  if (!focusSrc) return;
+  const allSrc = Array.isArray(campIds?.all) ? campIds.all : focusSrc;
+  const focus = [...new Set(focusSrc.map((id) => String(id || '')).filter(mbAiUuid))].slice(0, 80);
+  const all = [...new Set([...focus, ...allSrc.map((id) => String(id || '')).filter(mbAiUuid)])].slice(0, 80);
+  hit.focus_ids = focus;
+  hit.campaign_ids = all;
+  hit.campaign_id = all.length === 1 ? all[0] : '';
+}
+
+let _aiStaffWrite = Promise.resolve();
+
+function mbAiWriteStaff(firmId, staffId, apply, opts) {
+  const paint = opts?.paint !== false;
+  const live = opts?.live === true;
+  const job = async () => {
+    const fid = String(firmId || '');
+    if (!fid || !staffId || typeof sb !== 'function') return false;
+    const prevFirm = _aiFirmId;
+    _aiFirmId = fid;
+    try {
+      const rows = await sb(`firms?id=eq.${fid}&select=settings:settings_public`).catch(() => []) || [];
+      const settings = { ...(rows[0]?.settings || {}) };
+      const list = mbAiStaffList(settings);
+      const hit = list.find((row) => String(row.id) === String(staffId));
+      if (!hit) return false;
+      const keep = await apply(hit, fid);
+      if (keep === false) return false;
+      settings.ai_staff = list.map((row) => String(row.id) === String(staffId) ? mbAiStaffNorm(hit) : row).filter(Boolean);
+      await sb(`firms?id=eq.${fid}`, {
+        method: 'PATCH',
+        prefer: 'return=minimal',
+        body: JSON.stringify({ settings }),
+      });
+      window._aiStaffByFirm = window._aiStaffByFirm || {};
+      window._aiFirmSettings = window._aiFirmSettings || {};
+      window._aiStaffByFirm[fid] = mbAiResolveEngine(mbAiStaffList(settings), settings);
+      window._aiFirmSettings[fid] = settings;
+      window._aiStaffCacheAt = window._aiStaffCacheAt || {};
+      window._aiStaffCacheAt[fid] = Date.now();
+      if (_aiDesk && String(_aiFirmId) === String(fid)) {
+        _aiDesk.settings = settings;
+        const deskRow = (_aiDesk.staff || []).find((row) => String(row.id) === String(staffId));
+        if (deskRow) {
+          deskRow.running = hit.running === true;
+          deskRow.campaign_ids = hit.campaign_ids;
+          deskRow.campaign_id = hit.campaign_id;
+          deskRow.focus_ids = hit.focus_ids;
+          deskRow.user_id = hit.user_id || deskRow.user_id;
+        } else _aiDesk.staff = mbAiStaffList(settings);
+        if (paint && _aiDesk.view === 'run') mbPaintAiRun();
+      }
+      if (live) {
+        const staff = (window._aiStaffByFirm[fid] || []).find((row) => String(row.id) === String(staffId));
+        if (staff) void mbAiSyncLiveSession(staff, null);
+      }
+      return true;
+    } finally {
+      if (!_aiDesk) _aiFirmId = prevFirm;
+    }
+  };
+  const next = _aiStaffWrite.then(job, job);
+  _aiStaffWrite = next.then(() => {}, () => {});
+  return next;
+}
+
+function mbAiSaveStaffCamps(staffId, campIds, firmId) {
+  const fid = firmId || mbAiActiveFirmId() || (typeof getActiveFirmId === 'function' ? getActiveFirmId() : '') || currentUser?.firm_id || '';
+  if (!fid || !staffId) return Promise.resolve(false);
+  return mbAiWriteStaff(fid, staffId, (hit) => { mbAiApplyCampIds(hit, campIds); }, { paint: false });
+}
+
+async function mbAiSetRunning(staffId, on, firmId, campIds) {
   const fid = firmId || mbAiActiveFirmId() || (typeof getActiveFirmId === 'function' ? getActiveFirmId() : '') || currentUser?.firm_id || '';
   if (!fid || !staffId || typeof sb !== 'function') return false;
-  const prevFirm = _aiFirmId;
-  _aiFirmId = String(fid);
-  try {
-    const rows = await sb(`firms?id=eq.${fid}&select=settings:settings_public`).catch(() => []) || [];
-    const settings = { ...(rows[0]?.settings || {}) };
-    const list = mbAiStaffList(settings);
-    const hit = list.find((row) => String(row.id) === String(staffId));
-    if (!hit) return false;
+  return mbAiWriteStaff(fid, staffId, async (hit) => {
+    if (campIds) mbAiApplyCampIds(hit, campIds);
     if (on) {
       const uid = await mbAiEnsureOperatorUser({ ...hit }, fid);
       if (uid) hit.user_id = uid;
-    }
+      mbAiClearStopWhy(staffId);
+    } else if (!mbAiStopWhyMap()[String(staffId)]) mbAiSetStopWhy(staffId, 'manual');
     hit.running = !!on;
-    if (on) mbAiClearStopWhy(staffId);
-    else if (!mbAiStopWhyMap()[String(staffId)]) mbAiSetStopWhy(staffId, 'manual');
-    settings.ai_staff = list.map((row) => String(row.id) === String(staffId) ? mbAiStaffNorm(hit) : row).filter(Boolean);
-    await sb(`firms?id=eq.${fid}`, {
-      method: 'PATCH',
-      prefer: 'return=minimal',
-      body: JSON.stringify({ settings }),
-    });
-    window._aiStaffByFirm = window._aiStaffByFirm || {};
-    window._aiFirmSettings = window._aiFirmSettings || {};
-    window._aiStaffByFirm[fid] = mbAiResolveEngine(mbAiStaffList(settings), settings);
-    window._aiFirmSettings[fid] = settings;
-    window._aiStaffCacheAt = window._aiStaffCacheAt || {};
-    window._aiStaffCacheAt[fid] = Date.now();
-    if (_aiDesk && String(_aiFirmId) === String(fid)) {
-      _aiDesk.settings = settings;
-      const deskRow = (_aiDesk.staff || []).find((row) => String(row.id) === String(staffId));
-      if (deskRow) deskRow.running = !!on;
-      else _aiDesk.staff = mbAiStaffList(settings);
-      if (_aiDesk.view === 'run') mbPaintAiRun();
-    }
-    const staff = (window._aiStaffByFirm[fid] || []).find((row) => String(row.id) === String(staffId));
-    if (staff) void mbAiSyncLiveSession(staff, null);
-    return true;
-  } finally {
-    if (!_aiDesk) _aiFirmId = prevFirm;
-  }
+  }, { live: true });
 }
 
 async function mbAiLiveSnapshot(firmId) {

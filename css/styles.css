@@ -3614,7 +3614,21 @@ button.ai-run-score-bit:hover { text-decoration: underline; text-underline-offse
 .aria-ai-stopall:hover { filter: brightness(1.03); }
 .aria-ai-phase.is-why { color: #b45309; font-weight: 750; }
 .aria-ai-list { display: flex; flex-direction: column; gap: 6px; }
-.aria-ai-acts { display: flex; flex-direction: column; gap: 4px; flex: 0 0 auto; }
+.aria-ai-acts { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; flex: 1 1 100%; }
+.aria-ai-camps { display: flex; flex: 1 1 auto; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.aria-ai-camp {
+  appearance: none; cursor: pointer;
+  max-width: 128px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  border: 1px solid var(--border); background: var(--bg); color: var(--text-3);
+  font-size: 10px; font-weight: 750; padding: 4px 8px; border-radius: 999px;
+}
+.aria-ai-camp.is-on {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: color-mix(in srgb, var(--accent) 14%, var(--bg));
+  color: var(--accent-text);
+}
+.aria-ai-camp:hover { filter: brightness(1.03); }
+.aria-ai-camp-empty { font-size: 11px; font-weight: 700; color: var(--text-3); }
 .aria-ai-now {
   appearance: none; cursor: pointer;
   border: 1px solid var(--border); background: var(--bg); color: var(--text-2);
@@ -3638,6 +3652,7 @@ button.ai-run-score-bit:hover { text-decoration: underline; text-underline-offse
 .ai-ab-score { margin-top: 6px; font-size: 11px; font-weight: 700; color: var(--text-3); }
 .aria-ai-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -3683,6 +3698,7 @@ button.ai-run-score-bit:hover { text-decoration: underline; text-underline-offse
 .aria-ai-who { color: var(--text-3) !important; font-weight: 600 !important; }
 .aria-ai-toggle {
   flex: none;
+  margin-left: auto;
   border: 1px solid var(--border);
   border-radius: 999px;
   padding: 5px 10px;
