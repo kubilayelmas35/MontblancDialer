@@ -1826,7 +1826,9 @@ function _dashUpdateCardTitles(rangeKey) {
 }
 
 async function fetchDashAppointmentsInRange(from, to, ff, agentQ) {
-  let q = `appointments?select=id,durum,termin_tarih,agent_id&termin_tarih=gte.${from}T00:00:00&termin_tarih=lte.${to}T23:59:59&order=termin_tarih.asc,id.asc`;
+  const gte = typeof mbInstantGte === 'function' ? mbInstantGte(from) : `${from}T00:00:00`;
+  const lte = typeof mbInstantLte === 'function' ? mbInstantLte(to) : `${to}T23:59:59`;
+  let q = `appointments?select=id,durum,termin_tarih,agent_id&termin_tarih=gte.${gte}&termin_tarih=lte.${lte}&durum=not.in.(ai_sales,callback)&order=termin_tarih.asc,id.asc`;
   if (ff) q += ff;
   if (agentQ) q += agentQ;
   try {
@@ -2432,7 +2434,7 @@ if (rangeKey === 'today') {
 renderDashTerminDonut(apptRows);
 renderDashTrendForRange(rangeKey, logs, from, to);
 const total = logs.length;
-const appts = logs.filter(l=>_isTerminOutcome(l.outcome)).length;
+const appts = (apptRows || []).filter((a) => a && a.durum !== 'ai_sales' && a.durum !== 'callback' && a.termin_tarih).length;
 const cbs   = logs.filter(l=>l.outcome==='callback').length;
 const vms   = logs.filter(l=>l.amd_result==='machine').length;
 const cost  = logs.reduce((s,l)=>s+(l.cost_usd||0),0);
@@ -2550,6 +2552,29 @@ async function statsPullLogs(ff, gte, lte, camp, agent) {
       return { rows: rows || [], capped: !!rows?.capped };
     }
   }
+}
+
+async function statsPullAppts(ff, gte, lte, camp, agent) {
+  const extra = `${ff}&termin_tarih=not.is.null&durum=not.in.(ai_sales,callback)${camp ? `&campaign_id=eq.${camp}` : ''}${agent ? `&agent_id=eq.${agent}` : ''}`;
+  const pull = async (col) => {
+    const order = `&order=${col}.asc`;
+    const rich = `appointments?select=id,agent_id,campaign_id,firm_id,users(name),campaigns(name)&${col}=gte.${gte}&${col}=lte.${lte}${extra}${order}`;
+    const plain = `appointments?select=id,agent_id,campaign_id,firm_id&${col}=gte.${gte}&${col}=lte.${lte}${extra}${order}`;
+    try {
+      return (await mbFetchAll(rich)) || [];
+    } catch (e) {
+      return (await mbFetchAll(plain).catch(() => [])) || [];
+    }
+  };
+  const [booked, visits] = await Promise.all([pull('kayit_tarihi'), pull('termin_tarih')]);
+  const seen = new Set();
+  const rows = [];
+  [...booked, ...visits].forEach((row) => {
+    if (!row?.id || seen.has(row.id)) return;
+    seen.add(row.id);
+    rows.push(row);
+  });
+  return rows;
 }
 
 function statsOutcomeKey(outcome) {
@@ -2807,7 +2832,8 @@ is_ai: typeof mbIsAiOperator === 'function' ? mbIsAiOperator(l) : false,
 campaign_id: campId,
 campaign_name: (typeof mbCampShown === 'function' ? mbCampShown(l.campaigns, l.campaign_id) : (l.campaigns?.name || '')),
 firm_id: l.firm_id || null,
-logs: []
+logs: [],
+appts: []
 };
 if (!groups[key].agent_name) {
   groups[key].agent_name = typeof mbOperatorName === 'function' ? mbOperatorName(l) : (l.operator_name || l.users?.name || '');
@@ -2816,7 +2842,30 @@ if (!groups[key].is_ai && typeof mbIsAiOperator === 'function') groups[key].is_a
 if (!groups[key].campaign_name && l.campaigns?.name) groups[key].campaign_name = typeof mbCampShown === 'function' ? mbCampShown(l.campaigns, l.campaign_id) : l.campaigns.name;
 groups[key].logs.push(l);
 });
-const rows = Object.values(groups).sort((a, b) => (b.logs.length - a.logs.length) || String(a.agent_name).localeCompare(String(b.agent_name), 'tr'));
+const bookedRows = await statsPullAppts(ff, statsGte, statsLte, campFilter, agentFilter);
+if (typeof mbWarmCampShown === 'function') await mbWarmCampShown(bookedRows.map((a) => a.campaign_id));
+bookedRows.forEach((a) => {
+  const agentId = a.agent_id || 'unknown';
+  const campId = a.campaign_id || 'unknown';
+  const key = `${agentId}__${campId}`;
+  if (!groups[key]) groups[key] = {
+    agent_id: agentId,
+    agent_name: a.users?.name || '',
+    is_ai: false,
+    campaign_id: campId,
+    campaign_name: (typeof mbCampShown === 'function' ? mbCampShown(a.campaigns, a.campaign_id) : (a.campaigns?.name || '')),
+    firm_id: a.firm_id || null,
+    logs: [],
+    appts: [],
+  };
+  if (!groups[key].appts) groups[key].appts = [];
+  if (!groups[key].agent_name && a.users?.name) groups[key].agent_name = a.users.name;
+  if (!groups[key].campaign_name && a.campaigns?.name) {
+    groups[key].campaign_name = typeof mbCampShown === 'function' ? mbCampShown(a.campaigns, a.campaign_id) : a.campaigns.name;
+  }
+  groups[key].appts.push(a);
+});
+const rows = Object.values(groups).sort((a, b) => ((b.appts || []).length - (a.appts || []).length) || (b.logs.length - a.logs.length) || String(a.agent_name).localeCompare(String(b.agent_name), 'tr'));
 const labelMap = await statsOutcomeLabels(logs.map((l) => l.campaign_id));
 const extraCounts = {};
 logs.forEach((l) => {
@@ -2837,6 +2886,7 @@ _statsExtras = extras;
 _statsRows = rows.map((r) => {
   const ls = r.logs;
   const calls = ls.length;
+  const booked = (r.appts || []).length;
   const sec = ls.reduce((s, l) => s + (l.duration_sec || l.duration_seconds || 0), 0);
   const extra = {};
   extras.forEach((col) => { extra[col.key] = countOf(ls, col.key); });
@@ -2845,7 +2895,7 @@ _statsRows = rows.map((r) => {
     is_ai: !!r.is_ai,
     camp: r.campaign_name || (r.campaign_id === 'unknown' ? '—' : String(r.campaign_id).slice(0, 8)),
     calls,
-    appointment: countOf(ls, 'appointment'),
+    appointment: booked,
     negative: countOf(ls, 'negative'),
     callback: countOf(ls, 'callback'),
     no_answer: countOf(ls, 'no_answer'),
@@ -2853,7 +2903,7 @@ _statsRows = rows.map((r) => {
     dnc: countOf(ls, 'dnc'),
     sec,
     avg: calls ? Math.round(sec / calls) : 0,
-    conv: calls ? Math.round(countOf(ls, 'appointment') / calls * 100) : 0,
+    conv: calls ? Math.round(booked / calls * 100) : 0,
     extra,
   };
 });

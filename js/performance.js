@@ -233,10 +233,10 @@ function perfMergedRows() {
     const tc = c[id] || { agent_id: id, name: ta.name, calls: 0, appt: 0, neg: 0, cb: 0, na: 0, vm: 0, dur: 0 };
     const name = ta.name || tc.name;
     const rate = ta.total > 0 ? Math.round((ta.ok / ta.total) * 100) : 0;
-    const conv = tc.calls > 0 ? Math.round((tc.appt / tc.calls) * 100) : 0;
+    const conv = tc.calls > 0 ? Math.round((ta.total / tc.calls) * 100) : 0;
     const avgSec = tc.calls > 0 ? Math.round(tc.dur / tc.calls) : 0;
     const eff = tc.calls > 0 ? Math.round((ta.ok / tc.calls) * 100) : 0;
-    rows.push({ ...ta, ...tc, name, rate, conv, avgSec, eff });
+    rows.push({ ...ta, ...tc, name, appt: ta.total, rate, conv, avgSec, eff });
   });
   return rows;
 }
@@ -302,7 +302,7 @@ function perfUpdateCards() {
   set('perf-card-okpct', `${total > 0 ? Math.round((ok / total) * 100) : 0}%`);
   const calls = _perfFiltCalls;
   const ctot = calls.length;
-  const cap = calls.filter((x) => _perfIsApptOutcome(x.outcome)).length;
+  const cap = d.length;
   const cavg = ctot > 0 ? Math.round(calls.reduce((s, x) => s + _perfCallDur(x), 0) / ctot) : 0;
   const mm = Math.floor(cavg / 60);
   const ss = String(cavg % 60).padStart(2, '0');
@@ -686,17 +686,17 @@ async function _perfFetchAppointments(from, to) {
   const ff = getFirmFilter('&');
   const cols = 'id,termin_tarih,kayit_tarihi,durum,nachname,telefonnummer,plz,ortschaft,agent_id,campaign_id,customer_id,agent_notu,firm_id';
   const created = _perfApptMode === 'created';
-  const gte = created && typeof mbInstantGte === 'function' ? mbInstantGte(from) : `${from}T00:00:00`;
-  const lte = created && typeof mbInstantLte === 'function' ? mbInstantLte(to) : `${to}T23:59:59`;
+  const gte = typeof mbInstantGte === 'function' ? mbInstantGte(from) : `${from}T00:00:00`;
+  const lte = typeof mbInstantLte === 'function' ? mbInstantLte(to) : `${to}T23:59:59`;
   const dateCol = created ? 'kayit_tarihi' : 'termin_tarih';
   const order = `${dateCol}.asc,id.asc`;
   try {
     return await mbFetchAll(
-      `appointments?select=${cols},users(name),campaigns(name),customers(name,code)${ff}&${dateCol}=gte.${gte}&${dateCol}=lte.${lte}&order=${order}`
+      `appointments?select=${cols},users(name),campaigns(name),customers(name,code)${ff}&${dateCol}=gte.${gte}&${dateCol}=lte.${lte}&durum=not.in.(ai_sales,callback)&order=${order}`
     );
   } catch (e) {
     const rows = await mbFetchAll(
-      `appointments?select=${cols}${ff}&${dateCol}=gte.${gte}&${dateCol}=lte.${lte}&order=${order}`
+      `appointments?select=${cols}${ff}&${dateCol}=gte.${gte}&${dateCol}=lte.${lte}&durum=not.in.(ai_sales,callback)&order=${order}`
     ).catch(() => []);
     if (!rows.length) return [];
     const aIds = [...new Set(rows.map((r) => r.agent_id).filter(Boolean))];

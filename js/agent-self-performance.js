@@ -120,19 +120,15 @@ async function _aspFetchAppointments(fid, uid, start, end, mode = 'termin') {
     if (meEmail && ae && ae === meEmail) return true;
     return false;
   });
-  const s = `${start}T00:00:00`;
-  const e = `${end}T23:59:59`;
   const fromMs = _aspBerlinStartMs(start);
   const toMs = _aspBerlinEndMs(end);
   return rows.filter((r) => {
+    if (!r?.termin_tarih) return false;
+    if (r.durum === 'ai_sales' || r.durum === 'callback') return false;
     const raw = mode === 'created' ? (r.kayit_tarihi || r.created_at) : r.termin_tarih;
     if (!raw) return false;
-    if (mode === 'created') {
-      const ms = new Date(raw).getTime();
-      return Number.isFinite(ms) && Number.isFinite(fromMs) && Number.isFinite(toMs) && ms >= fromMs && ms <= toMs;
-    }
-    const t = String(raw);
-    return t >= s && t <= e;
+    const ms = new Date(raw).getTime();
+    return Number.isFinite(ms) && Number.isFinite(fromMs) && Number.isFinite(toMs) && ms >= fromMs && ms <= toMs;
   });
 }
 
@@ -364,7 +360,7 @@ async function loadAgentSelfPerformanceDash(fid, ym, rules) {
   const rate = tot > 0 ? Math.round((ok / tot) * 100) : 0;
 
   const cTot = callRows.length;
-  const cAp = callRows.filter((c) => _aspIsApptOutcome(c.outcome)).length;
+  const cAp = apRows.length;
   const cAvg = cTot > 0 ? Math.round(callRows.reduce((s, c) => s + _aspCallDur(c), 0) / cTot) : 0;
   const mm = Math.floor(cAvg / 60);
   const ss = String(cAvg % 60).padStart(2, '0');
@@ -375,7 +371,8 @@ async function loadAgentSelfPerformanceDash(fid, ym, rules) {
   dayKeys.forEach((d) => { byDay[d] = { ok: 0, pend: 0, qc: 0, fail: 0, oth: 0 }; });
   apRows.forEach((a) => {
     const raw = apptMode === 'created' ? (a.kayit_tarihi || a.created_at) : a.termin_tarih;
-    const d = String(raw || '').slice(0, 10);
+    const wall = typeof mbIsoToWallInput === 'function' ? mbIsoToWallInput(raw) : '';
+    const d = wall ? wall.slice(0, 10) : String(raw || '').slice(0, 10);
     if (!byDay[d]) return;
     const b = _aspApptBucket(a.durum);
     if (b === 'ok') byDay[d].ok++;

@@ -203,7 +203,7 @@ function agentMatch(text, query) {
 
 function agentVisibleList() {
   const q = _agentSearch.toLocaleLowerCase('tr-TR');
-  return (_agentUsers || []).filter((u) => {
+  const rows = (_agentUsers || []).filter((u) => {
     if (q) {
       const blob = `${u.name || ''} ${u.email || ''}`.toLocaleLowerCase('tr-TR');
       if (!blob.includes(q)) return false;
@@ -217,6 +217,8 @@ function agentVisibleList() {
     const text = agentRowText(u);
     return Object.entries(_agentColFilters).every(([key, raw]) => !key || agentMatch(text[key] || '', raw));
   });
+  rows.sort((a, b) => (a.is_active === false) - (b.is_active === false));
+  return rows;
 }
 
 function agentFacetSelect(id, label, value, options) {
@@ -347,10 +349,20 @@ async function agentFetchCounts(ff) {
   const day = typeof mbBusinessToday === 'function' ? mbBusinessToday() : new Date().toISOString().slice(0, 10);
   const gte = encodeURIComponent(typeof mbInstantGte === 'function' ? mbInstantGte(day) : `${day}T00:00:00`);
   const lte = encodeURIComponent(typeof mbInstantLte === 'function' ? mbInstantLte(day) : `${day}T23:59:59`);
-  const [calls, appts] = await Promise.all([
+  const shell = '&termin_tarih=not.is.null&durum=not.in.(ai_sales,callback)';
+  const [calls, booked, visits] = await Promise.all([
     mbFetchAll(`call_logs?select=id,agent_id&started_at=gte.${gte}&started_at=lte.${lte}${ff}&order=started_at.asc`).catch(() => null),
-    mbFetchAll(`appointments?select=id,agent_id&kayit_tarihi=gte.${gte}&kayit_tarihi=lte.${lte}${ff}&order=kayit_tarihi.asc,id.asc`).catch(() => null),
+    mbFetchAll(`appointments?select=id,agent_id&kayit_tarihi=gte.${gte}&kayit_tarihi=lte.${lte}${shell}${ff}&order=kayit_tarihi.asc,id.asc`).catch(() => null),
+    mbFetchAll(`appointments?select=id,agent_id&termin_tarih=gte.${gte}&termin_tarih=lte.${lte}${shell}${ff}&order=termin_tarih.asc,id.asc`).catch(() => null),
   ]);
+  if (!Array.isArray(booked) && !Array.isArray(visits)) return { calls: agentCountMap(calls), appts: null };
+  const seen = new Set();
+  const appts = [];
+  [...(booked || []), ...(visits || [])].forEach((row) => {
+    if (!row?.id || seen.has(row.id)) return;
+    seen.add(row.id);
+    appts.push(row);
+  });
   return { calls: agentCountMap(calls), appts: agentCountMap(appts) };
 }
 

@@ -954,7 +954,7 @@ async function loadTakvimSlots() {
       }
       takvimAppts.push(...(part || []));
     }
-    await takvimLoadCustomerNames(takvimAppts);
+    if (typeof mbIsFirmAdmin === 'function' && mbIsFirmAdmin()) await takvimLoadCustomerNames(takvimAppts);
     const agentIds = [...new Set(takvimAppts.map((a) => a.agent_id).concat(takvimSlots.map((s) => s.kilitli_agent_id)).filter(Boolean))];
     window._takvimAgentNameById = window._takvimAgentNameById || {};
     if (agentIds.length) {
@@ -1345,7 +1345,7 @@ function makeTakvimSlotEl(slot, appt, isAdmin, colCount) {
   const pr = 30;
   const pl = dense ? 4 : 6;
   const pt = dense ? 4 : 6;
-  const custChip = slot.durum === 'dolu' && appt && (isAdmin || appt.agent_id === currentUser?.id) ? takvimSlotCustomerMarkup(appt) : '';
+  const custChip = slot.durum === 'dolu' && appt && isAdmin ? takvimSlotCustomerMarkup(appt) : '';
   const callBtn = slot.durum === 'dolu' && appt && (isAdmin || appt.agent_id === currentUser?.id) ? takvimSlotCallMarkup(slot, appt) : '';
   const pb =
     custChip ? 18 : canShift ? 6 : dense ? 4 : 6;
@@ -1540,10 +1540,11 @@ function takvimSyncFilters(statusKeys, customerKeys) {
 function takvimSlotPasses(slot, appt) {
   const sk = takvimSlotStatusKey(slot, appt);
   if (_takvimStatusSeen.has(sk) && !_takvimStatusOn.has(sk)) return false;
-  if (appt) {
+  const seeCustomer = typeof mbIsFirmAdmin === 'function' && mbIsFirmAdmin();
+  if (seeCustomer && appt) {
     const ck = takvimSlotCustomerKey(appt);
     if (_takvimCustomerSeen.has(ck) && !_takvimCustomerOn.has(ck)) return false;
-  } else if (_takvimCustomerSeen.size > 1 && _takvimCustomerOn.size === 1) {
+  } else if (seeCustomer && _takvimCustomerSeen.size > 1 && _takvimCustomerOn.size === 1) {
     return false;
   }
   const q = String(_takvimSearch || '').trim().toLocaleLowerCase('tr-TR');
@@ -1675,8 +1676,9 @@ function renderTakvimFilterBar() {
   takvimSyncFilters(statusKeys, customerKeys);
   takvimPaintChipRow(document.getElementById('takvim-status-chips'), 'status', statusKeys, statusCount);
   takvimPaintChipRow(document.getElementById('takvim-status-chips-ov'), 'status', statusKeys, statusCount);
-  takvimPaintChipRow(document.getElementById('takvim-customer-chips'), 'customer', customerKeys, customerCount);
-  takvimPaintChipRow(document.getElementById('takvim-customer-chips-ov'), 'customer', customerKeys, customerCount);
+  const seeCustomer = typeof mbIsFirmAdmin === 'function' && mbIsFirmAdmin();
+  takvimPaintChipRow(document.getElementById('takvim-customer-chips'), 'customer', seeCustomer ? customerKeys : [], seeCustomer ? customerCount : {});
+  takvimPaintChipRow(document.getElementById('takvim-customer-chips-ov'), 'customer', seeCustomer ? customerKeys : [], seeCustomer ? customerCount : {});
 }
 
 function takvimSetSearch(value) {

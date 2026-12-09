@@ -145,10 +145,17 @@ async function mbDashGoalsData(ff, agentQ, role) {
   const today = typeof mbBusinessToday === 'function' ? mbBusinessToday() : new Date().toISOString().slice(0, 10);
   const weekFrom = typeof mbShiftDate === 'function' ? mbShiftDate(today, -6) : today;
   const monthFrom = `${today.slice(0, 8)}01`;
-  const countAppt = (from, to) => {
+  const countAppt = async (from, to) => {
     const gte = typeof mbInstantGte === 'function' ? mbInstantGte(from) : `${from}T00:00:00`;
     const lte = typeof mbInstantLte === 'function' ? mbInstantLte(to) : `${to}T23:59:59`;
-    return mbDashCount(`call_logs?select=id&outcome=in.(appointment,appointment_done)&started_at=gte.${gte}&started_at=lte.${lte}${ff}${agentQ}`);
+    const shell = `&durum=not.in.(ai_sales,callback)${ff}${agentQ}`;
+    const [booked, visits] = await Promise.all([
+      mbFetchAll(`appointments?select=id&kayit_tarihi=gte.${gte}&kayit_tarihi=lte.${lte}${shell}&order=id.asc`).catch(() => []),
+      mbFetchAll(`appointments?select=id&termin_tarih=gte.${gte}&termin_tarih=lte.${lte}${shell}&order=id.asc`).catch(() => []),
+    ]);
+    const seen = new Set();
+    [...(booked || []), ...(visits || [])].forEach((row) => { if (row?.id) seen.add(row.id); });
+    return seen.size;
   };
   const [peopleN, dayN, weekN, monthN] = await Promise.all([
     (role === 'super' || role === 'firm') ? mbDashCount(`users?select=id&role=eq.agent&is_active=eq.true${ff}`) : Promise.resolve(1),
@@ -481,7 +488,7 @@ function mbFitRankScroll() {
   mbSyncRankTitle();
 }
 
-async function mbDashRankInner(logs, ff, usersReady) {
+async function mbDashRankInner(logs, ff, usersReady, from, to) {
   const users = usersReady || await sb(`users?select=id,name&is_active=eq.true${ff}&limit=300`).catch(() => []) || [];
   const names = {};
   users.forEach((user) => { names[user.id] = user.name || user.id; });
@@ -491,9 +498,28 @@ async function mbDashRankInner(logs, ff, usersReady) {
     if (!id) return;
     if (!bag[id]) bag[id] = { calls: 0, appt: 0, talk: 0 };
     bag[id].calls += 1;
-    if (log.outcome === 'appointment' || log.outcome === 'appointment_done') bag[id].appt += 1;
     bag[id].talk += Number(log.duration_sec) || 0;
   });
+  if (from && to) {
+    const gte = typeof mbInstantGte === 'function' ? mbInstantGte(from) : `${from}T00:00:00`;
+    const lte = typeof mbInstantLte === 'function' ? mbInstantLte(to) : `${to}T23:59:59`;
+    const shell = `&durum=not.in.(ai_sales,callback)${ff}`;
+    const [bookedRows, visitRows] = await Promise.all([
+      mbFetchAll(`appointments?select=id,agent_id&kayit_tarihi=gte.${gte}&kayit_tarihi=lte.${lte}${shell}&order=id.asc`).catch(() => []),
+      mbFetchAll(`appointments?select=id,agent_id&termin_tarih=gte.${gte}&termin_tarih=lte.${lte}${shell}&order=id.asc`).catch(() => []),
+    ]);
+    const booked = {};
+    const seen = new Set();
+    [...(bookedRows || []), ...(visitRows || [])].forEach((row) => {
+      if (!row?.id || !row.agent_id || seen.has(row.id)) return;
+      seen.add(row.id);
+      booked[row.agent_id] = (booked[row.agent_id] || 0) + 1;
+    });
+    Object.keys(bag).forEach((id) => { bag[id].appt = booked[id] || 0; });
+    Object.keys(booked).forEach((id) => {
+      if (!bag[id]) bag[id] = { calls: 0, appt: booked[id], talk: 0 };
+    });
+  }
   const rows = Object.keys(bag).map((id) => ({ id, ...bag[id] }))
     .sort((a, b) => b.appt - a.appt || b.calls - a.calls);
   if (!rows.length) {
@@ -542,10 +568,16 @@ async function mbDashMyRank(ff) {
   const today = typeof mbBusinessToday === 'function' ? mbBusinessToday() : new Date().toISOString().slice(0, 10);
   const gte = typeof mbInstantGte === 'function' ? mbInstantGte(today) : `${today}T00:00:00`;
   const lte = typeof mbInstantLte === 'function' ? mbInstantLte(today) : `${today}T23:59:59`;
-  const rows = await mbFetchAll(`call_logs?select=id,agent_id&outcome=in.(appointment,appointment_done)&started_at=gte.${gte}&started_at=lte.${lte}${ff}&order=started_at.asc`).catch(() => []) || [];
+  const shell = `&durum=not.in.(ai_sales,callback)${ff}`;
+  const [bookedRows, visitRows] = await Promise.all([
+    mbFetchAll(`appointments?select=id,agent_id&kayit_tarihi=gte.${gte}&kayit_tarihi=lte.${lte}${shell}&order=id.asc`).catch(() => []),
+    mbFetchAll(`appointments?select=id,agent_id&termin_tarih=gte.${gte}&termin_tarih=lte.${lte}${shell}&order=id.asc`).catch(() => []),
+  ]);
   const bag = {};
-  rows.forEach((row) => {
-    if (!row.agent_id) return;
+  const seen = new Set();
+  [...(bookedRows || []), ...(visitRows || [])].forEach((row) => {
+    if (!row?.id || !row.agent_id || seen.has(row.id)) return;
+    seen.add(row.id);
     bag[row.agent_id] = (bag[row.agent_id] || 0) + 1;
   });
   const mine = bag[currentUser?.id] || 0;
@@ -680,8 +712,10 @@ async function mbDashDeltas(logs, ff, agentQ, rangeKey, from, to) {
   });
   const now = sum(logs || []);
   const before = sum(prevLogs);
+  const bookedNow = await mbDashCount(`appointments?select=id&kayit_tarihi=gte.${typeof mbInstantGte === 'function' ? mbInstantGte(from) : `${from}T00:00:00`}&kayit_tarihi=lte.${typeof mbInstantLte === 'function' ? mbInstantLte(to) : `${to}T23:59:59`}&durum=not.in.(ai_sales,callback)${ff}${agentQ}`);
+  const bookedPrev = await mbDashCount(`appointments?select=id&kayit_tarihi=gte.${gte}&kayit_tarihi=lte.${lte}&durum=not.in.(ai_sales,callback)${ff}${agentQ}`);
   mbDashPaintDelta('d-calls-delta', now.calls, before.calls);
-  mbDashPaintDelta('d-appt-delta', now.appt, before.appt);
+  mbDashPaintDelta('d-appt-delta', bookedNow || 0, bookedPrev || 0);
   mbDashPaintDelta('d-cb-delta', now.cb, before.cb);
   mbDashPaintDelta('d-vm-delta', now.vm, before.vm);
   mbDashPaintDelta('d-talk-delta', now.talk, before.talk, mbDashTr(' dk', ' Min'));
@@ -715,7 +749,7 @@ async function mbDashApplyLogs(ctx) {
   }
   const rank = document.getElementById('dash-rank-body');
   if (rank) {
-    rank.innerHTML = await mbDashRankInner(logs, snap.ff, users);
+    rank.innerHTML = await mbDashRankInner(logs, snap.ff, users, ctx?.from, ctx?.to);
     requestAnimationFrame(() => mbFitRankScroll());
   }
   await mbDashRunDeltas(snap, logs, ctx?.rangeKey, ctx?.from, ctx?.to);
@@ -874,7 +908,7 @@ async function loadDashBrief(ctx) {
       ? `${mbDashTr('Açık kampanyalar', 'Offene Kampagnen')} · ${campN}`
       : mbDashTr('Açık kampanyalar', 'Offene Kampagnen');
     parts.push(mbDashCard(campTitle, mbDashCampInner(liveLogs, ops), '', 'dash-camp-body', 'camps'));
-    const rankInner = ready ? await mbDashRankInner(liveLogs, ff, await usersP) : `<div class="dash-mini-row">${mbDashTr('Yükleniyor...', 'Laden...')}</div>`;
+    const rankInner = ready ? await mbDashRankInner(liveLogs, ff, await usersP, from, to) : `<div class="dash-mini-row">${mbDashTr('Yükleniyor...', 'Laden...')}</div>`;
     parts.push(mbDashCard(mbDashTr('Temsilci sırası', 'Mitarbeiterliste'), rankInner, '', 'dash-rank-body', 'rank'));
   }
   if (qcHtml) parts.push(qcHtml);
