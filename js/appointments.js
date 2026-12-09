@@ -559,17 +559,45 @@ function takvimMergeCamps(rows) {
   });
 }
 
+const TAKVIM_ALL = '__all__';
+
+function takvimAllView() {
+  return String(takvimCampId || '') === TAKVIM_ALL;
+}
+
+function takvimReadOnlyStop() {
+  if (!takvimAllView()) return false;
+  const msg = typeof t === 'function' ? t('cal.all.readonly') : 'Tümü görünümünde işlem yapılmaz. Bir kampanya seçin.';
+  if (typeof toast === 'function') toast(msg, 'warn');
+  return true;
+}
+
+function takvimFreezeDetail() {
+  if (!takvimAllView()) return;
+  const footer = document.getElementById('takvim-detail-footer');
+  const close = typeof t === 'function' ? t('cal.detail.close') : 'Kapat';
+  if (footer) footer.innerHTML = `<button class="btn btn-ghost" onclick="closeModal('m-takvim-detail')">${close}</button>`;
+  document.querySelectorAll('#m-takvim-detail textarea, #m-takvim-detail select, #m-takvim-detail input, #m-takvim-detail button').forEach((el) => {
+    if (el.closest('#takvim-detail-footer')) return;
+    if (el.closest('.modal-hdr')) return;
+    el.disabled = true;
+  });
+}
+
 function takvimCampListed(c) {
   return c?.status === 'active';
 }
 
 async function takvimCampChoices(fid) {
-  const q = fid
-    ? `campaigns?firm_id=eq.${fid}&status=eq.active&select=id,name,status,settings,firm_id&order=name.asc`
-    : `campaigns?status=eq.active&select=id,name,status,settings,firm_id&order=name.asc`;
-  const rows = ((await sb(q).catch(() => [])) || []).filter(takvimCampListed);
-  takvimMergeCamps(rows);
-  return rows;
+  const firm = fid ? `&firm_id=eq.${fid}` : '';
+  const cols = 'id,name,status,settings,firm_id';
+  const active = ((await sb(`campaigns?status=eq.active${firm}&select=${cols}&order=name.asc`).catch(() => [])) || []).filter((c) => c?.status === 'active');
+  let paused = [];
+  if (window._takvimShowPaused) {
+    paused = ((await sb(`campaigns?status=eq.paused${firm}&select=${cols}&order=name.asc`).catch(() => [])) || []).filter((c) => c?.status === 'paused');
+  }
+  takvimMergeCamps(active.concat(paused));
+  return { active, paused };
 }
 
 async function takvimAgentCamps(firmId) {
@@ -579,6 +607,98 @@ async function takvimAgentCamps(firmId) {
   const visible = rows.filter((c) => c.status === 'active');
   takvimMergeCamps(visible);
   return visible.filter((c) => typeof mbUserSeesCampaign !== 'function' || mbUserSeesCampaign(c, uid));
+}
+
+function takvimCampShort(id) {
+  const c = typeof campaigns !== 'undefined' && Array.isArray(campaigns) ? campaigns.find((x) => x.id === id) : null;
+  return String(c?.name || '').trim();
+}
+
+let _takvimWeekCustRows = null;
+let _takvimWeekCustFirm = '';
+
+async function paintTakvimWeekCustomer() {
+  const hosts = [
+    ['takvim-week-customer-host', 'takvim-week-customer'],
+    ['takvim-week-customer-host-ov', 'takvim-week-customer-ov'],
+  ];
+  const isAdmin = typeof mbIsFirmAdmin === 'function' && mbIsFirmAdmin();
+  const show = isAdmin && !!takvimCampId && !takvimAllView();
+  hosts.forEach(([hostId]) => {
+    const host = document.getElementById(hostId);
+    if (host) host.hidden = !show;
+  });
+  if (!show) return;
+  const camp = typeof campaigns !== 'undefined' && Array.isArray(campaigns) ? campaigns.find((c) => c.id === takvimCampId) : null;
+  const fid = camp?.firm_id || (typeof getActiveFirmId === 'function' ? getActiveFirmId() : null) || currentUser?.firm_id;
+  if (_takvimWeekCustFirm !== String(fid || '')) {
+    _takvimWeekCustFirm = String(fid || '');
+    _takvimWeekCustRows = null;
+  }
+  if (!_takvimWeekCustRows && fid) {
+    try {
+      if (typeof loadFirmCustomers === 'function') _takvimWeekCustRows = await loadFirmCustomers(fid, true);
+      else if (typeof sb === 'function') _takvimWeekCustRows = await sb(`customers?firm_id=eq.${fid}&is_active=eq.true&select=id,name,code&order=name.asc`);
+    } catch (_) {
+      _takvimWeekCustRows = [];
+    }
+  }
+  const rows = (_takvimWeekCustRows || []).filter((c) => c?.id);
+  const esc = typeof escapeHtml === 'function' ? escapeHtml : (s) => String(s ?? '');
+  const key = typeof mbFocusedWeekKey === 'function' ? mbFocusedWeekKey() : '';
+  const map = typeof mbCampWeekCustomerMap === 'function' ? mbCampWeekCustomerMap(camp) : {};
+  const stored = key && Object.prototype.hasOwnProperty.call(map, key) ? String(map[key] || '').trim() : '';
+  const fallback = typeof mbCampDefaultCustomerId === 'function' ? (mbCampDefaultCustomerId(camp) || '') : '';
+  let selected = stored === 'qc' ? 'qc' : (stored || fallback || 'qc');
+  if (selected !== 'qc' && !rows.some((c) => String(c.id) === String(selected))) {
+    selected = fallback && rows.some((c) => String(c.id) === String(fallback)) ? String(fallback) : 'qc';
+  }
+  const qcLabel = typeof t === 'function' ? t('camp.customer.qc') : 'Tümü — Kalite kontrol seçer';
+  const opts = [`<option value="qc"${selected === 'qc' ? ' selected' : ''}>${esc(qcLabel && qcLabel !== 'camp.customer.qc' ? qcLabel : 'Tümü — Kalite kontrol seçer')}</option>`]
+    .concat(rows.map((c) => {
+      const label = `${c.code ? c.code + ' · ' : ''}${c.name || ''}`.trim() || String(c.id);
+      return `<option value="${esc(c.id)}"${String(c.id) === String(selected) ? ' selected' : ''}>${esc(label)}</option>`;
+    }));
+  const html = rows.length
+    ? opts.join('')
+    : `<option value="qc">${esc(typeof t === 'function' ? t('cal.week.empty') : 'Bu firmada müşteri yok')}</option>`;
+  hosts.forEach(([, selId]) => {
+    const sel = document.getElementById(selId);
+    if (!sel) return;
+    const prev = sel.value;
+    sel.innerHTML = html;
+    if ([...sel.options].some((o) => o.value === selected)) sel.value = selected;
+    else if (prev && [...sel.options].some((o) => o.value === prev)) sel.value = prev;
+  });
+}
+
+async function takvimWeekCustomerChange(value) {
+  if (takvimReadOnlyStop()) return;
+  if (!takvimCampId) return;
+  const pick = String(value || '').trim() || 'qc';
+  const key = typeof mbFocusedWeekKey === 'function' ? mbFocusedWeekKey() : '';
+  if (!key) return;
+  ['takvim-week-customer', 'takvim-week-customer-ov'].forEach((id) => {
+    const sel = document.getElementById(id);
+    if (sel && [...sel.options].some((o) => o.value === pick)) sel.value = pick;
+  });
+  try {
+    const rows = await sb(`campaigns?id=eq.${takvimCampId}&select=settings`);
+    const base = rows?.[0]?.settings && typeof rows[0].settings === 'object' ? rows[0].settings : {};
+    const map = { ...(base.week_customers && typeof base.week_customers === 'object' && !Array.isArray(base.week_customers) ? base.week_customers : {}) };
+    map[key] = pick === 'qc' ? 'qc' : pick;
+    const settings = { ...base, week_customers: map };
+    await sb(`campaigns?id=eq.${takvimCampId}`, {
+      method: 'PATCH',
+      prefer: 'return=minimal',
+      body: JSON.stringify({ settings }),
+    });
+    const idx = typeof campaigns !== 'undefined' && Array.isArray(campaigns) ? campaigns.findIndex((c) => c.id === takvimCampId) : -1;
+    if (idx >= 0) campaigns[idx].settings = { ...(campaigns[idx].settings || {}), ...settings };
+    if (typeof toast === 'function') toast(typeof t === 'function' ? t('cal.week.saved') : 'Bu haftanın müşterisi kaydedildi', 'ok');
+  } catch (e) {
+    if (typeof toast === 'function') toast('Hata: ' + (e?.message || e), 'err');
+  }
 }
 
 function takvimCampLabel(c) {
@@ -591,12 +711,45 @@ function takvimCampLabel(c) {
 }
 
 function takvimFillCampSelect(sel, camps, selectedId) {
-  if (!sel) return;
+  if (!sel) return TAKVIM_ALL;
   const esc = typeof escapeHtml === 'function' ? escapeHtml : (s) => String(s ?? '');
-  const list = (Array.isArray(camps) ? camps : []).filter((c) => !c?.status || c.status === 'active');
-  sel.innerHTML = `<option value="">Kampanya seç...</option>${list.map((c) => `<option value="${esc(c.id)}">${esc(takvimCampLabel(c))}</option>`).join('')}`;
-  if (selectedId && [...sel.options].some((o) => o.value === String(selectedId))) sel.value = selectedId;
-  else if (list.length === 1) sel.value = list[0].id;
+  const pack = Array.isArray(camps) ? { active: camps, paused: [] } : (camps || { active: [], paused: [] });
+  const active = (pack.active || []).filter((c) => !c?.status || c.status === 'active');
+  const paused = window._takvimShowPaused ? (pack.paused || []).filter((c) => c?.status === 'paused') : [];
+  const allLabel = typeof t === 'function' ? t('cal.all') : 'Tümü';
+  const opt = (c) => `<option value="${esc(c.id)}">${esc(takvimCampLabel(c))}</option>`;
+  sel.innerHTML = `<option value="${TAKVIM_ALL}">${esc(allLabel)}</option>${active.map(opt).join('')}${paused.map(opt).join('')}`;
+  const want = selectedId && [...sel.options].some((o) => o.value === String(selectedId)) ? String(selectedId) : TAKVIM_ALL;
+  sel.value = want;
+  return want;
+}
+
+function takvimMarkPausedButtons() {
+  const on = !!window._takvimShowPaused;
+  ['takvim-paused-btn', 'takvim-paused-btn-ov'].forEach((id) => {
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    btn.classList.toggle('is-on', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+
+async function takvimTogglePaused() {
+  window._takvimShowPaused = !window._takvimShowPaused;
+  takvimMarkPausedButtons();
+  const fid = typeof getActiveFirmId === 'function' ? getActiveFirmId() : null;
+  const pack = await takvimCampChoices(fid);
+  let chosen = takvimCampId || TAKVIM_ALL;
+  ['takvim-camp-select', 'takvim-camp-select-ov'].forEach((id) => {
+    const sel = document.getElementById(id);
+    if (!sel) return;
+    chosen = takvimFillCampSelect(sel, pack, chosen);
+  });
+  takvimCampId = chosen || TAKVIM_ALL;
+  takvimSlots = [];
+  takvimAppts = [];
+  renderTakvimGrid();
+  await loadTakvimSlots();
 }
 
 /** Süper admin takvim sayfasında firma değişince kampanya listesini yenile (tarih sıfırlanmaz) */
@@ -606,15 +759,14 @@ async function takvimPageFirmChanged() {
   const fid = getActiveFirmId();
   const camps = await takvimCampChoices(fid);
   const sel = document.getElementById('takvim-camp-select');
-  const prev = takvimCampId;
-  takvimFillCampSelect(sel, camps, prev);
-  if (sel && prev && [...sel.options].some((o) => o.value === String(prev))) takvimCampId = prev;
-  else if (camps.length === 1) takvimCampId = camps[0].id;
-  else takvimCampId = sel?.value || null;
+  const prev = takvimCampId || TAKVIM_ALL;
+  takvimCampId = takvimFillCampSelect(sel, camps, prev);
+  const ov = document.getElementById('takvim-camp-select-ov');
+  if (ov) takvimFillCampSelect(ov, camps, takvimCampId);
   takvimSlots = [];
   takvimAppts = [];
   renderTakvimGrid();
-  if (takvimCampId) await loadTakvimSlots();
+  await loadTakvimSlots();
 }
 
 async function loadTakvimPage() {
@@ -646,9 +798,8 @@ async function loadTakvimPage() {
     const fid = getActiveFirmId();
     const camps = await takvimCampChoices(fid);
     const sel = document.getElementById('takvim-camp-select');
-    takvimFillCampSelect(sel, camps, takvimCampId);
-    if (sel?.value) takvimCampId = sel.value;
-    else if (!camps.some((c) => c.id === takvimCampId)) takvimCampId = null;
+    takvimCampId = takvimFillCampSelect(sel, camps, takvimCampId || TAKVIM_ALL);
+    takvimMarkPausedButtons();
   } else {
     const firmId = (typeof getActiveFirmId === 'function' ? getActiveFirmId() : null) || currentUser?.firm_id;
     const agentCamps = await takvimAgentCamps(firmId);
@@ -669,6 +820,10 @@ async function loadTakvimPage() {
   takvimDate = takvimBerlinDate();
   renderTakvimGrid();
   if (takvimCampId) loadTakvimSlots();
+  else if (isAdmin) {
+    takvimCampId = TAKVIM_ALL;
+    loadTakvimSlots();
+  }
   if (!isAdmin) {
     if (!window._campNotifTimer) window._campNotifTimer = setInterval(checkActiveCampaignNotif, 30000);
     checkActiveCampaignNotif();
@@ -677,16 +832,15 @@ async function loadTakvimPage() {
 
 function onTakvimCampChange(campId) {
   takvimClearMovePickMode();
-  takvimCampId = campId;
-  // Hem ana sayfa select'ini hem overlay select'ini güncelle
+  takvimCampId = campId || TAKVIM_ALL;
   ['takvim-camp-select','takvim-camp-select-ov','takvim-camp-select-agent','takvim-camp-select-agent-ov'].forEach(id => {
     const sel = document.getElementById(id);
-    if (sel && [...sel.options].some((o) => o.value === String(campId))) sel.value = campId;
+    if (sel && [...sel.options].some((o) => o.value === String(takvimCampId))) sel.value = takvimCampId;
   });
   const lbl = document.getElementById('takvim-camp-label');
   const selRef = document.getElementById('takvim-camp-select') || document.getElementById('takvim-camp-select-ov');
-  if (lbl && selRef && !document.getElementById('takvim-camp-select-agent')) lbl.textContent = selRef.options[selRef.selectedIndex]?.text||campId;
-  if (campId) loadTakvimSlots();
+  if (lbl && selRef && !document.getElementById('takvim-camp-select-agent')) lbl.textContent = selRef.options[selRef.selectedIndex]?.text || takvimCampId;
+  loadTakvimSlots();
 }
 
 /** Ana sayfa + popup overlay Gün/Hafta/Ay butonlarını mevcut takvimView ile eşitler */
@@ -764,19 +918,30 @@ async function loadTakvimSlots() {
     endD = `${y}-${String(m+1).padStart(2,'0')}-${new Date(y,m+1,0).getDate()}`;
   }
   try {
-    if (typeof SB_URL !== 'undefined' && typeof mbAuthHeaders === 'function') {
+    const all = takvimAllView();
+    if (!all && typeof SB_URL !== 'undefined' && typeof mbAuthHeaders === 'function') {
       await fetch(`${SB_URL}/rest/v1/rpc/mb_clear_empty_slots`, {
         method: 'POST',
         headers: mbAuthHeaders(),
         body: JSON.stringify({ p_campaign: takvimCampId }),
       }).catch(() => {});
     }
-    if (typeof mbSweepSlotHolds === 'function') await mbSweepSlotHolds();
-    const campRow = (typeof campaigns !== 'undefined' && campaigns) ? campaigns.find((x) => x.id === takvimCampId) : null;
+    if (!all && typeof mbSweepSlotHolds === 'function') await mbSweepSlotHolds();
+    const campRow = !all && typeof campaigns !== 'undefined' && campaigns ? campaigns.find((x) => x.id === takvimCampId) : null;
     const firmId = campRow?.firm_id || (typeof getActiveFirmId === 'function' ? getActiveFirmId() : null) || currentUser?.firm_id;
     await ensureFirmTakvimDefaultsLoaded(firmId);
     if (firmId) await loadFirmAppointmentResults(firmId, false).catch(() => {});
-    const slots = await mbFetchAll(`takvim_slots?campaign_id=eq.${takvimCampId}&tarih=gte.${startD}&tarih=lte.${endD}&order=tarih.asc,baslangic_saat.asc,id.asc`);
+    let slots = [];
+    if (all) {
+      const pack = firmId ? await takvimCampChoices(firmId) : { active: [], paused: [] };
+      const allow = new Set([...(pack.active || []), ...(window._takvimShowPaused ? (pack.paused || []) : [])].map((c) => c.id));
+      const rows = firmId
+        ? await mbFetchAll(`takvim_slots?firm_id=eq.${firmId}&tarih=gte.${startD}&tarih=lte.${endD}&appointment_id=not.is.null&order=tarih.asc,baslangic_saat.asc,id.asc`)
+        : [];
+      slots = (rows || []).filter((s) => allow.has(s.campaign_id));
+    } else {
+      slots = await mbFetchAll(`takvim_slots?campaign_id=eq.${takvimCampId}&tarih=gte.${startD}&tarih=lte.${endD}&order=tarih.asc,baslangic_saat.asc,id.asc`);
+    }
     takvimSlots = slots||[];
     const ids = takvimSlots.filter(s=>s.appointment_id).map(s=>s.appointment_id);
     takvimAppts = [];
@@ -811,7 +976,7 @@ async function loadTakvimSlots() {
     if (typeof takvimContinuePlzMeasure === 'function') takvimContinuePlzMeasure();
     if (typeof jmRestylePickedSlots === 'function') jmRestylePickedSlots();
     if (typeof jmPaintJobCalBar === 'function' && typeof jmJobPickOn === 'function' && jmJobPickOn()) jmPaintJobCalBar();
-    if (typeof mbAiTouchCampHealth === 'function') mbAiTouchCampHealth(takvimCampId);
+    if (!all && typeof mbAiTouchCampHealth === 'function') mbAiTouchCampHealth(takvimCampId);
   } catch(e) { toast('Takvim hatası: '+e.message,'err'); }
 }
 
@@ -898,7 +1063,7 @@ async function takvimShowCreatedSlot(tarih, bas) {
 function renderTakvimGrid() {
   const grid = takvimGridEl();
   if (!grid) return;
-  if (takvimView==='month') { renderTakvimMonthGrid(grid); return; }
+  if (takvimView==='month') { renderTakvimMonthGrid(grid); void paintTakvimWeekCustomer(); return; }
   const isDay = takvimView==='day';
   const tset = getCampaignTakvimSettings();
   const activeSet = new Set(tset.active_days);
@@ -926,9 +1091,10 @@ function renderTakvimGrid() {
     const ds = takvimFmtD(dt);
     const isToday = takvimIsBerlinToday(dt);
     const isClosed = takvimClosedDays[ds];
-    const click = isAdmin ? `onclick="takvimHeaderClick('${ds}')"` : '';
+    const headClick = isAdmin && !takvimAllView() ? `onclick="takvimHeaderClick('${ds}')"` : '';
+    const click = headClick;
     const wdShort = takvimWeekdayName(dt, 'short');
-    const cls = `tk-head${isToday ? ' tk-head--today' : ''}${isClosed ? ' tk-head--closed' : ''}${isAdmin ? ' tk-head--click' : ''}`;
+    const cls = `tk-head${isToday ? ' tk-head--today' : ''}${isClosed ? ' tk-head--closed' : ''}${headClick ? ' tk-head--click' : ''}`;
     h += `<div class="${cls}" ${click}><span class="tk-head-wd">${wdShort}</span><span class="tk-head-d">${dt.getDate()}</span></div>`;
   }
   for (let hr = shH; hr <= endH; hr++) {
@@ -941,7 +1107,7 @@ function renderTakvimGrid() {
       const isToday = takvimIsBerlinToday(dt);
       const dayKey = takvimDayKeyFromDate(dt);
       const colActive = activeSet.has(dayKey);
-      const canClick = isAdmin && !isClosed && colActive;
+      const canClick = isAdmin && !takvimAllView() && !isClosed && colActive;
       const click = canClick ? `onclick="takvimCellClick('${ds}','${hh}',event)"` : '';
       const cls = `tk-cell${isClosed ? ' tk-cell--closed' : ''}${!colActive && !isClosed ? ' tk-cell--off' : ''}${isToday ? ' tk-cell--today' : ''}${canClick ? ' tk-cell--click' : ''}`;
       h += `<div id="tc_${takvimGridToken()}_${ds}_${hh}" data-tk-date="${ds}" data-tk-hour="${hh}" class="${cls}" ${click}></div>`;
@@ -950,6 +1116,7 @@ function renderTakvimGrid() {
   h += '</div>'; grid.innerHTML = h;
   renderTakvimSlots();
   renderTakvimFilterBar();
+  void paintTakvimWeekCustomer();
   _ensureTakvimWeekResizeListener();
   requestAnimationFrame(() => {
     takvimApplyWeekRowHeights();
@@ -1087,7 +1254,8 @@ function renderTakvimSlotsMonth() {
       const show = isAdmin || appt.agent_id === currentUser?.id;
       const nm = show ? _takvimApptCardName(appt) : '***';
       const badge = takvimPlzBadge(appt);
-      div.textContent = `${s.baslangic_saat.slice(0, 5)} ${nm}`;
+      const campBit = takvimAllView() ? `${takvimCampShort(s.campaign_id)} ` : '';
+      div.textContent = `${s.baslangic_saat.slice(0, 5)} ${campBit}${nm}`;
       if (badge) {
         div.style.position = 'relative';
         div.insertAdjacentHTML('afterbegin', badge);
@@ -1166,7 +1334,7 @@ function makeTakvimSlotEl(slot, appt, isAdmin, colCount) {
   const vis = getSlotGradientAndText(slot, appt);
   const fzBase = dense ? 10 : 12;
   const fzSm = dense ? 9 : 11;
-  const canShift = isAdmin && slot.durum !== 'kilitli' && !slot.gun_kapali;
+  const canShift = isAdmin && !takvimAllView() && slot.durum !== 'kilitli' && !slot.gun_kapali;
   const canQuickAdd = canShift;
   const pr = 30;
   const pl = dense ? 4 : 6;
@@ -1238,10 +1406,14 @@ function makeTakvimSlotEl(slot, appt, isAdmin, colCount) {
     const fzLine = dense ? 8 : 11;
     const fzMono = dense ? 8 : 10;
     const fzAg = dense ? 8 : 10;
+    const escH = typeof escapeHtml === 'function' ? escapeHtml : (v) => String(v ?? '');
+    const campLine = takvimAllView()
+      ? `<div style="font-size:${fzAg}px;font-weight:800;letter-spacing:.02em;">${escH(takvimCampShort(slot.campaign_id))}</div>`
+      : '';
     const nmWrap = dense ? 'tak-slot-card-name tak-slot-card-name--dense' : 'tak-slot-card-name';
     const addrWrap = dense ? 'tak-slot-card-addr tak-slot-card-addr--dense' : 'tak-slot-card-addr';
     el.innerHTML = `${plzLine}${canShift ? takvimSlotMoveMarkup(slot.id, true) : ''}<div class="takvim-slot-card" style="display:flex;flex-direction:column;gap:2px;line-height:1.2;max-width:100%;align-items:flex-start;text-align:left;">
-<div class="${nmWrap}" style="font-weight:800;font-size:${fzName}px;">${nm}</div>
+${campLine}<div class="${nmWrap}" style="font-weight:800;font-size:${fzName}px;">${nm}</div>
 <div class="${addrWrap}" style="font-size:${fzLine}px;font-weight:600;opacity:.93;">${adr}</div>
 <div style="font-size:${fzMono}px;opacity:.9;font-family:var(--mono);white-space:nowrap;">${timeLn}</div>
 <div style="font-size:${fzAg}px;opacity:.84;word-break:break-word;">Agent: ${ag}</div></div>${distAllHtml}${custChip}${callBtn}${canQuickAdd ? `<div class="tak-slot-add-wrap" onmousedown="event.stopPropagation()">${takvimSlotQuickAddMarkup(slot.id)}</div>` : ''}`;
@@ -1264,7 +1436,7 @@ function makeTakvimSlotEl(slot, appt, isAdmin, colCount) {
     });
     el.addEventListener('mouseleave', () => takvimHideTip());
   }
-  if (slot.durum === 'bos' || (slot.durum === 'dolu' && appt)) initSlotDrag(el, slot, appt);
+  if (!takvimAllView() && (slot.durum === 'bos' || (slot.durum === 'dolu' && appt))) initSlotDrag(el, slot, appt);
   if (typeof jmJobPickOn === 'function' && jmJobPickOn() && window._jmCalPick.ids.has(slot.id)) el.classList.add('jm-slot-picked');
   return el;
 }
@@ -1575,6 +1747,7 @@ function takvimCellClickNeedsConfirm() {
 }
 
 async function createTakvimSlotDirect(tarih, bas, bit) {
+  if (takvimReadOnlyStop()) return false;
   if (!takvimCampId) { toast('Önce kampanya seçin','err'); return false; }
   if (!currentUser?.firm_id) { toast('Firma bilgisi eksik','err'); return false; }
   try {
@@ -1607,6 +1780,7 @@ async function createTakvimSlotDirect(tarih, bas, bit) {
 
 /** Taşıma / tek adım akışları için yeni slot id döndürür (ara reload yok) */
 async function createTakvimSlotAndReturnId(tarih, bas, bit) {
+  if (takvimReadOnlyStop()) return null;
   if (!takvimCampId) {
     toast('Önce kampanya seçin', 'err');
     return null;
@@ -1668,6 +1842,7 @@ async function takvimCellClickMovePick(ds, hh) {
 
 function takvimCellClick(ds, hh, e) {
   if (e?.target?.closest?.('.takvim-slot-el')) return;
+  if (takvimReadOnlyStop()) return;
   const pick = window._takvimMovePick;
   if (pick && String(pick.campaignId || '') === String(takvimCampId || '')) {
     void takvimCellClickMovePick(ds, hh);
@@ -1684,6 +1859,7 @@ function takvimCellClick(ds, hh, e) {
 }
 
 async function takvimHeaderClick(ds) {
+  if (takvimReadOnlyStop()) return;
   const isClosed = takvimClosedDays[ds];
   if (!(await mbConfirm(isClosed ? (typeof t === 'function' ? t('cal.day.open') : 'Günü açmak istiyor musunuz?') : (typeof t === 'function' ? t('cal.day.close') : 'Günü kapatmak istiyor musunuz?'), typeof t === 'function' ? t('cal.day.title') : 'Gün Durumu'))) return;
   if (isClosed) {
@@ -1711,6 +1887,7 @@ function openTakvimNewSlotModal(ds, start, end) {
 }
 
 async function saveTakvimSlot(od) {
+  if (takvimReadOnlyStop()) return;
   if (document.getElementById('ns-skip-confirm')?.checked) {
     localStorage.setItem('mb_takvim_skip_new_slot_confirm', '1');
   }

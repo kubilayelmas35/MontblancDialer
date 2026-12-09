@@ -2771,11 +2771,16 @@ Firma Ekle
 <input type="text" class="form-input takvim-plz-inp" id="takvim-plz-inp" hidden data-i18n-placeholder="cal.plz.ph" placeholder="Posta kodu girin" autocomplete="off" inputmode="numeric" oninput="takvimPlzMeasureInput(this.value)" onkeydown="takvimPlzMeasureKey(event)">
 </span>
 </div>
+<div class="takvim-week-cust" id="takvim-week-customer-host" hidden>
+<span class="takvim-week-cust-lab" data-tr="Bu haftanın müşterisi" data-de="Kunde dieser Woche">Bu haftanın müşterisi</span>
+<select class="form-input" id="takvim-week-customer" onchange="takvimWeekCustomerChange(this.value)"></select>
+</div>
 <div class="takvim-toolbar-cluster takvim-toolbar-cluster--right">
 <div id="takvim-page-firm-selector" class="takvim-page-firm-selector"></div>
 <div id="takvim-camp-select-wrap" style="display:none;">
+<button type="button" class="btn btn-ghost btn-sm" id="takvim-paused-btn" onclick="takvimTogglePaused()" data-tr="Pasif kampanyalar" data-de="Pausierte Kampagnen" title="Pasif kampanyalar">Pasif kampanyalar</button>
 <select class="form-input" id="takvim-camp-select" onchange="onTakvimCampChange(this.value)">
-<option value="" data-tr="Kampanya seç..." data-de="Kampagne wählen...">Kampanya seç...</option>
+<option value="__all__" data-tr="Tümü" data-de="Alle">Tümü</option>
 </select>
 </div>
 <button type="button" class="btn btn-ghost btn-sm" id="takvim-filter-btn" onclick="takvimToggleFilters()" data-tr="Filtreler" data-de="Filter">Filtreler</button>

@@ -436,13 +436,18 @@ ondrop="handleDrop(event)">
 <button type="button" class="btn btn-ghost btn-sm" id="takvim-plz-btn-ov" onclick="takvimPlzMeasureOpen()" data-tr="Mesafe ölç" data-de="Entfernung messen">Mesafe ölç</button>
 <input type="text" class="form-input takvim-plz-inp" id="takvim-plz-inp-ov" hidden data-i18n-placeholder="cal.plz.ph" placeholder="Posta kodu girin" autocomplete="off" inputmode="numeric" oninput="takvimPlzMeasureInput(this.value)" onkeydown="takvimPlzMeasureKey(event)">
 </span>
+<div class="takvim-week-cust" id="takvim-week-customer-host-ov" hidden>
+<span class="takvim-week-cust-lab" data-tr="Bu haftanın müşterisi" data-de="Kunde dieser Woche">Bu haftanın müşterisi</span>
+<select class="form-input" id="takvim-week-customer-ov" onchange="takvimWeekCustomerChange(this.value)"></select>
+</div>
 </div>
 <div class="takvim-toolbar-cluster takvim-toolbar-cluster--right">
 <button type="button" class="btn btn-ghost btn-sm" id="takvim-filter-btn-ov" onclick="takvimToggleFilters()" data-tr="Filtreler" data-de="Filter">Filtreler</button>
 <div id="takvim-overlay-admin" class="takvim-overlay-admin" style="display:none;">
 <div id="takvim-overlay-firm-selector"></div>
+<button type="button" class="btn btn-ghost btn-sm" id="takvim-paused-btn-ov" onclick="takvimTogglePaused()" data-tr="Pasif kampanyalar" data-de="Pausierte Kampagnen" title="Pasif kampanyalar">Pasif kampanyalar</button>
 <select class="form-input" id="takvim-camp-select-ov" onchange="onTakvimCampChange(this.value)">
-<option value="" data-tr="Kampanya seç..." data-de="Kampagne wählen...">Kampanya seç...</option>
+<option value="__all__" data-tr="Tümü" data-de="Alle">Tümü</option>
 </select>
 <div class="takvim-admin-tools">
 <button type="button" class="btn btn-ghost btn-sm" onclick="openBulkSlotModal()" title="Toplu slot">Toplu Slot</button>

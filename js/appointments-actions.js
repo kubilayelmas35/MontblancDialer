@@ -421,6 +421,7 @@ ${lockInfo}
     footer.innerHTML = `<button class="btn btn-ghost" onclick="closeModal('m-takvim-detail')">${say('cal.detail.close')}</button>
 ${isAdmin?`<button class="btn btn-ghost" style="color:var(--red);" onclick="deleteTakvimSlot('${slot.id}')">${say('cal.detail.delete')}</button>${slot.durum==='kilitli'?`<button class="btn btn-ghost" style="color:var(--yellow);" onclick="closeModal('m-takvim-detail');unlockSlot('${slot.id}')">${say('cal.detail.unlock')}</button>`:''}`:''}
 <button class="btn btn-primary" onclick="closeModal('m-takvim-detail');lockAndBookSlot(takvimSlots.find(s=>s.id==='${slot.id}'))">${say('cal.detail.book')}</button>`;
+    if (typeof takvimFreezeDetail === 'function') takvimFreezeDetail();
     return;
   }
   const statusCfg = resultMap[_normResultKey(appt.durum)] || {};
@@ -444,7 +445,7 @@ ${isAdmin?`<button class="btn btn-ghost" style="color:var(--red);" onclick="dele
 <div style="background:var(--bg-3);padding:8px;border-radius:6px;grid-column:1/-1;"><div style="font-size:10px;color:var(--text-3);">${say('cal.detail.status')}</div><div style="font-weight:800;font-size:14px;color:${dc};">${esc(statusLabel)}</div></div>
 ${takvimDetailCells(camp, appt, contact)}
 ${cell(say('cal.detail.agent'), agentName)}
-${takvimWhenBox(when, isAdmin && !!(slot?.id || appt?.id))}
+${takvimWhenBox(when, isAdmin && !(typeof takvimAllView === 'function' && takvimAllView()) && !!(slot?.id || appt?.id))}
 ${cell(say('cal.detail.created'), created)}
 <div style="background:var(--bg-3);padding:8px;border-radius:6px;grid-column:1/-1;"><div style="font-size:10px;color:var(--text-3);">${say('cal.detail.neighbor')}</div><div id="takvim-neighbor-dist" style="font-weight:700;">${say('cal.detail.calc')}</div></div>
 <div id="takvim-appt-recs" style="background:var(--bg-3);padding:8px;border-radius:6px;grid-column:1/-1;"><div style="font-size:10px;color:var(--text-3);font-weight:700;">${typeof t === 'function' ? t('cal.recs.title') : 'Görüşme kayıtları'}</div><div style="margin-top:6px;font-size:12px;color:var(--text-3);">${typeof t === 'function' ? t('cal.recs.loading') : 'Yükleniyor…'}</div></div>
@@ -504,7 +505,8 @@ ${canManageAppt ? `
 ${(resultCfg||[]).map(r=>`<option value="${esc(r.key)}">${esc(typeof mbResultLabel === 'function' ? mbResultLabel(r.key, r.label, r.label_de) : r.label)}</option>`).join('')}
 </select>` : ''}
 ${canEditNote ? `<button class="btn btn-primary" onclick="takvimSaveSlotDetail('${appt.id}')">${say('cal.detail.save')}</button>` : ''}`;
-  if (canManageAppt) {
+  if (typeof takvimFreezeDetail === 'function') takvimFreezeDetail();
+  if (canManageAppt && !(typeof takvimAllView === 'function' && takvimAllView())) {
     _getCustomerCtx(appt.customer_id).then(ctx => {
       if (!ctx?.customers?.length) return;
       const el = document.createElement('div');
@@ -1251,6 +1253,7 @@ function mbWeekCustomerPatch(existingSettings) {
 }
 
 async function openTakvimSettings() {
+  if (typeof takvimReadOnlyStop === 'function' && takvimReadOnlyStop()) return;
   if (!takvimCampId) { toast('Önce kampanya seçin','err'); return; }
   const c0 = (typeof campaigns !== 'undefined' && campaigns) ? campaigns.find((c) => c.id === takvimCampId) : null;
   const c0Settings = _objOrEmpty(c0?.settings);
@@ -1516,6 +1519,7 @@ async function saveTakvimSettings(applyAll = false) {
 }
 
 function openBulkSlotModal() {
+  if (typeof takvimReadOnlyStop === 'function' && takvimReadOnlyStop()) return;
   if (!takvimCampId) { toast('Önce kampanya seçin','err'); return; }
   openModal('m-bulk-slot');
 }

@@ -71,6 +71,11 @@ function showSlotContextMenu(e, slot, appt) {
       items.push({ icon:'', label:'Termimi İptal Et', onClick: () => agentCancelAppt(slot.id, appt.id), danger:true });
     }
   }
+  if (typeof takvimAllView === 'function' && takvimAllView()) {
+    if (!(slot?.durum === 'dolu' && appt)) return;
+    items.length = 0;
+    items.push({ icon: '', label: 'Slot Detayı', onClick: () => openTakvimSlotDetail(_ctxSlot, _ctxAppt) });
+  }
   if (!items.length) return;
   const menu = document.createElement('div');
   menu.id = 'slot-ctx-menu';
@@ -389,7 +394,7 @@ function initSlotDrag(el, slot, appt) {
 
 function setupDropZones() {
   const isAdmin = mbIsFirmAdmin();
-  if (!isAdmin) return;
+  if (!isAdmin || (typeof takvimAllView === 'function' && takvimAllView())) return;
   takvimHourCells().forEach(cell => {
     cell.addEventListener('dragover', e => {
       if (!_dragSlot) return;
@@ -731,6 +736,7 @@ async function toggleTakvimDistAll(slotId) {
 }
 
 async function nudgeTakvimSlot(slotId, deltaMin) {
+  if (typeof takvimReadOnlyStop === 'function' && takvimReadOnlyStop()) return;
   const slot = takvimSlots.find((s) => s.id === slotId);
   if (!slot || slot.gun_kapali) return;
   const role = currentUser?.role || '';
@@ -925,6 +931,7 @@ function clearTakvimPlzMeasure() {
 }
 
 async function addAdjacentEmptySlot(slotId) {
+  if (typeof takvimReadOnlyStop === 'function' && takvimReadOnlyStop()) return;
   const role = currentUser?.role || '';
   if (!mbIsFirmAdmin(role)) return;
   if (!takvimCampId) {

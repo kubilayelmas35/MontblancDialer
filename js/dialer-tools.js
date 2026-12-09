@@ -1900,14 +1900,16 @@ async function _loadTakvimOverlayCamps() {
   if (!sel) return;
   try {
     const fid = getActiveFirmId();
-    const camps = typeof takvimCampChoices === 'function' ? await takvimCampChoices(fid) : ((await sb(fid ? `campaigns?firm_id=eq.${fid}&status=eq.active&select=id,name,status,settings,firm_id&order=name.asc` : `campaigns?status=eq.active&select=id,name,status,settings,firm_id&order=name.asc`)) || []);
-    if (typeof takvimFillCampSelect === 'function') takvimFillCampSelect(sel, camps, takvimCampId);
+    const camps = typeof takvimCampChoices === 'function' ? await takvimCampChoices(fid) : { active: ((await sb(fid ? `campaigns?firm_id=eq.${fid}&status=eq.active&select=id,name,status,settings,firm_id&order=name.asc` : `campaigns?status=eq.active&select=id,name,status,settings,firm_id&order=name.asc`)) || []), paused: [] };
+    if (typeof takvimFillCampSelect === 'function') takvimCampId = takvimFillCampSelect(sel, camps, takvimCampId || '__all__');
     else {
-      const pick = typeof t === 'function' ? t('dial.camp_pick') : 'Kampanya seç...';
-      sel.innerHTML = `<option value="">${pick}</option>` + camps.map(c=>`<option value="${c.id}" ${c.id===takvimCampId?'selected':''}>${c.name}</option>`).join('');
+      const pick = typeof t === 'function' ? t('cal.all') : 'Tümü';
+      const list = Array.isArray(camps) ? camps : (camps.active || []);
+      sel.innerHTML = `<option value="__all__">${pick}</option>` + list.map(c=>`<option value="${c.id}" ${c.id===takvimCampId?'selected':''}>${c.name}</option>`).join('');
+      if (takvimCampId && [...sel.options].some((o) => o.value === String(takvimCampId))) sel.value = takvimCampId;
+      else { sel.value = '__all__'; takvimCampId = '__all__'; }
     }
-    if (sel.value) takvimCampId = sel.value;
-    else if (!camps.some((c) => c.id === takvimCampId)) takvimCampId = null;
+    if (typeof takvimMarkPausedButtons === 'function') takvimMarkPausedButtons();
     if (takvimCampId) loadTakvimSlots();
   } catch(e) {}
 }
