@@ -217,40 +217,28 @@ function _aspRenderBonusTierTable(success, tiers, rules) {
 function loadAgentSalaryDash(fid, ym, rules, payrollRow, bonusTiersRaw, salaryTiersRaw) {
   const host = document.getElementById('muh-agent-salary-wrap');
   if (!host) return;
-  if (!['agent', 'qc', 'admin', 'firm_admin', 'super_admin'].includes(currentUser?.role || '')) {
+  if (!['agent', 'qc', 'admin', 'firm_admin', 'super_admin', 'field_agent'].includes(currentUser?.role || '')) {
     host.style.display = 'none';
     host.innerHTML = '';
     return;
   }
   host.style.display = '';
   const pr = payrollRow || {};
-  const cur = String(rules?.currency || 'EUR').toUpperCase();
   const success = Number(pr.success || 0);
   const noTermin = !!pr.noTermin;
-
-  const man = Number(pr.manualAdd || 0) - Number(pr.manualDeduct || 0);
-  const manLbl = man >= 0 ? `+${_aspFmt(man)}` : _aspFmt(man);
 
   const noteNoTermin = noTermin
     ? `<div class="card" style="padding:12px;margin-bottom:12px;background:var(--bg-3);border:1px solid var(--border);font-size:13px;">Randevu primi hesabı sizin için kapalı (sabit personel). Aşağıdaki kademe tabloları yalnızca firma politikasını gösterir.</div>`
     : '';
 
-  host.innerHTML = `<div class="card" style="padding:16px;margin-bottom:14px;">
-<div class="card-title" style="margin-bottom:4px;"><i class="ph ph-wallet"></i> Maaşım</div>
-<div class="card-sub" style="margin-bottom:14px;">Dönem: <strong>${_uiEsc(ym)}</strong> · Özet tutarlar seçili ay bordrosuna göredir</div>
+  const de = typeof currentLang !== 'undefined' && currentLang === 'de';
+  host.innerHTML = `<div class="maa-panel">
+<div class="asp-sum-title"><i class="ph ph-stairs"></i> ${de ? 'Stufen' : 'Kademeler'}</div>
+<div class="card-sub" style="margin:0 0 12px;">${de ? 'Zeitraum' : 'Dönem'}: <strong>${_uiEsc(ym)}</strong> · ${de ? 'Tarif, der für dich gilt' : 'Sana uygulanan tarife'} · ${noTermin ? '—' : success} ${de ? 'erfolgreich' : 'başarılı'}</div>
 ${noteNoTermin}
-<div class="stats-grid" style="margin-bottom:14px;">
-<div class="stat-card"><div class="stat-lbl">Baz maaş (${cur})</div><div class="stat-val">${_aspFmt(pr.baseSalary)}</div></div>
-<div class="stat-card stat-green"><div class="stat-lbl">Prim (${cur})</div><div class="stat-val">${_aspFmt(pr.bonus)}</div></div>
-<div class="stat-card"><div class="stat-lbl">Manuel (+/−)</div><div class="stat-val">${manLbl} ${cur}</div></div>
-<div class="stat-card"><div class="stat-lbl">Geç kalma / izin kes.</div><div class="stat-val">${_aspFmt(Number(pr.latePenalty || 0) + Number(pr.leavePenalty || 0))} ${cur}</div></div>
-<div class="stat-card stat-blue"><div class="stat-lbl">Hakediş (${cur})</div><div class="stat-val">${_aspFmt(pr.netPayable)}</div></div>
-<div class="stat-card"><div class="stat-lbl">Ödenen / Kalan</div><div class="stat-val">${_aspFmt(pr.paidAmount)} / ${_aspFmt(pr.remaining)}</div></div>
-<div class="stat-card"><div class="stat-lbl">Başarılı randevu</div><div class="stat-val">${noTermin ? '—' : success}</div></div>
-</div>
-<div class="form-label" style="margin-bottom:6px;">Prim kademeleri (size uygulanan tarife)</div>
+<div class="form-label" style="margin-bottom:6px;">${de ? 'Prämienstufen' : 'Prim kademeleri'}</div>
 ${_aspRenderBonusTierTable(noTermin ? 0 : success, bonusTiersRaw, rules)}
-<div class="form-label" style="margin-top:16px;margin-bottom:6px;">Baz maaş — net hakediş kademeleri</div>
+<div class="form-label" style="margin-top:16px;margin-bottom:6px;">${de ? 'Grundgehalt nach Terminzahl' : 'Baz maaş kademeleri'}</div>
 ${_aspRenderSalaryTierTable(noTermin ? 0 : success, salaryTiersRaw, rules)}
 </div>`;
   if (typeof applyLang === 'function') applyLang();

@@ -1245,16 +1245,22 @@ async function renderMuhasebePayrollTable(fid, ym, rules, opts = {}) {
   window._muhasebeRows = filtered;
   const showCompanyFinance = isMuhasebeAdmin();
   const summaryBox = _mPayrollSummaryBox();
-  if (showCompanyFinance) renderMuhasebeSummaryCards(filtered, rules);
+  if (window._muhPayrollUi === 'maasim') {
+    renderMaasimSummary(filtered[0] || null, rules);
+    const payWrap = _mPayrollTableWrap();
+    if (payWrap) payWrap.innerHTML = '';
+  } else if (showCompanyFinance) renderMuhasebeSummaryCards(filtered, rules);
   else if (summaryBox) summaryBox.innerHTML = '';
-  renderMuhasebeRowsTable(filtered, rules);
-  if (showCompanyFinance) renderMuhasebeFinancePanels(filtered, rules);
-  if (showCompanyFinance && typeof renderMuhBooks === 'function') renderMuhBooks(filtered, rules);
-  else {
-    const incomeBox = document.getElementById('muh-income-expense-summary');
-    const taxBox = document.getElementById('muh-tax-summary');
-    if (incomeBox) incomeBox.innerHTML = '';
-    if (taxBox) taxBox.innerHTML = '';
+  if (window._muhPayrollUi !== 'maasim') renderMuhasebeRowsTable(filtered, rules);
+  if (window._muhPayrollUi !== 'maasim') {
+    if (showCompanyFinance) renderMuhasebeFinancePanels(filtered, rules);
+    if (showCompanyFinance && typeof renderMuhBooks === 'function') renderMuhBooks(filtered, rules);
+    else {
+      const incomeBox = document.getElementById('muh-income-expense-summary');
+      const taxBox = document.getElementById('muh-tax-summary');
+      if (incomeBox) incomeBox.innerHTML = '';
+      if (taxBox) taxBox.innerHTML = '';
+    }
   }
   const payrollRowForSelf = rows.find(r => r.user_id === currentUser.id) || null;
   const uidSelf = currentUser.id;
@@ -1263,14 +1269,64 @@ async function renderMuhasebePayrollTable(fid, ym, rules, opts = {}) {
   const selfCat = _mCatForMonth(selfUser, ym, _mEffectiveCategories(rules));
   const bonusTiersSelf = _mPickTiers(ovSelf.bonus_tiers, selfCat?.bonus_tiers, rules.bonus_tiers, selfCat);
   const salaryTiersSelf = _mPickTiers(ovSelf.salary_tiers, selfCat?.salary_tiers, rules.salary_tiers, selfCat);
-  if (['agent', 'qc'].includes(currentUser?.role || '')) {
-    if (typeof loadAgentSalaryDash === 'function') {
-      loadAgentSalaryDash(fid, ym, rules, payrollRowForSelf, bonusTiersSelf, salaryTiersSelf);
-    }
-    if (typeof loadAgentSelfPerformanceDash === 'function') {
-      loadAgentSelfPerformanceDash(fid, ym, rules);
-    }
+  if (window._muhPayrollUi === 'maasim' && typeof loadAgentSalaryDash === 'function') {
+    loadAgentSalaryDash(fid, ym, rules, payrollRowForSelf, bonusTiersSelf, salaryTiersSelf);
+  } else if (['agent', 'qc'].includes(currentUser?.role || '') && typeof loadAgentSalaryDash === 'function') {
+    loadAgentSalaryDash(fid, ym, rules, payrollRowForSelf, bonusTiersSelf, salaryTiersSelf);
   }
+  if (['agent', 'qc'].includes(currentUser?.role || '') && typeof loadAgentSelfPerformanceDash === 'function') {
+    loadAgentSelfPerformanceDash(fid, ym, rules);
+  }
+}
+
+function renderMaasimSummary(row, rules) {
+  const box = document.getElementById('maasim-summary-cards');
+  if (!box) return;
+  const de = typeof currentLang !== 'undefined' && currentLang === 'de';
+  if (!row) {
+    box.innerHTML = `<div class="maa-panel">${de ? 'In diesem Monat gibt es keine Abrechnung.' : 'Bu dönemde bordro kaydı yok.'}</div>`;
+    return;
+  }
+  const cur = _mEsc(_mCurFace(_mViewCur(rules)));
+  const money = (n) => `${_mFmt(_mViewAmt(n, rules))} ${cur}`;
+  const amt = (n) => _mFmt(_mViewAmt(n, rules));
+  const cuts = Number(row.latePenalty || 0) + Number(row.leavePenalty || 0) + Number(row.manualDeduct || 0);
+  const open = Number(row.remaining || 0) > 0.009;
+  const withCur = (text) => (text ? `${cur} · ${text}` : cur);
+  const cards = [
+    { cls: 'is-total', k: de ? 'Anspruch' : 'Hakediş', n: amt(row.netPayable), s: withCur(de ? 'dieser Monat' : 'bu ay') },
+    { cls: 'is-ok', k: de ? 'Grundgehalt' : 'Baz maaş', n: amt(row.baseSalary), s: withCur(_mEsc(row.categoryName || '—')) },
+    { cls: 'is-pend', k: de ? 'Prämie' : 'Prim', n: amt(row.bonus), s: withCur(row.noTermin ? '—' : `${row.success} ${de ? 'erfolgreich' : 'başarılı'}`) },
+    { cls: cuts ? 'is-fail' : 'is-other', k: de ? 'Abzüge' : 'Kesinti', n: amt(cuts), s: cur },
+    { cls: 'is-qc', k: de ? 'Gezahlt' : 'Ödenen', n: amt(row.paidAmount), s: cur },
+    { cls: open ? 'is-pend' : 'is-ok', k: de ? 'Offen' : 'Kalan', n: amt(row.remaining), s: withCur(open ? (de ? 'offen' : 'ödenmedi') : (de ? 'ausgeglichen' : 'kapandı')) },
+  ];
+  const line = (label, value) => `<div class="maa-line"><span>${_mEsc(label)}</span><b>${value}</b></div>`;
+  const lines = [
+    line(de ? 'Kategorie' : 'Kategori', _mEsc(row.categoryName || '—')),
+    line(de ? 'Erfolgreiche Termine' : 'Başarılı randevu', row.noTermin ? '—' : String(row.success || 0)),
+  ];
+  if (Number(row.officePay) || Number(row.officeDays)) {
+    lines.push(line(t('muh.office'), `${money(row.officePay)} · ${_mFmt(row.officeDays)} ${de ? 'Tage' : 'gün'}`));
+  }
+  if (Number(row.manualAdd)) lines.push(line(de ? 'Manuell plus' : 'Manuel ekleme', money(row.manualAdd)));
+  if (Number(row.manualDeduct)) lines.push(line(de ? 'Manuell minus' : 'Manuel kesinti', money(row.manualDeduct)));
+  if (Number(row.latePenalty)) lines.push(line(de ? 'Verspätung' : 'Geç kalma', `${money(row.latePenalty)} · ${row.lateCount}`));
+  if (Number(row.leavePenalty)) lines.push(line(de ? 'Urlaub über Kontingent' : 'İzin aşımı', money(row.leavePenalty)));
+  if (Number(row.sgkCost)) lines.push(line(t('muh.sgk'), money(row.sgkCost)));
+  const acts = isMuhasebeAdmin() ? `<div class="maa-acts">
+    <button class="btn btn-ghost btn-sm" type="button" onclick="openPayCategoryMonths('${row.user_id}')">${_mEsc(t('muh.cat.col'))}</button>
+    <button class="btn btn-ghost btn-sm" type="button" onclick="setPayrollOfficeDays('${row.user_id}')">${_mEsc(t('muh.office_days'))}</button>
+    <button class="btn btn-ghost btn-sm" type="button" onclick="openPayrollOverride('${row.user_id}')">${de ? 'Sonderregel' : 'Özel'}</button>
+    <button class="btn btn-ghost btn-sm" type="button" onclick="addPayrollAdjustment('${row.user_id}')">${_mEsc(t('muh.adj.btn'))}</button>
+    <button class="btn btn-ghost btn-sm" type="button" onclick="savePayrollPayment('${row.user_id}')">${de ? 'Zahlung' : 'Ödeme'}</button>
+  </div>` : '';
+  const title = de ? 'Gehaltsübersicht' : 'Maaş özeti';
+  box.innerHTML = `<div class="asp-sum-wrap maa-sum">
+<div class="asp-sum-title"><i class="ph ph-wallet"></i> ${title}</div>
+<div class="asp-sum">${cards.map((card) => `<div class="asp-sum-card ${card.cls}"><div class="asp-sum-k">${card.k}</div><div class="asp-sum-n">${card.n}</div><div class="asp-sum-s">${card.s}</div></div>`).join('')}</div>
+<div class="maa-panel">${lines.join('')}${acts}</div>
+</div>`;
 }
 
 function renderMuhasebeSummaryCards(rows, rules) {
