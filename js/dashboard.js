@@ -1048,6 +1048,12 @@ function mbResDayLabel(day, mode) {
   return new Intl.DateTimeFormat(lang, opt).format(dt);
 }
 
+function mbResCountRows(rows) {
+  const norm = (value) => (typeof _normResultKey === 'function' ? _normResultKey(value) : String(value || ''));
+  const hide = new Set(['ai_sales', 'callback']);
+  return (rows || []).filter((row) => !hide.has(norm(row.durum)));
+}
+
 function mbResView() {
   const today = typeof mbBusinessToday === 'function' ? mbBusinessToday() : new Date().toISOString().slice(0, 10);
   if (!window._tbResView) window._tbResView = { basis: 'kayit', span: 'day', anchor: today };
@@ -1193,8 +1199,7 @@ async function mbPaintResTeam() {
   if (rows == null) rows = await mbFetchAll(q.replace(',users(name)', '')).catch(() => []) || [];
   if (seq !== window._tbResSeq) return;
   const norm = (value) => (typeof _normResultKey === 'function' ? _normResultKey(value) : String(value || ''));
-  const hideDurum = new Set(['ai_sales', 'callback']);
-  rows = rows.filter((row) => !hideDurum.has(norm(row.durum)));
+  rows = mbResCountRows(rows);
   const list = (defs || []).map((def) => ({
     key: norm(def.key),
     label: typeof mbResultLabel === 'function' ? mbResultLabel(def.key, def.label, def.label_de) : String(def.label || def.key || '').trim(),
@@ -1210,11 +1215,11 @@ async function mbPaintResTeam() {
       return n.toString(16).padStart(2, '0');
     });
     return { key, color, ink, n: rows.filter((row) => norm(row.durum) === key).length, label: def.label };
-  }).filter(Boolean);
+  }).filter((item) => item && item.key !== 'ai_sales' && item.key !== 'callback');
   const extra = {};
   rows.forEach((row) => {
     const key = norm(row.durum);
-    if (!key || hideDurum.has(key) || pieces.some((item) => item.key === key)) return;
+    if (!key || norm(key) === 'ai_sales' || norm(key) === 'callback' || pieces.some((item) => item.key === key)) return;
     extra[key] = (extra[key] || 0) + 1;
   });
   Object.keys(extra).sort().forEach((key) => {
@@ -1263,7 +1268,7 @@ async function mbPaintTodayResults() {
     : (typeof defaultAppointmentResults === 'function' ? defaultAppointmentResults() : []);
   const todaySelect = 'id,nachname,durum,agent_id,contact_id,termin_tarih,kayit_tarihi';
   const todayQ = `appointments?select=${todaySelect}&kayit_tarihi=gte.${gte}&kayit_tarihi=lte.${lte}${ff}${mine}&order=kayit_tarihi.desc&limit=400`;
-  const rows = await sb(todayQ).catch(() => []) || [];
+  const rows = mbResCountRows(await sb(todayQ).catch(() => []) || []);
   const norm = (value) => (typeof _normResultKey === 'function' ? _normResultKey(value) : String(value || ''));
   const list = (defs || []).map((def) => ({
     key: norm(def.key),
@@ -1287,7 +1292,7 @@ async function mbPaintTodayResults() {
     });
     return { key, color, ink, n: countOf(key), label: def.label };
   };
-  const pieces = list.map(piece).filter((item) => item.key);
+  const pieces = list.map(piece).filter((item) => item.key && item.key !== 'ai_sales' && item.key !== 'callback');
   const rowsHtml = pieces.length && !admin
     ? `<div class="tb-res-head"><span>${mbChipEsc(todayLabel)}</span><b>${rows.length}</b></div><div class="tb-res-list">${pieces.map((item) => `<button type="button" class="tb-res-row" style="--c:${item.color};--ink:${item.ink}" onclick="mbToggleResPop(event,'${item.key}')"><b class="tb-res-num">${item.n}</b><span>${mbChipEsc(item.label)}</span></button>`).join('')}</div>`
     : '';
