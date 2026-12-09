@@ -1084,12 +1084,23 @@ Deno.serve(async (req) => {
         if (!userId) continue;
         const on = row?.running === true && aiWithinHours(row);
         if (!on) {
-          await admin.from('pool_seats').update({ status: 'offline' }).eq('agent_id', userId);
-          await admin.from('agent_sessions').update({
-            status: 'offline',
-            campaign_id: null,
-            last_seen: new Date().toISOString(),
-          }).eq('agent_id', userId);
+          const { data: seat } = await admin.from('pool_seats').select('status').eq('agent_id', userId).maybeSingle();
+          if (String(seat?.status || '') !== 'offline') {
+            await admin.from('pool_seats').update({ status: 'offline' }).eq('agent_id', userId);
+          }
+          const { data: face } = await admin.from('agent_sessions').select('status').eq('agent_id', userId).maybeSingle();
+          if (String(face?.status || '') !== 'offline') {
+            await admin.from('agent_sessions').update({
+              status: 'offline',
+              campaign_id: null,
+              current_contact_id: null,
+              current_contact_name: null,
+              current_contact_phone: null,
+              call_started_at: null,
+              call_start: null,
+              last_seen: new Date().toISOString(),
+            }).eq('agent_id', userId);
+          }
           continue;
         }
         const { data: ext } = await admin.rpc('mb_ai_extension', { p_user: userId, p_firm: firm.id });

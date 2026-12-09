@@ -129,6 +129,15 @@ function mbFitMarquee(el, text) {
 function mbFitLiveNames(root) {
   const host = root || document;
   host.querySelectorAll('.sup-agent-name, .live-name').forEach((el) => {
+    const line = el.closest('.live-line, .sup-card, tr');
+    const offline = !!line && [...line.classList].some((name) => name.endsWith('--offline'));
+    if (offline) {
+      el.classList.remove('is-slide');
+      el.style.removeProperty('--slide');
+      const full = el.dataset.full || el.textContent || '';
+      if (full) el.textContent = full;
+      return;
+    }
     mbFitMarquee(el, el.dataset.full || el.textContent || '');
   });
 }

@@ -3661,10 +3661,23 @@ function liveAgeFromSec(sec) {
   return Math.max(0, Math.min(1, 1 - Math.exp(-held / LIVE_AGE_TAU_SEC)));
 }
 
+function liveHoldOfflineSince(id, iso) {
+  if (!id) return iso || '';
+  const key = String(id);
+  window._mbOfflineSince = window._mbOfflineSince || {};
+  const prev = window._mbOfflineSince[key] || '';
+  const prevMs = new Date(prev).getTime();
+  const nextMs = new Date(iso || '').getTime();
+  if (Number.isFinite(prevMs) && (!Number.isFinite(nextMs) || nextMs >= prevMs)) return prev;
+  window._mbOfflineSince[key] = iso || '';
+  return iso || '';
+}
+
 function liveStateSinceIso(s) {
   if (!s) return '';
   if (typeof s === 'string') return s;
   const st = s.status;
+  if (st !== 'offline' && s.agent_id && window._mbOfflineSince) delete window._mbOfflineSince[String(s.agent_id)];
   let iso = '';
   if (st === 'on_call') iso = s.call_started_at || s.call_start || '';
   else if (st === 'break') iso = s.break_start || '';
@@ -3675,10 +3688,11 @@ function liveStateSinceIso(s) {
   const isoMs = new Date(iso).getTime();
   if (fresh && (!Number.isFinite(isoMs) || Date.now() - isoMs > 86400000)) {
     const loginMs = new Date(s.login_at || '').getTime();
-    if (Number.isFinite(loginMs) && Date.now() - loginMs <= 86400000) return s.login_at;
-    return seen;
-  }
-  return iso || seen;
+    if (Number.isFinite(loginMs) && Date.now() - loginMs <= 86400000) iso = s.login_at;
+    else iso = seen;
+  } else iso = iso || seen;
+  if (st === 'offline') return liveHoldOfflineSince(s.agent_id, iso);
+  return iso;
 }
 
 function liveStateAgeSec(s) {
@@ -3932,7 +3946,7 @@ function _paintDashLive() {
     const agentAi = typeof _supIsAiAgent === 'function' && _supIsAiAgent(s.agent_id);
     const agentName = _dashLiveEsc(agentRaw);
     const avatar = agentAi
-      ? (typeof mbAiMarkHtml === 'function' ? mbAiMarkHtml('is-blink is-on-dark', s.agent_id) : _dashLiveEsc(String(agentRaw).trim().charAt(0).toUpperCase() || '?'))
+      ? (typeof mbAiMarkHtml === 'function' ? mbAiMarkHtml(st === 'offline' ? 'is-on-dark' : 'is-blink is-on-dark', s.agent_id) : _dashLiveEsc(String(agentRaw).trim().charAt(0).toUpperCase() || '?'))
       : _dashLiveEsc(String(agentRaw).trim().charAt(0).toUpperCase() || '?');
     const camp = _dashLiveEsc(_dashLiveCamps[s.campaign_id] || '—');
     const queueName = (window._mbQueueNames || {})[s.queue_id]

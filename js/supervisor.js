@@ -151,7 +151,7 @@ function _supRenderCards() {
     const agentAi = typeof _supIsAiAgent === 'function' && _supIsAiAgent(s.agent_id);
     const agentName = escapeHtml(agentRaw);
     const avatar = agentAi
-      ? (typeof mbAiMarkHtml === 'function' ? mbAiMarkHtml('is-blink is-on-dark', s.agent_id) : escapeHtml(String(agentRaw).trim().charAt(0).toUpperCase() || '?'))
+      ? (typeof mbAiMarkHtml === 'function' ? mbAiMarkHtml(tone === 'offline' ? 'is-on-dark' : 'is-blink is-on-dark', s.agent_id) : escapeHtml(String(agentRaw).trim().charAt(0).toUpperCase() || '?'))
       : escapeHtml(String(agentRaw).trim().charAt(0).toUpperCase() || '?');
     const tone = _SUP_STATUS_LABEL[s.status] ? s.status : 'offline';
     const withCustomer = tone === 'on_call' || tone === 'calling' || tone === 'wrapping';
