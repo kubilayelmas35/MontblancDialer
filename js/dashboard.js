@@ -1193,6 +1193,8 @@ async function mbPaintResTeam() {
   if (rows == null) rows = await mbFetchAll(q.replace(',users(name)', '')).catch(() => []) || [];
   if (seq !== window._tbResSeq) return;
   const norm = (value) => (typeof _normResultKey === 'function' ? _normResultKey(value) : String(value || ''));
+  const hideDurum = new Set(['ai_sales', 'callback']);
+  rows = rows.filter((row) => !hideDurum.has(norm(row.durum)));
   const list = (defs || []).map((def) => ({
     key: norm(def.key),
     label: typeof mbResultLabel === 'function' ? mbResultLabel(def.key, def.label, def.label_de) : String(def.label || def.key || '').trim(),
@@ -1212,7 +1214,7 @@ async function mbPaintResTeam() {
   const extra = {};
   rows.forEach((row) => {
     const key = norm(row.durum);
-    if (!key || pieces.some((item) => item.key === key)) return;
+    if (!key || hideDurum.has(key) || pieces.some((item) => item.key === key)) return;
     extra[key] = (extra[key] || 0) + 1;
   });
   Object.keys(extra).sort().forEach((key) => {
