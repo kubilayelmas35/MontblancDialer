@@ -110,6 +110,10 @@ function toggleHold() {
 }
 
 function hangup() {
+  if (window._mbDialerPreview && typeof mbPreviewHasLiveLine === 'function' && !mbPreviewHasLiveLine() && typeof mbCloseDialerPreview === 'function') {
+    mbCloseDialerPreview();
+    return;
+  }
   if (_hopper.length && typeof mbHangupLiveOrWave === 'function') {
     mbHangupLiveOrWave();
     return;

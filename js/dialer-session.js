@@ -514,10 +514,17 @@ function _isCustDataVisible() {
 function refreshPreCallToolbarUi() {
   const lbl = document.getElementById('btn-hangup-label');
   const btn = document.getElementById('btn-hangup');
-  if (lbl) lbl.textContent = typeof t === 'function' ? t('dial.pre_outcome') : 'Sonuçlandır';
+  const preview = !!window._mbDialerPreview;
+  if (lbl) lbl.textContent = preview
+    ? (typeof t === 'function' ? t('dial.hangup_close') : 'Kapat')
+    : (typeof t === 'function' ? t('dial.pre_outcome') : 'Sonuçlandır');
   if (btn) {
-    btn.style.color = 'var(--accent)';
+    btn.style.color = preview ? 'var(--red)' : 'var(--accent)';
     btn.onclick = () => {
+      if (preview && typeof mbCloseDialerPreview === 'function') {
+        mbCloseDialerPreview();
+        return;
+      }
       if (typeof switchContactTab === 'function') switchContactTab('outcome');
     };
   }
@@ -542,10 +549,56 @@ function forceDialerPreCallBar() {
   paintCallActionButtons();
 }
 
+function mbPreviewHasLiveLine() {
+  if (typeof _callLineIsLive === 'function' && _callLineIsLive()) return true;
+  if (_fakeCallActive || _outboundDialPending || _telnyxCall) return true;
+  if (typeof mbHopperStillUp === 'function' && mbHopperStillUp()) return true;
+  return dialerStatus === 'on_call' || dialerStatus === 'wrapping';
+}
+
+/** Takvimden açılan karta bakmak aramayı başlatmaz. Kapat yalnız kartı indirir. */
+function mbCloseDialerPreview() {
+  if (mbPreviewHasLiveLine()) {
+    toast(typeof t === 'function' ? t('dial.close_active_first') : 'Önce aktif çağrıyı kapatın', 'err', 2200);
+    return;
+  }
+  window._mbDialerPreview = false;
+  currentContact = null;
+  window._mbLastContact = null;
+  window._manualDialLastResults = null;
+  if (typeof closeManualDialDrawer === 'function') closeManualDialDrawer();
+  if (typeof clearCustomerCard === 'function') clearCustomerCard();
+  if (dialerStatus === 'ready' || dialerStatus === 'calling') {
+    if (_poolTimer) {
+      _poolTimer.stop();
+      _poolTimer = null;
+    }
+    setDialerStatus('offline');
+    if (window.__mbServerAmd && !_testMode && !window.__mbPoolSimulate && typeof mbServerPoolBeat === 'function') {
+      void mbServerPoolBeat('offline', []);
+    }
+    if (currentUser?.id && typeof upsertAgentSession === 'function') {
+      upsertAgentSession({
+        agent_id: currentUser.id,
+        firm_id: currentUser.firm_id,
+        status: 'online',
+        last_seen: new Date().toISOString(),
+      }).catch(() => {});
+    }
+  }
+  if (typeof refreshDialerHealthPanel === 'function') refreshDialerHealthPanel();
+  if (typeof syncDialerBottomChrome === 'function') syncDialerBottomChrome();
+  toast(typeof t === 'function' ? t('dial.preview_closed') : 'Kart kapatıldı. Arama başlamadı.', 'ok', 2400);
+}
+
 /** Numara ile ara / WV vb. ön aramadan çık: boş hazır kartına dön (sayfa yenilemeden) */
 function returnToDialerHub() {
-  if (dialerStatus === 'on_call' || dialerStatus === 'wrapping' || _fakeCallActive || _outboundDialPending) {
+  if (mbPreviewHasLiveLine()) {
     toast(typeof t === 'function' ? t('dial.close_active_first') : 'Önce aktif çağrıyı kapatın', 'err', 2200);
+    return;
+  }
+  if (window._mbDialerPreview) {
+    mbCloseDialerPreview();
     return;
   }
   window._mbDialerPreview = false;
