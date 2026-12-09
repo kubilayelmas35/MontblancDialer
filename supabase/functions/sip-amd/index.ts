@@ -396,6 +396,21 @@ function packLine(value: string, max: number) {
   return String(value || '').replace(/[\r\n^~,()"\\]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 }
 
+function berlinWhen(raw: string) {
+  const ms = Date.parse(String(raw || ''));
+  if (!Number.isFinite(ms)) return { day: '', clock: '' };
+  const parts = new Intl.DateTimeFormat('de-DE', {
+    timeZone: 'Europe/Berlin',
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(ms));
+  const bit = (type: string) => parts.find((part) => part.type === type)?.value || '';
+  return { day: `${bit('day')}.${bit('month')}.`, clock: `${bit('hour')}:${bit('minute')}` };
+}
+
 const mailboxRe = /anrufbeantworter|mailbox|sprachbox|voicemail|signalton|piepton|nach dem ton|nachricht hinterlassen|hinterlassen sie|vielen dank f(ü|u)r ihren anruf|danke f(ü|u)r ihren anruf|nicht erreichbar|nicht zu erreichen|kein anschluss|der teilnehmer|the person you|not available/i;
 
 // Sonucu yalnız personel sonuc_yaz ile yazar; yazmadıysa konuşma olmamış sayılır.
@@ -983,12 +998,49 @@ Deno.serve(async (req) => {
     const { data: contact } = leg.contact_id
       ? await admin.from('contacts').select('first_name,last_name,phone,plz,city,address').eq('id', leg.contact_id).maybeSingle()
       : { data: null };
-    const { data: have } = await admin.from('appointments').select('id,form_ek').eq('firm_id', leg.firm_id).filter('form_ek->>callin_leg', 'eq', legToken).maybeSingle();
-    let callin = String(have?.form_ek?.callin_token || '');
+    const qc = String(staff?.kind || '') === 'qc';
+    const apptCols = 'id,nachname,telefonnummer,strasse,plz,ortschaft,termin_tarih,form_ek,contact_id';
+    const { data: have } = await admin.from('appointments').select(apptCols).eq('firm_id', leg.firm_id).filter('form_ek->>callin_leg', 'eq', legToken).maybeSingle();
+    let appt = have || null;
+    if (qc && !appt) {
+      const statuses = Array.isArray(staff?.call_statuses) && staff.call_statuses.length
+        ? staff.call_statuses.map((key: unknown) => String(key || '')).filter(Boolean).slice(0, 12)
+        : ['qc_bekleniyor'];
+      let lookup = admin.from('appointments').select(apptCols).eq('firm_id', leg.firm_id).in('durum', statuses).order('termin_tarih', { ascending: true }).limit(8);
+      if (leg.campaign_id) lookup = lookup.eq('campaign_id', leg.campaign_id);
+      const { data: cands } = await lookup;
+      const dest = onlyDigits(String(leg.dest || ''));
+      const fresh = (cands || []).filter((row) => {
+        const ek = row.form_ek || {};
+        const at = Date.parse(String(ek.callin_at || ''));
+        return !(ek.callin_state === 'dialing' && ek.callin_leg && ek.callin_leg !== legToken && at && Date.now() - at < 120000);
+      });
+      appt = fresh.find((row) => leg.contact_id && String(row.contact_id || '') === String(leg.contact_id))
+        || fresh.find((row) => dest && onlyDigits(String(row.telefonnummer || '')) === dest)
+        || null;
+    }
+    const sameLeg = String(appt?.form_ek?.callin_leg || '') === legToken;
+    let callin = sameLeg ? String(appt?.form_ek?.callin_token || '') : '';
     if (!/^[a-f0-9]{32}$/.test(callin)) {
       const bytes = new Uint8Array(16);
       crypto.getRandomValues(bytes);
       callin = [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+    }
+    const ek = {
+      ...(appt?.form_ek || {}),
+      callin_leg: legToken,
+      callin_token: callin,
+      callin_engine: 'eleven',
+      callin_staff_id: String(staff?.id || ''),
+      callin_staff_name: String(staff?.name || ''),
+      callin_user_id: String(leg.agent_id || ''),
+      callin_kind: qc ? 'qc' : 'sales',
+      callin_state: 'dialing',
+      callin_at: new Date().toISOString(),
+    };
+    if (appt?.id) {
+      if (!sameLeg) await admin.from('appointments').update({ form_ek: ek }).eq('id', appt.id);
+    } else if (!qc) {
       const name = [contact?.first_name, contact?.last_name].map((part) => String(part || '').trim()).filter(Boolean).join(' ') || '—';
       await admin.from('appointments').insert({
         firm_id: leg.firm_id,
@@ -999,22 +1051,13 @@ Deno.serve(async (req) => {
         plz: String(contact?.plz || '').slice(0, 20),
         ortschaft: String(contact?.city || '').slice(0, 80),
         strasse: String(contact?.address || '').slice(0, 180),
-        durum: String(staff?.kind || '') === 'qc' ? 'qc_bekleniyor' : 'ai_sales',
-        form_ek: {
-          callin_leg: legToken,
-          callin_token: callin,
-          callin_engine: 'eleven',
-          callin_staff_id: String(staff?.id || ''),
-          callin_staff_name: String(staff?.name || ''),
-          callin_user_id: String(leg.agent_id || ''),
-          callin_kind: String(staff?.kind || '') === 'qc' ? 'qc' : 'sales',
-          callin_state: 'dialing',
-          callin_at: new Date().toISOString(),
-        },
+        durum: 'ai_sales',
+        form_ek: ek,
       });
     }
-    const who = [contact?.first_name, contact?.last_name].map((part) => String(part || '').trim()).filter(Boolean).join(' ');
-    const phone = String(contact?.phone || leg.dest || '');
+    const who = [contact?.first_name, contact?.last_name].map((part) => String(part || '').trim()).filter(Boolean).join(' ')
+      || String(appt?.nachname || '').trim();
+    const phone = String(contact?.phone || appt?.telefonnummer || leg.dest || '');
     if (uuidRe.test(String(leg.agent_id || ''))) {
       const now = new Date().toISOString();
       await admin.from('agent_sessions').update({
@@ -1028,14 +1071,20 @@ Deno.serve(async (req) => {
         last_seen: now,
       }).eq('agent_id', leg.agent_id);
     }
-    const spoken = aiSalutation(String(contact?.first_name || ''), String(contact?.last_name || '')) || who;
+    const spoken = aiSalutation(String(contact?.first_name || ''), String(contact?.last_name || appt?.nachname || '')) || who;
+    const when = berlinWhen(String(appt?.termin_tarih || ''));
+    const street = String(appt?.strasse || contact?.address || '').trim();
+    const plz = String(appt?.plz || contact?.plz || '').trim();
+    const city = String(appt?.ortschaft || contact?.city || '').trim();
     const fields: Record<string, string> = {
       ad: spoken, isim: spoken, name: spoken, anrede: spoken,
-      vorname: String(contact?.first_name || '').trim(), nachname: String(contact?.last_name || '').trim(), soyad: String(contact?.last_name || '').trim(),
-      telefon: String(contact?.phone || leg.dest || ''), phone: String(contact?.phone || leg.dest || ''),
-      plz: String(contact?.plz || ''),
-      sehir: String(contact?.city || ''), city: String(contact?.city || ''), ort: String(contact?.city || ''),
-      adres: String(contact?.address || ''), address: String(contact?.address || ''),
+      vorname: String(contact?.first_name || '').trim(),
+      nachname: String(contact?.last_name || appt?.nachname || '').trim(),
+      soyad: String(contact?.last_name || appt?.nachname || '').trim(),
+      telefon: phone, phone,
+      plz, sehir: city, city, ort: city,
+      adres: street, address: street, strasse: street,
+      saat: when.clock, tarih: when.day,
     };
     const fill = (text: string) => text
       .replace(/\{\{?\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*\}?\}/g, (_all, key) => fields[String(key).toLowerCase()] || '')
@@ -1043,7 +1092,11 @@ Deno.serve(async (req) => {
       .replace(/\s{2,}/g, ' ')
       .trim();
     const greet = packLine(fill(String(staff?.greeting || 'Guten Tag.')), 160);
-    const brief = packLine(`Contact: ${who || 'unknown'}. Phone: ${phone}. Answering machine or announcement: call voicemail_detection at once. Real talk: always save the result with sonuc_yaz before end_call. ${fill(String(staff?.prompt || ''))}`, 480);
+    const addr = [street, [plz, city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+    const facts = qc
+      ? `Termin ${when.day} ${when.clock}. Adresse: ${addr || 'keine'}. Name: ${spoken || who || 'unbekannt'}. `
+      : `Contact: ${who || 'unknown'}. Phone: ${phone}. Answering machine or announcement: call voicemail_detection at once. Real talk: always save the result with sonuc_yaz before end_call. `;
+    const brief = packLine(`${facts}${fill(String(staff?.prompt || ''))}`, 480);
     return new Response(`${callin}^${greet}^${brief}`, { status: 200, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
   }
 
