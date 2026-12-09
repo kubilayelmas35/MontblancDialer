@@ -450,9 +450,9 @@ ondrop="handleDrop(event)">
 <option value="__all__" data-tr="Tümü" data-de="Alle">Tümü</option>
 </select>
 <div class="takvim-admin-tools">
-<button type="button" class="btn btn-ghost btn-sm" onclick="openBulkSlotModal()" title="Toplu slot">Toplu Slot</button>
-<button type="button" class="btn btn-ghost btn-sm" onclick="openTakvimSettings()" title="Takvim ayarları" data-tr-title="Takvim ayarları" data-de-title="Kalendereinstellungen">Ayarlar</button>
-<button type="button" class="btn btn-ghost btn-sm" onclick="closeTakvimOverlay();navigate('takvim');" title="Tam ekran takvim">Tam Ekran ↗</button>
+<button type="button" class="btn btn-ghost btn-sm" onclick="openBulkSlotModal()" data-tr="Toplu Slot" data-de="Slots auf einmal" data-tr-title="Toplu slot" data-de-title="Mehrere Slots">Toplu Slot</button>
+<button type="button" class="btn btn-ghost btn-sm" onclick="openTakvimSettings()" data-tr="Ayarlar" data-de="Einstellungen" data-tr-title="Takvim ayarları" data-de-title="Kalendereinstellungen">Ayarlar</button>
+<button type="button" class="btn btn-ghost btn-sm" onclick="closeTakvimOverlay();navigate('takvim');" data-tr="Tam Ekran ↗" data-de="Vollbild ↗" data-tr-title="Tam ekran takvim" data-de-title="Kalender im Vollbild">Tam Ekran ↗</button>
 </div>
 </div>
 <div id="takvim-overlay-camp-label" class="takvim-overlay-agent-camp"></div>
@@ -565,20 +565,20 @@ Duyuru metni burada görünecek
 <div class="modal-overlay" id="m-bulk-slot">
 <div class="modal" style="max-width:400px;">
 <div class="modal-hdr">
-<div class="modal-title">Toplu Slot Ekle</div>
+<div class="modal-title" data-tr="Toplu slot ekle" data-de="Mehrere Slots">Toplu slot ekle</div>
 <button class="modal-close" onclick="closeModal('m-bulk-slot')">✕</button>
 </div>
 <div style="padding:16px 20px;display:flex;flex-direction:column;gap:10px;">
 <div class="form-row">
-<label class="form-label">Günler</label>
+<label class="form-label" data-tr="Günler" data-de="Tage">Günler</label>
 <div style="display:flex;gap:4px;flex-wrap:wrap;">
-<button class="btn btn-ghost btn-sm bulk-day active" data-d="1">Pzt</button>
-<button class="btn btn-ghost btn-sm bulk-day active" data-d="2">Sal</button>
+<button class="btn btn-ghost btn-sm bulk-day active" data-d="1" data-tr="Pzt" data-de="Mo">Pzt</button>
+<button class="btn btn-ghost btn-sm bulk-day active" data-d="2" data-tr="Sal" data-de="Di">Sal</button>
 <button class="btn btn-ghost btn-sm bulk-day active" data-d="3" data-tr="Çar" data-de="Mi">Çar</button>
-<button class="btn btn-ghost btn-sm bulk-day active" data-d="4">Per</button>
-<button class="btn btn-ghost btn-sm bulk-day active" data-d="5">Cum</button>
-<button class="btn btn-ghost btn-sm bulk-day" data-d="6">Cmt</button>
-<button class="btn btn-ghost btn-sm bulk-day" data-d="7">Paz</button>
+<button class="btn btn-ghost btn-sm bulk-day active" data-d="4" data-tr="Per" data-de="Do">Per</button>
+<button class="btn btn-ghost btn-sm bulk-day active" data-d="5" data-tr="Cum" data-de="Fr">Cum</button>
+<button class="btn btn-ghost btn-sm bulk-day" data-d="6" data-tr="Cmt" data-de="Sa">Cmt</button>
+<button class="btn btn-ghost btn-sm bulk-day" data-d="7" data-tr="Paz" data-de="So">Paz</button>
 </div>
 </div>
 <div class="form-row">

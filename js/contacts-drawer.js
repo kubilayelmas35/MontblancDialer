@@ -446,30 +446,94 @@ async function cdrGdprErase() {
   }
 }
 
-async function openDialerForContact(contactId) {
-  if (!contactId) return;
+function mbDialPhone(raw) {
+  let s = String(raw || '').trim().replace(/^['"]+|['"]+$/g, '');
+  s = s.replace(/[^\d+]/g, '');
+  if (!s) return '';
+  if (s.startsWith('00')) s = `+${s.slice(2)}`;
+  else if (!s.startsWith('+')) s = `+${s}`;
+  return s;
+}
+
+function mbApptAsContact(appt) {
+  const phone = mbDialPhone(appt?.telefonnummer || appt?.phone);
+  return {
+    id: '',
+    phone,
+    phone2: '',
+    first_name: String(appt?.vorname || '').trim(),
+    last_name: String(appt?.nachname || '').trim(),
+    address: appt?.strasse || '',
+    plz: appt?.plz || '',
+    city: appt?.ortschaft || '',
+    campaign_id: appt?.campaign_id || '',
+    firm_id: appt?.firm_id || '',
+    notes: appt?.agent_notu || '',
+    attempt_count: 0,
+    extra: {},
+  };
+}
+
+async function mbContactForDialer(contactId, hint) {
+  const id = String(contactId || hint?.contact_id || '').trim();
+  if (id && (typeof isValidUUID !== 'function' || isValidUUID(id))) {
+    const rows = await sb(`contacts?id=eq.${encodeURIComponent(id)}&select=*&limit=1`);
+    if (rows?.[0]) return rows[0];
+  }
+  const phone = mbDialPhone(hint?.telefonnummer || hint?.phone);
+  if (!phone) return null;
+  const fid = hint?.firm_id || (typeof getActiveFirmId === 'function' ? getActiveFirmId() : '') || currentUser?.firm_id || '';
+  const firm = fid ? `&firm_id=eq.${encodeURIComponent(fid)}` : '';
+  const variants = [...new Set([phone, phone.replace(/^\+/, ''), phone.replace(/^\+49/, '0')].filter(Boolean))];
+  const or = variants.flatMap((p) => {
+    const e = encodeURIComponent(p);
+    return [`phone.eq.${e}`, `phone2.eq.${e}`];
+  }).join(',');
+  const rows = await sb(`contacts?or=(${or})&select=*${firm}&limit=8`);
+  const list = Array.isArray(rows) ? rows : [];
+  const camp = String(hint?.campaign_id || '');
+  return list.find((c) => camp && String(c.campaign_id) === camp) || list[0] || null;
+}
+
+function mbShowDialerContact(c) {
+  window._mbDialerPreview = true;
+  currentContact = c;
+  if (c?.campaign_id && typeof selectedCampId !== 'undefined') selectedCampId = c.campaign_id;
+  if (typeof closeTakvimOverlay === 'function') closeTakvimOverlay();
+  if (typeof closeModal === 'function') closeModal('m-takvim-detail');
+  navigate('dialer');
+  const paint = () => {
+    if (currentContact !== c) return;
+    if (typeof showCustomerCard === 'function') showCustomerCard(c);
+    if (typeof syncDialerBottomChrome === 'function') syncDialerBottomChrome();
+    if (typeof forceDialerPreCallBar === 'function') forceDialerPreCallBar();
+    if (typeof switchContactTab === 'function') switchContactTab('info');
+  };
+  setTimeout(paint, 120);
+  setTimeout(paint, 420);
+  setTimeout(paint, 800);
+}
+
+async function openDialerForContact(contactId, hint) {
+  const row = hint && typeof hint === 'object' ? hint : null;
   try {
-    const rows = await sb(`contacts?id=eq.${contactId}&select=*`);
-    const c = rows?.[0];
-    if (!c) { toast('Kişi bulunamadı', 'warn'); return; }
-    currentContact = c;
-    navigate('dialer');
-    setTimeout(() => {
-      if (typeof showCustomerCard === 'function') showCustomerCard(c);
-      if (typeof syncDialerBottomChrome === 'function') syncDialerBottomChrome();
-      if (typeof forceDialerPreCallBar === 'function') forceDialerPreCallBar();
-      if (typeof switchContactTab === 'function') switchContactTab('info');
-      setTimeout(() => {
-        if (typeof syncDialerBottomChrome === 'function') syncDialerBottomChrome();
-        if (typeof forceDialerPreCallBar === 'function') forceDialerPreCallBar();
-      }, 220);
-      setTimeout(() => {
-        if (typeof syncDialerBottomChrome === 'function') syncDialerBottomChrome();
-        if (typeof forceDialerPreCallBar === 'function') forceDialerPreCallBar();
-      }, 650);
-    }, 120);
+    let c = await mbContactForDialer(contactId, row);
+    if (!c && row) c = mbApptAsContact(row);
+    if (!c || !String(c.phone || c.phone2 || '').trim()) {
+      toast(typeof t === 'function' ? t('cal.dialer.missing') : 'Bu randevuda telefon yok', 'warn');
+      return;
+    }
+    if (row?.id && !row.contact_id && c.id && (typeof isValidUUID !== 'function' || isValidUUID(c.id))) {
+      row.contact_id = c.id;
+      sb(`appointments?id=eq.${encodeURIComponent(row.id)}`, {
+        method: 'PATCH',
+        prefer: 'return=minimal',
+        body: JSON.stringify({ contact_id: c.id }),
+      }).catch(() => {});
+    }
+    mbShowDialerContact(c);
   } catch (e) {
-    toast('Dialer açılırken hata: ' + e.message, 'err');
+    toast(`${typeof t === 'function' ? t('cal.dialer.fail') : 'Dialer açılamadı'}: ${e.message || e}`, 'err');
   }
 }
 

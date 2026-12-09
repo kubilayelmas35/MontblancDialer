@@ -403,6 +403,7 @@ async function openTakvimSlotDetail(slot, appt) {
   const resultMap = {};
   (resultCfg || []).forEach(r => { resultMap[r.key] = r; });
   const say = typeof t === 'function' ? t : (k) => k;
+  window._takvimDetailAppt = appt || null;
   document.getElementById('takvim-detail-title').textContent = appt ? appt.nachname : say('cal.detail.empty_title');
   openModal('m-takvim-detail');
   const body = document.getElementById('takvim-detail-body');
@@ -494,7 +495,7 @@ ${cell(say('cal.detail.created'), created)}
     body.appendChild(qcWrap);
   }
   footer.innerHTML = `<button class="btn btn-ghost" onclick="closeModal('m-takvim-detail')">${say('cal.detail.close')}</button>
-<button class="btn btn-ghost" onclick="closeModal('m-takvim-detail');openDialerForContact('${appt.contact_id||''}')">${say('cal.detail.dialer')}</button>
+<button class="btn btn-ghost" onclick="openDialerForContact(window._takvimDetailAppt&&window._takvimDetailAppt.contact_id, window._takvimDetailAppt)">${say('cal.detail.dialer')}</button>
 ${isAdmin && slot?.id && !slot.alta_tasindi ? `<button class="btn btn-ghost" onclick="closeModal('m-takvim-detail');slotAltaTasi('${slot.id}')">${say('cal.detail.down')}</button>` : ''}
 ${slot?.alta_tasindi && isAdmin ? `<button class="btn btn-primary" onclick="closeModal('m-takvim-detail');slotUsteCikar('${slot.id}')">${say('cal.up')}</button>` : ''}
 ${isAdmin ? `<button class="btn btn-ghost" onclick="openTakvimApptEdit('${appt.id}')">${say('cal.detail.edit')}</button>` : ''}
@@ -1254,7 +1255,7 @@ function mbWeekCustomerPatch(existingSettings) {
 
 async function openTakvimSettings() {
   if (typeof takvimReadOnlyStop === 'function' && takvimReadOnlyStop()) return;
-  if (!takvimCampId) { toast('Önce kampanya seçin','err'); return; }
+  if (!takvimCampId) { toast(tSay('cal.set.needcamp', 'Önce kampanya seçin'), 'err'); return; }
   const c0 = (typeof campaigns !== 'undefined' && campaigns) ? campaigns.find((c) => c.id === takvimCampId) : null;
   const c0Settings = _objOrEmpty(c0?.settings);
   let resolvedFirmId = c0?.firm_id || (typeof getActiveFirmId === 'function' ? getActiveFirmId() : null) || currentUser?.firm_id;
@@ -1280,24 +1281,24 @@ async function openTakvimSettings() {
     ? {pzt:'Montag',sal:'Dienstag',car:'Mittwoch',per:'Donnerstag',cum:'Freitag',cmt:'Samstag',paz:'Sonntag'}
     : {pzt:'Pazartesi',sal:'Salı',car:'Çarşamba',per:'Perşembe',cum:'Cuma',cmt:'Cumartesi',paz:'Pazar'};
   const slotOpts = [1, 2, 3, 4].map((n) =>
-    `<option value="${n}"${cfg.slot_dur === n ? ' selected' : ''}>${n} saat</option>`
+    `<option value="${n}"${cfg.slot_dur === n ? ' selected' : ''}>${n} ${escTs(tSay('cal.set.hour', 'saat'))}</option>`
   ).join('');
   m.innerHTML = `<div class="modal" style="max-width:560px;">
 <div class="modal-hdr">
-<div class="modal-title">Takvim Ayarları</div>
+<div class="modal-title">${escTs(tSay('cal.set.title', 'Takvim ayarları'))}</div>
 <button class="modal-close" onclick="this.closest('.modal-overlay').remove()">✕</button>
 </div>
 <div style="padding:16px 20px 10px;display:flex;flex-direction:column;gap:12px;">
 <div style="display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--border);padding-bottom:10px;">
-<button type="button" class="btn btn-ghost btn-sm ts-tab-btn active" data-tab="work" onclick="setTakvimSettingsTab('work')">Çalışma Düzeni</button>
-<button type="button" class="btn btn-ghost btn-sm ts-tab-btn" data-tab="slot" onclick="setTakvimSettingsTab('slot')">Slot Kuralları</button>
-<button type="button" class="btn btn-ghost btn-sm ts-tab-btn" data-tab="confirm" onclick="setTakvimSettingsTab('confirm')">Onay</button>
+<button type="button" class="btn btn-ghost btn-sm ts-tab-btn active" data-tab="work" onclick="setTakvimSettingsTab('work')">${escTs(tSay('cal.set.work', 'Çalışma düzeni'))}</button>
+<button type="button" class="btn btn-ghost btn-sm ts-tab-btn" data-tab="slot" onclick="setTakvimSettingsTab('slot')">${escTs(tSay('cal.set.slots', 'Slot kuralları'))}</button>
+<button type="button" class="btn btn-ghost btn-sm ts-tab-btn" data-tab="confirm" onclick="setTakvimSettingsTab('confirm')">${escTs(tSay('cal.set.confirm', 'Onay'))}</button>
 <button type="button" class="btn btn-ghost btn-sm ts-tab-btn" data-tab="customer" onclick="setTakvimSettingsTab('customer')">${escTs(tSay('cal.week.tab', 'Müşteri'))}</button>
 </div>
 
 <div id="ts-tab-work" class="ts-tab-pane" style="display:flex;flex-direction:column;gap:14px;">
 <div>
-<div style="font-size:12px;font-weight:800;margin-bottom:8px;color:var(--text-2);">Çalışma Günleri</div>
+<div style="font-size:12px;font-weight:800;margin-bottom:8px;color:var(--text-2);">${escTs(tSay('cal.set.days', 'Çalışma günleri'))}</div>
 <div style="display:flex;gap:4px;flex-wrap:wrap;" id="ts-days">
 ${Object.entries(dayNames).map(([k, v]) => {
   const on = cfg.active_days.includes(k);
@@ -1328,11 +1329,11 @@ ${Object.entries(dayNames).map(([k, v]) => {
 
 <div id="ts-tab-slot" class="ts-tab-pane" style="display:none;flex-direction:column;gap:14px;">
 <div class="form-row">
-<label class="form-label">Slot Süresi (saat)</label>
+<label class="form-label">${escTs(tSay('cal.set.dur', 'Slot süresi (saat)'))}</label>
 <select class="form-input" id="ts-slot-dur">${slotOpts}</select>
 </div>
 <div class="form-row">
-<label class="form-label">Gün başına maks. slot</label>
+<label class="form-label">${escTs(tSay('cal.set.perday', 'Gün başına maks. slot'))}</label>
 <input type="number" class="form-input" id="ts-max-slots" value="${cfg.max_slots}" min="1" max="40" style="width:80px;">
 </div>
 <div class="form-row">
@@ -1357,9 +1358,9 @@ ${[
 
 <div id="ts-tab-confirm" class="ts-tab-pane" style="display:none;flex-direction:column;gap:14px;">
 <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;">
-<input type="checkbox" id="ts-confirm-slot" ${cfg.confirm_new_slot !== false ? 'checked' : ''}> Yeni slot eklerken onay penceresi göster
+<input type="checkbox" id="ts-confirm-slot" ${cfg.confirm_new_slot !== false ? 'checked' : ''}> ${escTs(tSay('cal.set.ask', 'Yeni slot eklerken onay penceresi göster'))}
 </label>
-<div style="font-size:10px;color:var(--text-3);">Kapalıysa hücreye tıklayınca doğrudan slot oluşturulur. Kullanıcı “Bir daha gösterme” seçtiyse tarayıcıda hızlı mod açılır.</div>
+<div style="font-size:10px;color:var(--text-3);">${escTs(tSay('cal.set.ask_help', 'Kapalıysa hücreye tıklayınca doğrudan slot oluşturulur.'))}</div>
 </div>
 
 <div id="ts-tab-customer" class="ts-tab-pane" style="display:none;flex-direction:column;gap:10px;">
@@ -1372,9 +1373,9 @@ ${weekCustomers.html}
 </div>
 </div>
 <div class="modal-footer">
-<button class="btn btn-ghost" onclick="this.closest('.modal-overlay').remove()">İptal</button>
-<button class="btn btn-ghost" onclick="saveTakvimSettings(true)">Tümüne Uygula</button>
-<button class="btn btn-primary" onclick="saveTakvimSettings(false)">Kaydet</button>
+<button class="btn btn-ghost" onclick="this.closest('.modal-overlay').remove()">${escTs(tSay('cal.set.cancel', 'İptal'))}</button>
+<button class="btn btn-ghost" onclick="saveTakvimSettings(true)">${escTs(tSay('cal.set.all', 'Tümüne uygula'))}</button>
+<button class="btn btn-primary" onclick="saveTakvimSettings(false)">${escTs(tSay('cal.set.save', 'Kaydet'))}</button>
 </div>
 </div>`;
   document.body.appendChild(m);
@@ -1429,10 +1430,10 @@ function _objOrEmpty(v) {
 }
 
 async function saveTakvimSettings(applyAll = false) {
-  if (!takvimCampId) { toast('Kampanya seçili değil','err'); return; }
+  if (!takvimCampId) { toast(tSay('cal.set.nocamp', 'Kampanya seçili değil'), 'err'); return; }
   const prevCfg = getCampaignTakvimSettings();
   const activeDays = [...document.querySelectorAll('.ts-day-btn.active')].map(b=>b.dataset.d);
-  if (!activeDays.length) { toast('En az bir çalışma günü seçin', 'warn'); return; }
+  if (!activeDays.length) { toast(tSay('cal.set.needday', 'En az bir çalışma günü seçin'), 'warn'); return; }
   const start    = document.getElementById('ts-start')?.value    || '08:00';
   const end      = document.getElementById('ts-end')?.value      || '20:00';
   const shift_min = takvimShiftMin(document.getElementById('ts-shift')?.value);
@@ -1464,7 +1465,7 @@ async function saveTakvimSettings(applyAll = false) {
     const fid = modal?.dataset?.firmId || getActiveFirmId() || currentUser?.firm_id;
 
     if (applyAll) {
-      if (!fid) { toast('Firma bilgisi eksik', 'err'); return; }
+      if (!fid) { toast(tSay('cal.set.nofirm', 'Firma bilgisi eksik'), 'err'); return; }
       const firmCamps = await sb(`campaigns?firm_id=eq.${fid}&select=id,settings`);
       for (const c of (firmCamps || [])) {
         const st = _objOrEmpty(c?.settings);
@@ -1513,14 +1514,14 @@ async function saveTakvimSettings(applyAll = false) {
       }
     }
     document.getElementById('m-takvim-settings')?.remove();
-    toast(applyAll ? 'Takvim ayarları tüm kampanyalara uygulandı ✓' : 'Takvim ayarları kaydedildi ✓', 'ok');
+    toast(applyAll ? tSay('cal.set.saved_all', 'Takvim ayarları tüm kampanyalara uygulandı ✓') : tSay('cal.set.saved', 'Takvim ayarları kaydedildi ✓'), 'ok');
     if (takvimCampId) await loadTakvimSlots();
   } catch(e) { toast('Hata: '+e.message, 'err'); }
 }
 
 function openBulkSlotModal() {
   if (typeof takvimReadOnlyStop === 'function' && takvimReadOnlyStop()) return;
-  if (!takvimCampId) { toast('Önce kampanya seçin','err'); return; }
+  if (!takvimCampId) { toast(tSay('cal.set.needcamp', 'Önce kampanya seçin'), 'err'); return; }
   openModal('m-bulk-slot');
 }
 

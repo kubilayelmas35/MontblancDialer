@@ -1492,7 +1492,7 @@ async function mbAgentOpenGate(opts) {
     toast(typeof t === 'function' ? t('dial.open_gate') : 'Sonuçsuz çağrı var. Önce sonucu yaz.', 'warn', 2600);
     return true;
   }
-  if (!force && window._mbDialerPreview && currentContact?.id) return false;
+  if (!force && window._mbDialerPreview && currentContact) return false;
   const uid = String(currentUser?.id || '');
   if (!/^[0-9a-f-]{36}$/i.test(uid)) return false;
   _mbOpenGateBusy = true;

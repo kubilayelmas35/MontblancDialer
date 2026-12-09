@@ -8,42 +8,42 @@ function showSlotContextMenu(e, slot, appt) {
   if (old) old.remove();
   const isAdmin = mbIsFirmAdmin();
   const isDolu = slot.durum === 'dolu' && appt;
+  const say = (key) => (typeof t === 'function' ? t(key) : key);
   const items = [];
   if (window._takvimMovePick) {
-    items.push({ icon: '', label: 'Taşımayı iptal', onClick: () => takvimClearMovePickMode(), yellow: true });
+    items.push({ icon: '', label: say('cal.menu.cancelmove'), onClick: () => takvimClearMovePickMode(), yellow: true });
     items.push({ sep: true });
   }
   const isMySlot = slot.kilitli_agent_id === currentUser?.id;
   if (slot.durum === 'bos') {
-    if (!isAdmin) items.push({ icon:'', label:'Randevu Al', onClick: () => lockAndBookSlot(_ctxSlot) });
-    if (isAdmin) items.push({ icon:'', label:'Detay', onClick: () => openTakvimSlotDetail(_ctxSlot, null) });
-    if (isAdmin) items.push({ icon:'', label:'Randevu ekle', onClick: () => takvimAdminRandevuEkle(_ctxSlot) });
-    if (isAdmin) items.push({ icon:'', label: (typeof t === 'function' ? t('cal.bind') : 'Atanmamış randevu bağla'), onClick: () => openTakvimBindUnassigned(_ctxSlot) });
-    if (isAdmin) items.push({ icon:'', label:'Kilitle', onClick: () => takvimAdminKilitle(_ctxSlot), yellow:true });
-    if (isAdmin) items.push({ icon:'', label:'Sil', onClick: () => deleteTakvimSlot(_ctxSlot.id), danger:true });
+    if (!isAdmin) items.push({ icon:'', label: say('cal.menu.book'), onClick: () => lockAndBookSlot(_ctxSlot) });
+    if (isAdmin) items.push({ icon:'', label: say('cal.menu.detail'), onClick: () => openTakvimSlotDetail(_ctxSlot, null) });
+    if (isAdmin) items.push({ icon:'', label: say('cal.detail.book'), onClick: () => takvimAdminRandevuEkle(_ctxSlot) });
+    if (isAdmin) items.push({ icon:'', label: say('cal.bind'), onClick: () => openTakvimBindUnassigned(_ctxSlot) });
+    if (isAdmin) items.push({ icon:'', label: say('cal.menu.lock'), onClick: () => takvimAdminKilitle(_ctxSlot), yellow:true });
+    if (isAdmin) items.push({ icon:'', label: say('cal.detail.delete'), onClick: () => deleteTakvimSlot(_ctxSlot.id), danger:true });
   }
   if (slot.durum === 'kilitli') {
     // Admin can see who locked and unlock
     if (isAdmin) {
       if (typeof mbShowLockName === 'function' && mbShowLockName(slot.campaign_id)) {
         const agentName = typeof mbLockerName === 'function' ? mbLockerName(slot.kilitli_agent_id) : '';
-        if (agentName) items.push({ icon:'', label:`${typeof t === 'function' ? t('cal.detail.locker') : 'Kilitleyen'}: ${agentName}`, onClick: null });
+        if (agentName) items.push({ icon:'', label:`${say('cal.detail.locker')}: ${agentName}`, onClick: null });
       }
-      items.push({ icon:'', label:'Kilidi Kaldır', onClick: () => unlockSlot(slot.id), yellow:true });
+      items.push({ icon:'', label: say('cal.detail.unlock'), onClick: () => unlockSlot(slot.id), yellow:true });
     }
-    // Agent can cancel their own lock
     if (isMySlot) {
-      items.push({ icon:'', label: (typeof t === 'function' ? t('cal.lock.cancel') : 'Randevuyu iptal et'), onClick: () => unlockSlot(slot.id), danger:true });
+      items.push({ icon:'', label: say('cal.lock.cancel'), onClick: () => unlockSlot(slot.id), danger:true });
     }
   }
   const canManageAppt = ['admin','super_admin','firm_admin','qc'].includes(currentUser?.role||'');
   if (isDolu) {
-    items.push({ icon:'', label:'Detaya Git (Dialer)', onClick: () => openDialerForContact(_ctxAppt.contact_id) });
-    items.push({ icon:'', label:'Slot Detayı', onClick: () => openTakvimSlotDetail(_ctxSlot, _ctxAppt) });
-    if (isAdmin) items.push({ icon:'', label:'Sahaya Ata', onClick: () => openFieldAssignModal(_ctxAppt.id, _ctxAppt.firm_id) });
+    items.push({ icon:'', label: say('cal.menu.dialer'), onClick: () => openDialerForContact(_ctxAppt?.contact_id, _ctxAppt) });
+    items.push({ icon:'', label: say('cal.menu.slot'), onClick: () => openTakvimSlotDetail(_ctxSlot, _ctxAppt) });
+    if (isAdmin) items.push({ icon:'', label: say('cal.detail.field'), onClick: () => openFieldAssignModal(_ctxAppt.id, _ctxAppt.firm_id) });
     if (isAdmin) {
-      items.push({ icon:'', label:'Kampanya değiştir', onClick: () => openTakvimChangeCampaignModal(_ctxSlot, _ctxAppt) });
-      items.push({ icon:'', label:'Randevuyu taşı', onClick: () => openTakvimMoveAppointmentModal(_ctxSlot, _ctxAppt) });
+      items.push({ icon:'', label: say('cal.menu.camp'), onClick: () => openTakvimChangeCampaignModal(_ctxSlot, _ctxAppt) });
+      items.push({ icon:'', label: say('cal.menu.move'), onClick: () => openTakvimMoveAppointmentModal(_ctxSlot, _ctxAppt) });
     }
     if (isAdmin || canManageAppt) {
       items.push({ sep: true });
@@ -53,7 +53,7 @@ function showSlotContextMenu(e, slot, appt) {
         const hex = (r.color || '#64748b').replace(/\s/g, '');
         items.push({
           icon: '',
-          label: r.label || r.key,
+          label: typeof mbResultLabel === 'function' ? mbResultLabel(r.key, r.label, r.label_de) : (r.label || r.key),
           hexColor: hex,
           onClick: () => takvimQcUpdate(_ctxAppt.id, r.key)
         });
@@ -61,20 +61,20 @@ function showSlotContextMenu(e, slot, appt) {
     }
     if (isAdmin) {
       items.push({ sep: true });
-      if (slot.alta_tasindi) items.push({ icon:'', label: (typeof t === 'function' ? t('cal.up') : 'Üste al'), onClick: () => slotUsteCikar(_ctxSlot.id), green:true });
-      else items.push({ icon:'', label:'Alta Taşı', onClick: () => slotAltaTasi(_ctxSlot.id), yellow:true });
-      items.push({ icon:'', label:'Slotu Sil', onClick: () => deleteTakvimSlot(_ctxSlot.id), danger:true });
+      if (slot.alta_tasindi) items.push({ icon:'', label: say('cal.up'), onClick: () => slotUsteCikar(_ctxSlot.id), green:true });
+      else items.push({ icon:'', label: say('cal.detail.down'), onClick: () => slotAltaTasi(_ctxSlot.id), yellow:true });
+      items.push({ icon:'', label: say('cal.menu.del'), onClick: () => deleteTakvimSlot(_ctxSlot.id), danger:true });
     }
     // Agent can cancel their own appointment if not yet confirmed
     if (!isAdmin && appt?.agent_id === currentUser?.id && appt?.durum === 'qc_bekleniyor') {
       items.push({ sep: true });
-      items.push({ icon:'', label:'Termimi İptal Et', onClick: () => agentCancelAppt(slot.id, appt.id), danger:true });
+      items.push({ icon:'', label: say('cal.menu.mine'), onClick: () => agentCancelAppt(slot.id, appt.id), danger:true });
     }
   }
   if (typeof takvimAllView === 'function' && takvimAllView()) {
     if (!(slot?.durum === 'dolu' && appt)) return;
     items.length = 0;
-    items.push({ icon: '', label: 'Slot Detayı', onClick: () => openTakvimSlotDetail(_ctxSlot, _ctxAppt) });
+    items.push({ icon: '', label: say('cal.menu.slot'), onClick: () => openTakvimSlotDetail(_ctxSlot, _ctxAppt) });
   }
   if (!items.length) return;
   const menu = document.createElement('div');
@@ -103,7 +103,13 @@ function showSlotContextMenu(e, slot, appt) {
             ? 'var(--yellow)'
             : 'var(--text)';
     btn.style.cssText = `display:flex;align-items:center;gap:8px;width:100%;padding:7px 10px;border:none;background:transparent;border-radius:6px;cursor:pointer;font-size:12px;color:${baseColor};text-align:left;transition:.12s;`;
-    btn.innerHTML = `<span style="font-size:14px;">${item.icon}</span><span style="font-weight:600;">${item.label}</span>`;
+    const mark = document.createElement('span');
+    mark.style.fontSize = '14px';
+    mark.textContent = item.icon || '';
+    const lab = document.createElement('span');
+    lab.style.fontWeight = '600';
+    lab.textContent = item.label || '';
+    btn.append(mark, lab);
     btn.onmouseover = () => btn.style.background = 'var(--bg-3)';
     btn.onmouseout  = () => btn.style.background = 'transparent';
     btn.onclick = (ev) => {
