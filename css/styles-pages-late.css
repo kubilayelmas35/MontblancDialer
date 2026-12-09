@@ -1683,3 +1683,72 @@ button.firm-bal:hover { border-color: var(--green); }
   .att-seg, .att-call { grid-template-columns: 1fr; gap: 2px; }
   #att-search { margin-left: 0; }
 }
+
+.asp-sum-wrap { margin-bottom: 14px; }
+.asp-sum-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 800;
+  margin-bottom: 12px;
+}
+.asp-sum-title i { color: #2563eb; font-size: 18px; }
+.asp-sum {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+}
+.asp-sum-card {
+  border-radius: 16px;
+  min-height: 112px;
+  padding: 16px 16px 14px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid transparent;
+}
+.asp-sum-k {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.asp-sum-n {
+  margin-top: 10px;
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.asp-sum-s {
+  margin-top: auto;
+  padding-top: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  opacity: .8;
+}
+.asp-sum-card.is-total {
+  background: linear-gradient(160deg, #1e3a8a 0%, #2563eb 100%);
+  color: #fff;
+}
+.asp-sum-card.is-ok { background: #ecfdf3; color: #166534; }
+.asp-sum-card.is-pend { background: #fffbeb; color: #92400e; }
+.asp-sum-card.is-qc { background: #eff6ff; color: #1d4ed8; }
+.asp-sum-card.is-miss { background: #f8fafc; color: #334155; border-color: #e2e8f0; }
+.asp-sum-card.is-fail { background: #fff1f2; color: #be123c; }
+.asp-sum-card.is-cancel { background: #fef2f2; color: #991b1b; }
+.asp-sum-card.is-other { background: #f1f5f9; color: #334155; }
+[data-theme="dark"] .asp-sum-card.is-ok { background: #064e3b; color: #d1fae5; }
+[data-theme="dark"] .asp-sum-card.is-pend { background: #78350f; color: #fef3c7; }
+[data-theme="dark"] .asp-sum-card.is-qc { background: #1e3a8a; color: #dbeafe; }
+[data-theme="dark"] .asp-sum-card.is-miss { background: #1e293b; color: #e2e8f0; border-color: #334155; }
+[data-theme="dark"] .asp-sum-card.is-fail { background: #881337; color: #ffe4e6; }
+[data-theme="dark"] .asp-sum-card.is-cancel { background: #7f1d1d; color: #fee2e2; }
+[data-theme="dark"] .asp-sum-card.is-other { background: #334155; color: #e2e8f0; }
+@media (max-width: 1100px) {
+  .asp-sum { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .asp-sum { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .asp-sum-n { font-size: 28px; }
+}

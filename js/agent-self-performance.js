@@ -5,6 +5,37 @@
 let _aspCharts = {};
 let _aspLoadGen = 0;
 
+function _aspCountResults(rows) {
+  const bag = { basarili: 0, beklemede: 0, qc_bekleniyor: 0, ulasilamadi: 0, basarisiz: 0, iptal: 0, other: 0 };
+  (rows || []).forEach((row) => {
+    const key = typeof _perfDurKey === 'function'
+      ? _perfDurKey(row?.durum)
+      : (typeof _normResultKey === 'function' ? _normResultKey(String(row?.durum || '')) : String(row?.durum || ''));
+    if (Object.prototype.hasOwnProperty.call(bag, key)) bag[key] += 1;
+    else bag.other += 1;
+  });
+  return bag;
+}
+
+function _aspSummaryHtml(counts, total, de) {
+  const pct = (n) => (total > 0 ? `%${Math.round((n / total) * 100)}` : '—');
+  const cards = [
+    { cls: 'is-total', k: de ? 'Gesamt' : 'Toplam', n: total, s: de ? 'Dieser Monat' : 'Bu ay' },
+    { cls: 'is-ok', k: de ? 'Erfolgreich' : 'Başarılı', n: counts.basarili, s: pct(counts.basarili) },
+    { cls: 'is-pend', k: de ? 'Wartend' : 'Beklemede', n: counts.beklemede, s: counts.beklemede ? pct(counts.beklemede) : '—' },
+    { cls: 'is-qc', k: de ? 'QC wartet' : 'QC bekleniyor', n: counts.qc_bekleniyor, s: counts.qc_bekleniyor ? pct(counts.qc_bekleniyor) : '—' },
+    { cls: 'is-miss', k: de ? 'Nicht erreicht' : 'Ulaşılamadı', n: counts.ulasilamadi, s: counts.ulasilamadi ? pct(counts.ulasilamadi) : '—' },
+    { cls: 'is-fail', k: de ? 'Fehlgeschlagen' : 'Başarısız', n: counts.basarisiz, s: counts.basarisiz ? pct(counts.basarisiz) : '—' },
+  ];
+  if (counts.iptal) cards.push({ cls: 'is-cancel', k: de ? 'Storniert' : 'İptal', n: counts.iptal, s: pct(counts.iptal) });
+  if (counts.other) cards.push({ cls: 'is-other', k: de ? 'Sonstiges' : 'Diğer', n: counts.other, s: pct(counts.other) });
+  const title = de ? 'Leistungsübersicht' : 'Performans özeti';
+  return `<div class="asp-sum-wrap">
+<div class="asp-sum-title"><i class="ph ph-chart-bar"></i> ${title}</div>
+<div class="asp-sum">${cards.map((card) => `<div class="asp-sum-card ${card.cls}"><div class="asp-sum-k">${card.k}</div><div class="asp-sum-n">${card.n}</div><div class="asp-sum-s">${card.s}</div></div>`).join('')}</div>
+</div>`;
+}
+
 function _aspApptBucket(durum) {
   if (typeof perfApptBucket === 'function') return perfApptBucket(durum);
   const k = typeof contactStatusToAppointmentResult === 'function'
@@ -360,7 +391,9 @@ async function loadAgentSelfPerformanceDash(fid, ym, rules) {
 
   const body = document.getElementById('asp-body');
   if (!body) return;
+  const resultCounts = _aspCountResults(apRows);
   body.innerHTML = `
+${_aspSummaryHtml(resultCounts, tot, de)}
 <div class="stats-grid" style="margin-bottom:14px;">
 <div class="stat-card"><div class="stat-lbl">${apptMode === 'created' ? 'Randevu (oluşturma ayı)' : 'Randevu (tarih ayı)'}</div><div class="stat-val">${tot}</div><div class="stat-meta">${ok} başarılı · oran %${rate}</div></div>
 <div class="stat-card stat-green"><div class="stat-lbl">Aramalar</div><div class="stat-val">${cTot}</div></div>
