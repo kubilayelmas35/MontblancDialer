@@ -1404,8 +1404,7 @@ function makeTakvimSlotEl(slot, appt, isAdmin, colCount) {
     const ag = show ? agRaw || '—' : '—';
     const fzName = dense ? 10 : 13;
     const fzLine = dense ? 8 : 11;
-    const fzMono = dense ? 8 : 10;
-    const fzAg = dense ? 8 : 10;
+    const fzAg = fzLine;
     const escH = typeof escapeHtml === 'function' ? escapeHtml : (v) => String(v ?? '');
     const campLine = takvimAllView()
       ? `<div style="font-size:${fzAg}px;font-weight:800;letter-spacing:.02em;">${escH(takvimCampShort(slot.campaign_id))}</div>`
@@ -1415,8 +1414,8 @@ function makeTakvimSlotEl(slot, appt, isAdmin, colCount) {
     el.innerHTML = `${plzLine}${canShift ? takvimSlotMoveMarkup(slot.id, true) : ''}<div class="takvim-slot-card" style="display:flex;flex-direction:column;gap:2px;line-height:1.2;max-width:100%;align-items:flex-start;text-align:left;">
 ${campLine}<div class="${nmWrap}" style="font-weight:800;font-size:${fzName}px;">${nm}</div>
 <div class="${addrWrap}" style="font-size:${fzLine}px;font-weight:600;opacity:.93;">${adr}</div>
-<div style="font-size:${fzMono}px;opacity:.9;font-family:var(--mono);white-space:nowrap;">${timeLn}</div>
-<div style="font-size:${fzAg}px;opacity:.84;word-break:break-word;">Agent: ${ag}</div></div>${distAllHtml}${custChip}${callBtn}${canQuickAdd ? `<div class="tak-slot-add-wrap" onmousedown="event.stopPropagation()">${takvimSlotQuickAddMarkup(slot.id)}</div>` : ''}`;
+<div class="${addrWrap}" style="font-size:${fzLine}px;font-weight:600;opacity:.93;">${timeLn}</div>
+<div class="${addrWrap}" style="font-size:${fzLine}px;font-weight:600;opacity:.93;">Agent: ${ag}</div></div>${distAllHtml}${custChip}${callBtn}${canQuickAdd ? `<div class="tak-slot-add-wrap" onmousedown="event.stopPropagation()">${takvimSlotQuickAddMarkup(slot.id)}</div>` : ''}`;
     el.onclick = (ev) => {
       ev.stopPropagation();
       openTakvimSlotDetail(slot, appt);
