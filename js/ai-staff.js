@@ -960,15 +960,24 @@ function mbAiAddStaff(kind) {
   mbPaintAiStaff();
 }
 
-function mbAiDropStaff(id) {
+async function mbAiDropStaff(id) {
   const name = String(document.getElementById(`ai-name-${id}`)?.value || '').trim();
   const ask = mbAiSay('ai.staff.remove_ask', '«{name}» silinsin mi? Kart kalkar.').replace('{name}', name || mbAiSay('ai.staff.name', 'Personel'));
-  if (!window.confirm(ask)) return;
+  const ok = typeof mbConfirm === 'function'
+    ? await mbConfirm(ask, mbAiSay('ai.staff.remove', 'Bu personeli sil'))
+    : false;
+  if (!ok) return;
   mbAiReadDesk();
   if (!_aiDesk) return;
-  _aiDesk.staff = _aiDesk.staff.filter((row) => row.id !== id);
-  _aiOpen.delete(id);
+  const prev = _aiDesk.staff.slice();
+  _aiDesk.staff = _aiDesk.staff.filter((row) => String(row.id) !== String(id));
+  _aiOpen.delete(String(id || ''));
   mbPaintAiStaff();
+  const saved = await mbSaveAiStaff();
+  if (saved === false) {
+    _aiDesk.staff = prev;
+    mbPaintAiStaff();
+  }
 }
 
 function mbAiFold(id, open) {
@@ -3551,15 +3560,15 @@ function mbAiQcChoices() {
 }
 
 async function mbSaveAiStaff() {
-  if (!_aiDesk || !_aiFirmId || typeof sb !== 'function') return;
-  if (typeof mbCanSetHoldMusic === 'function' && !mbCanSetHoldMusic(_aiFirmId)) return;
+  if (!_aiDesk || !_aiFirmId || typeof sb !== 'function') return false;
+  if (typeof mbCanSetHoldMusic === 'function' && !mbCanSetHoldMusic(_aiFirmId)) return false;
   mbAiReadDesk();
   const draft = _aiDesk.settings.ai || {};
   const transferRaw = String(draft.transfer_raw || draft.transfer || '').trim();
   const transfer = transferRaw && typeof mbNormDid === 'function' ? mbNormDid(transferRaw) : '';
   if (transferRaw && !transfer) {
     if (typeof toast === 'function') toast(mbAiSay('line.ai.transfer_bad', 'Aktarma + ile başlamalı, örnek +49301234567'), 'err');
-    return;
+    return false;
   }
   const ai = {
     spoken_name: String(draft.spoken_name || '').trim().slice(0, 80),
@@ -3619,8 +3628,10 @@ async function mbSaveAiStaff() {
     window._aiStaffCacheAt[_aiFirmId] = Date.now();
     if (typeof toast === 'function') toast(mbAiSay('ai.staff.saved', 'YZ personel kaydedildi'), 'ok');
     mbPaintAiStaff();
+    return true;
   } catch (e) {
     if (typeof toast === 'function') toast((typeof t === 'function' ? t('dial.log_err') : '') + (e?.message || ''), 'err');
+    return false;
   }
 }
 
