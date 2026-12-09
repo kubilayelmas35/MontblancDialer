@@ -1115,7 +1115,7 @@ Deno.serve(async (req) => {
       appt?.interesse_an_pv === true ? 'PV ja' : '',
     ].filter(Boolean).join('. ');
     const facts = qc
-      ? `Nur bestätigen. Kein neuer Termin kein Verkauf. Stimmt: sonuc_yaz basarili. Feld falsch: fields_json. Zeit falsch: takvim_bak eine freie Zeit slot_id. Absage: basarisiz. Später: beklemede. Termin ${when.day} ${when.clock}. Adresse: ${addr || 'keine'}. ${house}. Name: ${spoken || who || 'unbekannt'}. `
+      ? `Nur bestätigen. Kein neuer Termin kein Verkauf. Frag: Sind zum Termin alle Eigentümer zu Hause? Ist ein Nießbrauch eingetragen ja oder nein? Beides in die Notiz und fields_json eigentuemer_zuhause niessbrauch. Stimmt: sonuc_yaz basarili. Feld falsch: fields_json. Zeit falsch: takvim_bak eine freie Zeit slot_id. Absage: basarisiz. Später: beklemede. Termin ${when.day} ${when.clock}. Adresse: ${addr || 'keine'}. ${house}. Name: ${spoken || who || 'unbekannt'}. `
       : `Contact: ${who || 'unknown'}. Phone: ${phone}. Answering machine or announcement: call voicemail_detection at once. Real talk: always save the result with sonuc_yaz before end_call. `;
     const brief = packLine(`${facts}${fill(String(staff?.prompt || ''))}`, qc ? 900 : 480);
     return new Response(`${callin}^${greet}^${brief}`, { status: 200, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
