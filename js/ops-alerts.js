@@ -614,6 +614,38 @@ function opsSetPicked(panel, on, onlyVisible) {
   opsPanelSync(panel);
 }
 
+function opsPaintQueueCount(el, camp, n) {
+  if (!el) return;
+  const num = Math.max(0, Number(n) || 0);
+  const band = typeof mbQueueThresholds === 'function' ? mbQueueThresholds(camp) : { green: 1500, orange: 750 };
+  el.classList.remove('is-ok', 'is-warn', 'is-low');
+  el.dataset.n = String(num);
+  el.textContent = num.toLocaleString('tr-TR');
+  const tone = typeof mbQueueTone === 'function' ? mbQueueTone(num, band.green, band.orange) : '';
+  if (tone) el.classList.add(tone);
+  const label = typeof t === 'function' ? t('camp.queue.band.left') : 'Kalan veri';
+  el.title = `${label}: ${num}`;
+}
+
+async function opsPaintCampQueue(panel, camps) {
+  if (!panel || !camps?.length) return;
+  const ids = camps.map((c) => c.id).filter(Boolean);
+  let map = {};
+  try {
+    if (typeof mbDashRemainMap === 'function') {
+      const got = await mbDashRemainMap(ids);
+      map = got?.map || {};
+    }
+  } catch (e) {
+    map = {};
+  }
+  camps.forEach((camp) => {
+    const el = panel.querySelector(`[data-queue-for="${camp.id}"]`);
+    const known = Object.prototype.hasOwnProperty.call(map, camp.id);
+    opsPaintQueueCount(el, camp, known ? map[camp.id] : 0);
+  });
+}
+
 function opsCloseCampPanel() {
   document.getElementById('ops-camp-panel')?.remove();
 }
@@ -623,7 +655,7 @@ async function opsOpenCampPanel() {
   if (!fid) { toast(opsSay('ops.panel.needfirm', 'Önce firma seçin'), 'warn'); return; }
   let camps = [];
   try {
-    camps = await sb(`campaigns?firm_id=eq.${fid}&status=eq.active&select=id,name,status&order=name.asc`) || [];
+    camps = await sb(`campaigns?firm_id=eq.${fid}&status=eq.active&select=id,name,status,settings&order=name.asc`) || [];
   } catch (e) {
     toast(opsSay('ops.panel.fail', 'Bildirim kaydedilemedi: ') + (e.message || ''), 'err');
     return;
@@ -686,7 +718,8 @@ async function opsOpenCampPanel() {
     name.className = 'ops-camp-name';
     name.textContent = c.name || '—';
     const queue = document.createElement('span');
-    queue.className = 'ops-camp-queue';
+    queue.className = 'camp-left ops-camp-queue';
+    queue.dataset.queueFor = c.id;
     queue.textContent = '…';
     const state = document.createElement('span');
     const paused = c.status === 'paused';
@@ -698,16 +731,8 @@ async function opsOpenCampPanel() {
     });
     row.append(box, mark, name, queue, state);
     list.appendChild(row);
-    if (typeof mbHeadCountExact === 'function') {
-      void mbHeadCountExact(`contacts?campaign_id=eq.${c.id}&status=in.(pending,no_answer,callback)&select=id`).then((n) => {
-        const num = Math.max(0, Number(n) || 0);
-        const shown = num.toLocaleString('tr-TR');
-        queue.textContent = typeof tReplace === 'function' ? tReplace('ops.panel.queue', { n: shown }) : `${shown} kişi`;
-      }).catch(() => { queue.textContent = ''; });
-    } else {
-      queue.textContent = '';
-    }
   });
+  void opsPaintCampQueue(panel, camps);
 
   const foot = document.createElement('div');
   foot.className = 'ops-camp-foot';

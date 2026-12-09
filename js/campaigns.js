@@ -928,7 +928,9 @@ function ncBuildSettings() {
   delete settings.notif_ts;
   delete settings.notif_message;
   if (settings.negative_note_optional == null) settings.negative_note_optional = true;
-  if (settings.default_outcome_on == null) settings.default_outcome_on = false;
+  if (settings.default_outcome_on == null) settings.default_outcome_on = true;
+  if (!settings.default_outcome) settings.default_outcome = 'no_answer';
+  if (settings.appointment_slot_required == null) settings.appointment_slot_required = true;
   const cust = String(document.getElementById('nc-customer')?.value || '').trim();
   if (cust && cust !== 'qc') {
     settings.default_customer_id = cust;
