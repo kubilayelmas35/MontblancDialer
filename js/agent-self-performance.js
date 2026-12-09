@@ -104,68 +104,32 @@ function _aspDaysInMonth(ym) {
   return out;
 }
 
-async function _aspFetchAppointments(fid, uid, start, end, mode = 'termin') {
-  if (!uid) return [];
+function _aspRangeQuery(start, end) {
+  const gte = encodeURIComponent(typeof mbInstantGte === 'function' ? mbInstantGte(start) : `${start}T00:00:00`);
+  const lte = encodeURIComponent(typeof mbInstantLte === 'function' ? mbInstantLte(end) : `${end}T23:59:59`);
+  return { gte, lte };
+}
+
+async function _aspFetchAppointments(fid, uid, start, end, mode = 'termin', firmWide = false) {
+  if (!firmWide && !uid) return [];
+  const { gte, lte } = _aspRangeQuery(start, end);
   const firm = fid ? `&firm_id=eq.${encodeURIComponent(fid)}` : '';
-  let rows = (await mbFetchAll(`appointments?select=*&agent_id=eq.${encodeURIComponent(uid)}${firm}&order=id.asc`).catch(() => [])) || [];
-  const meId = String(uid || '');
-  const meName = String(currentUser?.name || '').trim().toLowerCase();
-  const meEmail = String(currentUser?.email || '').trim().toLowerCase();
-  rows = rows.filter((r) => {
-    const aid = String(r.agent_id || r.user_id || r.agent || r.created_by || '').trim();
-    if (aid && aid === meId) return true;
-    const an = String(r.agent_name || r.agent || '').trim().toLowerCase();
-    if (meName && an && an === meName) return true;
-    const ae = String(r.agent_email || r.email || '').trim().toLowerCase();
-    if (meEmail && ae && ae === meEmail) return true;
-    return false;
-  });
-  const fromMs = _aspBerlinStartMs(start);
-  const toMs = _aspBerlinEndMs(end);
-  return rows.filter((r) => {
-    if (!r?.termin_tarih) return false;
-    if (r.durum === 'ai_sales' || r.durum === 'callback') return false;
-    const raw = mode === 'created' ? (r.kayit_tarihi || r.created_at) : r.termin_tarih;
-    if (!raw) return false;
-    const ms = new Date(raw).getTime();
-    return Number.isFinite(ms) && Number.isFinite(fromMs) && Number.isFinite(toMs) && ms >= fromMs && ms <= toMs;
-  });
+  const who = !firmWide && uid ? `&agent_id=eq.${encodeURIComponent(uid)}` : '';
+  const col = mode === 'created' ? 'kayit_tarihi' : 'termin_tarih';
+  const rows = (await mbFetchAll(
+    `appointments?select=id,durum,termin_tarih,kayit_tarihi,nachname,plz,agent_id,campaign_id${firm}${who}&${col}=gte.${gte}&${col}=lte.${lte}&termin_tarih=not.is.null&durum=not.in.(ai_sales,callback)&order=${col}.asc,id.asc`
+  ).catch(() => [])) || [];
+  return rows.filter((r) => r && r.termin_tarih && r.durum !== 'ai_sales' && r.durum !== 'callback');
 }
 
-function _aspBerlinStartMs(day) {
-  const iso = typeof mbWallToIso === 'function' ? mbWallToIso(`${day}T00:00`) : null;
-  const ms = iso ? new Date(iso).getTime() : NaN;
-  return ms;
-}
-
-function _aspBerlinEndMs(day) {
-  const iso = typeof mbWallToIso === 'function' ? mbWallToIso(`${day}T23:59`) : null;
-  const ms = iso ? new Date(iso).getTime() : NaN;
-  return Number.isFinite(ms) ? ms + 59999 : ms;
-}
-
-async function _aspFetchCalls(fid, uid, start, end) {
-  if (!uid) return [];
-  const fromMs = _aspBerlinStartMs(start);
-  const toMs = _aspBerlinEndMs(end);
+async function _aspFetchCalls(fid, uid, start, end, firmWide = false) {
+  if (!firmWide && !uid) return [];
+  const { gte, lte } = _aspRangeQuery(start, end);
   const firm = fid ? `&firm_id=eq.${encodeURIComponent(fid)}` : '';
-  let rows = (await mbFetchAll(`call_logs?select=*&agent_id=eq.${encodeURIComponent(uid)}${firm}&order=started_at.desc`).catch(() => [])) || [];
-  const meId = String(uid || '');
-  const meName = String(currentUser?.name || '').trim().toLowerCase();
-  const meEmail = String(currentUser?.email || '').trim().toLowerCase();
-  rows = rows.filter((r) => {
-    const aid = String(r.agent_id || r.user_id || r.agent || r.created_by || '').trim();
-    if (aid && aid === meId) return true;
-    const an = String(r.agent_name || r.agent || '').trim().toLowerCase();
-    if (meName && an && an === meName) return true;
-    const ae = String(r.agent_email || r.email || '').trim().toLowerCase();
-    if (meEmail && ae && ae === meEmail) return true;
-    return false;
-  });
-  return rows.filter((r) => {
-    const ms = new Date(r.started_at || '').getTime();
-    return Number.isFinite(ms) && Number.isFinite(fromMs) && Number.isFinite(toMs) && ms >= fromMs && ms <= toMs;
-  });
+  const who = !firmWide && uid ? `&agent_id=eq.${encodeURIComponent(uid)}` : '';
+  return (await mbFetchAll(
+    `call_logs?select=id,started_at,phone,campaign_id,outcome,duration_sec${firm}${who}&started_at=gte.${gte}&started_at=lte.${lte}&order=started_at.desc,id.desc`
+  ).catch(() => [])) || [];
 }
 
 function _aspRenderSalaryTierTable(success, tiers, rules) {
@@ -324,11 +288,19 @@ async function loadAgentSelfPerformanceDash(fid, ym, rules) {
   const uid = currentUser.id;
   const { start, end } = _aspMonthBounds(ym);
   if (!start) return;
+  const firmWide = typeof mbIsFirmAdmin === 'function' && mbIsFirmAdmin();
+  const de = typeof currentLang !== 'undefined' && currentLang === 'de';
 
   const apptMode = window._aspApptMode === 'created' ? 'created' : 'termin';
+  const scopeLine = firmWide
+    ? (de ? 'Ganze Firma: Termine und Anrufe in diesem Monat, auch ohne Anruf hier.' : 'Firma geneli: bu aydaki randevular ve aramalar. Bu sistemden aranmasa da randevu sayılır.')
+    : (de ? 'Nur deine Termine und Anrufe. Für die Abrechnung: Mein Gehalt.' : 'Yalnız senin randevun ve araman. Maaş için menüden Maaşım.');
+  const createdLbl = firmWide
+    ? (de ? 'Im Monat erfasst' : 'Bu ay kaydedilen')
+    : (de ? 'Diesen Monat erfasst' : 'Bu ay kaydettiğim (oluşturma)');
   host.innerHTML = `<div class="card" style="padding:16px;margin-bottom:14px;">
-<div class="card-title" style="margin-bottom:4px;"><i class="ph ph-chart-line-up"></i> Performansım</div>
-<div class="card-sub" style="margin-bottom:10px;">Seçili ay: <strong id="asp-ym-label"></strong> · Randevu ve çağrı özeti (maaş için menüden <strong>Maaşım</strong>)</div>
+<div class="card-title" style="margin-bottom:4px;"><i class="ph ph-chart-line-up"></i> ${firmWide ? (de ? 'Leistung' : 'Performans') : (de ? 'Meine Leistung' : 'Performansım')}</div>
+<div class="card-sub" style="margin-bottom:10px;">${de ? 'Monat' : 'Seçili ay'}: <strong id="asp-ym-label"></strong> · ${scopeLine}</div>
 <div style="display:flex;flex-wrap:wrap;gap:12px 18px;margin-bottom:12px;font-size:12px;align-items:center;">
 <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
 <input type="radio" name="asp-appt-mode" value="termin" ${apptMode === 'termin' ? 'checked' : ''} onchange="window._aspApptMode='termin';loadPerformansimPage();">
@@ -336,17 +308,20 @@ async function loadAgentSelfPerformanceDash(fid, ym, rules) {
 </label>
 <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
 <input type="radio" name="asp-appt-mode" value="created" ${apptMode === 'created' ? 'checked' : ''} onchange="window._aspApptMode='created';loadPerformansimPage();">
-<span data-tr="Bu ay kaydettiğim (oluşturma)" data-de="Diesen Monat erfasst">Bu ay kaydettiğim (oluşturma)</span>
+<span>${createdLbl}</span>
 </label>
 </div>
-<p style="font-size:11px;color:var(--text-3);margin:0 0 12px;line-height:1.4;" data-tr="Maaşta genelde «bu ay oluşturduğun» randevular sayılır; randevu Nisan’da olsa bile Mayıs’ta kayıt açtıysanız Mayıs performansına düşer." data-de="Für die Abrechnung zählt oft das Erfassungsdatum; ein April-Termin kann in Mai erfasst sein.">Maaşta genelde «bu ay oluşturduğun» randevular sayılır; randevu Nisan’da olsa bile Mayıs’ta kayıt açtıysanız Mayıs performansına düşer.</p>
+<p style="font-size:11px;color:var(--text-3);margin:0 0 12px;line-height:1.4;">${firmWide
+    ? (de ? 'Oben zählt der Terminmonat. Die andere Option zählt, wann der Termin angelegt wurde.' : 'Üstteki sayı randevu gününe göre. Diğer seçenek kaydın açıldığı aya göre sayar.')
+    : (de ? 'Für die Abrechnung zählt oft das Erfassungsdatum; ein April-Termin kann in Mai erfasst sein.' : 'Maaşta genelde bu ay oluşturduğun randevular sayılır; randevu başka ayda olsa bile kayıt bu aydaysa bu aya düşer.')
+  }</p>
 <div id="asp-body" style="color:var(--text-3);font-size:13px;">Yükleniyor…</div>
 </div>`;
   document.getElementById('asp-ym-label').textContent = ym;
 
   const [appts, calls] = await Promise.all([
-    _aspFetchAppointments(fid, uid, start, end, apptMode),
-    _aspFetchCalls(fid, uid, start, end),
+    _aspFetchAppointments(fid, uid, start, end, apptMode, firmWide),
+    _aspFetchCalls(fid, uid, start, end, firmWide),
   ]);
   if (gen !== _aspLoadGen) return;
   const apRows = appts || [];
