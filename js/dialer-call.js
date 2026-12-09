@@ -1462,14 +1462,23 @@ function paintDialerOutcomes() {
   const esc = typeof escapeHtml === 'function' ? escapeHtml : (v) => String(v ?? '');
   grid.innerHTML = rows.map((row) => {
     const cls = mbOutcomeBtnClass(row);
+    const tint = typeof mbOutcomeColor === 'function' ? mbOutcomeColor(row) : '';
     const glyph = typeof mbOutcomeGlyph === 'function' ? mbOutcomeGlyph(row.icon) : `<i class="ph ${esc(row.icon)}"></i>`;
-    return `<button type="button" class="outcome-btn ${cls}" data-outcome="${esc(row.key)}" onclick="pickOutcome('${row.key}')">
+    return `<button type="button" class="outcome-btn ${cls}" data-outcome="${esc(row.key)}" onclick="pickOutcome('${row.key}')" style="--oc:${esc(tint)}">
 <div class="icon">${glyph}</div>
 <div class="lbl">${esc(row.label)}</div>
 </button>`;
   }).join('');
+  if (!selectedOutcome) {
+    const preset = typeof getCampSettings === 'function' ? getCampSettings(camp || {}) : {};
+    const want = preset.default_outcome_on ? String(preset.default_outcome || '') : '';
+    if (want && rows.some((row) => row.key === want)) selectedOutcome = want;
+  }
   if (typeof selectedOutcome === 'string' && selectedOutcome) {
     grid.querySelector(`[data-outcome="${selectedOutcome}"]`)?.classList.add('active');
+    const cat = typeof mbOutcomeCategory === 'function' ? mbOutcomeCategory(rows.find((row) => row.key === selectedOutcome) || { key: selectedOutcome }) : '';
+    const cbRow = document.getElementById('callback-time-row') || document.getElementById('callback-row');
+    if (cbRow) cbRow.style.display = cat === 'callback' ? '' : 'none';
   }
   if (typeof mbRefreshOutcomeOpenLeft === 'function') void mbRefreshOutcomeOpenLeft();
 }

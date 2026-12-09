@@ -649,9 +649,9 @@ function dialerTerminFields(camp, contact) {
     { key:'qm', l:'m²', type:'number', required:true, enabled:true, placeholder:'140' },
     { key:'heizung', l:'Isıtma', type:'select', opts:['','Gas','Öl','Pellet','WP','Fernwärme'], required:true, enabled:true, placeholder:'' },
     { key:'alter_der_heizung', l:'Isıtma Yaşı', required:true, enabled:true, placeholder:'15' },
-    { key:'verbrauch_pro_jahr', l:'Tüketim/Yıl', enabled:true, placeholder:'18000' },
-    { key:'personen', l:'Kişi Sayısı', type:'number', enabled:true, placeholder:'4' },
-    { key:'interesse_an_pv', l:'PV İlgisi', type:'boolean', enabled:false, placeholder:'' },
+    { key:'verbrauch_pro_jahr', l:'Tüketim/Yıl', enabled:true, required:true, placeholder:'18000' },
+    { key:'personen', l:'Kişi Sayısı', type:'number', enabled:true, required:true, placeholder:'4' },
+    { key:'interesse_an_pv', l:'PV İlgisi', type:'boolean', enabled:true, required:true, placeholder:'' },
   ];
   const saved = (typeof getCampSettings === 'function' ? getCampSettings(camp) : {}).termin_form || {};
   const source = Array.isArray(saved.fields) && saved.fields.length

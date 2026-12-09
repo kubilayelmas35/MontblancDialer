@@ -148,12 +148,12 @@ function mbClassifyLeadRows(rows, opts) {
 const DEFAULT_AUX_CODES = ['Yemek Molası','Çay Molası','Lavabo','Toplantı','Teknik Sorun'];
 
 const DEFAULT_OUTCOMES = [
-{key:'appointment', label:'Randevu',        enabled:true,  color:'green'},
-{key:'negative',    label:'Olumsuz',       enabled:true,  color:'red'},
-{key:'callback',    label:'Geri Ara',      enabled:true,  color:'blue'},
-{key:'no_answer',   label:'Cevap Yok',     enabled:true,  color:'gray'},
-{key:'dnc',         label:'Kara Liste',    enabled:true,  color:'red'},
-{key:'voicemail',   label:'Telesekreter',  enabled:true,  color:'gray'},
+{key:'appointment', label:'Randevu',        enabled:true,  color:'#16a34a'},
+{key:'negative',    label:'Olumsuz',       enabled:true,  color:'#dc2626'},
+{key:'callback',    label:'Geri Ara',      enabled:true,  color:'#f97316'},
+{key:'no_answer',   label:'Cevap Yok',     enabled:true,  color:'#64748b'},
+{key:'dnc',         label:'Kara Liste',    enabled:true,  color:'#dc2626'},
+{key:'voicemail',   label:'Telesekreter',  enabled:true,  color:'#2563eb'},
 ];
 
 const IA_FIELDS = [

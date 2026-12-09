@@ -325,9 +325,9 @@ const TERMIN_FORM_DEFAULTS = [
   {key:'qm',label:'m²',label_de:'m²',type:'number',opts:'',enabled:true,required:true,placeholder:'140',min:'',max:''},
   {key:'heizung',label:'Isıtma',label_de:'Heizung',type:'select',opts:'Gas,Öl,Pellet,WP,Fernwärme',enabled:true,required:true,placeholder:'',min:'',max:''},
   {key:'alter_der_heizung',label:'Isıtma Yaşı',label_de:'Heizungsalter',type:'text',opts:'',enabled:true,required:true,placeholder:'15',min:'',max:''},
-  {key:'verbrauch_pro_jahr',label:'Tüketim/Yıl',label_de:'Verbrauch/Jahr',type:'text',opts:'',enabled:true,required:false,placeholder:'18000',min:'',max:''},
-  {key:'personen',label:'Kişi Sayısı',label_de:'Personen',type:'number',opts:'',enabled:true,required:false,placeholder:'4',min:'',max:''},
-  {key:'interesse_an_pv',label:'PV İlgisi',label_de:'PV-Interesse',type:'boolean',opts:'',enabled:false,required:false,placeholder:'',min:'',max:''},
+  {key:'verbrauch_pro_jahr',label:'Tüketim/Yıl',label_de:'Verbrauch/Jahr',type:'text',opts:'',enabled:true,required:true,placeholder:'18000',min:'',max:''},
+  {key:'personen',label:'Kişi Sayısı',label_de:'Personen',type:'number',opts:'',enabled:true,required:true,placeholder:'4',min:'',max:''},
+  {key:'interesse_an_pv',label:'PV İlgisi',label_de:'PV-Interesse',type:'boolean',opts:'',enabled:true,required:true,placeholder:'',min:'',max:''},
 ];
 let _terminFormDraft = [];
 
@@ -1006,6 +1006,9 @@ const camp = campaigns.find(c=>c.id===currentCampId);
 if (!camp) return;
 const s = getCampSettings(camp);
 renderAuxCodes(s.aux_codes || DEFAULT_AUX_CODES);
+const outcomePick = document.getElementById('cd-default-outcome');
+if (outcomePick) outcomePick.value = '';
+setCheck('cd-default-outcome-on', !!s.default_outcome_on);
 renderOutcomes(s.outcomes || DEFAULT_OUTCOMES);
 }
 
@@ -1151,6 +1154,21 @@ function mbOutcomeCatLabel(cat) {
   return campT(key, fb);
 }
 
+function mbOutcomeColor(row) {
+  const named = { green: '#16a34a', red: '#dc2626', blue: '#2563eb', gray: '#64748b', grey: '#64748b', orange: '#f97316', yellow: '#f97316' };
+  const byKey = { appointment: '#16a34a', negative: '#dc2626', callback: '#f97316', no_answer: '#64748b', voicemail: '#2563eb', dnc: '#dc2626' };
+  const raw = String(row?.color || '').trim();
+  if (/^#[0-9a-f]{6}$/i.test(raw)) return raw.toLowerCase();
+  if (named[raw]) return named[raw];
+  const key = String(row?.key || '');
+  if (byKey[key]) return byKey[key];
+  const cat = mbOutcomeCategory(row);
+  if (cat === 'appointment') return byKey.appointment;
+  if (cat === 'negative') return byKey.negative;
+  if (cat === 'callback') return byKey.callback;
+  return '#64748b';
+}
+
 function mbOutcomeBtnClass(row) {
   const key = String(row?.key || '');
   if (key === 'voicemail') return 'ob-voicemail';
@@ -1178,7 +1196,7 @@ function mbCampOutcomeRows(camp) {
       label_de: row?.label_de == null ? '' : String(row.label_de).trim(),
       enabled: key === 'dnc' ? true : row?.enabled !== false,
       category: mbOutcomeCategory({ key, category: row?.category }),
-      color: row?.color || 'gray',
+      color: mbOutcomeColor(row),
       locked,
       icon: mbOutcomeIcon({ key, category: row?.category, icon: row?.icon }),
     };
@@ -1241,9 +1259,11 @@ el.innerHTML = rows.map((o,i)=>{
 ${cats.map(c=>`<option value="${c}" ${cat===c?'selected':''}>${esc(mbOutcomeCatLabel(c))}</option>`).join('')}
 </select>
 <button type="button" onclick="this.closest('[data-outcome-row]').remove()" style="background:none;border:none;color:var(--red);cursor:pointer;font-size:12px;">✕</button>`;
+  const tint = mbOutcomeColor(o);
   return `
 <div data-outcome-row data-key="${esc(o.key)}" style="display:flex;align-items:center;gap:6px;padding:5px 8px;background:var(--bg-2);border-radius:5px;">
 <input type="checkbox" ${o.enabled?'checked':''} ${o.key==='dnc'?'disabled':''} id="outcome-enabled-${i}">
+<input type="color" id="outcome-color-${i}" value="${tint}" title="${esc(campT('camp.oc.color','Renk'))}" style="width:28px;height:28px;padding:0;border:1px solid var(--border);border-radius:6px;background:var(--bg-3);cursor:pointer;flex-shrink:0;">
 ${mbOutcomeIconBtn(o.icon)}
 <input class="form-input" value="${esc(pair.tr)}" id="outcome-label-${i}" placeholder="TR" style="flex:1;font-size:12px;padding:3px 7px;min-width:0;">
 <input class="form-input" value="${esc(pair.de)}" id="outcome-label-de-${i}" placeholder="DE" style="flex:1;font-size:12px;padding:3px 7px;min-width:0;">
@@ -1251,6 +1271,22 @@ ${catUi}
 </div>`;
 }).join('') +
 `<button class="btn btn-ghost btn-sm" style="margin-top:6px;" onclick="addCustomOutcome()">+ Sonuç Ekle</button>`;
+mbSyncDefaultOutcomeSelect();
+}
+
+function mbSyncDefaultOutcomeSelect() {
+  const sel = document.getElementById('cd-default-outcome');
+  if (!sel) return;
+  const prev = sel.value;
+  const camp = (typeof campaigns !== 'undefined' ? campaigns : []).find((c) => c.id === currentCampId);
+  const saved = camp ? String(getCampSettings(camp).default_outcome || '') : '';
+  const pick = prev || saved || 'no_answer';
+  const esc = typeof escapeHtml === 'function' ? escapeHtml : (v) => String(v ?? '');
+  const rows = [...document.querySelectorAll('#cd-outcomes [data-outcome-row]')].map((row) => ({
+    key: row.dataset.key || '',
+    label: row.querySelector('[id^="outcome-label-"]:not([id^="outcome-label-de-"])')?.value || row.dataset.key || '',
+  })).filter((row) => row.key && row.key !== 'dnc');
+  sel.innerHTML = rows.map((row) => `<option value="${esc(row.key)}"${row.key === pick ? ' selected' : ''}>${esc(row.label)}</option>`).join('');
 }
 
 function addCustomOutcome() {
@@ -1264,6 +1300,7 @@ div.dataset.key = key;
 div.style.cssText = 'display:flex;align-items:center;gap:6px;padding:5px 8px;background:var(--bg-2);border-radius:5px;';
 div.innerHTML = `
 <input type="checkbox" checked id="outcome-enabled-${idx}">
+<input type="color" id="outcome-color-${idx}" value="#64748b" title="${campEsc(campT('camp.oc.color','Renk'))}" style="width:28px;height:28px;padding:0;border:1px solid var(--border);border-radius:6px;background:var(--bg-3);cursor:pointer;flex-shrink:0;">
 ${mbOutcomeIconBtn('ph-circle')}
 <input class="form-input" value="Yeni Sonuç" id="outcome-label-${idx}" placeholder="TR" style="flex:1;font-size:12px;padding:3px 7px;min-width:0;">
 <input class="form-input" value="" id="outcome-label-de-${idx}" placeholder="DE" style="flex:1;font-size:12px;padding:3px 7px;min-width:0;">
@@ -1275,6 +1312,7 @@ ${mbOutcomeIconBtn('ph-circle')}
 </select>
 <button type="button" onclick="this.closest('[data-outcome-row]').remove()" style="background:none;border:none;color:var(--red);cursor:pointer;font-size:12px;">✕</button>`;
 el.insertBefore(div, el.lastElementChild);
+mbSyncDefaultOutcomeSelect();
 }
 
 function removeCustomOutcome(i) {
@@ -1304,6 +1342,7 @@ const outcomeCodes = [...document.querySelectorAll('#cd-outcomes [data-outcome-r
   const labelEl = row.querySelector('[id^="outcome-label-"]:not([id^="outcome-label-de-"])');
   const labelDeEl = row.querySelector('[id^="outcome-label-de-"]');
   const catEl = row.querySelector('[id^="outcome-cat-"]');
+  const colorEl = row.querySelector('[id^="outcome-color-"]');
   const iconBtn = row.querySelector('[data-outcome-icon]');
   const idx = cb ? Number(String(cb.id).replace('outcome-enabled-', '')) : -1;
   const builtin = DEFAULT_OUTCOMES[idx];
@@ -1313,7 +1352,7 @@ const outcomeCodes = [...document.querySelectorAll('#cd-outcomes [data-outcome-r
     label: labelEl?.value || '',
     label_de: labelDeEl?.value || '',
     enabled: !!cb?.checked,
-    color: builtin?.color || 'gray',
+    color: mbOutcomeColor({ key, color: colorEl?.value, category: catEl?.value }),
     category: mbOutcomeCategory({ key, category: catEl?.value }),
     icon: mbOutcomeIcon({ key, category: catEl?.value, icon: iconBtn?.dataset.outcomeIcon }),
   };
@@ -1321,6 +1360,8 @@ const outcomeCodes = [...document.querySelectorAll('#cd-outcomes [data-outcome-r
 const s = {
 aux_codes: auxCodes,
 outcomes: outcomeCodes,
+default_outcome_on: !!document.getElementById('cd-default-outcome-on')?.checked,
+default_outcome: document.getElementById('cd-default-outcome')?.value || 'no_answer',
 };
 await saveCampSettingsPatch(s);
 toast(campT('camp.qc.saved','Mola ve sonuçlar kaydedildi'), 'ok');

@@ -761,35 +761,38 @@ i.ph {
 .outcome-btn .icon svg {
   stroke: currentColor;
 }
-.ob-appointment,
-.ob-negative,
-.ob-callback,
-.ob-noanswer,
-.ob-voicemail {
-  background: var(--bg-2);
-  color: var(--text-2);
-  border-color: var(--border);
+.outcome-btn.ob-appointment { --oc: #16a34a; }
+.outcome-btn.ob-negative { --oc: #dc2626; }
+.outcome-btn.ob-callback { --oc: #f97316; }
+.outcome-btn.ob-noanswer { --oc: #64748b; }
+.outcome-btn.ob-voicemail { --oc: #2563eb; }
+.outcome-btn.ob-appointment,
+.outcome-btn.ob-negative,
+.outcome-btn.ob-callback,
+.outcome-btn.ob-noanswer,
+.outcome-btn.ob-voicemail {
+  background: color-mix(in srgb, var(--oc) 14%, var(--bg-2));
+  color: color-mix(in srgb, var(--oc) 62%, var(--text));
+  border-color: color-mix(in srgb, var(--oc) 26%, var(--border));
 }
-.ob-appointment:hover,
-.ob-negative:hover,
-.ob-callback:hover,
-.ob-noanswer:hover,
-.ob-voicemail:hover {
-  background: var(--bg-3);
-  color: var(--text);
+.outcome-btn.ob-appointment:hover,
+.outcome-btn.ob-negative:hover,
+.outcome-btn.ob-callback:hover,
+.outcome-btn.ob-noanswer:hover,
+.outcome-btn.ob-voicemail:hover {
+  background: color-mix(in srgb, var(--oc) 22%, var(--bg-2));
 }
-.outcome-btn.active,
-.ob-appointment.active,
-.ob-negative.active,
-.ob-callback.active,
-.ob-noanswer.active,
-.ob-voicemail.active {
+.outcome-btn.active.ob-appointment,
+.outcome-btn.active.ob-negative,
+.outcome-btn.active.ob-callback,
+.outcome-btn.active.ob-noanswer,
+.outcome-btn.active.ob-voicemail {
   transform: none;
   filter: none;
-  background: var(--bg-3);
-  color: var(--text);
-  border-color: var(--text) !important;
-  box-shadow: none;
+  background: color-mix(in srgb, var(--oc) 24%, var(--bg-2));
+  color: color-mix(in srgb, var(--oc) 72%, var(--text));
+  border-color: color-mix(in srgb, var(--oc) 48%, var(--border)) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--oc) 22%, transparent);
 }
 .outcome-form {
   border-width: 1px;

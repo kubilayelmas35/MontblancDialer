@@ -685,6 +685,9 @@ async function opsOpenCampPanel() {
     const name = document.createElement('span');
     name.className = 'ops-camp-name';
     name.textContent = c.name || '—';
+    const queue = document.createElement('span');
+    queue.className = 'ops-camp-queue';
+    queue.textContent = '…';
     const state = document.createElement('span');
     const paused = c.status === 'paused';
     state.className = `ops-camp-state${paused ? ' is-paused' : ''}`;
@@ -693,8 +696,17 @@ async function opsOpenCampPanel() {
       row.classList.toggle('is-on', box.checked);
       opsPanelSync(panel);
     });
-    row.append(box, mark, name, state);
+    row.append(box, mark, name, queue, state);
     list.appendChild(row);
+    if (typeof mbHeadCountExact === 'function') {
+      void mbHeadCountExact(`contacts?campaign_id=eq.${c.id}&status=in.(pending,no_answer,callback)&select=id`).then((n) => {
+        const num = Math.max(0, Number(n) || 0);
+        const shown = num.toLocaleString('tr-TR');
+        queue.textContent = typeof tReplace === 'function' ? tReplace('ops.panel.queue', { n: shown }) : `${shown} kişi`;
+      }).catch(() => { queue.textContent = ''; });
+    } else {
+      queue.textContent = '';
+    }
   });
 
   const foot = document.createElement('div');
