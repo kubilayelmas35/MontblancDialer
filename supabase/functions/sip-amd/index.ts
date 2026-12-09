@@ -999,7 +999,7 @@ Deno.serve(async (req) => {
       ? await admin.from('contacts').select('first_name,last_name,phone,plz,city,address').eq('id', leg.contact_id).maybeSingle()
       : { data: null };
     const qc = String(staff?.kind || '') === 'qc';
-    const apptCols = 'id,nachname,telefonnummer,strasse,plz,ortschaft,termin_tarih,form_ek,contact_id';
+    const apptCols = 'id,nachname,telefonnummer,strasse,plz,ortschaft,termin_tarih,form_ek,contact_id,hausart,baujahr,qm,heizung,alter_der_heizung,verbrauch_pro_jahr,personen,interesse_an_pv';
     const { data: have } = await admin.from('appointments').select(apptCols).eq('firm_id', leg.firm_id).filter('form_ek->>callin_leg', 'eq', legToken).maybeSingle();
     let appt = have || null;
     if (qc && !appt) {
@@ -1085,6 +1085,13 @@ Deno.serve(async (req) => {
       plz, sehir: city, city, ort: city,
       adres: street, address: street, strasse: street,
       saat: when.clock, tarih: when.day,
+      heizung: String(appt?.heizung || '').trim(),
+      alter_der_heizung: String(appt?.alter_der_heizung || '').trim(),
+      hausart: String(appt?.hausart || '').trim(),
+      baujahr: String(appt?.baujahr || '').trim(),
+      qm: String(appt?.qm || '').trim(),
+      personen: String(appt?.personen || '').trim(),
+      verbrauch_pro_jahr: String(appt?.verbrauch_pro_jahr || '').trim(),
     };
     const fill = (text: string) => text
       .replace(/\{\{?\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*\}?\}/g, (_all, key) => fields[String(key).toLowerCase()] || '')
@@ -1093,10 +1100,24 @@ Deno.serve(async (req) => {
       .trim();
     const greet = packLine(fill(String(staff?.greeting || 'Guten Tag.')), 160);
     const addr = [street, [plz, city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+    const houseBit = (label: string, value: unknown) => {
+      const text = String(value || '').replace(/\s+/g, ' ').trim();
+      return text ? `${label} ${text}` : '';
+    };
+    const house = [
+      houseBit('Heizung', appt?.heizung),
+      houseBit('Alter', appt?.alter_der_heizung),
+      houseBit('Haus', appt?.hausart),
+      houseBit('Baujahr', appt?.baujahr),
+      houseBit('qm', appt?.qm),
+      houseBit('Personen', appt?.personen),
+      houseBit('Verbrauch', appt?.verbrauch_pro_jahr),
+      appt?.interesse_an_pv === true ? 'PV ja' : '',
+    ].filter(Boolean).join('. ');
     const facts = qc
-      ? `Termin ${when.day} ${when.clock}. Adresse: ${addr || 'keine'}. Name: ${spoken || who || 'unbekannt'}. `
+      ? `Nur bestätigen. Kein neuer Termin kein Verkauf. Stimmt: sonuc_yaz basarili. Feld falsch: fields_json. Zeit falsch: takvim_bak eine freie Zeit slot_id. Absage: basarisiz. Später: beklemede. Termin ${when.day} ${when.clock}. Adresse: ${addr || 'keine'}. ${house}. Name: ${spoken || who || 'unbekannt'}. `
       : `Contact: ${who || 'unknown'}. Phone: ${phone}. Answering machine or announcement: call voicemail_detection at once. Real talk: always save the result with sonuc_yaz before end_call. `;
-    const brief = packLine(`${facts}${fill(String(staff?.prompt || ''))}`, 480);
+    const brief = packLine(`${facts}${fill(String(staff?.prompt || ''))}`, qc ? 900 : 480);
     return new Response(`${callin}^${greet}^${brief}`, { status: 200, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
   }
 
