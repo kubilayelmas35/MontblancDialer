@@ -170,7 +170,10 @@ Deno.serve(async (req: Request) => {
         }),
       });
       if (resp.ok) durum = 'Başarılı';
-      else fail = 'send failed';
+      else {
+        const payload = await resp.json().catch(() => ({}));
+        fail = String(payload?.message || 'send failed').replace(/[\r\n]/g, ' ').slice(0, 180);
+      }
     }
     await admin.from('mail_logs').insert({
       firm_id: actor.firmId,

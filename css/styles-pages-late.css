@@ -1862,6 +1862,7 @@ button.firm-bal:hover { border-color: var(--green); }
 .mail-form-grid .is-wide, .mail-editor-grid .is-wide { grid-column: 1 / -1; }
 .mail-editor { padding: 14px; margin-bottom: 12px; }
 .mail-editor-hint { font-size: 12px; color: var(--text-3); margin: 8px 0; }
+#mail-send-btn { margin-top: 14px; }
 .mail-status { min-height: 18px; margin-top: 8px; font-size: 12px; font-weight: 700; }
 .mail-preview-card { background: #eaf1fb; }
 #mail-editor[hidden], #mail-wait-list[hidden], #mail-sent-list[hidden], #mail-past-wrap[hidden], #mail-edit-btn[hidden] { display: none !important; }

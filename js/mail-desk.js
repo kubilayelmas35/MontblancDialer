@@ -268,6 +268,17 @@ async function mailSaveLetter() {
   }
 }
 
+function mailErr(error) {
+  const msg = String(error?.message || '');
+  if (!msg || msg === 'Failed to fetch' || msg === 'mail') return mailSay('Sunucuya ulaşılamadı', 'Server nicht erreichbar');
+  if (msg === 'mail not configured' || msg === 'key') return mailSay('Anahtar kayıtlı değil', 'Schlüssel fehlt');
+  if (msg === 'auth') return mailSay('Oturum geçersiz. Tekrar giriş yap.', 'Sitzung ungültig. Bitte erneut anmelden.');
+  if (msg === 'forbidden') return mailSay('Bu işlem için yetkin yok', 'Keine Berechtigung');
+  if (msg === 'save') return mailSay('Anahtar kaydedilemedi', 'Schlüssel nicht gespeichert');
+  if (msg === 'send failed' || msg === 'send') return mailSay('Posta sağlayıcısı geri çevirdi', 'Der Mailanbieter hat abgelehnt');
+  return msg;
+}
+
 async function mailSaveKey() {
   if (!(typeof mbIsFirmAdmin === 'function' && mbIsFirmAdmin())) return;
   const key = document.getElementById('mail-f-key')?.value.trim() || '';
@@ -275,10 +286,14 @@ async function mailSaveKey() {
     if (typeof toast === 'function') toast(mailSay('Anahtar boş', 'Schlüssel ist leer'), 'warn');
     return;
   }
-  await mailPost({ action: 'save_key', api_key: key, firm_id: _mail.firmId });
-  const input = document.getElementById('mail-f-key');
-  if (input) input.value = '';
-  if (typeof toast === 'function') toast(mailSay('Anahtar kaydedildi', 'Schlüssel gespeichert'), 'ok');
+  try {
+    await mailPost({ action: 'save_key', api_key: key, firm_id: _mail.firmId });
+    const input = document.getElementById('mail-f-key');
+    if (input) input.value = '';
+    if (typeof toast === 'function') toast(mailSay('Anahtar kaydedildi', 'Schlüssel gespeichert'), 'ok');
+  } catch (e) {
+    if (typeof toast === 'function') toast(mailErr(e), 'err');
+  }
 }
 
 async function mailPost(body) {
@@ -312,7 +327,7 @@ async function mailSend(event) {
     await mailLoadSent();
     mailTab('sent');
   } catch (e) {
-    if (status) status.textContent = mailSay('Gönderilemedi: ', 'Nicht gesendet: ') + (e?.message || '');
+    if (status) status.textContent = mailSay('Gönderilemedi: ', 'Nicht gesendet: ') + mailErr(e);
   } finally {
     if (btn) btn.disabled = false;
   }
