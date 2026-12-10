@@ -7,7 +7,7 @@ function meetEsc(value) {
 }
 
 let _meet = { api: null, room: null, allowed: false, invites: [], people: [], firms: [] };
-const MEET_DOMAIN = 'jitsi.riot.im';
+const MEET_DOMAIN = 'jitsi.hamburg.ccc.de';
 
 function meetSecret() {
   const bytes = new Uint8Array(18);
@@ -15,7 +15,55 @@ function meetSecret() {
   return `callin-${[...bytes].map((b) => b.toString(16).padStart(2, '0')).join('')}`;
 }
 
+function meetPipRestore() {
+  const frame = document.getElementById('meet-frame');
+  const stage = document.querySelector('#page-toplanti .meet-stage');
+  if (!frame || !stage || frame.parentElement === stage) return;
+  stage.appendChild(frame);
+}
+
+function meetDisarmPip() {
+  try {
+    navigator.mediaSession?.setMicrophoneActive?.(false);
+    navigator.mediaSession?.setCameraActive?.(false);
+    navigator.mediaSession?.setActionHandler?.('enterpictureinpicture', null);
+  } catch (e) {}
+  meetPipRestore();
+  try { window.documentPictureInPicture?.window?.close(); } catch (e) {}
+}
+
+async function meetEnterPip() {
+  if (!_meet.api) return;
+  if (!window.documentPictureInPicture) {
+    if (typeof toast === 'function') toast(meetSay('Bu tarayıcı küçük pencereyi açamıyor', 'Dieser Browser kann kein kleines Fenster öffnen'), 'err');
+    return;
+  }
+  if (documentPictureInPicture.window) return;
+  const frame = document.getElementById('meet-frame');
+  if (!frame?.childElementCount) return;
+  try {
+    const pip = await documentPictureInPicture.requestWindow({ width: 480, height: 300 });
+    const style = pip.document.createElement('style');
+    style.textContent = 'html,body{margin:0;height:100%;background:#0e1324;}#meet-frame{position:fixed;inset:0;}#meet-frame iframe{width:100%!important;height:100%!important;border:0;}';
+    pip.document.head.appendChild(style);
+    pip.document.body.appendChild(frame);
+    pip.addEventListener('pagehide', () => meetPipRestore());
+  } catch (e) {
+    if (typeof toast === 'function') toast(meetSay('Küçük pencere açılmadı', 'Kleines Fenster öffnet nicht'), 'err');
+  }
+}
+
+function meetArmPip() {
+  try {
+    if (!navigator.mediaSession?.setActionHandler) return;
+    navigator.mediaSession.setMicrophoneActive?.(true);
+    navigator.mediaSession.setCameraActive?.(true);
+    navigator.mediaSession.setActionHandler('enterpictureinpicture', () => meetEnterPip());
+  } catch (e) {}
+}
+
 function meetHangup() {
+  meetDisarmPip();
   const api = _meet.api;
   _meet.api = null;
   _meet.people = [];
@@ -162,9 +210,13 @@ async function meetJoin() {
       prejoinPageEnabled: false,
       startWithAudioMuted: false,
       startWithVideoMuted: false,
+      startWithTileView: false,
+      disableTileEnlargement: false,
       disableDeepLinking: true,
       subject: _meet.room.title || 'callin',
       defaultLanguage: (typeof currentLang !== 'undefined' && currentLang === 'de') ? 'de' : 'tr',
+      virtualBackground: { enableV2: true },
+      toolbarButtons: ['microphone', 'camera', 'desktop', 'select-background', 'chat', 'raisehand', 'tileview', 'fullscreen', 'hangup'],
     },
     interfaceConfigOverwrite: {
       SHOW_JITSI_WATERMARK: false,
@@ -172,10 +224,11 @@ async function meetJoin() {
       SHOW_BRAND_WATERMARK: false,
       SHOW_POWERED_BY: false,
       MOBILE_APP_PROMO: false,
-      TOOLBAR_BUTTONS: ['microphone', 'camera', 'desktop', 'chat', 'raisehand', 'tileview', 'hangup', 'fullscreen'],
+      TOOLBAR_BUTTONS: ['microphone', 'camera', 'desktop', 'select-background', 'chat', 'raisehand', 'tileview', 'fullscreen', 'hangup'],
     },
   });
   _meet.api = api;
+  meetArmPip();
   const remember = (who) => {
     const label = String(who?.displayName || who?.formattedDisplayName || '').trim();
     if (!label || _meet.people.includes(label)) return;
@@ -293,6 +346,7 @@ try {
   window.loadMeetPage = loadMeetPage;
   window.meetJoin = meetJoin;
   window.meetHangup = meetHangup;
+  window.meetEnterPip = meetEnterPip;
   window.meetInvite = meetInvite;
   window.meetUninvite = meetUninvite;
   window.meetSearchUsers = meetSearchUsers;
