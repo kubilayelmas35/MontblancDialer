@@ -894,11 +894,19 @@ async function loadDashBrief(ctx) {
   }
   const parts = [];
   let alerts = '';
+  const goalsHost = document.getElementById('dash-agent-goals');
+  if (goals && role === 'agent' && goalsHost) {
+    goalsHost.hidden = false;
+    goalsHost.innerHTML = mbDashGoalsHtml(goals);
+  } else if (goalsHost) {
+    goalsHost.hidden = true;
+    goalsHost.innerHTML = '';
+  }
   if (goals) {
     const target = goals.goals.daily * goals.people;
     if (ops) alerts = mbDashAlertHtml(ops, { daily: target }, goals.dayN);
     else if (role === 'agent') alerts = mbDashAlertBox([mbDashBehindAlert(goals.dayN, goals.goals.daily)]);
-    parts.push(mbDashGoalsHtml(goals));
+    if (role !== 'agent') parts.push(mbDashGoalsHtml(goals));
   }
   if (myRank) parts.push(myRank);
   const ready = window._dashLogsReady === true;
@@ -913,7 +921,7 @@ async function loadDashBrief(ctx) {
     parts.push(mbDashCard(mbDashTr('Temsilci sırası', 'Mitarbeiterliste'), rankInner, '', 'dash-rank-body', 'rank'));
   }
   if (qcHtml) parts.push(qcHtml);
-  parts.push(mbDashCard(role === 'qc' ? mbDashTr('Kalite kontrol sonuçları', 'QC-Ergebnisse') : mbDashTr('Arama sonuçları', 'Anrufergebnisse'), mbDashOutcomeHtml(liveLogs), '', 'dash-out-body', 'out'));
+  if (role !== 'agent') parts.push(mbDashCard(role === 'qc' ? mbDashTr('Kalite kontrol sonuçları', 'QC-Ergebnisse') : mbDashTr('Arama sonuçları', 'Anrufergebnisse'), mbDashOutcomeHtml(liveLogs), '', 'dash-out-body', 'out'));
   if (nextHtml) parts.push(nextHtml);
   if (gen !== _dashBriefGen) return;
   const snap = { gen, ops, ff, agentQ, usersP, usedLogs: ready, deltas: false };

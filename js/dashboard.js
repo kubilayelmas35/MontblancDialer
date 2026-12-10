@@ -2224,6 +2224,135 @@ function renderDashTrendForRange(rangeKey, logs, from, to) {
   renderDashChart7d(counts, labels, { maxTicksLimit: rangeKey === 'month' ? 18 : 10 });
 }
 
+function _dashApptDayKey(row) {
+  const raw = row?.termin_tarih;
+  if (!raw) return '';
+  if (typeof mbBerlinDay === 'function') return mbBerlinDay(raw) || '';
+  return String(raw).slice(0, 10);
+}
+
+function _dashDurBucket(raw) {
+  if (typeof _perfDurKey === 'function') return _perfDurKey(raw);
+  return String(raw || '').toLowerCase();
+}
+
+function renderDashAgentResults(appts) {
+  const host = document.getElementById('dash-agent-results');
+  if (!host) return;
+  const isTr = currentLang === 'tr';
+  const spec = [
+    ['basarili', isTr ? 'Başarılı' : 'Erfolgreich', 'is-ok'],
+    ['basarisiz', isTr ? 'Başarısız' : 'Nicht erfolgreich', 'is-fail'],
+    ['beklemede', isTr ? 'Beklemede' : 'Wartend', 'is-pend'],
+    ['qc_bekleniyor', isTr ? 'QC bekleniyor' : 'QC ausstehend', 'is-qc'],
+    ['ulasilamadi', isTr ? 'Ulaşılamadı' : 'Nicht erreicht', 'is-miss'],
+    ['iptal', isTr ? 'İptal' : 'Storniert', 'is-cancel'],
+  ];
+  const bag = {};
+  spec.forEach(([k]) => { bag[k] = 0; });
+  (appts || []).forEach((row) => {
+    const k = _dashDurBucket(row?.durum);
+    if (bag[k] != null) bag[k] += 1;
+  });
+  host.hidden = false;
+  host.innerHTML = spec.filter(([k]) => bag[k] > 0).map(([k, label, cls]) => (
+    `<div class="dash-agent-pill ${cls}"><span>${label}</span><b>${bag[k]}</b></div>`
+  )).join('') || `<div class="dash-agent-pill"><span>${isTr ? 'Randevu' : 'Termin'}</span><b>0</b></div>`;
+}
+
+function renderDashAgentCombo(logs, appts, rangeKey, from, to) {
+  const canvas = document.getElementById('dash-chart-7d');
+  if (!canvas || typeof Chart === 'undefined') return;
+  const isTr = currentLang === 'tr';
+  const title = document.getElementById('dash-trend-title');
+  const sub = document.getElementById('dash-chart-sub');
+  if (title) title.textContent = isTr ? 'Aramalar ve başarılı randevu' : 'Anrufe und erfolgreiche Termine';
+  if (sub) sub.textContent = isTr ? 'Çizgi arama, çubuk başarılı randevu' : 'Linie Anrufe, Balken erfolgreiche Termine';
+  let labels = [];
+  let calls = [];
+  let wins = [];
+  if (rangeKey === 'today') {
+    calls = Array(24).fill(0);
+    wins = Array(24).fill(0);
+    (logs || []).forEach((row) => {
+      if (!row.started_at) return;
+      const h = typeof mbBerlinHour === 'function' ? mbBerlinHour(row.started_at) : new Date(row.started_at).getHours();
+      if (h >= 0 && h <= 23) calls[h] += 1;
+    });
+    (appts || []).forEach((row) => {
+      if (_dashDurBucket(row?.durum) !== 'basarili' || !row.termin_tarih) return;
+      const h = typeof mbBerlinHour === 'function' ? mbBerlinHour(row.termin_tarih) : new Date(row.termin_tarih).getHours();
+      if (h >= 0 && h <= 23) wins[h] += 1;
+    });
+    labels = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0') + ':00');
+  } else if (rangeKey === 'all') {
+    const months = _monthKeysLastN(24);
+    labels = months.map((m) => m.label);
+    const keys = months.map((m) => m.key);
+    calls = Array(keys.length).fill(0);
+    wins = Array(keys.length).fill(0);
+    (logs || []).forEach((row) => {
+      const ix = keys.indexOf(_logMonthKey(row));
+      if (ix >= 0) calls[ix] += 1;
+    });
+    (appts || []).forEach((row) => {
+      if (_dashDurBucket(row?.durum) !== 'basarili') return;
+      const day = _dashApptDayKey(row);
+      const ix = keys.indexOf(day.slice(0, 7));
+      if (ix >= 0) wins[ix] += 1;
+    });
+  } else {
+    const days = _eachDayInRange(from, to);
+    labels = days.map((d) => {
+      const dt = new Date(d + 'T12:00:00');
+      return dt.toLocaleDateString(mbLocale(), { weekday: 'short', day: 'numeric' });
+    });
+    calls = days.map((d) => (logs || []).filter((row) => _logDayKey(row) === d).length);
+    wins = days.map((d) => (appts || []).filter((row) => _dashDurBucket(row?.durum) === 'basarili' && _dashApptDayKey(row) === d).length);
+  }
+  const accent = _dashCssVar('--accent', '#2563eb');
+  const green = _dashCssVar('--green', '#16a34a');
+  const border = _dashCssVar('--border', '#e2e8f0');
+  if (window._dashChart7d) { window._dashChart7d.destroy(); window._dashChart7d = null; }
+  window._dashChart7d = new Chart(canvas, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        {
+          type: 'bar',
+          label: isTr ? 'Başarılı randevu' : 'Erfolgreich',
+          data: wins,
+          backgroundColor: green,
+          borderRadius: 4,
+          order: 2,
+        },
+        {
+          type: 'line',
+          label: isTr ? 'Arama' : 'Anruf',
+          data: calls,
+          borderColor: accent,
+          backgroundColor: 'transparent',
+          borderWidth: 2,
+          tension: 0.3,
+          pointRadius: 2,
+          order: 1,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } },
+      scales: {
+        x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: rangeKey === 'month' ? 16 : 12, font: { size: 10 } } },
+        y: { beginAtZero: true, grid: { color: border }, ticks: { precision: 0, font: { size: 11 } } },
+      },
+    },
+  });
+}
+
 const MB_DASH_ROWS = ['brief', 'eom', 'jobs', 'analytics', 'trend', 'live'];
 let _dashDragKey = '';
 
@@ -2451,13 +2580,18 @@ if (dashRole === 'qc') {
 dashLogs = logs;
 window._dashPendingLogs = logs;
 window._dashLogsReady = true;
-if (rangeKey === 'today') {
-  renderDashHourlyMixed(logs);
+const agentHome = dashRole === 'agent';
+const resultHost = document.getElementById('dash-agent-results');
+if (agentHome) {
+  renderDashAgentResults(apptRows);
+  renderDashAgentCombo(logs, apptRows, rangeKey, from, to);
 } else {
-  renderDashPeriodMixed(logs, rangeKey, from, to);
+  if (resultHost) { resultHost.hidden = true; resultHost.innerHTML = ''; }
+  if (rangeKey === 'today') renderDashHourlyMixed(logs);
+  else renderDashPeriodMixed(logs, rangeKey, from, to);
+  renderDashTerminDonut(apptRows);
+  renderDashTrendForRange(rangeKey, logs, from, to);
 }
-renderDashTerminDonut(apptRows);
-renderDashTrendForRange(rangeKey, logs, from, to);
 const total = logs.length;
 const appts = (apptRows || []).filter((a) => a && a.durum !== 'ai_sales' && a.durum !== 'callback' && a.termin_tarih).length;
 const cbs   = logs.filter(l=>l.outcome==='callback').length;
@@ -2468,6 +2602,16 @@ const talk  = logs.reduce((s,l)=>s+(l.duration_sec||0),0);
 document.getElementById('d-calls').textContent  = total;
 document.getElementById('d-appt').textContent   = appts;
 document.getElementById('d-cb').textContent     = cbs;
+const cbNote = document.getElementById('dash-agent-note');
+if (cbNote) {
+  if (onlySelf) {
+    cbNote.hidden = false;
+    cbNote.textContent = isTr ? `Geri arama bekleyen: ${cbs}` : `Rückrufe offen: ${cbs}`;
+  } else {
+    cbNote.hidden = true;
+    cbNote.textContent = '';
+  }
+}
 mbDashPaintFourthStat(onlySelf, isTr, { vms, okAppts });
 const dashCur = await dashCurP;
 document.getElementById('d-cost').textContent = typeof formatMoney === 'function' ? formatMoney(cost, dashCur) : `${Number(cost || 0).toFixed(2)} €`;
@@ -2483,9 +2627,14 @@ document.getElementById('d-avg').textContent    = isTr
   : `Ø ${total > 0 ? Math.round(talk / total) : 0}s/Anruf`;
 } catch(e){
   console.error(e);
+  if (dashRole === 'agent') {
+    renderDashAgentResults([]);
+    renderDashAgentCombo([], [], rangeKey, from, to);
+  } else {
   renderDashHourlyMixed([]);
   renderDashTerminDonut([]);
   renderDashChart7d([0], ['—']);
+  }
   const errSub = document.getElementById('dash-chart-sub');
   if (errSub) errSub.textContent = (typeof t === 'function' ? t('ui.error_prefix') : 'Hata: ') + (e?.message || '');
 }

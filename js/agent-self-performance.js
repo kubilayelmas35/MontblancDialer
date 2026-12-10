@@ -17,23 +17,67 @@ function _aspCountResults(rows) {
   return bag;
 }
 
-function _aspSummaryHtml(counts, total, de) {
+function _aspSummaryHtml(counts, total, de, extra) {
   const pct = (n) => (total > 0 ? `%${Math.round((n / total) * 100)}` : '—');
+  const more = extra || {};
   const cards = [
-    { cls: 'is-total', k: de ? 'Gesamt' : 'Toplam', n: total, s: de ? 'Dieser Monat' : 'Bu ay' },
+    { cls: 'is-total', k: de ? 'Termine' : 'Randevu', n: total, s: de ? 'Dieser Monat' : 'Bu ay' },
     { cls: 'is-ok', k: de ? 'Erfolgreich' : 'Başarılı', n: counts.basarili, s: pct(counts.basarili) },
-    { cls: 'is-pend', k: de ? 'Wartend' : 'Beklemede', n: counts.beklemede, s: counts.beklemede ? pct(counts.beklemede) : '—' },
-    { cls: 'is-qc', k: de ? 'QC wartet' : 'QC bekleniyor', n: counts.qc_bekleniyor, s: counts.qc_bekleniyor ? pct(counts.qc_bekleniyor) : '—' },
-    { cls: 'is-miss', k: de ? 'Nicht erreicht' : 'Ulaşılamadı', n: counts.ulasilamadi, s: counts.ulasilamadi ? pct(counts.ulasilamadi) : '—' },
-    { cls: 'is-fail', k: de ? 'Fehlgeschlagen' : 'Başarısız', n: counts.basarisiz, s: counts.basarisiz ? pct(counts.basarisiz) : '—' },
   ];
+  if (counts.beklemede) cards.push({ cls: 'is-pend', k: de ? 'Wartend' : 'Beklemede', n: counts.beklemede, s: pct(counts.beklemede) });
+  if (counts.qc_bekleniyor) cards.push({ cls: 'is-qc', k: de ? 'QC wartet' : 'QC bekleniyor', n: counts.qc_bekleniyor, s: pct(counts.qc_bekleniyor) });
+  if (counts.ulasilamadi) cards.push({ cls: 'is-miss', k: de ? 'Nicht erreicht' : 'Ulaşılamadı', n: counts.ulasilamadi, s: pct(counts.ulasilamadi) });
+  if (counts.basarisiz) cards.push({ cls: 'is-fail', k: de ? 'Fehlgeschlagen' : 'Başarısız', n: counts.basarisiz, s: pct(counts.basarisiz) });
   if (counts.iptal) cards.push({ cls: 'is-cancel', k: de ? 'Storniert' : 'İptal', n: counts.iptal, s: pct(counts.iptal) });
   if (counts.other) cards.push({ cls: 'is-other', k: de ? 'Sonstiges' : 'Diğer', n: counts.other, s: pct(counts.other) });
+  cards.push({ cls: 'is-calls', k: de ? 'Anrufe' : 'Aramalar', n: more.calls || 0, s: more.delta || (de ? 'Dieser Monat' : 'Bu ay') });
+  cards.push({ cls: 'is-conv', k: de ? 'Quote' : 'Dönüşüm', n: `${more.conv || 0}%`, s: de ? 'Termin / Anruf' : 'randevu / arama' });
+  cards.push({ cls: 'is-talk', k: de ? 'Ø Gespräch' : 'Ort. görüşme', n: more.avg || '0:00', s: de ? 'pro Anruf' : 'çağrı başına' });
   const title = de ? 'Leistungsübersicht' : 'Performans özeti';
   return `<div class="asp-sum-wrap">
 <div class="asp-sum-title"><i class="ph ph-chart-bar"></i> ${title}</div>
-<div class="asp-sum">${cards.map((card) => `<div class="asp-sum-card ${card.cls}"><div class="asp-sum-k">${card.k}</div><div class="asp-sum-n">${card.n}</div><div class="asp-sum-s">${card.s}</div></div>`).join('')}</div>
+<div class="asp-sum is-wide">${cards.map((card) => `<div class="asp-sum-card ${card.cls}"><div class="asp-sum-k">${card.k}</div><div class="asp-sum-n">${card.n}</div><div class="asp-sum-s">${card.s}</div></div>`).join('')}</div>
 </div>`;
+}
+
+function _aspPrevYm(ym) {
+  const [y, m] = String(ym || '').split('-').map(Number);
+  if (!y || !m) return '';
+  const d = new Date(y, m - 2, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function _aspStatusHtml(raw, de) {
+  const k = typeof _perfDurKey === 'function' ? _perfDurKey(raw) : String(raw || '');
+  const labels = {
+    basarili: de ? 'Erfolgreich' : 'Başarılı',
+    basarisiz: de ? 'Nicht erfolgreich' : 'Başarısız',
+    beklemede: de ? 'Wartend' : 'Beklemede',
+    qc_bekleniyor: de ? 'QC ausstehend' : 'QC bekleniyor',
+    ulasilamadi: de ? 'Nicht erreicht' : 'Ulaşılamadı',
+    iptal: de ? 'Storniert' : 'İptal',
+  };
+  let label = labels[k] || '';
+  if (!label && typeof mbResultLabel === 'function') {
+    const fid = typeof getActiveFirmId === 'function' ? getActiveFirmId() : currentUser?.firm_id;
+    const defs = (fid && window._apptResultsByFirm?.[fid]) || (typeof defaultAppointmentResults === 'function' ? defaultAppointmentResults() : []);
+    const row = (defs || []).find((d) => (typeof _normResultKey === 'function' ? _normResultKey(d.key) : d.key) === k);
+    if (row) label = mbResultLabel(row.key, row.label, row.label_de);
+  }
+  const cls = k === 'basarili' ? 'badge-green' : k === 'beklemede' ? 'badge-yellow' : k === 'qc_bekleniyor' ? '' : 'badge-red';
+  const stl = k === 'qc_bekleniyor' ? 'background:var(--accent-soft);color:var(--accent);' : '';
+  return `<span class="badge ${cls}" style="${stl}">${_uiEsc(label || raw || '—')}</span>`;
+}
+
+function aspShowList(which) {
+  const ap = document.getElementById('asp-list-ap');
+  const cl = document.getElementById('asp-list-cl');
+  const apBtn = document.getElementById('asp-tab-ap');
+  const clBtn = document.getElementById('asp-tab-cl');
+  if (ap) ap.hidden = which !== 'ap';
+  if (cl) cl.hidden = which !== 'cl';
+  if (apBtn) apBtn.classList.toggle('is-on', which === 'ap');
+  if (clBtn) clBtn.classList.toggle('is-on', which === 'cl');
 }
 
 function _aspApptBucket(durum) {
@@ -312,35 +356,32 @@ async function loadAgentSelfPerformanceDash(fid, ym, rules) {
 
   const apptMode = window._aspApptMode === 'created' ? 'created' : 'termin';
   const scopeLine = firmWide
-    ? (de ? 'Ganze Firma: Termine und Anrufe in diesem Monat, auch ohne Anruf hier.' : 'Firma geneli: bu aydaki randevular ve aramalar. Bu sistemden aranmasa da randevu sayılır.')
-    : (de ? 'Nur deine Termine und Anrufe. Für die Abrechnung: Mein Gehalt.' : 'Yalnız senin randevun ve araman. Maaş için menüden Maaşım.');
-  const createdLbl = firmWide
-    ? (de ? 'Im Monat erfasst' : 'Bu ay kaydedilen')
-    : (de ? 'Diesen Monat erfasst' : 'Bu ay kaydettiğim (oluşturma)');
-  host.innerHTML = `<div class="card" style="padding:16px;margin-bottom:14px;">
-<div class="card-title" style="margin-bottom:4px;"><i class="ph ph-chart-line-up"></i> ${firmWide ? (de ? 'Leistung' : 'Performans') : (de ? 'Meine Leistung' : 'Performansım')}</div>
-<div class="card-sub" style="margin-bottom:10px;">${de ? 'Monat' : 'Seçili ay'}: <strong id="asp-ym-label"></strong> · ${scopeLine}</div>
-<div style="display:flex;flex-wrap:wrap;gap:12px 18px;margin-bottom:12px;font-size:12px;align-items:center;">
-<label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
-<input type="radio" name="asp-appt-mode" value="termin" ${apptMode === 'termin' ? 'checked' : ''} onchange="window._aspApptMode='termin';loadPerformansimPage();">
-<span data-tr="Bu ay randevu tarihli" data-de="Termin im Monat">Bu ay randevu tarihli</span>
-</label>
-<label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
-<input type="radio" name="asp-appt-mode" value="created" ${apptMode === 'created' ? 'checked' : ''} onchange="window._aspApptMode='created';loadPerformansimPage();">
-<span>${createdLbl}</span>
-</label>
+    ? (de ? 'Ganze Firma' : 'Firma geneli')
+    : (de ? 'Nur deine Zahlen' : 'Yalnız senin sayıların');
+  const createdLbl = de ? 'Erfassungstag' : 'Kayıt günü';
+  const terminLbl = de ? 'Termintag' : 'Randevu günü';
+  host.innerHTML = `<div class="card asp-shell">
+<div class="asp-head">
+<div>
+<div class="card-title" style="margin:0;"><i class="ph ph-chart-line-up"></i> ${firmWide ? (de ? 'Leistung' : 'Performans') : (de ? 'Meine Leistung' : 'Performansım')}</div>
+<div class="card-sub" style="margin-top:4px;">${de ? 'Monat' : 'Seçili ay'}: <strong id="asp-ym-label"></strong> · ${scopeLine}</div>
 </div>
-<p style="font-size:11px;color:var(--text-3);margin:0 0 12px;line-height:1.4;">${firmWide
-    ? (de ? 'Oben zählt der Terminmonat. Die andere Option zählt, wann der Termin angelegt wurde.' : 'Üstteki sayı randevu gününe göre. Diğer seçenek kaydın açıldığı aya göre sayar.')
-    : (de ? 'Für die Abrechnung zählt oft das Erfassungsdatum; ein April-Termin kann in Mai erfasst sein.' : 'Maaşta genelde bu ay oluşturduğun randevular sayılır; randevu başka ayda olsa bile kayıt bu aydaysa bu aya düşer.')
-  }</p>
+<div class="asp-seg" role="group">
+<button type="button" class="${apptMode === 'termin' ? 'is-on' : ''}" onclick="window._aspApptMode='termin';loadPerformansimPage()">${terminLbl}</button>
+<button type="button" class="${apptMode === 'created' ? 'is-on' : ''}" onclick="window._aspApptMode='created';loadPerformansimPage()">${createdLbl}</button>
+</div>
+</div>
 <div id="asp-body" style="color:var(--text-3);font-size:13px;">Yükleniyor…</div>
 </div>`;
   document.getElementById('asp-ym-label').textContent = ym;
 
-  const [appts, calls] = await Promise.all([
+  const prevYm = _aspPrevYm(ym);
+  const prevBounds = _aspMonthBounds(prevYm);
+  const [appts, calls, prevAppts, nameRows] = await Promise.all([
     _aspFetchAppointments(fid, uid, start, end, apptMode, firmWide),
     _aspFetchCalls(fid, uid, start, end, firmWide),
+    !firmWide && prevBounds.start ? _aspFetchAppointments(fid, uid, prevBounds.start, prevBounds.end, apptMode, false) : Promise.resolve([]),
+    firmWide && fid ? sb(`users?firm_id=eq.${encodeURIComponent(fid)}&select=id,name&limit=400`).catch(() => []) : Promise.resolve([]),
   ]);
   if (gen !== _aspLoadGen) return;
   const apRows = appts || [];
@@ -380,42 +421,56 @@ async function loadAgentSelfPerformanceDash(fid, ym, rules) {
   const body = document.getElementById('asp-body');
   if (!body) return;
   const resultCounts = _aspCountResults(apRows);
+  const prevOk = (prevAppts || []).filter((a) => _aspApptBucket(a.durum) === 'ok').length;
+  const diff = ok - prevOk;
+  const delta = !firmWide
+    ? (diff > 0 ? `+${diff}` : String(diff)) + (de ? ' zum Vormonat' : ' geçen aya göre')
+    : '';
+  const nameById = {};
+  (nameRows || []).forEach((u) => { if (u?.id) nameById[u.id] = u.name || ''; });
+  let topHtml = '';
+  if (firmWide) {
+    const bag = {};
+    apRows.forEach((row) => {
+      if (_aspApptBucket(row.durum) !== 'ok' || !row.agent_id) return;
+      bag[row.agent_id] = (bag[row.agent_id] || 0) + 1;
+    });
+    const top = Object.entries(bag).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    topHtml = `<div class="asp-top"><div class="asp-top-k">${de ? 'Meiste erfolgreiche Termine' : 'Bu ay en çok başarılı'}</div><div class="asp-top-row">${
+      top.length
+        ? top.map(([id, n], i) => `<div class="asp-top-card"><b>${i + 1}</b><span>${_uiEsc(nameById[id] || '—')}</span><em>${n}</em></div>`).join('')
+        : `<div class="asp-top-card"><span>${de ? 'Noch keine' : 'Henüz yok'}</span></div>`
+    }</div></div>`;
+  }
   body.innerHTML = `
-${_aspSummaryHtml(resultCounts, tot, de)}
-<div class="stats-grid" style="margin-bottom:14px;">
-<div class="stat-card"><div class="stat-lbl">${apptMode === 'created' ? 'Randevu (oluşturma ayı)' : 'Randevu (tarih ayı)'}</div><div class="stat-val">${tot}</div><div class="stat-meta">${ok} başarılı · oran %${rate}</div></div>
-<div class="stat-card stat-green"><div class="stat-lbl">Aramalar</div><div class="stat-val">${cTot}</div></div>
-<div class="stat-card"><div class="stat-lbl">Arama → Randevu</div><div class="stat-val">${cAp}</div></div>
-<div class="stat-card"><div class="stat-lbl">Dönüşüm</div><div class="stat-val">${conv}%</div></div>
-<div class="stat-card"><div class="stat-lbl">Ort. görüşme</div><div class="stat-val">${mm}:${ss}</div></div>
+${topHtml}
+${_aspSummaryHtml(resultCounts, tot, de, { calls: cTot, conv, avg: `${mm}:${ss}`, delta })}
+<div class="asp-stage">
+<div class="asp-stage-chart">
+<div class="asp-stage-title">${apptMode === 'created' ? (de ? 'Tage (Erfassung)' : 'Günlük (kayıt tarihi)') : (de ? 'Termine pro Tag' : 'Günlük randevular')}</div>
+<div class="asp-stage-canvas"><canvas id="asp-chart-day"></canvas></div>
 </div>
-<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-bottom:14px;">
-<div style="border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--bg-2);">
-<div style="font-weight:800;font-size:13px;margin-bottom:8px;">Randevu dağılımı</div>
-<div style="height:200px;position:relative;"><canvas id="asp-chart-pie"></canvas></div>
-</div>
-<div style="border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--bg-2);">
-<div style="font-weight:800;font-size:13px;margin-bottom:8px;">Başarı oranı</div>
-<div style="height:200px;position:relative;"><canvas id="asp-chart-don"></canvas></div>
-<div style="text-align:center;font-weight:900;font-size:18px;margin-top:-120px;position:relative;z-index:1;pointer-events:none;">${rate}%</div>
+<div class="asp-stage-rate">
+<b>${rate}%</b>
+<span>${de ? 'erfolgreich' : 'başarılı'}</span>
+<small>${ok} / ${tot}</small>
+${delta ? `<small>${_uiEsc(delta)}</small>` : ''}
 </div>
 </div>
-<div style="border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--bg-2);margin-bottom:14px;">
-<div style="font-weight:800;font-size:13px;margin-bottom:8px;">${apptMode === 'created' ? 'Günlük (oluşturma tarihi)' : 'Günlük randevular'}</div>
-<div style="height:240px;position:relative;"><canvas id="asp-chart-day"></canvas></div>
+<div class="asp-tabs" role="tablist">
+<button type="button" class="is-on" id="asp-tab-ap" onclick="aspShowList('ap')">${de ? 'Termine' : 'Randevular'}</button>
+<button type="button" id="asp-tab-cl" onclick="aspShowList('cl')">${de ? 'Anrufe' : 'Aramalar'}</button>
 </div>
-<div style="margin-top:14px;">
-<div class="form-label" style="margin-bottom:6px;">Son randevular</div>
-<div class="tbl-wrap" style="max-height:260px;">
-<table style="font-size:12px;min-width:520px;"><thead><tr><th>${apptMode === 'created' ? 'Kayıt · randevu' : 'Tarih'}</th><th>Müşteri</th><th>Durum</th><th>PLZ</th></tr></thead>
+<div id="asp-list-ap">
+<div class="tbl-wrap asp-list">
+<table style="font-size:12px;min-width:520px;"><thead><tr><th>${apptMode === 'created' ? (de ? 'Erfasst · Termin' : 'Kayıt · randevu') : (de ? 'Datum' : 'Tarih')}</th><th>${de ? 'Kunde' : 'Müşteri'}</th><th>${de ? 'Status' : 'Durum'}</th><th>PLZ</th></tr></thead>
 <tbody id="asp-tbody-ap"></tbody>
 </table>
 </div>
 </div>
-<div style="margin-top:14px;">
-<div class="form-label" style="margin-bottom:6px;">Son aramalar</div>
-<div class="tbl-wrap" style="max-height:220px;">
-<table style="font-size:12px;min-width:520px;"><thead><tr><th>Tarih</th><th>Numara</th><th>Kampanya</th><th>Sonuç</th><th>Süre</th></tr></thead>
+<div id="asp-list-cl" hidden>
+<div class="tbl-wrap asp-list">
+<table style="font-size:12px;min-width:520px;"><thead><tr><th>${de ? 'Datum' : 'Tarih'}</th><th>${de ? 'Nummer' : 'Numara'}</th><th>${de ? 'Kampagne' : 'Kampanya'}</th><th>${de ? 'Ergebnis' : 'Sonuç'}</th><th>${de ? 'Dauer' : 'Süre'}</th></tr></thead>
 <tbody id="asp-tbody-cl"></tbody>
 </table>
 </div>
@@ -446,10 +501,7 @@ ${_aspSummaryHtml(resultCounts, tot, de)}
         apptMode === 'created'
           ? `<div class="td-mono">${dcs}</div><div style="font-size:10px;color:var(--text-3);margin-top:2px;">Randevu: ${_uiEsc(ds)}</div>`
           : `<span class="td-mono">${ds}</span>`;
-      const st = _aspApptBucket(a.durum);
-      const badge = st === 'ok' ? 'badge-green' : st === 'pend' ? 'badge-yellow' : st === 'qc' ? '' : 'badge-red';
-      const stl = st === 'qc' ? 'background:var(--accent-soft);color:var(--accent);' : '';
-      return `<tr><td>${dateCell}</td><td>${_uiEsc(a.nachname || '—')}</td><td><span class="badge ${badge}" style="${stl}">${_uiEsc(String(a.durum || '—'))}</span></td><td>${_uiEsc(a.plz || '—')}</td></tr>`;
+      return `<tr><td>${dateCell}</td><td>${_uiEsc(a.nachname || '—')}</td><td>${_aspStatusHtml(a.durum, de)}</td><td>${_uiEsc(a.plz || '—')}</td></tr>`;
     }).join('') : `<tr><td colspan="4" style="text-align:center;padding:16px;">—</td></tr>`;
   }
 
@@ -472,32 +524,6 @@ ${_aspSummaryHtml(resultCounts, tot, de)}
   const ChartCtor = window.Chart;
   if (!ChartCtor) return;
 
-  const pieEl = document.getElementById('asp-chart-pie');
-  if (pieEl) {
-    _aspCharts.pie = new ChartCtor(pieEl.getContext('2d'), {
-      type: 'pie',
-      data: {
-        labels: (typeof currentLang !== 'undefined' && currentLang === 'de')
-          ? ['Erfolgreich', 'Wartend', 'QC', 'Andere', 'Fehlgeschlagen']
-          : ['Başarılı', 'Beklemede', 'QC', 'Diğer', 'Başarısız'],
-        datasets: [{ data: [ok, pend, qcN, Math.max(0, tot - ok - pend - qcN - fail), fail], backgroundColor: ['#10b981', '#f59e0b', '#3b82f6', '#94a3b8', '#ef4444'], borderWidth: 2, borderColor: '#fff' }],
-      },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } } },
-    });
-  }
-
-  const donEl = document.getElementById('asp-chart-don');
-  if (donEl) {
-    _aspCharts.don = new ChartCtor(donEl.getContext('2d'), {
-      type: 'doughnut',
-      data: {
-        labels: ['Başarılı', 'Kalan'],
-        datasets: [{ data: [ok, Math.max(0, tot - ok)], backgroundColor: ['#10b981', '#e5e7eb'], borderWidth: 0 }],
-      },
-      options: { responsive: true, maintainAspectRatio: false, cutout: '72%', plugins: { legend: { display: false }, tooltip: { enabled: true } } },
-    });
-  }
-
   const dayEl = document.getElementById('asp-chart-day');
   if (dayEl) {
     _aspCharts.day = new ChartCtor(dayEl.getContext('2d'), {
@@ -505,11 +531,11 @@ ${_aspSummaryHtml(resultCounts, tot, de)}
       data: {
         labels: lbl,
         datasets: [
-          { label: 'OK', data: dayKeys.map((k) => byDay[k].ok), backgroundColor: '#10b981', stack: 's', borderRadius: 3 },
-          { label: 'Bekl.', data: dayKeys.map((k) => byDay[k].pend), backgroundColor: '#f59e0b', stack: 's', borderRadius: 3 },
+          { label: de ? 'Erfolgreich' : 'Başarılı', data: dayKeys.map((k) => byDay[k].ok), backgroundColor: '#10b981', stack: 's', borderRadius: 3 },
+          { label: de ? 'Wartend' : 'Beklemede', data: dayKeys.map((k) => byDay[k].pend), backgroundColor: '#f59e0b', stack: 's', borderRadius: 3 },
           { label: 'QC', data: dayKeys.map((k) => byDay[k].qc), backgroundColor: '#3b82f6', stack: 's', borderRadius: 3 },
-          { label: 'Kötü', data: dayKeys.map((k) => byDay[k].fail), backgroundColor: '#ef4444', stack: 's', borderRadius: 3 },
-          { label: 'Diğ.', data: dayKeys.map((k) => byDay[k].oth), backgroundColor: '#cbd5e1', stack: 's', borderRadius: 3 },
+          { label: de ? 'Fehlgeschlagen' : 'Başarısız', data: dayKeys.map((k) => byDay[k].fail), backgroundColor: '#ef4444', stack: 's', borderRadius: 3 },
+          { label: de ? 'Sonstige' : 'Diğer', data: dayKeys.map((k) => byDay[k].oth), backgroundColor: '#cbd5e1', stack: 's', borderRadius: 3 },
         ],
       },
       options: {

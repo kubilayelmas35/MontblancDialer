@@ -1748,6 +1748,48 @@ button.firm-bal:hover { border-color: var(--green); }
 .asp-sum-card.is-fail { background: #fff1f2; color: #be123c; }
 .asp-sum-card.is-cancel { background: #fef2f2; color: #991b1b; }
 .asp-sum-card.is-other { background: #f1f5f9; color: #334155; }
+.asp-sum-card.is-calls { background: #eef2ff; color: #3730a3; }
+.asp-sum-card.is-conv { background: #f0fdfa; color: #0f766e; }
+.asp-sum-card.is-talk { background: #f5f3ff; color: #6d28d9; }
+.asp-sum.is-wide { grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); }
+.asp-shell { padding: 16px; margin-bottom: 14px; }
+.asp-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 14px; }
+.asp-seg, .asp-tabs { display: inline-flex; gap: 4px; padding: 3px; border-radius: 12px; background: var(--bg-3); }
+.asp-seg button, .asp-tabs button {
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  font-weight: 800;
+  font-size: 12px;
+  border-radius: 9px;
+  padding: 7px 12px;
+  cursor: pointer;
+}
+.asp-seg button.is-on, .asp-tabs button.is-on { background: var(--bg-2); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+.asp-tabs { margin: 4px 0 10px; }
+.asp-stage { display: grid; grid-template-columns: 1fr 160px; gap: 12px; margin-bottom: 14px; }
+.asp-stage-chart, .asp-stage-rate {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--bg-2);
+  padding: 12px;
+}
+.asp-stage-title { font-weight: 800; font-size: 13px; margin-bottom: 8px; }
+.asp-stage-canvas { height: 240px; position: relative; }
+.asp-stage-rate { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; }
+.asp-stage-rate b { font-size: 36px; line-height: 1; }
+.asp-stage-rate span, .asp-stage-rate small { font-weight: 700; color: var(--text-2); }
+.asp-list { max-height: 280px; }
+.asp-top { margin-bottom: 14px; }
+.asp-top-k { font-size: 12px; font-weight: 800; color: var(--text-3); margin-bottom: 8px; text-transform: uppercase; letter-spacing: .04em; }
+.asp-top-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.asp-top-card { display: flex; align-items: center; gap: 8px; background: var(--bg-2); border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; }
+.asp-top-card b { width: 22px; height: 22px; border-radius: 999px; display: grid; place-items: center; background: #eff6ff; color: #1d4ed8; font-size: 12px; }
+.asp-top-card span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; }
+.asp-top-card em { font-style: normal; font-weight: 800; }
+@media (max-width: 800px) {
+  .asp-stage, .asp-top-row { grid-template-columns: 1fr; }
+}
 [data-theme="dark"] .asp-sum-card.is-ok { background: #064e3b; color: #d1fae5; }
 [data-theme="dark"] .asp-sum-card.is-pend { background: #78350f; color: #fef3c7; }
 [data-theme="dark"] .asp-sum-card.is-qc { background: #1e3a8a; color: #dbeafe; }
