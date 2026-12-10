@@ -13,6 +13,7 @@ let _opsWrongSig = '';
 let _opsCampNames = {};
 let _opsCampFaces = {};
 let _opsDirectiveTimer = null;
+let _opsCampWatch = null;
 let _opsWrongTimer = null;
 let _opsCampStripTimer = null;
 let _opsCampShownAt = '';
@@ -479,9 +480,7 @@ function opsWrongAfterMin() {
 }
 
 function opsWrongHoldUntil() {
-  const at = Date.parse(_opsDirective.at || '');
-  if (!Number.isFinite(at) || at <= 0) return 0;
-  return at + opsWrongAfterMin() * 60000;
+  return 0;
 }
 
 function opsScheduleWrongHold() {
@@ -1222,12 +1221,9 @@ function opsShowSample(kind) {
     const effect = document.getElementById('notif-settings-card')?.dataset.campEffect || _opsAlerts.campEffect || 'aurora';
     opsMountStripSample(body, effect, true);
     opsRememberNotice(title, body, opsPickedColor('camp', opsSoundEntry('camp').color), 'camp');
-    _opsSampleWrongTimer = setTimeout(() => {
-      _opsSampleWrongTimer = null;
-      const sentence = 'Yanlış kampanyadasın. Seçmelisin: 85, 96. Kapatmalısın: Eski Kampanya.';
-      opsMountWrongSample(sentence);
-      opsRememberNotice('Yanlış kampanya', sentence, opsPickedColor('wrong', opsSoundEntry('wrong').color), 'camp');
-    }, opsWrongAfterMin() * 60000);
+    const sentence = 'Yanlış kampanyadasın. Seçmelisin: 85, 96. Kapatmalısın: Eski Kampanya.';
+    opsMountWrongSample(sentence);
+    opsRememberNotice('Yanlış kampanya', sentence, opsPickedColor('wrong', opsSoundEntry('wrong').color), 'camp');
     return;
   }
   if (kind === 'data') {
@@ -2890,9 +2886,13 @@ function opsBoot() {
     if (!currentUser) return;
     opsPaintMesaiBar();
   }, 1000);
-  _opsDirectiveTimer = setInterval(() => {
+  if (_opsCampWatch) clearInterval(_opsCampWatch);
+  _opsCampWatch = setInterval(() => {
     if (!currentUser) return;
     opsLoadDirective();
+  }, 5000);
+  _opsDirectiveTimer = setInterval(() => {
+    if (!currentUser) return;
     opsTickLive();
     opsTickFloor();
     opsTickData();
