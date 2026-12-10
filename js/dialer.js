@@ -20,14 +20,13 @@ function mbFitAgentCampNames() {
   });
 }
 
-let _mbBootCampsDone = false;
 let _mbBootCampsTask = null;
 
 function mbBootCampAlign(myCamps) {
-  if (_mbBootCampsDone) return _mbBootCampsTask || Promise.resolve();
-  _mbBootCampsDone = true;
+  if (window._mbBootCampsDone) return _mbBootCampsTask || Promise.resolve();
+  if (String(currentUser?.role || '') !== 'agent') return Promise.resolve();
+  window._mbBootCampsDone = true;
   _mbBootCampsTask = (async () => {
-    if (String(currentUser?.role || '') !== 'agent') return;
     const fid = (typeof getActiveFirmId === 'function' && getActiveFirmId()) || currentUser?.firm_id || '';
     if (!fid || typeof sb !== 'function') return;
     const rows = await sb(`firms?id=eq.${fid}&select=settings:settings_public`).catch(() => null);
@@ -48,12 +47,14 @@ function mbBootCampAlign(myCamps) {
       if (raw.at) _opsDirective.at = raw.at;
       if (raw.by) _opsDirective.by = raw.by;
     }
+    if (typeof opsPaintCampWarn === 'function') opsPaintCampWarn();
   })();
   return _mbBootCampsTask;
 }
 
 async function initDialer() {
   if (!currentUser) return;
+  window._mbDialerBooting = true;
   mbDialerAdminGate(null);
   resetDialerVoiceVisuals();
   if (typeof isFeatureEnabledForCurrentFirm === 'function') {
@@ -63,6 +64,7 @@ async function initDialer() {
       if (list) list.innerHTML = `<div style="color:var(--text-3);font-size:12px;text-align:center;padding:16px;">${escapeHtml(typeof t === 'function' ? t('dial.init.feature_off') : '')}</div>`;
       refreshDialerHealthPanel();
       mbDialerIdleGate();
+      window._mbDialerBooting = false;
       return;
     }
   }
@@ -83,6 +85,7 @@ async function initDialer() {
         list.innerHTML = `<div style="color:var(--text-3);font-size:12px;text-align:center;padding:16px;">${escapeHtml(typeof t === 'function' ? t('dial.init.select_firm') : '')}</div>`;
       }
       mbDialerIdleGate();
+      window._mbDialerBooting = false;
       return;
     }
 
@@ -96,6 +99,7 @@ async function initDialer() {
     if (!myCamps.length) {
       list.innerHTML=`<div style="color:var(--text-3);font-size:12px;text-align:center;padding:16px;">${typeof t === 'function' ? t('dial.init.no_camp_html') : ''}</div>`;
       mbDialerIdleGate();
+      window._mbDialerBooting = false;
       return;
     }
 
@@ -138,7 +142,7 @@ async function initDialer() {
       if (notice) notice.style.display = 'flex';
     }
     list.innerHTML = myCamps.map(ac=>{
-      const isActive = _activeCampIds.includes(ac.campaign_id);
+      const isActive = _activeCampIds.some((id) => String(id) === String(ac.campaign_id));
       const camp = ac.campaigns || {};
       const campSettings = (typeof getCampSettings === 'function') ? getCampSettings(camp) : (camp?.settings || {});
       // campaign.settings.auto_dial: "agent bu kampanyada auto-dial kapatabilir mi?"
@@ -212,6 +216,9 @@ async function initDialer() {
       if (pick && !selectedCampId) {
         const ac = myCamps.find((x) => String(x.campaign_id) === String(pick));
         selectCamp(pick, ac?.campaigns?.name || pick, { skipActivate: true });
+      } else if (selectedCampId && allowedIds.has(String(selectedCampId))) {
+        const ac = myCamps.find((x) => String(x.campaign_id) === String(selectedCampId));
+        selectCamp(selectedCampId, ac?.campaigns?.name || selectedCampId, { skipActivate: true });
       }
     })();
     // kampanya otomatik seçilmez; kullanıcı tıklamalı
@@ -220,6 +227,7 @@ async function initDialer() {
       if (notice) notice.style.display = 'flex';
     }
   } catch(e){ console.error('initDialer err:', e); }
+  window._mbDialerBooting = false;
   refreshDialerHealthPanel();
   _dailyGoal = parseInt(localStorage.getItem('mb_daily_goal') || '5', 10);
   loadMyMiniStats();

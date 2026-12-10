@@ -313,6 +313,28 @@ function opsPaintApptStrip(items) {
   if (fresh) opsCue('hour');
 }
 
+function opsStaffFollowsCamp() {
+  const role = String(currentUser?.role || '');
+  if (!role || role === 'field_agent') return false;
+  if (typeof mbIsFirmAdmin === 'function' && mbIsFirmAdmin()) return false;
+  return role === 'agent' || opsRoleSeesWarn();
+}
+
+function opsTakeBootCamps() {
+  if (window._mbBootCampsDone || !opsStaffFollowsCamp()) return;
+  const ids = (_opsDirective.ids || []).map(String).filter(Boolean);
+  window._mbBootCampsDone = true;
+  if (!ids.length || typeof _activeCampIds === 'undefined') return;
+  _activeCampIds = ids.slice();
+  if (typeof _saveActiveCampIds === 'function') _saveActiveCampIds(ids);
+  const saved = typeof _loadSelectedCampId === 'function' ? String(_loadSelectedCampId() || '') : '';
+  const pick = ids.includes(saved) ? saved : ids[0];
+  if (typeof selectedCampId !== 'undefined') selectedCampId = pick;
+  if (typeof _saveSelectedCampId === 'function') _saveSelectedCampId(pick);
+  const dialerOpen = !!document.getElementById('page-dialer')?.classList.contains('active');
+  if (dialerOpen && !window._mbDialerBooting && typeof initDialer === 'function') initDialer();
+}
+
 function opsMismatch() {
   const required = (_opsDirective.ids || []).map(String).filter(Boolean);
   if (!required.length) return { missing: [], extra: [] };
@@ -353,6 +375,7 @@ async function opsLoadDirective() {
       by: raw.by || '',
     };
     opsReadAlerts(rows?.[0]?.settings?.ops_alerts);
+    opsTakeBootCamps();
     await opsEnsureCampNames(_opsDirective.ids);
     const age = Date.parse(nextAt);
     const fresh = !!(prevAt && nextAt && prevAt !== nextAt);
