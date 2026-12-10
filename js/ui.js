@@ -282,6 +282,7 @@ const _NAVIGATE_LOADERS = {
   muhasebe: () => { _mbPageFn('loadMuhasebePage')?.(); },
   maasim: () => { _mbPageFn('loadMaasimPage')?.(); },
   performansim: () => { _mbPageFn('loadPerformansimPage')?.(); },
+  mail: () => { _mbPageFn('loadMailPage')?.(); },
   competition: () => { _mbPageFn('loadCompetitionPage')?.(); },
   geocon: () => { _mbPageFn('loadGeoconPage')?.(); },
   tour: () => {

@@ -354,6 +354,10 @@
 <svg class="sb-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
 </button>
 <div class="sb-sub">
+<button class="sb-item" onclick="navigate('mail')">
+<span class="sb-item-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M4 6h16v12H4z"/><path d="m4 7 8 6 8-6"/></svg></span>
+<span data-tr="Mail" data-de="Mail">Mail</span>
+</button>
 <button class="sb-item" onclick="navigate('randevular')">
 <span class="sb-item-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg></span>
 <span data-tr="Randevular" data-de="Termine">Randevular</span>
@@ -2355,6 +2359,68 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 <tr><td colspan="8" style="text-align:center;color:var(--text-3);padding:32px;">Yükleniyor...</td></tr>
 </tbody>
 </table>
+</div>
+</div>
+</div>
+<div class="page" id="page-mail">
+<div class="page-hdr">
+<div>
+<div class="page-title" data-tr="Mail" data-de="Mail">Mail</div>
+<div class="page-sub" data-tr="Randevu onay mektubu" data-de="Terminbestätigung">Randevu onay mektubu</div>
+</div>
+<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+<div id="mail-firm-selector"></div>
+<button type="button" class="btn btn-ghost btn-sm" id="mail-edit-btn" hidden onclick="mailToggleEditor()"><span data-tr="Mektubu düzenle" data-de="Brief bearbeiten">Mektubu düzenle</span></button>
+</div>
+</div>
+<div id="mail-editor" class="card mail-editor" hidden>
+<div class="mail-editor-grid">
+<label><span data-tr="Konu" data-de="Betreff">Konu</span><input class="form-input" id="mail-f-subject"></label>
+<label><span data-tr="Başlık" data-de="Überschrift">Başlık</span><input class="form-input" id="mail-f-headline"></label>
+<label class="is-wide"><span data-tr="Metin" data-de="Text">Metin</span><textarea class="form-input" id="mail-f-body" rows="8"></textarea></label>
+<label><span data-tr="Telefon" data-de="Telefon">Telefon</span><input class="form-input" id="mail-f-phone"></label>
+<label><span data-tr="İletişim e-postası" data-de="Kontakt-E-Mail">İletişim e-postası</span><input class="form-input" id="mail-f-contact-email"></label>
+<label><span data-tr="Web" data-de="Web">Web</span><input class="form-input" id="mail-f-web"></label>
+<label><span data-tr="İmza" data-de="Signatur">İmza</span><input class="form-input" id="mail-f-signature"></label>
+<label><span data-tr="Üst görsel (https)" data-de="Kopfbild (https)">Üst görsel (https)</span><input class="form-input" id="mail-f-header"></label>
+<label><span data-tr="Alt görsel (https)" data-de="Fußbild (https)">Alt görsel (https)</span><input class="form-input" id="mail-f-footer"></label>
+<label><span data-tr="Gönderen adı" data-de="Absendername">Gönderen adı</span><input class="form-input" id="mail-f-from-name"></label>
+<label><span data-tr="Gönderen adres" data-de="Absenderadresse">Gönderen adres</span><input class="form-input" id="mail-f-from-email"></label>
+<label class="is-wide"><span data-tr="Gönderim anahtarı" data-de="Versandschlüssel">Gönderim anahtarı</span><input class="form-input" id="mail-f-key" type="password" autocomplete="off" data-tr="Boş bırakılırsa kayıtlı anahtar durur" data-de="Leer lassen behält den gespeicherten Schlüssel" placeholder="Boş bırakılırsa kayıtlı anahtar durur"></label>
+</div>
+<p class="mail-editor-hint" data-tr="Yer tutucular: {ad} {soyad} {tarih} {saat} {adres} {firma}. Gönderen adres, mail sağlayıcısında doğrulanmış olmalı." data-de="Platzhalter: {ad} {soyad} {tarih} {saat} {adres} {firma}. Die Absenderadresse muss beim Mailanbieter bestätigt sein.">Yer tutucular: {ad} {soyad} {tarih} {saat} {adres} {firma}. Gönderen adres, mail sağlayıcısında doğrulanmış olmalı.</p>
+<div style="display:flex;gap:8px;flex-wrap:wrap;">
+<button type="button" class="btn btn-primary btn-sm" onclick="mailSaveLetter()"><span data-tr="Mektubu kaydet" data-de="Brief speichern">Mektubu kaydet</span></button>
+<button type="button" class="btn btn-ghost btn-sm" onclick="mailSaveKey()"><span data-tr="Anahtarı kaydet" data-de="Schlüssel speichern">Anahtarı kaydet</span></button>
+</div>
+</div>
+<div class="mail-desk">
+<div class="mail-col">
+<div class="mail-tabs">
+<button type="button" class="is-on" id="mail-tab-wait" onclick="mailTab('wait')"><span data-tr="Bekleyen" data-de="Ausstehend">Bekleyen</span></button>
+<button type="button" id="mail-tab-sent" onclick="mailTab('sent')"><span data-tr="Gönderilen" data-de="Gesendet">Gönderilen</span></button>
+</div>
+<input class="form-input" id="mail-search" data-tr="Ara" data-de="Suchen" placeholder="Ara" oninput="mailPaintLists()">
+<div id="mail-wait-list"></div>
+<details id="mail-past-wrap"><summary><span data-tr="Geçmiş randevular" data-de="Vergangene Termine">Geçmiş randevular</span> <span id="mail-past-count">(0)</span></summary><div id="mail-past-list"></div></details>
+<div id="mail-sent-list" hidden></div>
+</div>
+<form id="mail-form" class="card mail-form" onsubmit="mailSend(event)">
+<div class="card-title" data-tr="Mektup" data-de="Brief">Mektup</div>
+<div class="mail-form-grid">
+<label><span data-tr="Ad" data-de="Vorname">Ad</span><input class="form-input" id="mail-ad" oninput="mailPreview()"></label>
+<label><span data-tr="Soyad" data-de="Nachname">Soyad</span><input class="form-input" id="mail-soyad" oninput="mailPreview()"></label>
+<label class="is-wide"><span data-tr="Müşteri e-postası" data-de="Kunden-E-Mail">Müşteri e-postası</span><input class="form-input" id="mail-email" type="email" oninput="mailPreview()"></label>
+<label><span data-tr="Tarih" data-de="Datum">Tarih</span><input class="form-input" id="mail-date" type="date" oninput="mailPreview()"></label>
+<label><span data-tr="Saat" data-de="Uhrzeit">Saat</span><input class="form-input" id="mail-time" type="time" oninput="mailPreview()"></label>
+<label class="is-wide"><span data-tr="Adres" data-de="Adresse">Adres</span><input class="form-input" id="mail-address" oninput="mailPreview()"></label>
+</div>
+<button type="submit" class="btn btn-primary" id="mail-send-btn"><span data-tr="Müşteriye gönder" data-de="An den Kunden senden">Müşteriye gönder</span></button>
+<div id="mail-status" class="mail-status"></div>
+</form>
+<div class="card mail-preview-card">
+<div class="card-title" data-tr="Müşterinin gördüğü" data-de="Kundenansicht">Müşterinin gördüğü</div>
+<div id="mail-preview"></div>
 </div>
 </div>
 </div>

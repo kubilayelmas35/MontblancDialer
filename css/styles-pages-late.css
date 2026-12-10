@@ -1840,3 +1840,25 @@ button.firm-bal:hover { border-color: var(--green); }
   color: #fff !important;
   -webkit-text-fill-color: #fff !important;
 }
+.mail-desk { display: grid; grid-template-columns: 280px 300px minmax(0, 1fr); gap: 12px; align-items: start; }
+.mail-col, .mail-form, .mail-preview-card { min-width: 0; }
+.mail-tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+.mail-tabs button { flex: 1; border: 1px solid var(--border); background: var(--bg-2); border-radius: 999px; padding: 7px 10px; font-weight: 800; cursor: pointer; }
+.mail-tabs button.is-on { background: var(--accent); color: #fff; border-color: transparent; }
+.mail-item { width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--border); background: transparent; padding: 10px 8px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; color: inherit; }
+.mail-item b { font-size: 13px; }
+.mail-item small, .mail-item em { font-style: normal; font-size: 11px; color: var(--text-3); }
+.mail-item.is-on { background: var(--accent-soft); box-shadow: inset 3px 0 var(--accent); }
+.mail-empty { padding: 16px 8px; font-size: 12px; color: var(--text-3); }
+#mail-past-wrap { margin-top: 8px; }
+#mail-past-wrap summary { cursor: pointer; font-size: 12px; font-weight: 800; color: var(--text-2); padding: 8px; }
+.mail-form-grid, .mail-editor-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mail-form-grid label, .mail-editor-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; font-weight: 800; color: var(--text-3); min-width: 0; }
+.mail-form-grid .is-wide, .mail-editor-grid .is-wide { grid-column: 1 / -1; }
+.mail-editor { padding: 14px; margin-bottom: 12px; }
+.mail-editor-hint { font-size: 12px; color: var(--text-3); margin: 8px 0; }
+.mail-status { min-height: 18px; margin-top: 8px; font-size: 12px; font-weight: 700; }
+.mail-preview-card { background: #eaf1fb; }
+#mail-editor[hidden], #mail-wait-list[hidden], #mail-sent-list[hidden], #mail-past-wrap[hidden], #mail-edit-btn[hidden] { display: none !important; }
+@media (max-width: 980px) { .mail-desk { grid-template-columns: 1fr; } }
+[data-theme="dark"] .mail-preview-card { background: var(--bg-3); }
