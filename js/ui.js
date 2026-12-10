@@ -283,6 +283,7 @@ const _NAVIGATE_LOADERS = {
   maasim: () => { _mbPageFn('loadMaasimPage')?.(); },
   performansim: () => { _mbPageFn('loadPerformansimPage')?.(); },
   mail: () => { _mbPageFn('loadMailPage')?.(); },
+  toplanti: () => { _mbPageFn('loadMeetPage')?.(); },
   competition: () => { _mbPageFn('loadCompetitionPage')?.(); },
   geocon: () => { _mbPageFn('loadGeoconPage')?.(); },
   tour: () => {
@@ -313,6 +314,7 @@ if (typeof userHasPagePerm === 'function' && Array.isArray(ALL_PAGES) && ALL_PAG
   return;
 }
 if (page !== 'supervisor' && typeof unloadSupervisorPanel === 'function') unloadSupervisorPanel();
+if (page !== 'toplanti' && typeof meetHangup === 'function') meetHangup();
 if (page !== 'agents' && typeof agentsStopPoll === 'function') agentsStopPoll();
 if (page !== 'dialer') {
   if (window._qcReviewApptId) selectedOutcome = null;

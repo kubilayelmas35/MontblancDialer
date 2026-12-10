@@ -354,6 +354,10 @@
 <svg class="sb-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
 </button>
 <div class="sb-sub">
+<button class="sb-item" onclick="navigate('toplanti')">
+<span class="sb-item-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M15 10l4.55-2.28A1 1 0 0 1 21 8.62v6.76a1 1 0 0 1-1.45.9L15 14"/><rect x="3" y="6" width="12" height="12" rx="2"/></svg></span>
+<span data-tr="Toplantı" data-de="Besprechung">Toplantı</span>
+</button>
 <button class="sb-item" onclick="navigate('mail')">
 <span class="sb-item-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M4 6h16v12H4z"/><path d="m4 7 8 6 8-6"/></svg></span>
 <span data-tr="Mail" data-de="Mail">Mail</span>
@@ -2360,6 +2364,34 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 </tbody>
 </table>
 </div>
+</div>
+</div>
+<div class="page" id="page-toplanti">
+<div class="page-hdr">
+<div>
+<div class="page-title" id="meet-title" data-tr="Toplantı" data-de="Besprechung">Toplantı</div>
+<div class="page-sub" id="meet-sub" data-tr="Firma odası" data-de="Firmenraum">Firma odası</div>
+</div>
+<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+<select class="form-input" id="meet-room-pick" hidden onchange="meetPickFirm(this.value)"></select>
+<button type="button" class="btn btn-ghost btn-sm" onclick="meetHangup()"><span data-tr="Ayrıl" data-de="Verlassen">Ayrıl</span></button>
+</div>
+</div>
+<div class="meet-shell">
+<div class="meet-stage">
+<div id="meet-lobby"></div>
+<div id="meet-frame"></div>
+</div>
+<aside class="meet-side card">
+<div class="card-title" data-tr="Odada" data-de="Im Raum">Odada</div>
+<div id="meet-live"></div>
+<div class="card-title" style="margin-top:14px;" data-tr="Davetliler" data-de="Gäste">Davetliler</div>
+<div id="meet-invites"></div>
+<div id="meet-invite-box" hidden>
+<input class="form-input" id="meet-user-q" data-tr="Kişi ara" data-de="Person suchen" placeholder="Kişi ara" oninput="meetSearchUsers()">
+<div id="meet-user-list"></div>
+</div>
+</aside>
 </div>
 </div>
 <div class="page" id="page-mail">

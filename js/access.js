@@ -22,6 +22,7 @@ const MB_PAGES = [
   { key: 'firmdesk', label: 'Yönetim', roles: ['super_admin', 'admin', 'firm_admin'], inPerms: false },
   { key: 'settings', label: 'Ayarlar', roles: ['super_admin', 'admin', 'firm_admin', 'agent', 'qc', 'field_agent'] },
   { key: 'takvim', label: 'Takvim', roles: ['super_admin', 'admin', 'firm_admin', 'agent'] },
+  { key: 'toplanti', label: 'Toplantı', roles: ['super_admin', 'admin', 'firm_admin', 'agent', 'qc', 'field_agent'] },
   { key: 'mail', label: 'Mail', roles: ['super_admin', 'admin', 'firm_admin', 'agent'] },
   { key: 'randevular', label: 'Randevular', roles: ['super_admin', 'admin', 'firm_admin', 'qc'] },
   { key: 'qc', label: 'Kalite kontrol', roles: ['super_admin', 'admin', 'firm_admin', 'qc'] },
@@ -113,7 +114,7 @@ function mbIsFirmAdmin(role) {
   return ['admin', 'firm_admin', 'super_admin'].includes(r || '');
 }
 
-const MB_PERM_REV = 12;
+const MB_PERM_REV = 13;
 const MB_PERM_GRANTS = [
   { rev: 2, keys: ['supervisor', 'jobmarket', 'fieldops'] },
   { rev: 3, keys: ['geocon'] },
@@ -126,6 +127,7 @@ const MB_PERM_GRANTS = [
   { rev: 10, keys: ['attendance'] },
   { rev: 11, keys: ['settings'] },
   { rev: 12, keys: ['mail'] },
+  { rev: 13, keys: ['toplanti'] },
 ];
 
 function mbMergeStoredPerms(list, role, settings) {
@@ -166,9 +168,9 @@ function openNavTakvim() {
 }
 
 const MB_NAV_FOCUS = {
-  agent: ['dialer', 'wiedervorlage', 'takvim', 'mail', 'myhistory', 'attendance', 'performansim', 'dashboard', 'maasim', 'competition', 'leave'],
-  qc: ['qc', 'callhistory', 'dialer', 'wiedervorlage', 'attendance', 'dashboard', 'performansim', 'maasim', 'competition', 'leave'],
-  field_agent: ['field', 'attendance', 'dashboard', 'performansim', 'maasim', 'competition', 'leave'],
+  agent: ['dialer', 'wiedervorlage', 'takvim', 'mail', 'toplanti', 'myhistory', 'attendance', 'performansim', 'dashboard', 'maasim', 'competition', 'leave'],
+  qc: ['qc', 'callhistory', 'dialer', 'toplanti', 'wiedervorlage', 'attendance', 'dashboard', 'performansim', 'maasim', 'competition', 'leave'],
+  field_agent: ['field', 'toplanti', 'attendance', 'dashboard', 'performansim', 'maasim', 'competition', 'leave'],
 };
 
 function mbNavItemKey(btn) {
