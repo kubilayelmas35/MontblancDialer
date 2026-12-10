@@ -134,10 +134,16 @@ function mbTouchOwnPresence() {
 async function updateTopbarStats() {
 const t0 = Date.now();
 const ffLive = (typeof getFirmFilter === 'function' ? getFirmFilter('&') : '') || '';
+const ownAgent = currentUser?.role === 'agent';
 try {
 await fetch(`${SB_URL}/rest/v1/campaigns?limit=1`, { headers: mbAuthHeaders() });
 mbPaintPing(Date.now()-t0);
 } catch(e) { mbPaintPing('!'); }
+if (ownAgent) {
+  try { await mbPaintTodayResults(); } catch (e) {}
+  if (window._tbChip) mbFillChipPop();
+  return;
+}
 try {
 await mbTouchOwnPresence();
 const sessions = mbWithLiveStatus(await mbLoadLiveRows(ffLive));

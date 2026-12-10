@@ -310,7 +310,7 @@ if (typeof loadFirmAppointmentGoals === 'function') void loadFirmAppointmentGoal
 if (typeof loadFirmDialerSettingsCache === 'function') void loadFirmDialerSettingsCache();
 if (typeof loadIncomingCallsSettingsPage === 'function') void loadIncomingCallsSettingsPage();
 if (typeof applyFeatureFlagsOnBoot === 'function') applyFeatureFlagsOnBoot().catch(() => {});
-if (isAdmin) {
+if (isAdmin || currentUser.role === 'agent') {
 updateTopbarStats();
 setInterval(updateTopbarStats, 30000);
 }
