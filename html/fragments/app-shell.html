@@ -354,7 +354,7 @@
 <svg class="sb-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
 </button>
 <div class="sb-sub">
-<button class="sb-item" onclick="navigate('toplanti')">
+<button class="sb-item" id="nav-toplanti-btn" onclick="navigate('toplanti')">
 <span class="sb-item-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M15 10l4.55-2.28A1 1 0 0 1 21 8.62v6.76a1 1 0 0 1-1.45.9L15 14"/><rect x="3" y="6" width="12" height="12" rx="2"/></svg></span>
 <span data-tr="Toplantı" data-de="Besprechung">Toplantı</span>
 </button>
@@ -2366,6 +2366,14 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 </div>
 </div>
 </div>
+<div id="meet-pop" hidden>
+<div class="meet-pop-bar">
+<strong id="meet-pop-title" data-tr="Toplantı" data-de="Besprechung">Toplantı</strong>
+<button type="button" class="btn btn-ghost btn-sm" onclick="meetGrow()"><span data-tr="Büyüt" data-de="Vergrößern">Büyüt</span></button>
+<button type="button" class="btn btn-ghost btn-sm" onclick="meetHangup()"><span data-tr="Ayrıl" data-de="Verlassen">Ayrıl</span></button>
+</div>
+<div id="meet-pop-slot"></div>
+</div>
 <div class="page" id="page-toplanti">
 <div class="page-hdr">
 <div>
@@ -2374,7 +2382,7 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 </div>
 <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
 <select class="form-input" id="meet-room-pick" hidden onchange="meetPickFirm(this.value)"></select>
-<button type="button" class="btn btn-ghost btn-sm" onclick="meetEnterPip()"><span data-tr="Küçük pencere" data-de="Kleines Fenster">Küçük pencere</span></button>
+<button type="button" class="btn btn-ghost btn-sm" onclick="meetPopToggle()"><span data-tr="Küçük pencere" data-de="Kleines Fenster">Küçük pencere</span></button>
 <button type="button" class="btn btn-ghost btn-sm" onclick="meetHangup()"><span data-tr="Ayrıl" data-de="Verlassen">Ayrıl</span></button>
 </div>
 </div>

@@ -2112,6 +2112,7 @@ async function mbAiRunToggle(staffId) {
   mbAiPaintRunLive(staffId);
   await mbAiPersistRun();
   void mbAiSyncLiveSession(row, null);
+  if (typeof callinMarkLive === 'function') callinMarkLive();
 }
 
 async function mbAiAutoStop(staff, code, detail) {
@@ -2127,6 +2128,7 @@ async function mbAiAutoStop(staff, code, detail) {
   void mbAiSyncLiveSession(staff, null);
   if (typeof toast === 'function') toast(mbAiStopWhyLabel(staff.id), 'warn');
   if (typeof callinDeskBeep === 'function') callinDeskBeep('stop');
+  if (typeof callinMarkLive === 'function') callinMarkLive();
 }
 
 async function mbAiPersistRun() {

@@ -759,7 +759,14 @@ function callinDeskFixAlert(kind) {
   callinTab(kind === 'quota' ? 'run' : (kind || 'run'));
 }
 
+function callinMarkLive() {
+  const on = callinDeskLiveCounts().running > 0;
+  document.getElementById('nav-tour-btn')?.classList.toggle('dialer-calling', on);
+  document.getElementById('callin-page-logo')?.classList.toggle('is-live', on);
+}
+
 function callinDeskPaint() {
+  callinMarkLive();
   const root = document.getElementById('callin-desk');
   if (!root) return;
   const live = callinDeskLiveCounts();
@@ -1043,6 +1050,7 @@ function callinDeskStart() {
   if (!_callinDesk.timer) {
     void callinDeskRefresh();
     _callinDesk.timer = setInterval(() => {
+      callinMarkLive();
       if (!document.getElementById('page-tour')?.classList.contains('active')) return;
       void callinDeskRefresh();
     }, 45000);

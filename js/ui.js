@@ -314,7 +314,11 @@ if (typeof userHasPagePerm === 'function' && Array.isArray(ALL_PAGES) && ALL_PAG
   return;
 }
 if (page !== 'supervisor' && typeof unloadSupervisorPanel === 'function') unloadSupervisorPanel();
-if (page !== 'toplanti' && typeof meetHangup === 'function') meetHangup();
+if (page === 'toplanti') {
+  if (typeof meetUnpark === 'function') meetUnpark();
+} else if (!(typeof meetPark === 'function' && meetPark())) {
+  if (typeof meetHangup === 'function') meetHangup();
+}
 if (page !== 'agents' && typeof agentsStopPoll === 'function') agentsStopPoll();
 if (page !== 'dialer') {
   if (window._qcReviewApptId) selectedOutcome = null;

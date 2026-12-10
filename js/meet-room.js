@@ -7,7 +7,7 @@ function meetEsc(value) {
 }
 
 let _meet = { api: null, room: null, allowed: false, invites: [], people: [], firms: [] };
-const MEET_DOMAIN = 'jitsi.hamburg.ccc.de';
+const MEET_DOMAIN = 'jitsi.riot.im';
 
 function meetSecret() {
   const bytes = new Uint8Array(18);
@@ -15,73 +15,75 @@ function meetSecret() {
   return `callin-${[...bytes].map((b) => b.toString(16).padStart(2, '0')).join('')}`;
 }
 
-function meetPipRestore() {
+function meetMarkLive() {
+  const on = !!_meet.api;
+  document.getElementById('nav-toplanti-btn')?.classList.toggle('dialer-calling', on);
+}
+
+function meetUnpark() {
   const frame = document.getElementById('meet-frame');
   const stage = document.querySelector('#page-toplanti .meet-stage');
-  if (!frame || !stage || frame.parentElement === stage) return;
-  stage.appendChild(frame);
+  const pop = document.getElementById('meet-pop');
+  if (frame && stage && frame.parentElement !== stage) stage.appendChild(frame);
+  if (pop) pop.hidden = true;
+  const lobby = document.getElementById('meet-lobby');
+  if (lobby && _meet.api) lobby.hidden = true;
 }
 
-function meetDisarmPip() {
-  try {
-    navigator.mediaSession?.setMicrophoneActive?.(false);
-    navigator.mediaSession?.setCameraActive?.(false);
-    navigator.mediaSession?.setActionHandler?.('enterpictureinpicture', null);
-  } catch (e) {}
-  meetPipRestore();
-  try { window.documentPictureInPicture?.window?.close(); } catch (e) {}
-}
-
-async function meetEnterPip() {
-  if (!_meet.api) return;
-  if (!window.documentPictureInPicture) {
-    if (typeof toast === 'function') toast(meetSay('Bu tarayıcı küçük pencereyi açamıyor', 'Dieser Browser kann kein kleines Fenster öffnen'), 'err');
-    return;
-  }
-  if (documentPictureInPicture.window) return;
+function meetPark() {
+  if (!_meet.api) return false;
   const frame = document.getElementById('meet-frame');
-  if (!frame?.childElementCount) return;
-  try {
-    const pip = await documentPictureInPicture.requestWindow({ width: 480, height: 300 });
-    const style = pip.document.createElement('style');
-    style.textContent = 'html,body{margin:0;height:100%;background:#0e1324;}#meet-frame{position:fixed;inset:0;}#meet-frame iframe{width:100%!important;height:100%!important;border:0;}';
-    pip.document.head.appendChild(style);
-    pip.document.body.appendChild(frame);
-    pip.addEventListener('pagehide', () => meetPipRestore());
-  } catch (e) {
-    if (typeof toast === 'function') toast(meetSay('Küçük pencere açılmadı', 'Kleines Fenster öffnet nicht'), 'err');
+  const slot = document.getElementById('meet-pop-slot');
+  const pop = document.getElementById('meet-pop');
+  if (!frame || !slot || !pop) return false;
+  slot.appendChild(frame);
+  pop.hidden = false;
+  const title = document.getElementById('meet-pop-title');
+  if (title) title.textContent = _meet.room?.title || meetSay('Toplantı', 'Besprechung');
+  const lobby = document.getElementById('meet-lobby');
+  if (lobby) {
+    lobby.hidden = false;
+    lobby.innerHTML = `<div class="meet-lobby-card"><h2>${meetEsc(meetSay('Küçük pencerede', 'Im kleinen Fenster'))}</h2><p>${meetEsc(meetSay('Aynı toplantı köşede açık. Yeniden katılmana gerek yok.', 'Dieselbe Besprechung bleibt in der Ecke. Du musst nicht neu beitreten.'))}</p><button type="button" class="btn btn-primary" onclick="meetGrow()">${meetEsc(meetSay('Büyüt', 'Vergrößern'))}</button></div>`;
   }
+  meetMarkLive();
+  return true;
 }
 
-function meetArmPip() {
-  try {
-    if (!navigator.mediaSession?.setActionHandler) return;
-    navigator.mediaSession.setMicrophoneActive?.(true);
-    navigator.mediaSession.setCameraActive?.(true);
-    navigator.mediaSession.setActionHandler('enterpictureinpicture', () => meetEnterPip());
-  } catch (e) {}
+function meetGrow() {
+  meetUnpark();
+  if (!document.getElementById('page-toplanti')?.classList.contains('active') && typeof navigate === 'function') navigate('toplanti');
+}
+
+function meetPopToggle() {
+  const pop = document.getElementById('meet-pop');
+  if (pop && !pop.hidden) meetGrow();
+  else meetPark();
 }
 
 function meetHangup() {
-  meetDisarmPip();
+  const was = !!_meet.api;
+  meetUnpark();
   const api = _meet.api;
   _meet.api = null;
   _meet.people = [];
   try { api?.dispose(); } catch (e) {}
   const frame = document.getElementById('meet-frame');
   if (frame) frame.replaceChildren();
-  const lobby = document.getElementById('meet-lobby');
-  if (lobby) lobby.hidden = false;
-  meetPaintPeople();
+  meetMarkLive();
+  if (was) meetPaint();
+  else meetPaintPeople();
 }
 
 function meetLoadApi() {
-  if (window.JitsiMeetExternalAPI) return Promise.resolve();
+  if (window.JitsiMeetExternalAPI && window._meetApiDomain === MEET_DOMAIN) return Promise.resolve();
   return new Promise((resolve, reject) => {
     const script = document.createElement('script');
     script.src = `https://${MEET_DOMAIN}/external_api.js`;
     script.async = true;
-    script.onload = () => resolve();
+    script.onload = () => {
+      window._meetApiDomain = MEET_DOMAIN;
+      resolve();
+    };
     script.onerror = () => reject(new Error('meet'));
     document.head.appendChild(script);
   });
@@ -215,10 +217,10 @@ async function meetJoin() {
       disableDeepLinking: true,
       subject: _meet.room.title || 'callin',
       defaultLanguage: (typeof currentLang !== 'undefined' && currentLang === 'de') ? 'de' : 'tr',
-      virtualBackground: { enableV2: true },
       toolbarButtons: ['microphone', 'camera', 'desktop', 'select-background', 'chat', 'raisehand', 'tileview', 'fullscreen', 'hangup'],
     },
     interfaceConfigOverwrite: {
+      DEFAULT_BACKGROUND: '#111827',
       SHOW_JITSI_WATERMARK: false,
       SHOW_WATERMARK_FOR_GUESTS: false,
       SHOW_BRAND_WATERMARK: false,
@@ -228,7 +230,7 @@ async function meetJoin() {
     },
   });
   _meet.api = api;
-  meetArmPip();
+  meetMarkLive();
   const remember = (who) => {
     const label = String(who?.displayName || who?.formattedDisplayName || '').trim();
     if (!label || _meet.people.includes(label)) return;
@@ -314,8 +316,79 @@ async function meetPickFirm(firmId) {
   await meetOpenFirm(firmId, firm?.name ? `${firm.name}` : '');
 }
 
+let _meetSeenReady = false;
+const _meetSeen = new Set();
+
+function meetSeenLoad() {
+  try {
+    JSON.parse(sessionStorage.getItem('mb_meet_seen') || '[]').forEach((id) => _meetSeen.add(String(id)));
+  } catch (e) {}
+}
+
+function meetSeenSave() {
+  try { sessionStorage.setItem('mb_meet_seen', JSON.stringify([..._meetSeen])); } catch (e) {}
+}
+
+function meetInviteStack() {
+  let host = document.getElementById('meet-invite-stack');
+  if (!host) {
+    host = document.createElement('div');
+    host.id = 'meet-invite-stack';
+    document.body.appendChild(host);
+  }
+  return host;
+}
+
+function meetInviteCard(row) {
+  const roomId = String(row.room_id || '');
+  const title = row.meet_rooms?.title || meetSay('Toplantı', 'Besprechung');
+  const card = document.createElement('div');
+  card.className = 'meet-invite-card';
+  card.innerHTML = `<div class="meet-invite-kicker">${meetEsc(meetSay('Toplantı daveti', 'Besprechungseinladung'))}</div><strong>${meetEsc(title)}</strong><p>${meetEsc(meetSay('Seni odaya aldılar.', 'Du wurdest in den Raum geholt.'))}</p><div class="meet-invite-actions"><button type="button" class="btn btn-primary btn-sm">${meetEsc(meetSay('Katıl', 'Beitreten'))}</button><button type="button" class="btn btn-ghost btn-sm">${meetEsc(meetSay('Sonra', 'Später'))}</button></div>`;
+  const [join, later] = card.querySelectorAll('button');
+  join.onclick = () => {
+    card.remove();
+    meetAcceptInvite(row.meet_rooms?.firm_id || '');
+  };
+  later.onclick = () => card.remove();
+  meetInviteStack().appendChild(card);
+}
+
+async function meetInviteTick() {
+  const uid = currentUser?.id;
+  if (!uid || typeof sb !== 'function') return;
+  const rows = await sb(`meet_invites?user_id=eq.${uid}&select=room_id,created_at,meet_rooms(title,firm_id)&order=created_at.desc&limit=8`).catch(() => []);
+  if (!_meetSeenReady) {
+    (rows || []).forEach((row) => _meetSeen.add(String(row.room_id || '')));
+    _meetSeenReady = true;
+    meetSeenSave();
+    return;
+  }
+  (rows || []).forEach((row) => {
+    const id = String(row.room_id || '');
+    if (!id || _meetSeen.has(id)) return;
+    _meetSeen.add(id);
+    meetSeenSave();
+    if (_meet.api && String(_meet.room?.id || '') === id) return;
+    meetInviteCard(row);
+  });
+}
+
+function meetInviteWatch() {
+  if (window._meetInviteTimer) return;
+  meetSeenLoad();
+  window._meetInviteTimer = setInterval(() => { void meetInviteTick(); }, 15000);
+  void meetInviteTick();
+}
+
+function meetAcceptInvite(firmId) {
+  window._meetWantJoin = true;
+  if (firmId && typeof mbApplySuperFirm === 'function') mbApplySuperFirm(firmId);
+  if (typeof navigate === 'function') navigate('toplanti');
+}
+
 async function loadMeetPage() {
-  meetHangup();
+  meetInviteWatch();
   const pick = document.getElementById('meet-room-pick');
   const superUser = typeof mbIsSuperAdmin === 'function' && mbIsSuperAdmin();
   if (pick) pick.hidden = !superUser;
@@ -329,10 +402,23 @@ async function loadMeetPage() {
       firmId = pick.value || current;
     }
   }
+  if (_meet.api && _meet.room && String(_meet.room.firm_id) === String(firmId)) {
+    meetUnpark();
+    meetPaint();
+    meetMarkLive();
+    window._meetWantJoin = false;
+    return;
+  }
   const firm = _meet.firms.find((row) => row.id === firmId);
   const title = firm?.name || currentUser?.firm_name || meetSay('Toplantı', 'Besprechung');
   try {
     await meetOpenFirm(firmId, title);
+    if (window._meetWantJoin && _meet.allowed) {
+      window._meetWantJoin = false;
+      await meetJoin();
+    } else {
+      window._meetWantJoin = false;
+    }
   } catch (e) {
     const lobby = document.getElementById('meet-lobby');
     if (lobby) {
@@ -346,9 +432,14 @@ try {
   window.loadMeetPage = loadMeetPage;
   window.meetJoin = meetJoin;
   window.meetHangup = meetHangup;
-  window.meetEnterPip = meetEnterPip;
+  window.meetPark = meetPark;
+  window.meetUnpark = meetUnpark;
+  window.meetGrow = meetGrow;
+  window.meetPopToggle = meetPopToggle;
   window.meetInvite = meetInvite;
   window.meetUninvite = meetUninvite;
   window.meetSearchUsers = meetSearchUsers;
   window.meetPickFirm = meetPickFirm;
+  window.meetAcceptInvite = meetAcceptInvite;
 } catch (e) {}
+setTimeout(() => { try { meetInviteWatch(); } catch (e) {} }, 1200);
