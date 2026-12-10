@@ -331,8 +331,53 @@ function opsTakeBootCamps() {
   const pick = ids.includes(saved) ? saved : ids[0];
   if (typeof selectedCampId !== 'undefined') selectedCampId = pick;
   if (typeof _saveSelectedCampId === 'function') _saveSelectedCampId(pick);
+  window._opsShiftedAt = String(_opsDirective.at || '');
   const dialerOpen = !!document.getElementById('page-dialer')?.classList.contains('active');
   if (dialerOpen && !window._mbDialerBooting && typeof initDialer === 'function') initDialer();
+}
+
+function opsPaintOpenCamps(ids, pick) {
+  const set = new Set((ids || []).map(String));
+  document.querySelectorAll('.agent-camp-item').forEach((item) => {
+    const id = String(item.id || '').replace(/^camp-item-/, '');
+    const on = set.has(id);
+    item.classList.toggle('active', on);
+    const slider = item.querySelector('[id^="camp-slider-"]');
+    const knob = item.querySelector('[id^="camp-knob-"]');
+    const toggle = slider?.parentElement?.querySelector('input[type="checkbox"]');
+    if (toggle) toggle.checked = on;
+    if (slider) slider.style.background = on ? 'var(--accent)' : 'var(--border)';
+    if (knob) knob.style.left = on ? '19px' : '3px';
+  });
+  if (!pick || typeof selectCamp !== 'function') return;
+  const camp = (typeof campaigns !== 'undefined' && Array.isArray(campaigns))
+    ? campaigns.find((row) => String(row?.id) === String(pick))
+    : null;
+  selectCamp(pick, camp?.name || pick, { skipActivate: true });
+  document.querySelectorAll('.agent-camp-item').forEach((item) => {
+    const id = String(item.id || '').replace(/^camp-item-/, '');
+    item.classList.toggle('active', set.has(id));
+  });
+}
+
+function opsShiftToDirective() {
+  if (!opsStaffFollowsCamp() || _opsDirective.auto !== true) return;
+  const at = String(_opsDirective.at || '');
+  if (!at || at === window._opsShiftedAt) return;
+  const ids = (_opsDirective.ids || []).map(String).filter(Boolean);
+  if (!ids.length || typeof _activeCampIds === 'undefined') return;
+  window._opsShiftedAt = at;
+  _activeCampIds = ids.slice();
+  if (typeof _saveActiveCampIds === 'function') _saveActiveCampIds(ids);
+  const saved = typeof _loadSelectedCampId === 'function' ? String(_loadSelectedCampId() || '') : '';
+  const pick = ids.includes(saved) ? saved : ids[0];
+  if (typeof selectedCampId !== 'undefined') selectedCampId = pick;
+  if (typeof _saveSelectedCampId === 'function') _saveSelectedCampId(pick);
+  opsPaintOpenCamps(ids, pick);
+  opsPaintCampWarn();
+  const names = opsNamedCamps(ids).join(', ');
+  const title = opsSay('ops.panel.shifted', 'Kampanya güncellendi');
+  if (typeof toast === 'function') toast(names ? `${title}: ${names}` : title, 'ok');
 }
 
 function opsMismatch() {
@@ -373,10 +418,12 @@ async function opsLoadDirective() {
       ids: Array.isArray(raw.ids) ? raw.ids.map(String) : [],
       at: nextAt,
       by: raw.by || '',
+      auto: raw.auto === true,
     };
     opsReadAlerts(rows?.[0]?.settings?.ops_alerts);
     opsTakeBootCamps();
     await opsEnsureCampNames(_opsDirective.ids);
+    opsShiftToDirective();
     const age = Date.parse(nextAt);
     const fresh = !!(prevAt && nextAt && prevAt !== nextAt);
     const recent = !prevAt && Number.isFinite(age) && Date.now() - age >= 0 && Date.now() - age < 20000;
@@ -757,6 +804,17 @@ async function opsOpenCampPanel() {
   });
   void opsPaintCampQueue(panel, camps);
 
+  const autoRow = document.createElement('label');
+  autoRow.className = 'ops-camp-auto';
+  const auto = document.createElement('input');
+  auto.type = 'checkbox';
+  auto.id = 'ops-camp-auto';
+  const autoText = document.createElement('span');
+  autoText.textContent = opsSay('ops.panel.auto', 'Otomatik geçir');
+  const autoHint = document.createElement('small');
+  autoHint.textContent = opsSay('ops.panel.auto_hint', 'Herkes seçilen kampanyaya geçer. Açık görüşme ve çalan hat kapanmaz.');
+  autoRow.append(auto, autoText, autoHint);
+
   const foot = document.createElement('div');
   foot.className = 'ops-camp-foot';
   const count = document.createElement('span');
@@ -790,7 +848,7 @@ async function opsOpenCampPanel() {
     if (typeof navigate === 'function') navigate('settings');
   };
 
-  panel.append(head, search, list, foot, jump);
+  panel.append(head, search, list, autoRow, foot, jump);
   opsPanelSync(panel);
   document.body.appendChild(panel);
   requestAnimationFrame(() => {
@@ -1265,7 +1323,8 @@ async function opsSaveNotifSettings() {
 async function opsNotifyWorkCamps(panel) {
   const fid = opsFirmId();
   if (!fid) { toast(opsSay('ops.panel.needfirm', 'Önce firma seçin'), 'warn'); return; }
-  const ids = [...panel.querySelectorAll('input[type="checkbox"]:checked')].map((el) => el.value).filter(Boolean);
+  const ids = [...panel.querySelectorAll('.ops-camp-pick input:checked')].map((el) => el.value).filter(Boolean);
+  const auto = !!panel.querySelector('#ops-camp-auto')?.checked;
   try {
     const firms = await sb(`firms?id=eq.${fid}&select=settings:settings_public`);
     const existing = firms?.[0]?.settings || {};
@@ -1273,6 +1332,7 @@ async function opsNotifyWorkCamps(panel) {
       ids,
       at: new Date().toISOString(),
       by: currentUser?.name || '',
+      auto,
     };
     await sb(`firms?id=eq.${fid}`, {
       method: 'PATCH',

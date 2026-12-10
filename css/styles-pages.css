@@ -1213,6 +1213,25 @@ button.tb-pill.pill-camp {
   color: var(--green);
 }
 .ops-camp-state.is-paused { background: var(--bg-3); color: var(--text-3); }
+.ops-camp-auto {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.ops-camp-auto small {
+  flex: 1 0 100%;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-3);
+  line-height: 1.35;
+}
 .ops-camp-foot {
   display: flex;
   align-items: center;
