@@ -1123,6 +1123,7 @@ function mbResSetBasis(basis, ev) {
 
 function mbResAgentName(row) {
   const id = String(row?.agent_id || '');
+  if (currentUser && id && id === String(currentUser.id) && currentUser.name) return String(currentUser.name);
   const embedded = row?.users?.name;
   if (embedded) return String(embedded);
   const live = (window._tbLiveRows || []).find((agent) => String(agent.agent_id || '') === id);
@@ -1178,7 +1179,9 @@ async function mbPaintResTeam() {
   const panel = document.getElementById('tb-res-panel');
   const host = document.getElementById('tb-results');
   if (!panel || !host || !currentUser) return;
-  if (!(typeof mbIsFirmAdmin === 'function' && mbIsFirmAdmin()) || currentUser.role === 'agent' || currentUser.role === 'field_agent') return;
+  const own = currentUser.role === 'agent';
+  if (currentUser.role === 'field_agent') return;
+  if (!own && !(typeof mbIsFirmAdmin === 'function' && mbIsFirmAdmin())) return;
   const seq = (window._tbResSeq = (window._tbResSeq || 0) + 1);
   const view = mbResView();
   const bounds = mbResBounds(view);
@@ -1193,11 +1196,13 @@ async function mbPaintResTeam() {
   const gte = typeof mbInstantGte === 'function' ? mbInstantGte(bounds.start) : `${bounds.start}T00:00:00`;
   const lte = typeof mbInstantLte === 'function' ? mbInstantLte(bounds.end) : `${bounds.end}T23:59:59`;
   const select = 'id,nachname,durum,agent_id,contact_id,termin_tarih,kayit_tarihi,users(name)';
-  const q = `appointments?select=${select}&${col}=gte.${gte}&${col}=lte.${lte}${ff}&order=${col}.desc,id.asc`;
+  const mine = own && currentUser.id ? `&agent_id=eq.${currentUser.id}` : '';
+  const q = `appointments?select=${select}&${col}=gte.${gte}&${col}=lte.${lte}${ff}${mine}&order=${col}.desc,id.asc`;
   let rows = null;
   try { rows = await mbFetchAll(q); } catch (e) { rows = null; }
   if (rows == null) rows = await mbFetchAll(q.replace(',users(name)', '')).catch(() => []) || [];
   if (seq !== window._tbResSeq) return;
+  if (own) rows = rows.filter((row) => String(row.agent_id || '') === String(currentUser.id));
   const norm = (value) => (typeof _normResultKey === 'function' ? _normResultKey(value) : String(value || ''));
   rows = mbResCountRows(rows);
   const list = (defs || []).map((def) => ({
@@ -1233,6 +1238,7 @@ async function mbPaintResTeam() {
     pieces.push({ key, color, ink, n: extra[key], label });
   });
   window._tbTeamRows = rows;
+  window._tbResOwn = own;
   window._tbTeamSample = false;
   const keepOpen = !panel.hidden || host.matches(':hover') || panel.matches(':hover');
   panel.classList.add('is-team');
@@ -1293,7 +1299,8 @@ async function mbPaintTodayResults() {
     return { key, color, ink, n: countOf(key), label: def.label };
   };
   const pieces = list.map(piece).filter((item) => item.key && item.key !== 'ai_sales' && item.key !== 'callback');
-  const rowsHtml = pieces.length && !admin
+  const teamPanel = admin || own;
+  const rowsHtml = pieces.length && !teamPanel
     ? `<div class="tb-res-head"><span>${mbChipEsc(todayLabel)}</span><b>${rows.length}</b></div><div class="tb-res-list">${pieces.map((item) => `<button type="button" class="tb-res-row" style="--c:${item.color};--ink:${item.ink}" onclick="mbToggleResPop(event,'${item.key}')"><b class="tb-res-num">${item.n}</b><span>${mbChipEsc(item.label)}</span></button>`).join('')}</div>`
     : '';
   const keepOpen = !!(panel && (!panel.hidden || host.matches(':hover') || panel.matches(':hover')));
@@ -1313,13 +1320,13 @@ async function mbPaintTodayResults() {
   host.innerHTML = `<span class="tb-today-cycle" id="tb-today-cycle">0</span><button type="button" class="tb-res tb-res-sum" data-res="" aria-label="${mbChipEsc(totalLabel)}" onclick="mbToggleResPop(event,'')">${rows.length}</button>${nums}`;
   mbSpinCounts();
   if (typeof mbFitStatus === 'function') mbFitStatus();
-  if (panel && !admin) {
+  if (panel && !teamPanel) {
     panel.classList.remove('is-team');
     panel.innerHTML = rowsHtml;
     panel.hidden = !keepOpen || !rowsHtml;
     if (!panel.hidden) mbPlaceResPanel();
   }
-  if (admin) void mbPaintResTeam();
+  if (teamPanel) void mbPaintResTeam();
   if (window._tbChip?.kind === 'res') {
     const next = host.querySelector(`[data-res="${window._tbChip.key || ''}"]`);
     if (next) {
