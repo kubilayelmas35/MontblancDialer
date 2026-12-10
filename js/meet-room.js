@@ -98,19 +98,28 @@ function meetPopToggle() {
   else meetPark();
 }
 
-function meetHangup() {
+async function meetHangup() {
   const was = !!_meet.api;
+  const roomId = _meet.room?.id;
+  const host = was && meetHost();
   _meet.pop = false;
   const api = _meet.api;
   _meet.api = null;
   _meet.people = [];
+  if (was) _meet.invites = [];
   try { api?.dispose(); } catch (e) {}
   const slot = document.getElementById('meet-anchor-slot');
   if (slot) slot.replaceChildren();
   meetBox();
   meetMarkLive();
-  if (was) meetPaint();
-  else meetPaintPeople();
+  if (host && roomId && typeof sb === 'function') {
+    await sb(`meet_invites?room_id=eq.${roomId}`, { method: 'DELETE', prefer: 'return=minimal' }).catch(() => {});
+  }
+  if (roomId && String(_meet.room?.id || '') !== String(roomId)) return;
+  if (was) {
+    meetPaint();
+    if (host) meetSearchUsers();
+  } else meetPaintPeople();
 }
 
 function meetLoadApi() {
