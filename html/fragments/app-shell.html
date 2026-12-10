@@ -2388,7 +2388,7 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 <label><span data-tr="Gönderen adres" data-de="Absenderadresse">Gönderen adres</span><input class="form-input" id="mail-f-from-email"></label>
 <label class="is-wide"><span data-tr="Gönderim anahtarı" data-de="Versandschlüssel">Gönderim anahtarı</span><input class="form-input" id="mail-f-key" type="password" autocomplete="off" data-tr="Boş bırakılırsa kayıtlı anahtar durur" data-de="Leer lassen behält den gespeicherten Schlüssel" placeholder="Boş bırakılırsa kayıtlı anahtar durur"></label>
 </div>
-<p class="mail-editor-hint" data-tr="Yer tutucular: {ad} {soyad} {tarih} {saat} {adres} {firma}. Gönderen adres, mail sağlayıcısında doğrulanmış olmalı." data-de="Platzhalter: {ad} {soyad} {tarih} {saat} {adres} {firma}. Die Absenderadresse muss beim Mailanbieter bestätigt sein.">Yer tutucular: {ad} {soyad} {tarih} {saat} {adres} {firma}. Gönderen adres, mail sağlayıcısında doğrulanmış olmalı.</p>
+<p class="mail-editor-hint" data-tr="Yer tutucular: {ad} {soyad} {tarih} {saat} {adres} {firma}. Anahtar resend.com hesabından, API Keys. Gönderen adres o hesapta doğrulanmış domainde olmalı." data-de="Platzhalter: {ad} {soyad} {tarih} {saat} {adres} {firma}. Den Schlüssel holst du unter resend.com, API Keys. Die Absenderadresse muss auf einer dort bestätigten Domain liegen.">Yer tutucular: {ad} {soyad} {tarih} {saat} {adres} {firma}. Anahtar resend.com hesabından, API Keys. Gönderen adres o hesapta doğrulanmış domainde olmalı.</p>
 <div style="display:flex;gap:8px;flex-wrap:wrap;">
 <button type="button" class="btn btn-primary btn-sm" onclick="mailSaveLetter()"><span data-tr="Mektubu kaydet" data-de="Brief speichern">Mektubu kaydet</span></button>
 <button type="button" class="btn btn-ghost btn-sm" onclick="mailSaveKey()"><span data-tr="Anahtarı kaydet" data-de="Schlüssel speichern">Anahtarı kaydet</span></button>
@@ -2401,9 +2401,11 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 <button type="button" id="mail-tab-sent" onclick="mailTab('sent')"><span data-tr="Gönderilen" data-de="Gesendet">Gönderilen</span></button>
 </div>
 <input class="form-input" id="mail-search" data-tr="Ara" data-de="Suchen" placeholder="Ara" oninput="mailPaintLists()">
+<div class="mail-scroll">
 <div id="mail-wait-list"></div>
 <details id="mail-past-wrap"><summary><span data-tr="Geçmiş randevular" data-de="Vergangene Termine">Geçmiş randevular</span> <span id="mail-past-count">(0)</span></summary><div id="mail-past-list"></div></details>
 <div id="mail-sent-list" hidden></div>
+</div>
 </div>
 <form id="mail-form" class="card mail-form" onsubmit="mailSend(event)">
 <div class="card-title" data-tr="Mektup" data-de="Brief">Mektup</div>
