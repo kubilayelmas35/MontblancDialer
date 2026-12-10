@@ -431,7 +431,8 @@ async function opsLoadDirective() {
       _opsCampShownAt = nextAt;
       const title = opsSay('ops.notice.campaign', 'Yeni kampanya bildirimi geldi');
       const names = opsNamedCamps(_opsDirective.ids).join(', ');
-      const body = names ? `${title}. ${opsSay('ops.notice.camps', 'Çalışılacak kampanyalar')}: ${names}` : title;
+      let body = names ? `${title}. ${opsSay('ops.notice.camps', 'Çalışılacak kampanyalar')}: ${names}` : title;
+      if (_opsDirective.auto) body += `. ${opsSay('ops.notice.auto', 'Otomatik geçildi')}`;
       opsShowCampStrip(body);
       opsCue('camp');
       opsRememberNotice(title, body, opsSoundEntry('camp').color, 'camp');
