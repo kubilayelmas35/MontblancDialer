@@ -288,12 +288,19 @@ async function mailSaveKey() {
   }
   try {
     await mailPost({ action: 'save_key', api_key: key, firm_id: _mail.firmId });
-    const input = document.getElementById('mail-f-key');
-    if (input) input.value = '';
     if (typeof toast === 'function') toast(mailSay('Anahtar kaydedildi', 'Schlüssel gespeichert'), 'ok');
   } catch (e) {
     if (typeof toast === 'function') toast(mailErr(e), 'err');
   }
+}
+
+async function mailShowKey() {
+  const input = document.getElementById('mail-f-key');
+  if (!input || !_mail.firmId) return;
+  try {
+    const data = await mailPost({ action: 'read_key', firm_id: _mail.firmId });
+    if (data?.api_key) input.value = data.api_key;
+  } catch (e) {}
 }
 
 async function mailPost(body) {
@@ -371,7 +378,10 @@ async function loadMailPage() {
   const firms = await sb(`firms?id=eq.${fid}&select=name,settings:settings_public`).catch(() => []);
   _mail.firmName = firms?.[0]?.name || '';
   _mail.letter = mailMergeLetter(firms?.[0]?.settings?.mail_letter, _mail.firmName, fid);
-  if (canEdit) mailEditorWrite(_mail.letter);
+  if (canEdit) {
+    mailEditorWrite(_mail.letter);
+    mailShowKey();
+  }
   const today = typeof mbBusinessToday === 'function' ? mbBusinessToday() : new Date().toISOString().slice(0, 10);
   const from = typeof mbInstantGte === 'function' ? mbInstantGte(today) : `${today}T00:00:00`;
   const who = canEdit ? '' : `&agent_id=eq.${currentUser.id}`;

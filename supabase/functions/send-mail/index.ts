@@ -89,6 +89,19 @@ function fill(text: string, bag: Record<string, string>) {
   return esc(text).replace(/\{(ad|soyad|tarih|saat|adres|firma)\}/g, (_, key) => esc(bag[key] || ''));
 }
 
+function plain(text: string, bag: Record<string, string>) {
+  return String(text || '').replace(/\{(ad|soyad|tarih|saat|adres|firma)\}/g, (_, key) => bag[key] || '');
+}
+
+function letterText(letter: Record<string, string>, bag: Record<string, string>) {
+  const lines = [plain(letter.headline, bag), '', plain(letter.body, bag), ''];
+  if (letter.phone) lines.push(`Telefon: ${letter.phone}`);
+  if (letter.email) lines.push(`E-Mail: ${letter.email}`);
+  if (letter.web) lines.push(`Web: ${letter.web}`);
+  lines.push('', plain(letter.signature, bag));
+  return lines.join('\n').slice(0, 8000);
+}
+
 function letterHtml(letter: Record<string, string>, bag: Record<string, string>) {
   const head = httpsUrl(letter.header_image);
   const foot = httpsUrl(letter.footer_image);
@@ -125,7 +138,13 @@ Deno.serve(async (req: Request) => {
       const data = { ...(prev?.data || {}), resend_api_key: apiKey };
       const { error } = await admin.from('firm_secrets').upsert({ firm_id: actor.firmId, data, updated_at: new Date().toISOString() });
       if (error) return json({ error: 'save' }, 500);
-      return json({ ok: true });
+      return json({ ok: true, api_key: apiKey });
+    }
+
+    if (action === 'read_key') {
+      if (!isManager(actor.role)) return json({ error: 'forbidden' }, 403);
+      const { data: secret } = await admin.from('firm_secrets').select('data').eq('firm_id', actor.firmId).maybeSingle();
+      return json({ api_key: String(secret?.data?.resend_api_key || '') });
     }
 
     if (action !== 'send') return json({ error: 'unknown action' }, 400);
@@ -152,6 +171,8 @@ Deno.serve(async (req: Request) => {
     const apiKey = String(secret?.data?.resend_api_key || '').trim();
     const bag = { ad, soyad, tarih, saat, adres, firma: String(firm.name || '') };
     const html = letterHtml(letter, bag);
+    const text = letterText(letter, bag);
+    const reply = clip(letter.email, 180);
     const subject = String(letter.subject || 'Terminbestätigung').replace(/\{(ad|soyad|tarih|saat|adres|firma)\}/g, (_, key) => bag[key] || '');
     const fromName = clip(letter.from_name, 80).replace(/[\r\n<>"]/g, '') || 'Termin';
     let durum = 'Hatalı';
@@ -167,6 +188,8 @@ Deno.serve(async (req: Request) => {
           to: [email],
           subject: subject.slice(0, 180),
           html,
+          text,
+          ...(reply.includes('@') ? { reply_to: reply } : {}),
         }),
       });
       if (resp.ok) durum = 'Başarılı';
