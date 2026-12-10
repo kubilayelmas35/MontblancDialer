@@ -104,7 +104,7 @@ function mailBag(form, firmName) {
   return { ad: form.ad, soyad: form.soyad, tarih: form.tarih, saat: form.saat, adres: form.adres, firma: firmName || '' };
 }
 
-let _mail = { letter: null, firmName: '', firmId: '', upcoming: [], past: [], sent: [], tab: 'wait', apptId: '' };
+let _mail = { letter: null, firmName: '', firmId: '', upcoming: [], past: [], sent: [], tab: 'wait', apptId: '', loadError: '' };
 
 function mailPreview() {
   const host = document.getElementById('mail-preview');
@@ -155,7 +155,8 @@ function mailPaintLists() {
   };
   if (wait) {
     const rows = _mail.upcoming.filter(hit);
-    wait.replaceChildren(...(rows.length ? rows.map((row) => item(row, 'wait')) : [mailEmpty(mailSay('Yaklaşan randevu yok', 'Keine kommenden Termine'))]));
+    const empty = _mail.loadError || mailSay('Yaklaşan randevu yok', 'Keine kommenden Termine');
+    wait.replaceChildren(...(rows.length ? rows.map((row) => item(row, 'wait')) : [mailEmpty(empty)]));
   }
   if (past) {
     const rows = _mail.past.filter(hit);
@@ -348,6 +349,7 @@ async function loadMailPage() {
     _mail.upcoming = [];
     _mail.past = [];
     _mail.sent = [];
+    _mail.loadError = '';
     mailPaintLists();
     return;
   }
@@ -356,9 +358,22 @@ async function loadMailPage() {
   _mail.letter = mailMergeLetter(firms?.[0]?.settings?.mail_letter, _mail.firmName, fid);
   if (canEdit) mailEditorWrite(_mail.letter);
   const today = typeof mbBusinessToday === 'function' ? mbBusinessToday() : new Date().toISOString().slice(0, 10);
+  const from = typeof mbInstantGte === 'function' ? mbInstantGte(today) : `${today}T00:00:00`;
   const who = canEdit ? '' : `&agent_id=eq.${currentUser.id}`;
-  const q = `appointments?select=id,nachname,strasse,plz,ortschaft,termin_tarih,agent_id&firm_id=eq.${fid}&termin_tarih=not.is.null&durum=not.in.(ai_sales,callback)&order=termin_tarih.asc${who}`;
-  const rows = typeof mbFetchAll === 'function' ? await mbFetchAll(q).catch(() => []) : await sb(q + '&limit=500').catch(() => []);
+  const cols = 'id,nachname,strasse,plz,ortschaft,termin_tarih,agent_id';
+  const base = `appointments?select=${cols}&firm_id=eq.${fid}&termin_tarih=not.is.null&durum=not.in.(ai_sales,callback)${who}`;
+  let rows = [];
+  _mail.loadError = '';
+  try {
+    const [upcomingRows, pastRows] = await Promise.all([
+      sb(`${base}&termin_tarih=gte.${from}&order=termin_tarih.asc&limit=500`),
+      sb(`${base}&termin_tarih=lt.${from}&order=termin_tarih.desc&limit=200`),
+    ]);
+    rows = [...(upcomingRows || []), ...(pastRows || [])];
+  } catch (e) {
+    _mail.loadError = mailSay('Randevular yüklenemedi', 'Termine konnten nicht geladen werden');
+    rows = [];
+  }
   const upcoming = [];
   const past = [];
   (rows || []).forEach((row) => {
