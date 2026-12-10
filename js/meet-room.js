@@ -62,7 +62,13 @@ function meetWatchBox() {
   }
   window.addEventListener('resize', meetBox);
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && _meet.api) meetBox();
+    if (!_meet.api) return;
+    if (document.visibilityState === 'hidden') {
+      void meetOpenTabPip();
+    } else {
+      meetBox();
+      if (document.pictureInPictureElement) document.exitPictureInPicture?.().catch(() => {});
+    }
   });
 }
 
@@ -98,8 +104,87 @@ function meetPopToggle() {
   else meetPark();
 }
 
+function meetStopTabPip() {
+  try { _meet.capture?.getTracks?.().forEach((track) => track.stop()); } catch (e) {}
+  _meet.capture = null;
+  const video = _meet.pipVideo;
+  if (video) {
+    video.srcObject = null;
+    if (document.pictureInPictureElement === video) document.exitPictureInPicture?.().catch(() => {});
+  }
+  try {
+    navigator.mediaSession?.setMicrophoneActive?.(false);
+    navigator.mediaSession?.setCameraActive?.(false);
+    navigator.mediaSession?.setActionHandler?.('enterpictureinpicture', null);
+  } catch (e) {}
+}
+
+function meetArmTabPip() {
+  try {
+    if (!navigator.mediaSession?.setActionHandler) return;
+    navigator.mediaSession.setMicrophoneActive?.(true);
+    navigator.mediaSession.setCameraActive?.(true);
+    navigator.mediaSession.setActionHandler('enterpictureinpicture', () => meetOpenTabPip());
+  } catch (e) {}
+}
+
+function meetStartCapture() {
+  if (_meet.capture?.getVideoTracks?.().some((track) => track.readyState === 'live')) return Promise.resolve(_meet.capture);
+  if (!navigator.mediaDevices?.getDisplayMedia) return Promise.resolve(null);
+  const opts = {
+    video: { frameRate: 30 },
+    audio: false,
+    preferCurrentTab: true,
+    selfBrowserSurface: 'include',
+    monitorTypeSurfaces: 'exclude',
+    surfaceSwitching: 'exclude',
+  };
+  const run = (options) => navigator.mediaDevices.getDisplayMedia(options).then((stream) => {
+    _meet.capture = stream;
+    stream.getVideoTracks()[0]?.addEventListener('ended', () => { if (_meet.capture === stream) _meet.capture = null; });
+    return stream;
+  });
+  return run(opts).catch(() => run({ video: true, audio: false }).catch(() => null));
+}
+
+async function meetCropCapture() {
+  const track = _meet.capture?.getVideoTracks?.()[0];
+  const anchor = document.getElementById('meet-anchor');
+  if (!track || !anchor || track._meetCrop || !window.RestrictionTarget?.fromElement) return;
+  try {
+    const target = await RestrictionTarget.fromElement(anchor);
+    await track.restrictTo(target);
+    track._meetCrop = true;
+  } catch (e) {}
+}
+
+async function meetOpenTabPip() {
+  if (!_meet.api || _meet.pipOpening || document.pictureInPictureElement) return;
+  const stream = _meet.capture;
+  if (!stream) return;
+  _meet.pipOpening = true;
+  try {
+    let video = _meet.pipVideo;
+    if (!video) {
+      video = document.createElement('video');
+      video.muted = true;
+      video.autoplay = true;
+      video.playsInline = true;
+      video.setAttribute('playsinline', '');
+      video.className = 'meet-tab-pip';
+      document.body.appendChild(video);
+      _meet.pipVideo = video;
+    }
+    if (video.srcObject !== stream) video.srcObject = stream;
+    await video.play().catch(() => {});
+    if (document.pictureInPictureElement !== video) await video.requestPictureInPicture();
+  } catch (e) {}
+  _meet.pipOpening = false;
+}
+
 function meetHangup() {
   const was = !!_meet.api;
+  meetStopTabPip();
   _meet.pop = false;
   const api = _meet.api;
   _meet.api = null;
@@ -230,9 +315,12 @@ async function meetJoin() {
   const slot = document.getElementById('meet-anchor-slot');
   const lobby = document.getElementById('meet-lobby');
   if (!slot) return;
+  const captureP = meetStartCapture();
+  meetArmTabPip();
   try {
     await meetLoadApi();
   } catch (e) {
+    captureP.then(() => meetStopTabPip());
     if (typeof toast === 'function') toast(meetSay('Toplantı motoru açılmadı', 'Besprechung startet nicht'), 'err');
     return;
   }
@@ -273,6 +361,7 @@ async function meetJoin() {
   meetWatchBox();
   meetBox();
   requestAnimationFrame(meetBox);
+  captureP.then(() => meetCropCapture());
   meetMarkLive();
   const remember = (who) => {
     const label = String(who?.displayName || who?.formattedDisplayName || '').trim();
@@ -359,17 +448,21 @@ async function meetPickFirm(firmId) {
   await meetOpenFirm(firmId, firm?.name ? `${firm.name}` : '');
 }
 
-let _meetSeenReady = false;
-const _meetSeen = new Set();
+const _meetShown = new Set();
+const _meetDismissed = new Set();
 
-function meetSeenLoad() {
+function meetDismissLoad() {
   try {
-    JSON.parse(sessionStorage.getItem('mb_meet_seen') || '[]').forEach((id) => _meetSeen.add(String(id)));
+    JSON.parse(localStorage.getItem('mb_meet_dismissed') || '[]').forEach((id) => _meetDismissed.add(String(id)));
   } catch (e) {}
 }
 
-function meetSeenSave() {
-  try { sessionStorage.setItem('mb_meet_seen', JSON.stringify([..._meetSeen])); } catch (e) {}
+function meetDismiss(id) {
+  const key = String(id || '');
+  if (!key) return;
+  _meetDismissed.add(key);
+  _meetShown.add(key);
+  try { localStorage.setItem('mb_meet_dismissed', JSON.stringify([..._meetDismissed].slice(-80))); } catch (e) {}
 }
 
 function meetInviteStack() {
@@ -387,40 +480,50 @@ function meetInviteCard(row) {
   const title = row.meet_rooms?.title || meetSay('Toplantı', 'Besprechung');
   const card = document.createElement('div');
   card.className = 'meet-invite-card';
+  card.dataset.room = roomId;
   card.innerHTML = `<div class="meet-invite-kicker">${meetEsc(meetSay('Toplantı daveti', 'Besprechungseinladung'))}</div><strong>${meetEsc(title)}</strong><p>${meetEsc(meetSay('Seni odaya aldılar.', 'Du wurdest in den Raum geholt.'))}</p><div class="meet-invite-actions"><button type="button" class="btn btn-primary btn-sm">${meetEsc(meetSay('Katıl', 'Beitreten'))}</button><button type="button" class="btn btn-ghost btn-sm">${meetEsc(meetSay('Sonra', 'Später'))}</button></div>`;
   const [join, later] = card.querySelectorAll('button');
   join.onclick = () => {
+    meetDismiss(roomId);
     card.remove();
     meetAcceptInvite(row.meet_rooms?.firm_id || '');
   };
-  later.onclick = () => card.remove();
+  later.onclick = () => {
+    meetDismiss(roomId);
+    card.remove();
+  };
   meetInviteStack().appendChild(card);
 }
 
 async function meetInviteTick() {
   const uid = currentUser?.id;
   if (!uid || typeof sb !== 'function') return;
-  const rows = await sb(`meet_invites?user_id=eq.${uid}&select=room_id,created_at,meet_rooms(title,firm_id)&order=created_at.desc&limit=8`).catch(() => []);
-  if (!_meetSeenReady) {
-    (rows || []).forEach((row) => _meetSeen.add(String(row.room_id || '')));
-    _meetSeenReady = true;
-    meetSeenSave();
-    return;
+  let rows = await sb(`meet_invites?user_id=eq.${uid}&select=room_id,created_at,meet_rooms(title,firm_id)&order=created_at.desc&limit=8`).catch(() => null);
+  if (!Array.isArray(rows)) {
+    rows = await sb(`meet_invites?user_id=eq.${uid}&select=room_id,created_at&order=created_at.desc&limit=8`).catch(() => null);
   }
-  (rows || []).forEach((row) => {
+  if (!Array.isArray(rows)) return;
+  for (const row of rows) {
     const id = String(row.room_id || '');
-    if (!id || _meetSeen.has(id)) return;
-    _meetSeen.add(id);
-    meetSeenSave();
-    if (_meet.api && String(_meet.room?.id || '') === id) return;
+    if (!id || _meetDismissed.has(id) || _meetShown.has(id)) continue;
+    if (_meet.api && String(_meet.room?.id || '') === id) {
+      meetDismiss(id);
+      continue;
+    }
+    if (!row.meet_rooms) {
+      const rooms = await sb(`meet_rooms?id=eq.${id}&select=title,firm_id&limit=1`).catch(() => []);
+      row.meet_rooms = rooms?.[0] || null;
+    }
+    _meetShown.add(id);
     meetInviteCard(row);
-  });
+  }
 }
 
 function meetInviteWatch() {
   if (window._meetInviteTimer) return;
-  meetSeenLoad();
-  window._meetInviteTimer = setInterval(() => { void meetInviteTick(); }, 15000);
+  meetDismissLoad();
+  window._meetInviteTimer = setInterval(() => { void meetInviteTick(); }, 8000);
+  window.addEventListener('focus', () => { void meetInviteTick(); });
   void meetInviteTick();
 }
 

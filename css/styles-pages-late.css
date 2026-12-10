@@ -1910,4 +1910,5 @@ button.firm-bal:hover { border-color: var(--green); }
 .meet-invite-card strong { font-size: 16px; }
 .meet-invite-card p { margin: 0; font-size: 13px; color: var(--text-2, #3d4d5c); }
 .meet-invite-actions { display: flex; gap: 8px; margin-top: 6px; }
+.meet-tab-pip { position: fixed; left: 0; bottom: 0; width: 240px; height: 135px; opacity: 0.01; pointer-events: none; z-index: 0; }
 #callin-page-logo.is-live .tb-logo-mark { animation: dialer-nav-blink 1s ease-in-out infinite; }
