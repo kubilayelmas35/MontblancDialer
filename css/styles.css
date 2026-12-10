@@ -4003,6 +4003,56 @@ box-shadow: var(--shadow);
 #page-dashboard[data-dash-role="agent"] .dash-row[data-dash-row="live"],
 #page-dashboard[data-dash-role="qc"] .dash-row[data-dash-row="live"],
 #page-dashboard[data-dash-role="qc"] #dash-stat-cost { display:none !important; }
+#page-dashboard[data-dash-role="agent"] .stats-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+#page-dashboard[data-dash-role="agent"] .stats-grid .stat-card {
+  border: 1px solid transparent;
+  border-radius: 16px;
+  min-height: 112px;
+  box-shadow: none;
+}
+#page-dashboard[data-dash-role="agent"] .stats-grid .stat-lbl {
+  font-weight: 800;
+  letter-spacing: .04em;
+}
+#page-dashboard[data-dash-role="agent"] .stats-grid .stat-val {
+  font-size: 32px;
+  margin-top: 8px;
+}
+#page-dashboard[data-dash-role="agent"] .stat-card.stat-blue {
+  background: linear-gradient(160deg, #1e3a8a 0%, #2563eb 100%);
+  color: #fff;
+}
+#page-dashboard[data-dash-role="agent"] .stat-card.stat-blue .stat-lbl,
+#page-dashboard[data-dash-role="agent"] .stat-card.stat-blue .stat-meta,
+#page-dashboard[data-dash-role="agent"] .stat-card.stat-blue .stat-delta,
+#page-dashboard[data-dash-role="agent"] .stat-card.stat-blue .stat-delta.up,
+#page-dashboard[data-dash-role="agent"] .stat-card.stat-blue .stat-delta.down,
+#page-dashboard[data-dash-role="agent"] .stat-card.stat-blue .stat-delta.flat { color: rgba(255,255,255,.86); }
+#page-dashboard[data-dash-role="agent"] .stat-card.stat-green { background: #ecfdf3; color: #166534; }
+#page-dashboard[data-dash-role="agent"] .stat-card.stat-green .stat-lbl,
+#page-dashboard[data-dash-role="agent"] .stat-card.stat-green .stat-meta { color: #166534; }
+#page-dashboard[data-dash-role="agent"] .stat-card.stat-yellow { background: #fffbeb; color: #92400e; }
+#page-dashboard[data-dash-role="agent"] .stat-card.stat-yellow .stat-lbl,
+#page-dashboard[data-dash-role="agent"] .stat-card.stat-yellow .stat-meta { color: #92400e; }
+#page-dashboard[data-dash-role="agent"] .stat-card.dash-stat-win { background: #eff6ff; color: #1d4ed8; }
+#page-dashboard[data-dash-role="agent"] .stat-card.dash-stat-win .stat-lbl,
+#page-dashboard[data-dash-role="agent"] .stat-card.dash-stat-win .stat-meta { color: #1d4ed8; }
+#page-dashboard[data-dash-role="agent"] .stat-card.stat-purple { background: #f5f3ff; color: #6d28d9; }
+#page-dashboard[data-dash-role="agent"] .stat-card.stat-purple .stat-lbl,
+#page-dashboard[data-dash-role="agent"] .stat-card.stat-purple .stat-meta { color: #6d28d9; }
+#page-dashboard[data-dash-role="agent"] .dash-day-card { border-radius: 16px; }
+#page-dashboard[data-dash-role="agent"] .dash-agent-day .dash-day-card:nth-child(1) { background: #fffbeb; }
+#page-dashboard[data-dash-role="agent"] .dash-agent-day .dash-day-card:nth-child(2) { background: #ecfdf3; }
+#page-dashboard[data-dash-role="agent"] .dash-agent-day .dash-day-card:nth-child(3) { background: #eff6ff; }
+@media (max-width: 1100px) {
+  #page-dashboard[data-dash-role="agent"] .stats-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  #page-dashboard[data-dash-role="agent"] .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #page-dashboard[data-dash-role="agent"] .stats-grid .stat-val { font-size: 26px; }
+}
 .dash-agent-day { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:0 0 14px; }
 .dash-agent-day[hidden] { display:none !important; }
 .dash-day-card { margin:0; min-width:0; display:flex; flex-direction:column; padding:14px 16px; }

@@ -111,8 +111,8 @@ function mbDashOutcomeHtml(logs) {
     ['negative', mbDashTr('Olumsuz', 'Negativ'), '#f87171'],
     ['no_answer', mbDashTr('Cevap yok', 'Keine Antwort'), '#94a3b8'],
     ['callback', mbDashTr('Geri ara', 'Rückruf'), '#38bdf8'],
-    ['machine', mbDashTr('Telesekreter', 'Mailbox'), '#fbbf24'],
   ];
+  if (mbDashRole() !== 'agent') keys.push(['machine', mbDashTr('Telesekreter', 'Mailbox'), '#fbbf24']);
   const counts = {};
   (logs || []).forEach((log) => {
     const key = mbDashOutcomeKey(log);
@@ -717,7 +717,8 @@ async function mbDashDeltas(logs, ff, agentQ, rangeKey, from, to) {
   mbDashPaintDelta('d-calls-delta', now.calls, before.calls);
   mbDashPaintDelta('d-appt-delta', bookedNow || 0, bookedPrev || 0);
   mbDashPaintDelta('d-cb-delta', now.cb, before.cb);
-  mbDashPaintDelta('d-vm-delta', now.vm, before.vm);
+  if (mbDashRole() === 'agent') mbDashPaintDelta('d-vm-delta', 0, null);
+  else mbDashPaintDelta('d-vm-delta', now.vm, before.vm);
   mbDashPaintDelta('d-talk-delta', now.talk, before.talk, mbDashTr(' dk', ' Min'));
 }
 

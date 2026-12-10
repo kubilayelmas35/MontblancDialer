@@ -436,7 +436,14 @@ function renderTakvimFailed() {
   const sec = document.getElementById(window._takvimFailedSecId || 'takvim-failed-section');
   const grid = document.getElementById(window._takvimFailedGridId || 'takvim-failed-grid');
   if (!sec || !grid) return;
-  const failed = takvimSlots.filter((s) => s.alta_tasindi);
+  const isAdmin = typeof mbIsFirmAdmin === 'function' && mbIsFirmAdmin();
+  const mine = String(currentUser?.id || '');
+  const failed = takvimSlots.filter((s) => {
+    if (!s.alta_tasindi) return false;
+    if (isAdmin) return true;
+    const appt = (takvimAppts || []).find((a) => a.id === s.appointment_id);
+    return !!(appt && mine && String(appt.agent_id || '') === mine);
+  });
   const [rangeStart, rangeEnd] = takvimVisibleDateRange();
   const byDay = {};
   failed.forEach((s) => {
@@ -470,9 +477,12 @@ function renderTakvimFailed() {
       const nm = appt ? appt.nachname : '—';
       const fv = getSlotGradientAndText(s, appt);
       const badge = appt && typeof takvimPlzBadge === 'function' ? takvimPlzBadge(appt) : '';
+      const upBtn = isAdmin
+        ? `<button type="button" data-up="${s.id}" style="border:0;border-radius:4px;background:#14532d;color:#fff;font-size:9px;font-weight:800;padding:2px 6px;cursor:pointer;">${typeof t === 'function' ? t('cal.up') : 'Üste al'}</button>`
+        : '';
       h += `<div data-failed="${s.id}" style="position:relative;display:flex;align-items:center;gap:4px;font-size:9px;font-weight:700;padding:4px 6px;border-radius:4px;cursor:pointer;background:${fv.background};color:${fv.color};">
 ${badge}
-<button type="button" data-up="${s.id}" style="border:0;border-radius:4px;background:#14532d;color:#fff;font-size:9px;font-weight:800;padding:2px 6px;cursor:pointer;">${typeof t === 'function' ? t('cal.up') : 'Üste al'}</button>
+${upBtn}
 <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${nm}</span>
 </div>`;
     });

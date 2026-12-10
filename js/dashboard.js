@@ -2341,6 +2341,27 @@ function mbInitDashRows() {
   });
 }
 
+function mbDashPaintFourthStat(onlySelf, isTr, counts) {
+  const val = document.getElementById('d-vm');
+  const card = val?.closest('.stat-card');
+  const lbl = card?.querySelector('.stat-lbl');
+  const meta = card?.querySelector('.stat-meta');
+  if (!val || !card || !lbl || !meta) return;
+  if (onlySelf) {
+    lbl.textContent = isTr ? 'Başarılı' : 'Erfolgreich';
+    meta.textContent = isTr ? 'randevu sonucu' : 'Termin erfolgreich';
+    val.textContent = String(counts?.okAppts || 0);
+    card.classList.remove('stat-red');
+    card.classList.add('dash-stat-win');
+    return;
+  }
+  lbl.textContent = isTr ? 'Telesekreter' : 'Mailbox';
+  meta.textContent = isTr ? 'AMD yakaladı' : 'AMD erkannt';
+  val.textContent = String(counts?.vms || 0);
+  card.classList.add('stat-red');
+  card.classList.remove('dash-stat-win');
+}
+
 async function loadDashboard() {
 const eomP = typeof loadDashCompetitionCard === 'function' ? loadDashCompetitionCard().catch((e) => console.warn('comp', e)) : null;
 const storedRange = typeof mbEntryReportRange === 'function' ? mbEntryReportRange() : null;
@@ -2437,12 +2458,13 @@ const total = logs.length;
 const appts = (apptRows || []).filter((a) => a && a.durum !== 'ai_sales' && a.durum !== 'callback' && a.termin_tarih).length;
 const cbs   = logs.filter(l=>l.outcome==='callback').length;
 const vms   = logs.filter(l=>l.amd_result==='machine').length;
+const okAppts = (apptRows || []).filter((a) => String(a?.durum || '').toLowerCase() === 'basarili').length;
 const cost  = logs.reduce((s,l)=>s+(l.cost_usd||0),0);
 const talk  = logs.reduce((s,l)=>s+(l.duration_sec||0),0);
 document.getElementById('d-calls').textContent  = total;
 document.getElementById('d-appt').textContent   = appts;
 document.getElementById('d-cb').textContent     = cbs;
-document.getElementById('d-vm').textContent     = vms;
+mbDashPaintFourthStat(onlySelf, isTr, { vms, okAppts });
 const dashCur = await dashCurP;
 document.getElementById('d-cost').textContent = typeof formatMoney === 'function' ? formatMoney(cost, dashCur) : `${Number(cost || 0).toFixed(2)} €`;
 const talkMin = Math.floor(talk/60);
