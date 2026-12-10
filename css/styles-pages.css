@@ -447,10 +447,10 @@ min-height: 0;
 }
 .tak-slot-cust {
   position: absolute;
-  right: 58px;
+  right: 4px;
   bottom: 3px;
   z-index: 8;
-  max-width: 48%;
+  max-width: calc(100% - 8px);
   padding: 1px 6px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--bg-2) 92%, transparent);
@@ -462,6 +462,11 @@ min-height: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   pointer-events: none;
+  transition: right 0.12s ease, max-width 0.12s ease;
+}
+.takvim-slot-el:hover .tak-slot-cust {
+  right: 58px;
+  max-width: calc(100% - 66px);
 }
 .takvim-search {
   width: min(280px, 100%);
