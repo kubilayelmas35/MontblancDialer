@@ -480,7 +480,9 @@ function opsWrongAfterMin() {
 }
 
 function opsWrongHoldUntil() {
-  return 0;
+  const at = Date.parse(_opsDirective.at || '');
+  if (!Number.isFinite(at) || at <= 0) return 0;
+  return at + 15000;
 }
 
 function opsScheduleWrongHold() {
@@ -1221,9 +1223,12 @@ function opsShowSample(kind) {
     const effect = document.getElementById('notif-settings-card')?.dataset.campEffect || _opsAlerts.campEffect || 'aurora';
     opsMountStripSample(body, effect, true);
     opsRememberNotice(title, body, opsPickedColor('camp', opsSoundEntry('camp').color), 'camp');
-    const sentence = 'Yanlış kampanyadasın. Seçmelisin: 85, 96. Kapatmalısın: Eski Kampanya.';
-    opsMountWrongSample(sentence);
-    opsRememberNotice('Yanlış kampanya', sentence, opsPickedColor('wrong', opsSoundEntry('wrong').color), 'camp');
+    _opsSampleWrongTimer = setTimeout(() => {
+      _opsSampleWrongTimer = null;
+      const sentence = 'Yanlış kampanyadasın. Seçmelisin: 85, 96. Kapatmalısın: Eski Kampanya.';
+      opsMountWrongSample(sentence);
+      opsRememberNotice('Yanlış kampanya', sentence, opsPickedColor('wrong', opsSoundEntry('wrong').color), 'camp');
+    }, 15000);
     return;
   }
   if (kind === 'data') {
