@@ -1895,13 +1895,15 @@ button.firm-bal:hover { border-color: var(--green); }
   .meet-shell { grid-template-columns: 1fr; }
   .meet-stage { min-height: 460px; }
 }
-#meet-pop { position: fixed; right: 18px; bottom: 18px; z-index: 1400; width: min(380px, calc(100vw - 24px)); height: 248px; display: flex; flex-direction: column; background: #111827; color: #fff; border-radius: 16px; overflow: hidden; box-shadow: 0 18px 50px rgba(0,0,0,.4); }
-#meet-pop[hidden] { display: none !important; }
-.meet-pop-bar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: #0b1220; }
+#meet-anchor { position: fixed; z-index: 40; display: flex; flex-direction: column; background: #111827; overflow: hidden; border-radius: 16px; }
+#meet-anchor[hidden] { display: none !important; }
+#meet-anchor.is-pop { z-index: 1400; box-shadow: 0 18px 50px rgba(0,0,0,.4); }
+#meet-anchor-slot { position: relative; flex: 1; min-height: 0; }
+#meet-anchor-slot iframe { width: 100% !important; height: 100% !important; border: 0; }
+.meet-pop-bar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: #0b1220; color: #fff; }
+.meet-pop-bar[hidden] { display: none !important; }
 .meet-pop-bar strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 .meet-pop-bar .btn { color: #fff; }
-#meet-pop-slot { position: relative; flex: 1; min-height: 0; }
-#meet-pop-slot #meet-frame { position: absolute; inset: 0; }
 #meet-invite-stack { position: fixed; top: 16px; right: 16px; z-index: 1450; display: flex; flex-direction: column; gap: 10px; width: min(340px, calc(100vw - 24px)); }
 .meet-invite-card { background: var(--bg-2, #fff); color: var(--text, #14202b); border: 1px solid var(--border, #e5e7eb); border-left: 4px solid var(--accent, #2563eb); border-radius: 14px; padding: 14px; box-shadow: 0 14px 40px rgba(0,0,0,.18); display: flex; flex-direction: column; gap: 6px; }
 .meet-invite-kicker { font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--accent, #2563eb); }

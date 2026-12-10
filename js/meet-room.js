@@ -6,7 +6,7 @@ function meetEsc(value) {
   return String(value ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 }
 
-let _meet = { api: null, room: null, allowed: false, invites: [], people: [], firms: [] };
+let _meet = { api: null, room: null, allowed: false, invites: [], people: [], firms: [], pop: false };
 const MEET_DOMAIN = 'jitsi.riot.im';
 
 function meetSecret() {
@@ -20,30 +20,69 @@ function meetMarkLive() {
   document.getElementById('nav-toplanti-btn')?.classList.toggle('dialer-calling', on);
 }
 
-function meetUnpark() {
-  const frame = document.getElementById('meet-frame');
+function meetBox() {
+  const anchor = document.getElementById('meet-anchor');
+  if (!anchor) return;
+  if (!_meet.api) {
+    anchor.hidden = true;
+    return;
+  }
+  anchor.hidden = false;
+  const onPage = !!document.getElementById('page-toplanti')?.classList.contains('active');
+  const pop = _meet.pop || !onPage;
+  anchor.classList.toggle('is-pop', pop);
+  const bar = document.getElementById('meet-pop-bar');
+  if (bar) bar.hidden = !pop;
+  if (pop) {
+    anchor.style.top = 'auto';
+    anchor.style.left = 'auto';
+    anchor.style.right = '18px';
+    anchor.style.bottom = '18px';
+    anchor.style.width = 'min(380px, calc(100vw - 24px))';
+    anchor.style.height = '248px';
+    return;
+  }
   const stage = document.querySelector('#page-toplanti .meet-stage');
-  const pop = document.getElementById('meet-pop');
-  if (frame && stage && frame.parentElement !== stage) stage.appendChild(frame);
-  if (pop) pop.hidden = true;
+  const rect = stage?.getBoundingClientRect();
+  anchor.style.right = 'auto';
+  anchor.style.bottom = 'auto';
+  if (!rect || rect.width < 20 || rect.height < 20) return;
+  anchor.style.top = `${rect.top}px`;
+  anchor.style.left = `${rect.left}px`;
+  anchor.style.width = `${rect.width}px`;
+  anchor.style.height = `${rect.height}px`;
+}
+
+function meetWatchBox() {
+  if (_meet.boxWatch) return;
+  const stage = document.querySelector('#page-toplanti .meet-stage');
+  if (stage && window.ResizeObserver) {
+    _meet.boxWatch = new ResizeObserver(() => meetBox());
+    _meet.boxWatch.observe(stage);
+  }
+  window.addEventListener('resize', meetBox);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && _meet.api) meetBox();
+  });
+}
+
+function meetUnpark() {
+  _meet.pop = false;
+  meetBox();
   const lobby = document.getElementById('meet-lobby');
   if (lobby && _meet.api) lobby.hidden = true;
 }
 
 function meetPark() {
   if (!_meet.api) return false;
-  const frame = document.getElementById('meet-frame');
-  const slot = document.getElementById('meet-pop-slot');
-  const pop = document.getElementById('meet-pop');
-  if (!frame || !slot || !pop) return false;
-  slot.appendChild(frame);
-  pop.hidden = false;
+  _meet.pop = true;
   const title = document.getElementById('meet-pop-title');
   if (title) title.textContent = _meet.room?.title || meetSay('Toplantı', 'Besprechung');
+  meetBox();
   const lobby = document.getElementById('meet-lobby');
   if (lobby) {
     lobby.hidden = false;
-    lobby.innerHTML = `<div class="meet-lobby-card"><h2>${meetEsc(meetSay('Küçük pencerede', 'Im kleinen Fenster'))}</h2><p>${meetEsc(meetSay('Aynı toplantı köşede açık. Yeniden katılmana gerek yok.', 'Dieselbe Besprechung bleibt in der Ecke. Du musst nicht neu beitreten.'))}</p><button type="button" class="btn btn-primary" onclick="meetGrow()">${meetEsc(meetSay('Büyüt', 'Vergrößern'))}</button></div>`;
+    lobby.innerHTML = `<div class="meet-lobby-card"><h2>${meetEsc(meetSay('Küçük pencerede', 'Im kleinen Fenster'))}</h2><p>${meetEsc(meetSay('Aynı toplantı sürüyor. Yeniden katılma.', 'Dieselbe Besprechung läuft. Nicht neu beitreten.'))}</p><button type="button" class="btn btn-primary" onclick="meetGrow()">${meetEsc(meetSay('Büyüt', 'Vergrößern'))}</button></div>`;
   }
   meetMarkLive();
   return true;
@@ -55,20 +94,20 @@ function meetGrow() {
 }
 
 function meetPopToggle() {
-  const pop = document.getElementById('meet-pop');
-  if (pop && !pop.hidden) meetGrow();
+  if (_meet.pop) meetGrow();
   else meetPark();
 }
 
 function meetHangup() {
   const was = !!_meet.api;
-  meetUnpark();
+  _meet.pop = false;
   const api = _meet.api;
   _meet.api = null;
   _meet.people = [];
   try { api?.dispose(); } catch (e) {}
-  const frame = document.getElementById('meet-frame');
-  if (frame) frame.replaceChildren();
+  const slot = document.getElementById('meet-anchor-slot');
+  if (slot) slot.replaceChildren();
+  meetBox();
   meetMarkLive();
   if (was) meetPaint();
   else meetPaintPeople();
@@ -188,23 +227,24 @@ function meetPaint() {
 
 async function meetJoin() {
   if (!_meet.allowed || !_meet.room?.secret || _meet.api) return;
-  const frame = document.getElementById('meet-frame');
+  const slot = document.getElementById('meet-anchor-slot');
   const lobby = document.getElementById('meet-lobby');
-  if (!frame) return;
+  if (!slot) return;
   try {
     await meetLoadApi();
   } catch (e) {
     if (typeof toast === 'function') toast(meetSay('Toplantı motoru açılmadı', 'Besprechung startet nicht'), 'err');
     return;
   }
-  frame.replaceChildren();
+  slot.replaceChildren();
+  _meet.pop = false;
   if (lobby) lobby.hidden = true;
   const name = String(currentUser?.name || meetSay('Katılımcı', 'Teilnehmer'));
   _meet.people = [name];
   meetPaintPeople();
   const api = new window.JitsiMeetExternalAPI(MEET_DOMAIN, {
     roomName: _meet.room.secret,
-    parentNode: frame,
+    parentNode: slot,
     width: '100%',
     height: '100%',
     userInfo: { displayName: name },
@@ -230,6 +270,9 @@ async function meetJoin() {
     },
   });
   _meet.api = api;
+  meetWatchBox();
+  meetBox();
+  requestAnimationFrame(meetBox);
   meetMarkLive();
   const remember = (who) => {
     const label = String(who?.displayName || who?.formattedDisplayName || '').trim();
@@ -406,6 +449,7 @@ async function loadMeetPage() {
     meetUnpark();
     meetPaint();
     meetMarkLive();
+    requestAnimationFrame(meetBox);
     window._meetWantJoin = false;
     return;
   }
