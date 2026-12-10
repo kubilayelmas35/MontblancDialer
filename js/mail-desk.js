@@ -196,6 +196,8 @@ function mailRowFromAppt(appt) {
 function openMailForAppt(appt) {
   if (!appt?.id) return;
   window._mailFocusAppt = appt;
+  if (typeof closeTakvimOverlay === 'function') closeTakvimOverlay();
+  if (typeof closeModal === 'function') closeModal('m-takvim-detail');
   if (typeof navigate === 'function') navigate('mail');
 }
 

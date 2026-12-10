@@ -465,8 +465,8 @@ min-height: 0;
   transition: right 0.12s ease, max-width 0.12s ease;
 }
 .takvim-slot-el:hover .tak-slot-cust {
-  right: 58px;
-  max-width: calc(100% - 66px);
+  right: 90px;
+  max-width: calc(100% - 98px);
 }
 .takvim-search {
   width: min(280px, 100%);
