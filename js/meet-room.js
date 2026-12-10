@@ -8,6 +8,7 @@ function meetEsc(value) {
 
 let _meet = { api: null, room: null, allowed: false, invites: [], people: [], firms: [], pop: false };
 const MEET_DOMAIN = 'jitsi.riot.im';
+const MEET_POP_KEY = 'mb_meet_pop_box';
 
 function meetSecret() {
   const bytes = new Uint8Array(18);
@@ -34,14 +35,10 @@ function meetBox() {
   const bar = document.getElementById('meet-pop-bar');
   if (bar) bar.hidden = !pop;
   if (pop) {
-    anchor.style.top = 'auto';
-    anchor.style.left = 'auto';
-    anchor.style.right = '18px';
-    anchor.style.bottom = '18px';
-    anchor.style.width = 'min(380px, calc(100vw - 24px))';
-    anchor.style.height = '248px';
+    meetPopPaint(anchor, meetPopRead());
     return;
   }
+  anchor.style.opacity = '1';
   const stage = document.querySelector('#page-toplanti .meet-stage');
   const rect = stage?.getBoundingClientRect();
   anchor.style.right = 'auto';
@@ -96,6 +93,136 @@ function meetGrow() {
 function meetPopToggle() {
   if (_meet.pop) meetGrow();
   else meetPark();
+}
+
+function meetPopRead() {
+  const base = { x: null, y: null, w: 380, h: 248, o: 1 };
+  try {
+    const raw = JSON.parse(localStorage.getItem(MEET_POP_KEY) || 'null');
+    if (!raw || typeof raw !== 'object') return base;
+    const x = Number(raw.x);
+    const y = Number(raw.y);
+    const w = Number(raw.w);
+    const h = Number(raw.h);
+    const o = Number(raw.o);
+    return {
+      x: Number.isFinite(x) ? x : null,
+      y: Number.isFinite(y) ? y : null,
+      w: Number.isFinite(w) ? w : 380,
+      h: Number.isFinite(h) ? h : 248,
+      o: Number.isFinite(o) ? o : 1,
+    };
+  } catch (e) {
+    return base;
+  }
+}
+
+function meetPopClamp(box) {
+  const maxW = Math.max(240, window.innerWidth - 16);
+  const maxH = Math.max(170, window.innerHeight - 16);
+  const w = Math.round(Math.min(Math.max(box.w || 380, 240), maxW));
+  const h = Math.round(Math.min(Math.max(box.h || 248, 170), maxH));
+  const o = Math.min(Math.max(box.o ?? 1, 0.35), 1);
+  let x = box.x;
+  let y = box.y;
+  if (x != null) x = Math.round(Math.min(Math.max(x, 8), Math.max(8, window.innerWidth - w - 8)));
+  if (y != null) y = Math.round(Math.min(Math.max(y, 8), Math.max(8, window.innerHeight - h - 8)));
+  return { x, y, w, h, o };
+}
+
+function meetPopPaint(anchor, box) {
+  const next = meetPopClamp(box);
+  anchor.style.width = `${next.w}px`;
+  anchor.style.height = `${next.h}px`;
+  anchor.style.opacity = String(next.o);
+  if (next.x == null || next.y == null) {
+    anchor.style.top = 'auto';
+    anchor.style.left = 'auto';
+    anchor.style.right = '18px';
+    anchor.style.bottom = '18px';
+  } else {
+    anchor.style.right = 'auto';
+    anchor.style.bottom = 'auto';
+    anchor.style.left = `${next.x}px`;
+    anchor.style.top = `${next.y}px`;
+  }
+  const fade = document.getElementById('meet-pop-fade');
+  if (fade && document.activeElement !== fade) fade.value = String(Math.round(next.o * 100));
+  return next;
+}
+
+function meetPopWrite(box) {
+  const next = meetPopClamp({ ...meetPopRead(), ...box });
+  try { localStorage.setItem(MEET_POP_KEY, JSON.stringify(next)); } catch (e) {}
+  return next;
+}
+
+function meetPopTrack(ev, onMove) {
+  const pointer = ev.pointerId;
+  try { ev.currentTarget.setPointerCapture(pointer); } catch (e) {}
+  let last = null;
+  const move = (e) => {
+    if (e.pointerId !== pointer) return;
+    const patch = onMove(e);
+    if (!patch) return;
+    last = patch;
+    const anchor = document.getElementById('meet-anchor');
+    if (anchor) meetPopPaint(anchor, { ...meetPopRead(), ...patch });
+  };
+  const up = (e) => {
+    if (e.pointerId !== pointer) return;
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', up);
+    if (last) meetPopWrite(last);
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
+}
+
+function meetPopDrag(ev) {
+  if (ev.button != null && ev.button !== 0) return;
+  if (ev.target.closest('button, input, .meet-pop-resize')) return;
+  const anchor = document.getElementById('meet-anchor');
+  if (!anchor?.classList.contains('is-pop')) return;
+  ev.preventDefault();
+  const rect = anchor.getBoundingClientRect();
+  const dx = ev.clientX - rect.left;
+  const dy = ev.clientY - rect.top;
+  meetPopTrack(ev, (e) => ({ x: e.clientX - dx, y: e.clientY - dy }));
+}
+
+function meetPopResize(ev) {
+  if (ev.button != null && ev.button !== 0) return;
+  const anchor = document.getElementById('meet-anchor');
+  if (!anchor?.classList.contains('is-pop')) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  const rect = anchor.getBoundingClientRect();
+  const sx = ev.clientX;
+  const sy = ev.clientY;
+  meetPopTrack(ev, (e) => ({
+    x: rect.left,
+    y: rect.top,
+    w: rect.width + (e.clientX - sx),
+    h: rect.height + (e.clientY - sy),
+  }));
+}
+
+function meetPopFade(value) {
+  const anchor = document.getElementById('meet-anchor');
+  const next = meetPopWrite({ o: Number(value) / 100 });
+  if (anchor?.classList.contains('is-pop')) meetPopPaint(anchor, next);
+}
+
+async function meetCopyGuestLink() {
+  if (!meetHost() || !_meet.room?.secret) return;
+  const url = `https://${MEET_DOMAIN}/${_meet.room.secret}`;
+  try {
+    await navigator.clipboard.writeText(url);
+    if (typeof toast === 'function') toast(meetSay('Link kopyalandı. Üye olmayan kişi bu adresten girer.', 'Link kopiert. Wer kein Konto hat, tritt hier ein.'), 'ok');
+  } catch (e) {
+    window.prompt(meetSay('Dışarı linki', 'Gastlink'), url);
+  }
 }
 
 async function meetHangup() {
@@ -508,5 +635,9 @@ try {
   window.meetSearchUsers = meetSearchUsers;
   window.meetPickFirm = meetPickFirm;
   window.meetAcceptInvite = meetAcceptInvite;
+  window.meetPopDrag = meetPopDrag;
+  window.meetPopResize = meetPopResize;
+  window.meetPopFade = meetPopFade;
+  window.meetCopyGuestLink = meetCopyGuestLink;
 } catch (e) {}
 setTimeout(() => { try { meetInviteWatch(); } catch (e) {} }, 1200);
