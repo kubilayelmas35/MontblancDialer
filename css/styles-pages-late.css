@@ -1875,9 +1875,10 @@ button.firm-bal:hover { border-color: var(--green); }
 #page-toplanti.page.active { overflow: hidden; min-height: 0; gap: 12px; }
 .meet-shell { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; }
 .meet-stage { position: relative; min-height: 0; border-radius: var(--radius); overflow: hidden; background: #0e1324; }
-#meet-frame { position: absolute; inset: 0; }
+#meet-frame { position: absolute; inset: 0; z-index: 1; }
+#meet-frame:empty { display: none; }
 #meet-frame iframe { width: 100% !important; height: 100% !important; border: 0; }
-#meet-lobby { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px; }
+#meet-lobby { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center; padding: 24px; }
 #meet-lobby[hidden] { display: none !important; }
 .meet-lobby-card { width: min(420px, 100%); background: rgba(255,255,255,.96); color: #14202b; border-radius: 16px; padding: 22px; display: flex; flex-direction: column; gap: 10px; }
 .meet-lobby-card h2 { margin: 0; font-size: 22px; }

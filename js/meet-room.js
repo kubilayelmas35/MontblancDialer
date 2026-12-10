@@ -65,7 +65,7 @@ async function meetEnsureRoom(firmId, title) {
     const made = await sb('meet_rooms', { method: 'POST', prefer: 'return=representation', body: JSON.stringify(body) });
     return Array.isArray(made) ? made[0] : made;
   } catch (e) {
-    const again = await sb(`meet_rooms?firm_id=eq.${firmId}&select=id,firm_id,title,secret&limit=1`);
+    const again = await sb(`meet_rooms?firm_id=eq.${firmId}&select=id,firm_id,title,secret&limit=1`).catch(() => []);
     return again?.[0] || null;
   }
 }
@@ -276,7 +276,15 @@ async function loadMeetPage() {
   }
   const firm = _meet.firms.find((row) => row.id === firmId);
   const title = firm?.name || currentUser?.firm_name || meetSay('Toplantı', 'Besprechung');
-  await meetOpenFirm(firmId, title);
+  try {
+    await meetOpenFirm(firmId, title);
+  } catch (e) {
+    const lobby = document.getElementById('meet-lobby');
+    if (lobby) {
+      lobby.hidden = false;
+      lobby.innerHTML = `<div class="meet-lobby-card"><h2>${meetEsc(meetSay('Oda açılmadı', 'Raum öffnet nicht'))}</h2><p>${meetEsc(e?.message || '')}</p></div>`;
+    }
+  }
 }
 
 try {
