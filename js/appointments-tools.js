@@ -2,6 +2,7 @@
 // ── Context menu ──────────────────────────────
 function showSlotContextMenu(e, slot, appt) {
   e.preventDefault(); e.stopPropagation();
+  if (slot?.durum === 'dolu' && appt && typeof takvimOwnsAppt === 'function' && !takvimOwnsAppt(appt)) return;
   if (typeof takvimHideTip === 'function') takvimHideTip();
   _ctxSlot = slot; _ctxAppt = appt;
   const old = document.getElementById('slot-ctx-menu');

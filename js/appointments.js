@@ -1242,7 +1242,6 @@ function renderTakvimSlots() {
 }
 
 function renderTakvimSlotsMonth() {
-  const isAdmin = mbIsFirmAdmin();
   takvimSlots.filter((s) => takvimSlotListed(s) && takvimSlotPasses(s, takvimApptOf(s))).forEach(s=>{
     const el = takvimMonthSlotHost(s.tarih);
     if (!el) return;
@@ -1250,10 +1249,10 @@ function renderTakvimSlotsMonth() {
     const div = document.createElement('div');
     const vis = getSlotGradientAndText(s, appt);
     div.style.cssText = `font-size:9px;padding:2px 4px;border-radius:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;font-weight:700;background:${vis.background};color:${vis.color};`;
+    const own = !appt || takvimOwnsAppt(appt);
     if (appt) {
-      const show = isAdmin || appt.agent_id === currentUser?.id;
-      const nm = show ? _takvimApptCardName(appt) : '***';
-      const badge = takvimPlzBadge(appt);
+      const nm = own ? _takvimApptCardName(appt) : '***';
+      const badge = own ? takvimPlzBadge(appt) : '';
       const campBit = takvimAllView() ? `${takvimCampShort(s.campaign_id)} ` : '';
       div.textContent = `${s.baslangic_saat.slice(0, 5)} ${campBit}${nm}`;
       if (badge) {
@@ -1263,9 +1262,15 @@ function renderTakvimSlotsMonth() {
     } else {
       div.textContent = `${s.baslangic_saat.slice(0, 5)} Boş`;
     }
-    div.onclick = () => openTakvimSlotDetail(s, appt);
-    div.oncontextmenu = (e) => { e.preventDefault(); takvimHideTip(); showSlotContextMenu(e, s, appt); };
-    if (appt && (isAdmin || appt.agent_id === currentUser?.id)) {
+    if (!own) {
+      div.style.cursor = 'default';
+      div.onclick = (e) => e.stopPropagation();
+      div.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); takvimHideTip(); };
+    } else {
+      div.onclick = () => openTakvimSlotDetail(s, appt);
+      div.oncontextmenu = (e) => { e.preventDefault(); takvimHideTip(); showSlotContextMenu(e, s, appt); };
+    }
+    if (appt && own) {
       div.addEventListener('mouseenter', () => {
         clearTimeout(window._takvimTipTimer);
         window._takvimTipTimer = setTimeout(() => takvimShowTip(div, appt), 280);
@@ -1331,6 +1336,14 @@ ${call}${dist}
 </div>`;
 }
 
+function takvimOwnsAppt(appt) {
+  if (!appt) return false;
+  if (typeof mbIsFirmAdmin === 'function' && mbIsFirmAdmin()) return true;
+  if ((currentUser?.role || '') === 'qc') return true;
+  const mine = String(currentUser?.id || '');
+  return !!mine && String(appt.agent_id || '') === mine;
+}
+
 function makeTakvimSlotEl(slot, appt, isAdmin, colCount) {
   const el = document.createElement('div');
   el.classList.add('takvim-slot-el');
@@ -1386,10 +1399,10 @@ function makeTakvimSlotEl(slot, appt, isAdmin, colCount) {
     el.style.color = '#1e40af';
     el.onclick = (ev) => ev.stopPropagation();
   } else if (appt) {
-    const show = isAdmin || appt.agent_id===currentUser?.id;
-    const plzLine = takvimPlzBadge(appt);
+    const show = takvimOwnsAppt(appt);
+    const plzLine = show ? takvimPlzBadge(appt) : '';
     let distAllHtml = '';
-    if (!plzLine && _takvimDistAllOriginId && _takvimDistAllOriginId !== slot.id && slot.durum === 'dolu') {
+    if (show && !plzLine && _takvimDistAllOriginId && _takvimDistAllOriginId !== slot.id && slot.durum === 'dolu') {
       const origin = takvimSlots.find((x) => x.id === _takvimDistAllOriginId);
       const oa = takvimAppts.find((a) => a.id === origin?.appointment_id);
       if (oa?.plz && appt?.plz) {
@@ -1422,10 +1435,15 @@ ${campLine}<div class="${nmWrap}" style="font-weight:800;font-size:${fzName}px;"
 <div class="${addrWrap}" style="font-size:${fzLine}px;font-weight:600;opacity:.93;">${adr}</div>
 <div class="${addrWrap}" style="font-size:${fzLine}px;font-weight:600;opacity:.93;">${timeLn}</div>
 <div class="${addrWrap}" style="font-size:${fzLine}px;font-weight:600;opacity:.93;">Agent: ${ag}</div></div>${distAllHtml}${custChip}${callBtn}${canQuickAdd ? `<div class="tak-slot-add-wrap" onmousedown="event.stopPropagation()">${takvimSlotQuickAddMarkup(slot.id)}</div>` : ''}`;
-    el.onclick = (ev) => {
-      ev.stopPropagation();
-      openTakvimSlotDetail(slot, appt);
-    };
+    if (show) {
+      el.onclick = (ev) => {
+        ev.stopPropagation();
+        openTakvimSlotDetail(slot, appt);
+      };
+    } else {
+      el.style.cursor = 'default';
+      el.onclick = (ev) => ev.stopPropagation();
+    }
   } else {
     el.innerHTML = `${canShift ? takvimSlotMoveMarkup(slot.id, false) : ''}<div style="font-size:${fzSm}px;font-weight:700;text-align:left;">${slot.baslangic_saat.slice(0,5)}</div>${canQuickAdd ? `<div class="tak-slot-add-wrap" onmousedown="event.stopPropagation()">${takvimSlotQuickAddMarkup(slot.id)}</div>` : ''}`;
     el.onclick = (ev) => {
@@ -1433,8 +1451,14 @@ ${campLine}<div class="${nmWrap}" style="font-weight:800;font-size:${fzName}px;"
       openTakvimSlotDetail(slot, null);
     };
   }
-  el.oncontextmenu = (e) => { e.preventDefault(); if (typeof takvimHideTip === 'function') takvimHideTip(); showSlotContextMenu(e, slot, appt); };
-  if (slot.durum === 'dolu' && appt && (isAdmin || appt.agent_id === currentUser?.id)) {
+  const foreignAppt = slot.durum === 'dolu' && appt && !takvimOwnsAppt(appt);
+  el.oncontextmenu = (e) => {
+    e.preventDefault();
+    if (typeof takvimHideTip === 'function') takvimHideTip();
+    if (foreignAppt) return;
+    showSlotContextMenu(e, slot, appt);
+  };
+  if (slot.durum === 'dolu' && appt && takvimOwnsAppt(appt)) {
     el.addEventListener('mouseenter', () => {
       clearTimeout(window._takvimTipTimer);
       window._takvimTipTimer = setTimeout(() => takvimShowTip(el, appt), 280);

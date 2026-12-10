@@ -391,6 +391,7 @@ async function saveTakvimWhenEdit() {
 }
 
 async function openTakvimSlotDetail(slot, appt) {
+  if (appt && typeof takvimOwnsAppt === 'function' && !takvimOwnsAppt(appt)) return;
   if (!appt && typeof jmSlotBlockedForWorker === 'function' && jmSlotBlockedForWorker(slot)) {
     toast('Bu slot iş ilanından seçilmedi. İş yalnız ilan takviminden seçilen veya oluşturulan slota konur.', 'warn');
     return;
