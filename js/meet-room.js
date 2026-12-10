@@ -7,6 +7,7 @@ function meetEsc(value) {
 }
 
 let _meet = { api: null, room: null, allowed: false, invites: [], people: [], firms: [] };
+const MEET_DOMAIN = 'jitsi.riot.im';
 
 function meetSecret() {
   const bytes = new Uint8Array(18);
@@ -30,7 +31,7 @@ function meetLoadApi() {
   if (window.JitsiMeetExternalAPI) return Promise.resolve();
   return new Promise((resolve, reject) => {
     const script = document.createElement('script');
-    script.src = 'https://meet.jit.si/external_api.js';
+    script.src = `https://${MEET_DOMAIN}/external_api.js`;
     script.async = true;
     script.onload = () => resolve();
     script.onerror = () => reject(new Error('meet'));
@@ -117,12 +118,13 @@ function meetPaint() {
   }
   if (inviteBox) inviteBox.hidden = !meetHost();
   if (side) {
+    const guests = _meet.invites.filter((row) => row.users?.role !== 'ai');
     if (!meetHost()) {
       side.innerHTML = `<div class="meet-empty">${meetEsc(_meet.allowed ? meetSay('Yöneticin seni bu odaya aldı', 'Die Leitung hat dich eingeladen') : meetSay('Davet bekleniyor', 'Einladung offen'))}</div>`;
-    } else if (!_meet.invites.length) {
+    } else if (!guests.length) {
       side.innerHTML = `<div class="meet-empty">${meetEsc(meetSay('Davetli yok', 'Keine Gäste'))}</div>`;
     } else {
-      side.innerHTML = _meet.invites.map((row) => {
+      side.innerHTML = guests.map((row) => {
         const name = row.users?.name || row.user_id;
         const kick = meetHost()
           ? `<button type="button" class="btn btn-ghost btn-sm" onclick="meetUninvite('${meetEsc(row.user_id)}')">${meetEsc(meetSay('Çıkar', 'Entfernen'))}</button>`
@@ -150,7 +152,7 @@ async function meetJoin() {
   const name = String(currentUser?.name || meetSay('Katılımcı', 'Teilnehmer'));
   _meet.people = [name];
   meetPaintPeople();
-  const api = new window.JitsiMeetExternalAPI('meet.jit.si', {
+  const api = new window.JitsiMeetExternalAPI(MEET_DOMAIN, {
     roomName: _meet.room.secret,
     parentNode: frame,
     width: '100%',
@@ -196,14 +198,14 @@ async function meetSearchUsers() {
   if (!list || !_meet.room) return;
   const firm = _meet.room.firm_id;
   const superUser = typeof mbIsSuperAdmin === 'function' && mbIsSuperAdmin();
-  let path = 'users?select=id,name,role,firm_id&is_active=eq.true&order=name.asc&limit=40';
+  let path = 'users?select=id,name,role,firm_id&is_active=eq.true&role=neq.ai&order=name.asc&limit=200';
   if (superUser && q) path += `&name=ilike.*${encodeURIComponent(q)}*`;
   else path += `&firm_id=eq.${firm}`;
   if (!superUser && q) path += `&name=ilike.*${encodeURIComponent(q)}*`;
   const rows = await sb(path).catch(() => []);
   const invited = new Set(_meet.invites.map((row) => row.user_id));
   const mine = String(currentUser?.id || '');
-  list.innerHTML = (rows || []).filter((row) => row.id !== mine).map((row) => {
+  list.innerHTML = (rows || []).filter((row) => row.id !== mine && row.role !== 'ai').map((row) => {
     const on = invited.has(row.id);
     const act = on
       ? `<span>${meetEsc(meetSay('Davetli', 'Eingeladen'))}</span>`
