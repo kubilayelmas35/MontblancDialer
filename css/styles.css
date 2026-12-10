@@ -1602,6 +1602,7 @@ button.tb-pill.pill-camp.is-wrong .tb-pill-val { color: inherit; }
 .notif-clear { font-size: 11px; }
 .notif-clear:hover, .notif-del:hover { color: #dc2626; }
 .notif-card { padding: 8px 10px; background: var(--bg-3); border-radius: 8px; }
+.notif-card.is-link { cursor: pointer; }
 .notif-card-top { display: flex; gap: 8px; align-items: flex-start; }
 .notif-card-title { flex: 1; font-size: 12px; font-weight: 700; }
 .notif-card-meta { font-size: 10px; color: var(--text-3); white-space: nowrap; }

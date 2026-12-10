@@ -58,6 +58,7 @@ const NOTIF_CATS = [
   ['wv', 'notif.cat.wv', 'Aranacaklar'],
   ['appt', 'notif.cat.appt', 'Randevu'],
   ['cal', 'notif.cat.cal', 'Takvim'],
+  ['meet', 'notif.cat.meet', 'Toplantı'],
   ['camp', 'notif.cat.camp', 'Kampanya'],
   ['qc', 'notif.cat.qc', 'QC'],
   ['field', 'notif.cat.field', 'Saha'],
@@ -201,6 +202,11 @@ function notifCard(item) {
   body.className = 'notif-card-body';
   body.textContent = item.body || '';
   card.append(top, body);
+  if (item.kind) {
+    card.dataset.notifKind = item.kind;
+    card.classList.add('is-link');
+  }
+  if (item.firmId) card.dataset.notifFirm = item.firmId;
   return card;
 }
 
@@ -329,6 +335,12 @@ function notifBind() {
       const del = ev.target.closest('[data-notif-del]');
       if (del) {
         notifDismiss(del.dataset.notifDel, del.dataset.notifSrc);
+        return;
+      }
+      const meet = ev.target.closest('[data-notif-kind="meet"]');
+      if (meet) {
+        if (typeof meetAcceptInvite === 'function') meetAcceptInvite(meet.dataset.notifFirm || '');
+        toggleNotificationCenter(false);
         return;
       }
       const move = ev.target.closest('[data-notif-move]');
@@ -477,6 +489,26 @@ async function loadNotificationCenter() {
         unread: own || ['admin', 'firm_admin', 'super_admin', 'qc'].includes(currentUser.role),
       });
     });
+  } catch (e) {}
+
+  try {
+    if (typeof meetMyInvites === 'function') {
+      const invites = await meetMyInvites();
+      (invites || []).forEach((row) => {
+        const title = row.meet_rooms?.title || notifSay('notif.meet.title', 'Toplantı daveti');
+        notifPush(out, hidden, {
+          cat: 'meet',
+          src: 'hide',
+          kind: 'meet',
+          firmId: row.meet_rooms?.firm_id || '',
+          id: `meet:${row.room_id}:${row.created_at || ''}`,
+          title: notifSay('notif.meet.title', 'Toplantı daveti'),
+          body: `${title} · ${notifSay('notif.meet.body', 'Seni odaya aldılar.')}`,
+          meta: clock(row.created_at),
+          unread: true,
+        });
+      });
+    }
   } catch (e) {}
 
   try {

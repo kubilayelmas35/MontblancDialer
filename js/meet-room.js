@@ -442,7 +442,7 @@ async function meetSearchUsers() {
   list.innerHTML = (rows || []).filter((row) => row.id !== mine && row.role !== 'ai').map((row) => {
     const on = invited.has(row.id);
     const act = on
-      ? `<span>${meetEsc(meetSay('Davetli', 'Eingeladen'))}</span>`
+      ? `<button type="button" class="btn btn-ghost btn-sm" onclick="meetInvite('${meetEsc(row.id)}')">${meetEsc(meetSay('Yeniden çağır', 'Erneut rufen'))}</button>`
       : `<button type="button" class="btn btn-primary btn-sm" onclick="meetInvite('${meetEsc(row.id)}')">${meetEsc(meetSay('Davet', 'Einladen'))}</button>`;
     return `<div class="meet-person"><b>${meetEsc(row.name || '')}</b>${act}</div>`;
   }).join('') || `<div class="meet-empty">${meetEsc(meetSay('Kimse yok', 'Niemand'))}</div>`;
@@ -451,6 +451,7 @@ async function meetSearchUsers() {
 async function meetInvite(userId) {
   if (!_meet.room || !meetHost() || !userId) return;
   try {
+    await sb(`meet_invites?room_id=eq.${_meet.room.id}&user_id=eq.${userId}`, { method: 'DELETE', prefer: 'return=minimal' }).catch(() => {});
     await sb('meet_invites', {
       method: 'POST',
       prefer: 'return=minimal',
@@ -522,48 +523,62 @@ function meetInviteStack() {
   return host;
 }
 
+function meetInviteKey(row) {
+  return `${row?.room_id || ''}:${row?.created_at || ''}`;
+}
+
+async function meetMyInvites() {
+  const uid = currentUser?.id;
+  if (!uid || typeof sb !== 'function') return [];
+  let rows = await sb(`meet_invites?user_id=eq.${uid}&select=room_id,created_at,meet_rooms(title,firm_id)&order=created_at.desc&limit=8`).catch(() => null);
+  if (!Array.isArray(rows)) {
+    rows = await sb(`meet_invites?user_id=eq.${uid}&select=room_id,created_at&order=created_at.desc&limit=8`).catch(() => null);
+  }
+  if (!Array.isArray(rows)) return [];
+  for (const row of rows) {
+    if (row.meet_rooms || !row.room_id) continue;
+    const rooms = await sb(`meet_rooms?id=eq.${row.room_id}&select=title,firm_id&limit=1`).catch(() => []);
+    row.meet_rooms = rooms?.[0] || null;
+  }
+  return rows;
+}
+
 function meetInviteCard(row) {
   const roomId = String(row.room_id || '');
+  const key = meetInviteKey(row);
   const title = row.meet_rooms?.title || meetSay('Toplantı', 'Besprechung');
   const card = document.createElement('div');
   card.className = 'meet-invite-card';
   card.dataset.room = roomId;
   card.innerHTML = `<div class="meet-invite-kicker">${meetEsc(meetSay('Toplantı daveti', 'Besprechungseinladung'))}</div><strong>${meetEsc(title)}</strong><p>${meetEsc(meetSay('Seni odaya aldılar.', 'Du wurdest in den Raum geholt.'))}</p><div class="meet-invite-actions"><button type="button" class="btn btn-primary btn-sm">${meetEsc(meetSay('Katıl', 'Beitreten'))}</button><button type="button" class="btn btn-ghost btn-sm">${meetEsc(meetSay('Sonra', 'Später'))}</button></div>`;
   const [join, later] = card.querySelectorAll('button');
-  join.onclick = () => {
-    meetDismiss(roomId);
+  const hide = () => {
+    meetDismiss(key);
+    if (typeof notifRememberHide === 'function') notifRememberHide([`meet:${key}`]);
     card.remove();
+    if (typeof loadNotificationCenter === 'function') loadNotificationCenter();
+  };
+  join.onclick = () => {
+    hide();
     meetAcceptInvite(row.meet_rooms?.firm_id || '');
   };
-  later.onclick = () => {
-    meetDismiss(roomId);
-    card.remove();
-  };
+  later.onclick = () => hide();
   meetInviteStack().appendChild(card);
 }
 
 async function meetInviteTick() {
-  const uid = currentUser?.id;
-  if (!uid || typeof sb !== 'function') return;
-  let rows = await sb(`meet_invites?user_id=eq.${uid}&select=room_id,created_at,meet_rooms(title,firm_id)&order=created_at.desc&limit=8`).catch(() => null);
-  if (!Array.isArray(rows)) {
-    rows = await sb(`meet_invites?user_id=eq.${uid}&select=room_id,created_at&order=created_at.desc&limit=8`).catch(() => null);
-  }
-  if (!Array.isArray(rows)) return;
+  const rows = await meetMyInvites();
+  let fresh = false;
   for (const row of rows) {
     const id = String(row.room_id || '');
-    if (!id || _meetDismissed.has(id) || _meetShown.has(id)) continue;
-    if (_meet.api && String(_meet.room?.id || '') === id) {
-      meetDismiss(id);
-      continue;
-    }
-    if (!row.meet_rooms) {
-      const rooms = await sb(`meet_rooms?id=eq.${id}&select=title,firm_id&limit=1`).catch(() => []);
-      row.meet_rooms = rooms?.[0] || null;
-    }
-    _meetShown.add(id);
+    const key = meetInviteKey(row);
+    if (!id || _meetDismissed.has(key) || _meetShown.has(key)) continue;
+    if (_meet.api && String(_meet.room?.id || '') === id) continue;
+    _meetShown.add(key);
     meetInviteCard(row);
+    fresh = true;
   }
+  if (fresh && typeof loadNotificationCenter === 'function') loadNotificationCenter();
 }
 
 function meetInviteWatch() {
@@ -639,5 +654,6 @@ try {
   window.meetPopResize = meetPopResize;
   window.meetPopFade = meetPopFade;
   window.meetCopyGuestLink = meetCopyGuestLink;
+  window.meetMyInvites = meetMyInvites;
 } catch (e) {}
 setTimeout(() => { try { meetInviteWatch(); } catch (e) {} }, 1200);
