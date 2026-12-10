@@ -1508,6 +1508,16 @@ i.ph {
   padding: 10px 12px;
   cursor: pointer;
 }
+#leave-tab-pending.btn-primary,
+#leave-tab-approved.btn-primary,
+#leave-tab-rejected.btn-primary,
+#leave-tab-pending.btn-primary:hover,
+#leave-tab-approved.btn-primary:hover,
+#leave-tab-rejected.btn-primary:hover {
+  background: var(--accent);
+  border-color: transparent;
+  color: #fff;
+}
 .muh-adj-type.is-on { background: var(--text); color: var(--bg); border-color: var(--text); }
 .muh-adj-type[data-adj="deduct"].is-on { background: #b91c1c; color: #fff; border-color: #b91c1c; }
 .firms-tools { margin-bottom: 12px; }
@@ -1777,4 +1787,14 @@ button.firm-bal:hover { border-color: var(--green); }
 .maa-acts { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 12px; }
 @media (max-width: 640px) {
   .maa-sum .asp-sum-n { font-size: 18px; }
+}
+#page-dashboard[data-dash-role="agent"] .stat-card.stat-blue .stat-lbl,
+#page-dashboard[data-dash-role="agent"] .stat-card.stat-blue .stat-val,
+#page-dashboard[data-dash-role="agent"] .stat-card.stat-blue .stat-meta,
+#page-dashboard[data-dash-role="agent"] .stat-card.stat-blue .stat-delta,
+#page-dashboard[data-dash-role="agent"] .stat-card.stat-blue .stat-delta.up,
+#page-dashboard[data-dash-role="agent"] .stat-card.stat-blue .stat-delta.down,
+#page-dashboard[data-dash-role="agent"] .stat-card.stat-blue .stat-delta.flat {
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
 }

@@ -2099,42 +2099,46 @@ function renderDashTerminDonut(appts) {
   const canvas = document.getElementById('dash-chart-outcomes');
   if (!canvas || typeof Chart === 'undefined') return;
   const isTr = currentLang === 'tr';
-  const cat = {
-    basarili: { n: 0, tr: 'Başarılı', de: 'Erfolgreich' },
-    basarisiz: { n: 0, tr: 'Başarısız', de: 'Nicht erfolgreich' },
-    beklemede: { n: 0, tr: 'Beklemede', de: 'Wartend' },
-    qc_bekleniyor: { n: 0, tr: 'QC bekleniyor', de: 'QC ausstehend' },
-    iptal: { n: 0, tr: 'İptal', de: 'Storniert' },
-    other: { n: 0, tr: 'Diğer', de: 'Sonstige' }
+  const deName = {
+    basarili: 'Erfolgreich',
+    basarisiz: 'Nicht erfolgreich',
+    beklemede: 'Wartend',
+    qc_bekleniyor: 'QC ausstehend',
+    ulasilamadi: 'Nicht erreicht',
+    iptal: 'Storniert'
   };
-  (appts || []).forEach(a => {
-    const k = String(a.durum || '').toLowerCase();
-    if (cat[k]) cat[k].n++;
-    else cat.other.n++;
+  const fid = typeof getActiveFirmId === 'function' ? getActiveFirmId() : currentUser?.firm_id;
+  const defs = (fid && window._apptResultsByFirm?.[fid]) || (typeof defaultAppointmentResults === 'function' ? defaultAppointmentResults() : []);
+  const known = new Map();
+  (defs || []).forEach((d) => {
+    const k = typeof _normResultKey === 'function' ? _normResultKey(d.key) : String(d.key || '');
+    if (!k || known.has(k)) return;
+    known.set(k, { n: 0, label: d.label || k, color: d.color || '#64748b' });
   });
-  const order = ['basarili', 'basarisiz', 'beklemede', 'qc_bekleniyor', 'iptal', 'other'];
+  const extras = new Map();
+  (appts || []).forEach((a) => {
+    const k = typeof _perfDurKey === 'function'
+      ? _perfDurKey(a?.durum)
+      : String(a?.durum || '').toLowerCase();
+    if (known.has(k)) known.get(k).n++;
+    else extras.set(k || 'other', (extras.get(k || 'other') || 0) + 1);
+  });
   const labels = [];
   const data = [];
   const colors = [];
-  const green = _dashCssVar('--green', '#16a34a');
-  const yellow = _dashCssVar('--yellow', '#d97706');
-  const red = _dashCssVar('--red', '#dc2626');
-  const accent = _dashCssVar('--accent', '#2563eb');
-  const muted = _dashCssVar('--text-3', '#9ca3af');
-  const colorMap = {
-    basarili: green,
-    basarisiz: red,
-    beklemede: yellow,
-    qc_bekleniyor: accent,
-    iptal: _dashCssVar('--text-2', '#6b7280'),
-    other: muted
-  };
-  order.forEach(k => {
-    if (cat[k].n > 0) {
-      labels.push(isTr ? cat[k].tr : cat[k].de);
-      data.push(cat[k].n);
-      colors.push(colorMap[k]);
-    }
+  known.forEach((row, k) => {
+    if (!row.n) return;
+    const name = !isTr && deName[k] ? deName[k] : row.label;
+    labels.push(name);
+    data.push(row.n);
+    colors.push(row.color);
+  });
+  extras.forEach((n, k) => {
+    if (!n) return;
+    const named = k !== 'other';
+    labels.push(named ? k : (isTr ? 'Diğer' : 'Sonstige'));
+    data.push(n);
+    colors.push(named ? '#64748b' : _dashCssVar('--text-3', '#9ca3af'));
   });
   if (window._dashChartOutcomes) { window._dashChartOutcomes.destroy(); window._dashChartOutcomes = null; }
   if (!data.length) {

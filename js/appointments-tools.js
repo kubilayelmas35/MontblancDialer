@@ -438,12 +438,7 @@ function renderTakvimFailed() {
   if (!sec || !grid) return;
   const isAdmin = typeof mbIsFirmAdmin === 'function' && mbIsFirmAdmin();
   const mine = String(currentUser?.id || '');
-  const failed = takvimSlots.filter((s) => {
-    if (!s.alta_tasindi) return false;
-    if (isAdmin) return true;
-    const appt = (takvimAppts || []).find((a) => a.id === s.appointment_id);
-    return !!(appt && mine && String(appt.agent_id || '') === mine);
-  });
+  const failed = takvimSlots.filter((s) => s.alta_tasindi);
   const [rangeStart, rangeEnd] = takvimVisibleDateRange();
   const byDay = {};
   failed.forEach((s) => {
@@ -474,13 +469,14 @@ function renderTakvimFailed() {
     h += `<div style="display:flex;flex-direction:column;gap:4px;min-width:0;border-right:1px solid var(--border);padding:0 6px;">`;
     items.forEach((s) => {
       const appt = takvimAppts.find((a) => a.id === s.appointment_id);
-      const nm = appt ? appt.nachname : '—';
+      const own = isAdmin || !!(appt && mine && String(appt.agent_id || '') === mine);
+      const nm = own ? (appt ? appt.nachname : '—') : '***';
       const fv = getSlotGradientAndText(s, appt);
-      const badge = appt && typeof takvimPlzBadge === 'function' ? takvimPlzBadge(appt) : '';
+      const badge = own && appt && typeof takvimPlzBadge === 'function' ? takvimPlzBadge(appt) : '';
       const upBtn = isAdmin
         ? `<button type="button" data-up="${s.id}" style="border:0;border-radius:4px;background:#14532d;color:#fff;font-size:9px;font-weight:800;padding:2px 6px;cursor:pointer;">${typeof t === 'function' ? t('cal.up') : 'Üste al'}</button>`
         : '';
-      h += `<div data-failed="${s.id}" style="position:relative;display:flex;align-items:center;gap:4px;font-size:9px;font-weight:700;padding:4px 6px;border-radius:4px;cursor:pointer;background:${fv.background};color:${fv.color};">
+      h += `<div data-failed="${s.id}" data-own="${own ? '1' : '0'}" style="position:relative;display:flex;align-items:center;gap:4px;font-size:9px;font-weight:700;padding:4px 6px;border-radius:4px;cursor:${own ? 'pointer' : 'default'};background:${fv.background};color:${fv.color};">
 ${badge}
 ${upBtn}
 <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${nm}</span>
@@ -497,6 +493,11 @@ ${upBtn}
     };
   });
   grid.querySelectorAll('[data-failed]').forEach((el) => {
+    if (el.dataset.own !== '1') {
+      el.onclick = (ev) => ev.stopPropagation();
+      el.oncontextmenu = (ev) => ev.preventDefault();
+      return;
+    }
     el.onclick = () => {
       const slot = takvimSlots.find((x) => x.id === el.dataset.failed);
       const appt = takvimAppts.find((a) => a.id === slot?.appointment_id);
