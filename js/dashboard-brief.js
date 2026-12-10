@@ -717,7 +717,7 @@ async function mbDashDeltas(logs, ff, agentQ, rangeKey, from, to) {
   mbDashPaintDelta('d-calls-delta', now.calls, before.calls);
   mbDashPaintDelta('d-appt-delta', bookedNow || 0, bookedPrev || 0);
   mbDashPaintDelta('d-cb-delta', now.cb, before.cb);
-  if (mbDashRole() === 'agent') mbDashPaintDelta('d-vm-delta', 0, null);
+  if (mbDashRole() === 'agent' || window._mbDashLens) mbDashPaintDelta('d-vm-delta', 0, null);
   else mbDashPaintDelta('d-vm-delta', now.vm, before.vm);
   mbDashPaintDelta('d-talk-delta', now.talk, before.talk, mbDashTr(' dk', ' Min'));
 }
@@ -796,8 +796,9 @@ async function mbAgentDayOpen(kind, id) {
 async function mbAgentDay() {
   const host = document.getElementById('dash-agent-day');
   if (!host) return;
-  const uid = String(currentUser?.id || '');
-  if (currentUser?.role !== 'agent' || !/^[0-9a-f-]{36}$/i.test(uid)) {
+  const watch = window._mbDashLens ? String(window._mbWatchAgent || '') : '';
+  const uid = watch || String(currentUser?.id || '');
+  if ((currentUser?.role !== 'agent' && !watch) || !/^[0-9a-f-]{36}$/i.test(uid)) {
     host.hidden = true;
     host.innerHTML = '';
     return;
@@ -851,7 +852,12 @@ async function loadDashBrief(ctx) {
   void mbAgentDay();
   const host = document.getElementById('dash-brief');
   if (!host || !currentUser) return;
-  const role = mbDashRole();
+  const realRole = mbDashRole();
+  const lens = !!(window._mbDashLens && (realRole === 'firm' || realRole === 'super'));
+  const role = lens ? 'agent' : realRole;
+  const scopeText = lens
+    ? (window._dashAgentNames?.[window._mbWatchAgent] || mbDashTr('Seçili temsilci', 'Gewählter Mitarbeiter'))
+    : mbDashScopeLine(role);
   const logs = ctx?.logs || [];
   const ff = ctx?.ff || '';
   const agentQ = ctx?.agentQ || '';
@@ -864,7 +870,7 @@ async function loadDashBrief(ctx) {
     const apptLbl = document.getElementById('d-appt')?.closest('.stat-card')?.querySelector('.stat-lbl');
     if (apptLbl) apptLbl.textContent = mbDashTr('Kapanan Kalite kontrol', 'Abgeschlossene QC');
   }
-  host.innerHTML = `<div class="dash-brief-scope">${mbDashEsc(mbDashScopeLine(role))}</div><div class="mb-empty-hint">${mbDashTr('Yükleniyor...', 'Laden...')}</div>`;
+  host.innerHTML = `<div class="dash-brief-scope">${mbDashEsc(scopeText)}</div><div class="mb-empty-hint">${mbDashTr('Yükleniyor...', 'Laden...')}</div>`;
   if (role === 'field') {
     const fieldHtml = await mbDashFieldBlock(rangeKey, from, to);
     host.innerHTML = `<div class="dash-brief"><div class="dash-brief-scope">${mbDashEsc(mbDashScopeLine(role))}</div><div class="dash-brief-grid">${fieldHtml}</div></div>`;
@@ -874,16 +880,16 @@ async function loadDashBrief(ctx) {
     return;
   }
   const gen = ++_dashBriefGen;
-  const wantOps = role === 'super' || role === 'firm';
+  const wantOps = !lens && (role === 'super' || role === 'firm');
   const wantGoals = wantOps || role === 'agent';
-  const opsP = ctx?.seed ? (ctx.seed.opsP || Promise.resolve(null)) : (wantOps ? mbDashOps(ff) : Promise.resolve(null));
+  const opsP = lens ? Promise.resolve(null) : (ctx?.seed ? (ctx.seed.opsP || Promise.resolve(null)) : (wantOps ? mbDashOps(ff) : Promise.resolve(null)));
   const goalsP = ctx?.seed ? (ctx.seed.goalsP || Promise.resolve(null)) : (wantGoals ? mbDashGoalsData(ff, agentQ, role) : Promise.resolve(null));
   const usersP = ctx?.seed?.usersP || (wantOps ? sb(`users?select=id,name&is_active=eq.true${ff}&limit=300`).catch(() => []) : Promise.resolve([]));
   const [ops, goals, nextHtml, myRank, qcHtml] = await Promise.all([
     opsP,
     goalsP,
     role === 'qc' ? Promise.resolve('') : mbDashNextBlock(ff, agentQ),
-    role === 'agent' ? mbDashMyRank(ff) : Promise.resolve(''),
+    realRole === 'agent' ? mbDashMyRank(ff) : Promise.resolve(''),
     role === 'qc' ? mbDashQcBlock(ff) : Promise.resolve(''),
   ]);
   if (gen !== _dashBriefGen) return;
@@ -926,7 +932,7 @@ async function loadDashBrief(ctx) {
   if (gen !== _dashBriefGen) return;
   const snap = { gen, ops, ff, agentQ, usersP, usedLogs: ready, deltas: false };
   window._dashBriefSnap = snap;
-  host.innerHTML = `<div class="dash-brief"><div class="dash-brief-scope">${mbDashEsc(mbDashScopeLine(role))}</div>${alerts}<div class="dash-brief-grid">${parts.join('')}</div></div>`;
+  host.innerHTML = `<div class="dash-brief"><div class="dash-brief-scope">${mbDashEsc(scopeText)}</div>${alerts}<div class="dash-brief-grid">${parts.join('')}</div></div>`;
   mbPackBrief(host);
   mbInitBriefDrag();
   requestAnimationFrame(() => { mbFitCampScroll(); mbFitRankScroll(); });

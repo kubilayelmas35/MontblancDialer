@@ -1839,35 +1839,159 @@ async function fetchDashAppointmentsInRange(from, to, ff, agentQ) {
   }
 }
 
+function mbWatchAgentId() {
+  const id = String(window._mbWatchAgent || '').trim();
+  return /^[0-9a-f-]{36}$/i.test(id) ? id : '';
+}
+
+function mbPickWatchAgent(id) {
+  const aid = /^[0-9a-f-]{36}$/i.test(String(id || '')) ? String(id) : '';
+  window._mbWatchAgent = aid;
+  ['dash-agent-f', 'perf-agent-f'].forEach((elId) => {
+    const sel = document.getElementById(elId);
+    if (!sel) return;
+    sel.value = [...sel.options].some((opt) => opt.value === aid) ? aid : '';
+  });
+  const perf = document.getElementById('page-performansim');
+  if (perf && perf.classList.contains('active') && typeof loadPerformansimPage === 'function') {
+    loadPerformansimPage();
+    return;
+  }
+  if (typeof loadDashboard === 'function') loadDashboard();
+}
+
+function mbAgentBoardHtml(rows, selectedId) {
+  const de = typeof currentLang !== 'undefined' && currentLang === 'de';
+  const esc = (value) => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const cols = [
+    { key: 'basarili', tr: 'Başarılı', de: 'Erfolgreich', color: '#16a34a' },
+    { key: 'qc_bekleniyor', tr: 'QC', de: 'QC', color: '#2563eb' },
+    { key: 'beklemede', tr: 'Beklemede', de: 'Wartend', color: '#d97706' },
+    { key: 'ulasilamadi', tr: 'Ulaşılamadı', de: 'Nicht erreicht', color: '#64748b' },
+    { key: 'basarisiz', tr: 'Başarısız', de: 'Nicht erfolgreich', color: '#dc2626' },
+  ];
+  const extra = [
+    { key: 'iptal', tr: 'İptal', de: 'Storniert', color: '#b91c1c' },
+    { key: 'other', tr: 'Diğer', de: 'Sonstige', color: '#94a3b8' },
+  ];
+  const names = window._dashAgentNames || {};
+  const bag = {};
+  (rows || []).forEach((row) => {
+    const id = String(row?.agent_id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return;
+    if (!bag[id]) bag[id] = { basarili: 0, qc_bekleniyor: 0, beklemede: 0, ulasilamadi: 0, basarisiz: 0, iptal: 0, other: 0 };
+    const key = typeof _dashDurBucket === 'function' ? _dashDurBucket(row.durum) : '';
+    if (Object.prototype.hasOwnProperty.call(bag[id], key)) bag[id][key] += 1;
+    else bag[id].other += 1;
+  });
+  const shownExtra = extra.filter((col) => Object.values(bag).some((item) => item[col.key] > 0));
+  const spec = cols.concat(shownExtra);
+  const blank = () => ({ basarili: 0, qc_bekleniyor: 0, beklemede: 0, ulasilamadi: 0, basarisiz: 0, iptal: 0, other: 0 });
+  const sel = /^[0-9a-f-]{36}$/i.test(String(selectedId || '')) ? String(selectedId) : '';
+  const list = Object.keys(bag).map((id) => {
+    const item = bag[id];
+    const total = spec.reduce((sum, col) => sum + (item[col.key] || 0), 0);
+    return { id, name: names[id] || id.slice(0, 8), total, item };
+  }).filter((row) => row.total > 0 || row.id === sel);
+  if (sel && !list.some((row) => row.id === sel)) {
+    list.push({ id: sel, name: names[sel] || sel.slice(0, 8), total: 0, item: blank() });
+  }
+  list.sort((a, b) => b.total - a.total || (b.item.basarili || 0) - (a.item.basarili || 0) || a.name.localeCompare(b.name, de ? 'de' : 'tr'));
+  const sums = {};
+  spec.forEach((col) => { sums[col.key] = list.reduce((sum, row) => sum + (row.item[col.key] || 0), 0); });
+  const sumAll = list.reduce((sum, row) => sum + row.total, 0);
+  const legend = spec.map((col) => `<span><i style="background:${col.color}"></i>${esc(de ? col.de : col.tr)}</span>`).join('');
+  const head = spec.map((col) => `<th title="${esc(de ? col.de : col.tr)}"><i style="background:${col.color}"></i></th>`).join('');
+  const body = list.length ? list.map((row) => {
+    const cells = spec.map((col) => {
+      const n = row.item[col.key] || 0;
+      return `<td class="${n ? '' : 'is-zero'}" style="${n ? `color:${col.color}` : ''}">${n}</td>`;
+    }).join('');
+    const initial = esc(String(row.name || '?').trim().charAt(0).toUpperCase() || '?');
+    return `<tr class="${row.id === sel ? 'is-on' : ''}" onclick="mbPickWatchAgent('${row.id}')"><td><span class="agent-board-who"><b class="agent-board-av">${initial}</b><span>${esc(row.name)}</span></span></td>${cells}<td class="is-sum">${row.total}</td></tr>`;
+  }).join('') : `<tr><td class="agent-board-empty" colspan="${spec.length + 2}">${de ? 'Keine Termine in diesem Zeitraum' : 'Bu aralıkta randevu yok'}</td></tr>`;
+  const foot = list.length ? `<tfoot><tr><td>${de ? 'Gesamt' : 'Toplam'}</td>${spec.map((col) => `<td style="color:${col.color}">${sums[col.key] || 0}</td>`).join('')}<td class="is-sum">${sumAll}</td></tr></tfoot>` : '';
+  return `<section class="agent-board">
+<div class="agent-board-head">
+<div><div class="agent-board-title">${de ? 'Mitarbeiter' : 'Temsilciler'}</div><div class="agent-board-sub">${de ? 'Termine nach Status' : 'Randevu durumuna göre'}</div></div>
+<button type="button" class="agent-board-all${sel ? '' : ' is-on'}" onclick="mbPickWatchAgent('')">${de ? 'Alle' : 'Tümü'}</button>
+</div>
+<div class="agent-board-legend">${legend}</div>
+<div class="agent-board-scroll"><table>
+<thead><tr><th>${de ? 'Mitarbeiter' : 'Temsilci'}</th>${head}<th>${de ? 'Gesamt' : 'Toplam'}</th></tr></thead>
+<tbody>${body}</tbody>${foot}
+</table></div></section>`;
+}
+
+function renderDashAgentBoard(rows) {
+  const host = document.getElementById('dash-agent-board');
+  if (!host) return;
+  const noFirm = typeof mbIsSuperAdmin === 'function' && mbIsSuperAdmin() && !(typeof getActiveFirmId === 'function' && getActiveFirmId());
+  const show = _dashCanUseAgentFilter() && !noFirm && (typeof mbDashRole !== 'function' || mbDashRole() !== 'field');
+  if (!show) {
+    host.hidden = true;
+    host.innerHTML = '';
+    return;
+  }
+  host.hidden = false;
+  host.innerHTML = mbAgentBoardHtml(rows, mbWatchAgentId());
+}
+
+function _dashPaintAgentOptions(sel, users, prev) {
+  if (!sel) return;
+  const all = typeof t === 'function' ? t('ui.all_agents') : 'Tüm temsilciler';
+  const esc = (value) => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  sel.innerHTML = `<option value="">${all}</option>` + (users || []).map((user) => {
+    const name = esc(user.name || String(user.id || '').slice(0, 8));
+    return `<option value="${user.id}">${name}</option>`;
+  }).join('');
+  if (prev && [...sel.options].some((opt) => opt.value === prev)) sel.value = prev;
+  else if (prev && window._dashAgentNames?.[prev]) {
+    const opt = document.createElement('option');
+    opt.value = prev;
+    opt.textContent = window._dashAgentNames[prev];
+    sel.appendChild(opt);
+    sel.value = prev;
+  } else sel.value = '';
+}
+
 async function populateDashAgentSelect() {
   const wrap = document.getElementById('dash-agent-wrap');
+  const perfWrap = document.getElementById('perf-agent-wrap');
   const sel = document.getElementById('dash-agent-f');
-  if (!wrap || !sel) return;
+  const perfSel = document.getElementById('perf-agent-f');
   if (!_dashCanUseAgentFilter()) {
-    wrap.style.display = 'none';
+    if (wrap) wrap.style.display = 'none';
+    if (perfWrap) perfWrap.style.display = 'none';
+    window._mbWatchAgent = '';
     return;
   }
-  wrap.style.display = '';
-  const prev = sel.value;
+  if (wrap) wrap.style.display = 'flex';
+  if (perfWrap) perfWrap.style.display = 'flex';
   if (mbIsSuperAdmin() && !getActiveFirmId()) {
-    sel.disabled = false;
-    sel.innerHTML = `<option value="">${t('ui.all_agents')}</option>`;
+    _dashPaintAgentOptions(sel, [], '');
+    _dashPaintAgentOptions(perfSel, [], '');
+    window._mbWatchAgent = '';
     return;
   }
-  sel.disabled = false;
   const fid = getActiveFirmId() || currentUser.firm_id;
   if (!fid) {
-    sel.innerHTML = `<option value="">${t('ui.all_agents')}</option>`;
+    _dashPaintAgentOptions(sel, [], '');
+    _dashPaintAgentOptions(perfSel, [], '');
+    window._mbWatchAgent = '';
     return;
   }
   try {
-    const users = await sb(`users?firm_id=eq.${fid}&select=id,name,role&order=name.asc`) || [];
-    const trAll = t('ui.all_agents');
-    sel.innerHTML = `<option value="">${trAll}</option>` + users.map(u => {
-      const nm = String(u.name || u.id.slice(0, 8)).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      return `<option value="${u.id}">${nm}</option>`;
-    }).join('');
-    if (prev && [...sel.options].some(o => o.value === prev)) sel.value = prev;
+    const users = await sb(`users?firm_id=eq.${fid}&select=id,name,role,is_active&order=name.asc`) || [];
+    window._dashAgentNames = {};
+    users.forEach((user) => { if (user?.id) window._dashAgentNames[user.id] = user.name || ''; });
+    const agents = users
+      .filter((user) => String(user.role || '') === 'agent')
+      .sort((a, b) => Number(a.is_active === false) - Number(b.is_active === false) || String(a.name || '').localeCompare(String(b.name || ''), 'tr'));
+    const prev = mbWatchAgentId();
+    _dashPaintAgentOptions(sel, agents, prev);
+    _dashPaintAgentOptions(perfSel, agents, prev);
+    window._mbWatchAgent = sel?.value || perfSel?.value || '';
   } catch (e) {
     console.error(e);
   }
@@ -2503,16 +2627,22 @@ mbInitDashRows();
 mbApplyDashRowOrder();
 const dashRole = typeof mbDashRole === 'function' ? mbDashRole() : 'agent';
 const pageDash = document.getElementById('page-dashboard');
-if (pageDash) pageDash.dataset.dashRole = dashRole;
+if (pageDash) {
+  pageDash.dataset.dashRole = dashRole;
+  pageDash.classList.toggle('is-agent-home', dashRole === 'agent');
+}
 renderFirmSelector('dash-firm-selector', loadDashboard);
 await populateDashAgentSelect();
 const { ff, agentQ, onlySelf } = _dashLogFilter();
+const agentLens = !onlySelf && !!mbWatchAgentId();
+window._mbDashLens = agentLens;
+if (pageDash) pageDash.classList.toggle('is-agent-home', dashRole === 'agent' || agentLens);
 let dashLogs = [];
 const costEl = document.getElementById('dash-stat-cost');
 const liveWrap = document.getElementById('dash-live-wrap');
 const subEl = document.getElementById('dash-chart-sub');
-if (costEl) costEl.style.display = onlySelf ? 'none' : '';
-const showLive = ['admin', 'super_admin', 'firm_admin'].includes(currentUser?.role || '');
+if (costEl) costEl.style.display = (onlySelf || agentLens) ? 'none' : '';
+const showLive = ['admin', 'super_admin', 'firm_admin'].includes(currentUser?.role || '') && !agentLens;
 if (liveWrap) liveWrap.style.display = showLive ? '' : 'none';
 const liveAgentsP = showLive ? renderDashLiveAgents().catch((e) => console.warn('live', e)) : null;
 if (showLive && typeof mbStartLiveWatch === 'function') mbStartLiveWatch();
@@ -2522,7 +2652,7 @@ document.querySelectorAll('.dash-range-btn').forEach(b => {
 const { from, to, range: rangeKey } = _dashDateBounds();
 _dashUpdateStatLabels(rangeKey);
 _dashUpdateCardTitles(rangeKey);
-if (onlySelf && subEl) {
+if ((onlySelf || agentLens) && subEl) {
   subEl.textContent = t('dash.sub_agent_calls');
 }
 const now = new Date();
@@ -2539,6 +2669,7 @@ const rangeSuffix =
         ? (isTr ? 'bu ay' : 'diesen Monat')
         : (isTr ? 'seçili aralık' : 'Zeitraum');
 if (dashRole === 'field') {
+  renderDashAgentBoard([]);
   document.querySelectorAll('[data-dash-row="analytics"],[data-dash-row="trend"],[data-dash-row="live"],[data-dash-row="jobs"]').forEach((el) => { el.style.display = 'none'; });
   if (costEl) costEl.style.display = 'none';
   const talkCard = document.getElementById('d-talk')?.closest('.stat-card');
@@ -2554,9 +2685,9 @@ if (dashRole === 'field') {
 window._dashLogsReady = false;
 window._dashPendingLogs = null;
 const dashSeed = {
-  opsP: (dashRole === 'super' || dashRole === 'firm') && typeof mbDashOps === 'function' ? mbDashOps(ff) : Promise.resolve(null),
-  goalsP: (dashRole === 'super' || dashRole === 'firm' || dashRole === 'agent') && typeof mbDashGoalsData === 'function' ? mbDashGoalsData(ff, agentQ, dashRole) : Promise.resolve(null),
-  usersP: (dashRole === 'super' || dashRole === 'firm') ? sb(`users?select=id,name&is_active=eq.true${ff}&limit=300`).catch(() => []) : Promise.resolve([]),
+  opsP: !agentLens && (dashRole === 'super' || dashRole === 'firm') && typeof mbDashOps === 'function' ? mbDashOps(ff) : Promise.resolve(null),
+  goalsP: (dashRole === 'super' || dashRole === 'firm' || dashRole === 'agent' || agentLens) && typeof mbDashGoalsData === 'function' ? mbDashGoalsData(ff, agentQ, agentLens ? 'agent' : dashRole) : Promise.resolve(null),
+  usersP: !agentLens && (dashRole === 'super' || dashRole === 'firm') ? sb(`users?select=id,name&is_active=eq.true${ff}&limit=300`).catch(() => []) : Promise.resolve([]),
 };
 const dashCurP = typeof getFirmCurrency === 'function' ? getFirmCurrency() : Promise.resolve('EUR');
 const briefShell = typeof loadDashBrief === 'function'
@@ -2569,10 +2700,14 @@ let qLogs = `call_logs?select=*&started_at=gte.${encodeURIComponent(logGte)}&sta
 qLogs += ff;
 qLogs += agentQ;
 qLogs += '&order=started_at.asc';
-const [logsRaw, apptRows] = await Promise.all([
+const wantBoard = _dashCanUseAgentFilter() && dashRole !== 'field';
+const watchId = mbWatchAgentId();
+const [logsRaw, apptAllRaw] = await Promise.all([
   mbFetchAll(qLogs).catch((e) => { throw e; }),
-  fetchDashAppointmentsInRange(from, to, ff, agentQ),
+  fetchDashAppointmentsInRange(from, to, ff, wantBoard ? '' : agentQ),
 ]);
+const apptAll = apptAllRaw || [];
+const apptRows = wantBoard && watchId ? apptAll.filter((row) => String(row?.agent_id || '') === watchId) : apptAll;
 const logs  = logsRaw || [];
 if (dashRole === 'qc') {
   logs.splice(0, logs.length, ...logs.filter((l) => l.outcome === 'appointment' || l.outcome === 'appointment_done'));
@@ -2580,7 +2715,8 @@ if (dashRole === 'qc') {
 dashLogs = logs;
 window._dashPendingLogs = logs;
 window._dashLogsReady = true;
-const agentHome = dashRole === 'agent';
+const agentHome = dashRole === 'agent' || agentLens;
+renderDashAgentBoard(wantBoard ? apptAll : []);
 const resultHost = document.getElementById('dash-agent-results');
 if (agentHome) {
   renderDashAgentResults(apptRows);
@@ -2596,7 +2732,7 @@ const total = logs.length;
 const appts = (apptRows || []).filter((a) => a && a.durum !== 'ai_sales' && a.durum !== 'callback' && a.termin_tarih).length;
 const cbs   = logs.filter(l=>l.outcome==='callback').length;
 const vms   = logs.filter(l=>l.amd_result==='machine').length;
-const okAppts = (apptRows || []).filter((a) => String(a?.durum || '').toLowerCase() === 'basarili').length;
+const okAppts = (apptRows || []).filter((a) => _dashDurBucket(a?.durum) === 'basarili').length;
 const cost  = logs.reduce((s,l)=>s+(l.cost_usd||0),0);
 const talk  = logs.reduce((s,l)=>s+(l.duration_sec||0),0);
 document.getElementById('d-calls').textContent  = total;
@@ -2604,7 +2740,7 @@ document.getElementById('d-appt').textContent   = appts;
 document.getElementById('d-cb').textContent     = cbs;
 const cbNote = document.getElementById('dash-agent-note');
 if (cbNote) {
-  if (onlySelf) {
+  if (onlySelf || agentLens) {
     cbNote.hidden = false;
     cbNote.textContent = isTr ? `Geri arama bekleyen: ${cbs}` : `Rückrufe offen: ${cbs}`;
   } else {
@@ -2612,7 +2748,7 @@ if (cbNote) {
     cbNote.textContent = '';
   }
 }
-mbDashPaintFourthStat(onlySelf, isTr, { vms, okAppts });
+mbDashPaintFourthStat(onlySelf || agentLens, isTr, { vms, okAppts });
 const dashCur = await dashCurP;
 document.getElementById('d-cost').textContent = typeof formatMoney === 'function' ? formatMoney(cost, dashCur) : `${Number(cost || 0).toFixed(2)} €`;
 const talkMin = Math.floor(talk/60);
@@ -2627,7 +2763,8 @@ document.getElementById('d-avg').textContent    = isTr
   : `Ø ${total > 0 ? Math.round(talk / total) : 0}s/Anruf`;
 } catch(e){
   console.error(e);
-  if (dashRole === 'agent') {
+  renderDashAgentBoard([]);
+  if (dashRole === 'agent' || agentLens) {
     renderDashAgentResults([]);
     renderDashAgentCombo([], [], rangeKey, from, to);
   } else {

@@ -353,9 +353,15 @@ async function loadAgentSelfPerformanceDash(fid, ym, rules) {
   if (!start) return;
   const firmWide = typeof mbIsFirmAdmin === 'function' && mbIsFirmAdmin();
   const de = typeof currentLang !== 'undefined' && currentLang === 'de';
+  if (firmWide && typeof populateDashAgentSelect === 'function') await populateDashAgentSelect();
+  if (gen !== _aspLoadGen) return;
+  const watchId = firmWide && typeof mbWatchAgentId === 'function' ? mbWatchAgentId() : '';
+  const watchName = watchId ? (window._dashAgentNames?.[watchId] || '') : '';
 
   const apptMode = window._aspApptMode === 'created' ? 'created' : 'termin';
-  const scopeLine = firmWide
+  const scopeLine = watchName
+    ? _uiEsc(watchName)
+    : firmWide
     ? (de ? 'Ganze Firma' : 'Firma geneli')
     : (de ? 'Nur deine Zahlen' : 'Yalnız senin sayıların');
   const createdLbl = de ? 'Erfassungstag' : 'Kayıt günü';
@@ -377,14 +383,17 @@ async function loadAgentSelfPerformanceDash(fid, ym, rules) {
 
   const prevYm = _aspPrevYm(ym);
   const prevBounds = _aspMonthBounds(prevYm);
+  const seePerson = !firmWide || !!watchId;
+  const personId = watchId || uid;
   const [appts, calls, prevAppts, nameRows] = await Promise.all([
-    _aspFetchAppointments(fid, uid, start, end, apptMode, firmWide),
-    _aspFetchCalls(fid, uid, start, end, firmWide),
-    !firmWide && prevBounds.start ? _aspFetchAppointments(fid, uid, prevBounds.start, prevBounds.end, apptMode, false) : Promise.resolve([]),
+    _aspFetchAppointments(fid, personId, start, end, apptMode, firmWide),
+    _aspFetchCalls(fid, personId, start, end, firmWide && !watchId),
+    seePerson && prevBounds.start ? _aspFetchAppointments(fid, personId, prevBounds.start, prevBounds.end, apptMode, false) : Promise.resolve([]),
     firmWide && fid ? sb(`users?firm_id=eq.${encodeURIComponent(fid)}&select=id,name&limit=400`).catch(() => []) : Promise.resolve([]),
   ]);
   if (gen !== _aspLoadGen) return;
-  const apRows = appts || [];
+  const allAppts = appts || [];
+  const apRows = watchId ? allAppts.filter((row) => String(row?.agent_id || '') === watchId) : allAppts;
   const callRows = calls || [];
 
   const ok = apRows.filter((a) => _aspApptBucket(a.durum) === 'ok').length;
@@ -423,25 +432,15 @@ async function loadAgentSelfPerformanceDash(fid, ym, rules) {
   const resultCounts = _aspCountResults(apRows);
   const prevOk = (prevAppts || []).filter((a) => _aspApptBucket(a.durum) === 'ok').length;
   const diff = ok - prevOk;
-  const delta = !firmWide
+  const delta = seePerson
     ? (diff > 0 ? `+${diff}` : String(diff)) + (de ? ' zum Vormonat' : ' geçen aya göre')
     : '';
-  const nameById = {};
-  (nameRows || []).forEach((u) => { if (u?.id) nameById[u.id] = u.name || ''; });
-  let topHtml = '';
-  if (firmWide) {
-    const bag = {};
-    apRows.forEach((row) => {
-      if (_aspApptBucket(row.durum) !== 'ok' || !row.agent_id) return;
-      bag[row.agent_id] = (bag[row.agent_id] || 0) + 1;
-    });
-    const top = Object.entries(bag).sort((a, b) => b[1] - a[1]).slice(0, 3);
-    topHtml = `<div class="asp-top"><div class="asp-top-k">${de ? 'Meiste erfolgreiche Termine' : 'Bu ay en çok başarılı'}</div><div class="asp-top-row">${
-      top.length
-        ? top.map(([id, n], i) => `<div class="asp-top-card"><b>${i + 1}</b><span>${_uiEsc(nameById[id] || '—')}</span><em>${n}</em></div>`).join('')
-        : `<div class="asp-top-card"><span>${de ? 'Noch keine' : 'Henüz yok'}</span></div>`
-    }</div></div>`;
-  }
+  (nameRows || []).forEach((user) => {
+    if (!user?.id) return;
+    window._dashAgentNames = window._dashAgentNames || {};
+    if (!window._dashAgentNames[user.id]) window._dashAgentNames[user.id] = user.name || '';
+  });
+  const topHtml = firmWide && typeof mbAgentBoardHtml === 'function' ? mbAgentBoardHtml(allAppts, watchId) : '';
   body.innerHTML = `
 ${topHtml}
 ${_aspSummaryHtml(resultCounts, tot, de, { calls: cTot, conv, avg: `${mm}:${ss}`, delta })}

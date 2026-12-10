@@ -429,11 +429,12 @@
 </div>
 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
 <div id="dash-firm-selector"></div>
-<div id="dash-agent-wrap" style="display:none;">
-<select class="form-input" id="dash-agent-f" style="min-width:190px;font-size:12px;" onchange="loadDashboard()">
+<label class="agent-pick" id="dash-agent-wrap" style="display:none;">
+<span data-tr="Temsilci" data-de="Mitarbeiter">Temsilci</span>
+<select class="form-input" id="dash-agent-f" onchange="mbPickWatchAgent(this.value)">
 <option value="" data-tr="Tüm temsilciler" data-de="Alle Mitarbeiter">Tüm temsilciler</option>
 </select>
-</div>
+</label>
 <button class="btn btn-ghost btn-sm" onclick="loadDashboard()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg> <span data-tr="Yenile" data-de="Aktualisieren">Yenile</span></button>
 </div>
 </div>
@@ -475,6 +476,7 @@
 <div class="stat-delta" id="d-talk-delta"></div>
 </div>
 </div>
+<div id="dash-agent-board" hidden></div>
 <div id="dash-agent-note" class="dash-agent-note" hidden></div>
 <div id="dash-agent-goals" class="dash-agent-goals" hidden></div>
 <div class="dash-range-tabs" id="dash-range-tabs" role="tablist" aria-label="Özet zaman aralığı" data-tr-aria="Özet zaman aralığı" data-de-aria="Zeitraum der Übersicht">
@@ -3312,6 +3314,12 @@ Süper admin olarak bu sayfayı kullanmak için üstten bir firma seçin.
 </div>
 <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
 <div id="performansim-firm-selector"></div>
+<label class="agent-pick" id="perf-agent-wrap" style="display:none;">
+<span data-tr="Temsilci" data-de="Mitarbeiter">Temsilci</span>
+<select class="form-input" id="perf-agent-f" onchange="mbPickWatchAgent(this.value)">
+<option value="" data-tr="Tüm temsilciler" data-de="Alle Mitarbeiter">Tüm temsilciler</option>
+</select>
+</label>
 <input type="month" class="form-input" id="performansim-period" style="width:160px;" onchange="_mSyncPayrollPeriodInputs(this);loadPerformansimPage()">
 <button class="btn btn-ghost btn-sm" onclick="loadPerformansimPage()"><i class="ph ph-arrow-clockwise"></i> Yenile</button>
 </div>

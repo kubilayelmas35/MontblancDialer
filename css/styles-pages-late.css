@@ -1830,13 +1830,13 @@ button.firm-bal:hover { border-color: var(--green); }
 @media (max-width: 640px) {
   .maa-sum .asp-sum-n { font-size: 18px; }
 }
-#page-dashboard[data-dash-role="agent"] .stat-card.stat-blue .stat-lbl,
-#page-dashboard[data-dash-role="agent"] .stat-card.stat-blue .stat-val,
-#page-dashboard[data-dash-role="agent"] .stat-card.stat-blue .stat-meta,
-#page-dashboard[data-dash-role="agent"] .stat-card.stat-blue .stat-delta,
-#page-dashboard[data-dash-role="agent"] .stat-card.stat-blue .stat-delta.up,
-#page-dashboard[data-dash-role="agent"] .stat-card.stat-blue .stat-delta.down,
-#page-dashboard[data-dash-role="agent"] .stat-card.stat-blue .stat-delta.flat {
+#page-dashboard.is-agent-home .stat-card.stat-blue .stat-lbl,
+#page-dashboard.is-agent-home .stat-card.stat-blue .stat-val,
+#page-dashboard.is-agent-home .stat-card.stat-blue .stat-meta,
+#page-dashboard.is-agent-home .stat-card.stat-blue .stat-delta,
+#page-dashboard.is-agent-home .stat-card.stat-blue .stat-delta.up,
+#page-dashboard.is-agent-home .stat-card.stat-blue .stat-delta.down,
+#page-dashboard.is-agent-home .stat-card.stat-blue .stat-delta.flat {
   color: #fff !important;
   -webkit-text-fill-color: #fff !important;
 }
