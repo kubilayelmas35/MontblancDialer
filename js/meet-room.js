@@ -62,13 +62,7 @@ function meetWatchBox() {
   }
   window.addEventListener('resize', meetBox);
   document.addEventListener('visibilitychange', () => {
-    if (!_meet.api) return;
-    if (document.visibilityState === 'hidden') {
-      void meetOpenTabPip();
-    } else {
-      meetBox();
-      if (document.pictureInPictureElement) document.exitPictureInPicture?.().catch(() => {});
-    }
+    if (document.visibilityState === 'visible' && _meet.api) meetBox();
   });
 }
 
@@ -104,87 +98,8 @@ function meetPopToggle() {
   else meetPark();
 }
 
-function meetStopTabPip() {
-  try { _meet.capture?.getTracks?.().forEach((track) => track.stop()); } catch (e) {}
-  _meet.capture = null;
-  const video = _meet.pipVideo;
-  if (video) {
-    video.srcObject = null;
-    if (document.pictureInPictureElement === video) document.exitPictureInPicture?.().catch(() => {});
-  }
-  try {
-    navigator.mediaSession?.setMicrophoneActive?.(false);
-    navigator.mediaSession?.setCameraActive?.(false);
-    navigator.mediaSession?.setActionHandler?.('enterpictureinpicture', null);
-  } catch (e) {}
-}
-
-function meetArmTabPip() {
-  try {
-    if (!navigator.mediaSession?.setActionHandler) return;
-    navigator.mediaSession.setMicrophoneActive?.(true);
-    navigator.mediaSession.setCameraActive?.(true);
-    navigator.mediaSession.setActionHandler('enterpictureinpicture', () => meetOpenTabPip());
-  } catch (e) {}
-}
-
-function meetStartCapture() {
-  if (_meet.capture?.getVideoTracks?.().some((track) => track.readyState === 'live')) return Promise.resolve(_meet.capture);
-  if (!navigator.mediaDevices?.getDisplayMedia) return Promise.resolve(null);
-  const opts = {
-    video: { frameRate: 30 },
-    audio: false,
-    preferCurrentTab: true,
-    selfBrowserSurface: 'include',
-    monitorTypeSurfaces: 'exclude',
-    surfaceSwitching: 'exclude',
-  };
-  const run = (options) => navigator.mediaDevices.getDisplayMedia(options).then((stream) => {
-    _meet.capture = stream;
-    stream.getVideoTracks()[0]?.addEventListener('ended', () => { if (_meet.capture === stream) _meet.capture = null; });
-    return stream;
-  });
-  return run(opts).catch(() => run({ video: true, audio: false }).catch(() => null));
-}
-
-async function meetCropCapture() {
-  const track = _meet.capture?.getVideoTracks?.()[0];
-  const anchor = document.getElementById('meet-anchor');
-  if (!track || !anchor || track._meetCrop || !window.RestrictionTarget?.fromElement) return;
-  try {
-    const target = await RestrictionTarget.fromElement(anchor);
-    await track.restrictTo(target);
-    track._meetCrop = true;
-  } catch (e) {}
-}
-
-async function meetOpenTabPip() {
-  if (!_meet.api || _meet.pipOpening || document.pictureInPictureElement) return;
-  const stream = _meet.capture;
-  if (!stream) return;
-  _meet.pipOpening = true;
-  try {
-    let video = _meet.pipVideo;
-    if (!video) {
-      video = document.createElement('video');
-      video.muted = true;
-      video.autoplay = true;
-      video.playsInline = true;
-      video.setAttribute('playsinline', '');
-      video.className = 'meet-tab-pip';
-      document.body.appendChild(video);
-      _meet.pipVideo = video;
-    }
-    if (video.srcObject !== stream) video.srcObject = stream;
-    await video.play().catch(() => {});
-    if (document.pictureInPictureElement !== video) await video.requestPictureInPicture();
-  } catch (e) {}
-  _meet.pipOpening = false;
-}
-
 function meetHangup() {
   const was = !!_meet.api;
-  meetStopTabPip();
   _meet.pop = false;
   const api = _meet.api;
   _meet.api = null;
@@ -315,12 +230,9 @@ async function meetJoin() {
   const slot = document.getElementById('meet-anchor-slot');
   const lobby = document.getElementById('meet-lobby');
   if (!slot) return;
-  const captureP = meetStartCapture();
-  meetArmTabPip();
   try {
     await meetLoadApi();
   } catch (e) {
-    captureP.then(() => meetStopTabPip());
     if (typeof toast === 'function') toast(meetSay('Toplantı motoru açılmadı', 'Besprechung startet nicht'), 'err');
     return;
   }
@@ -361,7 +273,6 @@ async function meetJoin() {
   meetWatchBox();
   meetBox();
   requestAnimationFrame(meetBox);
-  captureP.then(() => meetCropCapture());
   meetMarkLive();
   const remember = (who) => {
     const label = String(who?.displayName || who?.formattedDisplayName || '').trim();
