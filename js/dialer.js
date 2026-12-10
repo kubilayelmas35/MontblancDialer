@@ -20,6 +20,38 @@ function mbFitAgentCampNames() {
   });
 }
 
+let _mbBootCampsDone = false;
+let _mbBootCampsTask = null;
+
+function mbBootCampAlign(myCamps) {
+  if (_mbBootCampsDone) return _mbBootCampsTask || Promise.resolve();
+  _mbBootCampsDone = true;
+  _mbBootCampsTask = (async () => {
+    if (String(currentUser?.role || '') !== 'agent') return;
+    const fid = (typeof getActiveFirmId === 'function' && getActiveFirmId()) || currentUser?.firm_id || '';
+    if (!fid || typeof sb !== 'function') return;
+    const rows = await sb(`firms?id=eq.${fid}&select=settings:settings_public`).catch(() => null);
+    const raw = rows?.[0]?.settings?.work_directive || {};
+    const directed = Array.isArray(raw.ids) ? raw.ids.map(String).filter(Boolean) : [];
+    if (!directed.length) return;
+    const allowed = new Set((myCamps || []).map((row) => String(row.campaign_id)));
+    const ids = directed.filter((id) => allowed.has(id));
+    if (!ids.length) return;
+    _activeCampIds = ids.slice();
+    _saveActiveCampIds(_activeCampIds);
+    const savedSel = String(_loadSelectedCampId() || '');
+    const pick = ids.find((id) => _campIdsMatch(id, savedSel)) || ids[0];
+    selectedCampId = null;
+    _saveSelectedCampId(pick);
+    if (typeof _opsDirective !== 'undefined') {
+      _opsDirective.ids = ids.slice();
+      if (raw.at) _opsDirective.at = raw.at;
+      if (raw.by) _opsDirective.by = raw.by;
+    }
+  })();
+  return _mbBootCampsTask;
+}
+
 async function initDialer() {
   if (!currentUser) return;
   mbDialerAdminGate(null);
@@ -60,6 +92,7 @@ async function initDialer() {
       .filter((c) => typeof mbUserSeesCampaign !== 'function' || mbUserSeesCampaign(c, currentUser.id))
       .map((c) => ({ campaign_id: c.id, campaigns: c, agent_id: currentUser.id }));
     const list = document.getElementById('agent-camp-list');
+    await mbBootCampAlign(myCamps);
     if (!myCamps.length) {
       list.innerHTML=`<div style="color:var(--text-3);font-size:12px;text-align:center;padding:16px;">${typeof t === 'function' ? t('dial.init.no_camp_html') : ''}</div>`;
       mbDialerIdleGate();
