@@ -177,6 +177,47 @@ function mailEmpty(text) {
   return el;
 }
 
+function mailRowFromAppt(appt) {
+  if (!appt?.id) return null;
+  const when = mailWhen(appt.termin_tarih);
+  const name = String(appt.nachname || '').trim() || String(appt.vorname || '').trim();
+  const adres = mailAddress(appt);
+  return {
+    id: appt.id,
+    name,
+    adres,
+    day: when.day,
+    time: when.time,
+    label: `${String(when.day || '').split('-').reverse().join('.')} ${when.time}`.trim(),
+    search: `${name} ${adres}`.toLocaleLowerCase('tr'),
+  };
+}
+
+function openMailForAppt(appt) {
+  if (!appt?.id) return;
+  window._mailFocusAppt = appt;
+  if (typeof navigate === 'function') navigate('mail');
+}
+
+function mailApplyFocus(appt) {
+  const row = mailRowFromAppt(appt);
+  if (!row) return;
+  const today = typeof mbBusinessToday === 'function' ? mbBusinessToday() : new Date().toISOString().slice(0, 10);
+  const known = _mail.upcoming.some((item) => item.id === row.id) || _mail.past.some((item) => item.id === row.id);
+  if (!known) {
+    if (row.day && row.day >= today) _mail.upcoming.unshift(row);
+    else _mail.past.unshift(row);
+  }
+  if (_mail.past.some((item) => item.id === row.id)) {
+    const past = document.getElementById('mail-past-wrap');
+    if (past) past.open = true;
+  }
+  mailTab('wait');
+  const picked = _mail.upcoming.find((item) => item.id === row.id) || _mail.past.find((item) => item.id === row.id) || row;
+  mailPick(picked, 'wait');
+  document.querySelector('#page-mail .mail-item.is-on')?.scrollIntoView({ block: 'nearest' });
+}
+
 function mailPick(row, kind) {
   if (kind === 'sent') {
     _mail.apptId = '';
@@ -361,6 +402,7 @@ async function mailLoadSent() {
 }
 
 async function loadMailPage() {
+  const focusAppt = window._mailFocusAppt || null;
   if (typeof renderFirmSelector === 'function') renderFirmSelector('mail-firm-selector', loadMailPage);
   const fid = (typeof getActiveFirmId === 'function' && getActiveFirmId()) || currentUser?.firm_id || '';
   _mail.firmId = fid;
@@ -423,7 +465,11 @@ async function loadMailPage() {
   await mailLoadSent();
   mailPreview();
   mailPaintLists();
+  if (focusAppt && window._mailFocusAppt === focusAppt) {
+    window._mailFocusAppt = null;
+    mailApplyFocus(focusAppt);
+  }
   if (typeof applyLang === 'function') applyLang();
 }
 
-try { window.loadMailPage = loadMailPage; } catch (e) {}
+try { window.loadMailPage = loadMailPage; window.openMailForAppt = openMailForAppt; } catch (e) {}

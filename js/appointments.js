@@ -1323,16 +1323,19 @@ function takvimSlotCallMarkup(slot, appt) {
   const aid = String(appt?.id || '').trim();
   const phone = String(appt?.telefonnummer || '').replace(/\D/g, '');
   const canCall = aid && (phone.length >= 6 || (id && (typeof isValidUUID !== 'function' || isValidUUID(id))));
-  if (canCall) {
+  if (aid) {
     window._takvimCallAppt = window._takvimCallAppt || {};
     window._takvimCallAppt[aid] = appt;
   }
   const call = canCall
     ? `<button type="button" class="btn-tak-dist" title="Ara" onclick="event.stopPropagation();openDialerForContact('${esc(id)}', window._takvimCallAppt['${esc(aid)}'])"><i class="ph ph-phone" style="font-size:12px;"></i></button>`
     : '';
+  const mail = aid
+    ? `<button type="button" class="btn-tak-dist" title="Mail" onclick="event.stopPropagation();openMailForAppt(window._takvimCallAppt['${esc(aid)}'])"><i class="ph ph-envelope" style="font-size:12px;"></i></button>`
+    : '';
   const dist = `<button type="button" class="btn-tak-dist" title="Bu randevudan diğer randevulara uzaklık" onclick="event.stopPropagation();toggleTakvimDistAll('${esc(slot?.id || '')}')"><i class="ph ph-path" style="font-size:12px;"></i></button>`;
   return `<div class="tak-slot-dist" onmousedown="event.stopPropagation()" style="position:absolute;bottom:2px;right:2px;z-index:22;display:flex;gap:4px;align-items:center;">
-${call}${dist}
+${call}${mail}${dist}
 </div>`;
 }
 
