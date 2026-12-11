@@ -112,49 +112,16 @@ function mbNoteRemoteFloor(remote) {
   return mbApplyRemoteFloor(status);
 }
 
-function mbForceFloorLogout() {
-  if (window._mbFloorLogout) return;
-  window._mbFloorLogout = true;
-  if (window._mbFloorWatch) {
-    clearInterval(window._mbFloorWatch);
-    window._mbFloorWatch = null;
-  }
-  if (window._mbPresenceBeat) {
-    clearInterval(window._mbPresenceBeat);
-    window._mbPresenceBeat = null;
-  }
-  const local = typeof dialerStatus === 'string' ? dialerStatus : '';
-  if (local === 'calling' || local === 'on_call') {
-    try { if (typeof mbCancelHopper === 'function') mbCancelHopper({ refill: false }); } catch (_) {}
-    try { if (typeof hangup === 'function') hangup(); } catch (_) {}
-  }
-  try { if (typeof setDialerStatus === 'function') setDialerStatus('offline'); } catch (_) {}
-  if (typeof mbDropDeadSession === 'function') mbDropDeadSession();
-}
-
 function mbStartFloorWatch() {
   if (window._mbFloorWatch) return;
-  window._mbFloorLogout = false;
-  window._mbWhoamiMiss = 0;
-  const tick = async () => {
-    if (!currentUser?.id || typeof sb !== 'function' || window._mbFloorLogout) return;
-    if (typeof mbWhoami === 'function') {
-      const me = await mbWhoami();
-      if (me?.user_id) window._mbWhoamiMiss = 0;
-      else if (!me?._error) {
-        window._mbWhoamiMiss = (window._mbWhoamiMiss || 0) + 1;
-        if (window._mbWhoamiMiss >= 2) {
-          mbForceFloorLogout();
-          return;
-        }
-      }
-    }
+  const beat = async () => {
+    if (!currentUser?.id || dialerRole !== 'agent') return;
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-    const rows = await sb(`agent_sessions?agent_id=eq.${currentUser.id}&select=status&limit=1`).catch(() => []);
-    mbNoteRemoteFloor(rows?.[0]?.status);
+    const rows = await api('agent_sessions?agent_id=eq.' + currentUser.id + '&select=status&limit=1').catch(() => []);
+    mbNoteRemoteFloor(rows[0]?.status);
   };
-  tick();
-  window._mbFloorWatch = setInterval(tick, 3000);
+  beat();
+  window._mbFloorWatch = setInterval(beat, 3000);
 }
 
 function mbStartPresenceBeat() {
@@ -2899,7 +2866,7 @@ const logCols = rangeKey === 'all'
 let qLogs = `call_logs?select=${logCols}&started_at=gte.${encodeURIComponent(logGte)}&started_at=lte.${encodeURIComponent(logLte)}`;
 qLogs += ff;
 qLogs += agentQ;
-qLogs += '&order=started_at.asc';
+qLogs += '&order=started_at.desc&limit=2000';
 const noBoardFirm = typeof mbIsSuperAdmin === 'function' && mbIsSuperAdmin() && !(typeof getActiveFirmId === 'function' && getActiveFirmId());
 const wantBoard = _dashCanUseAgentFilter() && dashRole !== 'field' && !noBoardFirm;
 const [logsRaw, apptRaw, boardRows] = await Promise.all([
