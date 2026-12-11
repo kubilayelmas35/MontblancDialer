@@ -1613,7 +1613,7 @@ function mbReadReportRange() {
 
 function mbEntryReportRange() {
   const rec = mbReadReportRange();
-  if (!rec || rec.mode === 'all' || rec.mode === 'year') return { mode: 'month' };
+  if (!rec || rec.mode === 'year') return { mode: 'month' };
   return rec;
 }
 
@@ -2648,14 +2648,13 @@ renderFirmSelector('dash-firm-selector', loadDashboard);
 await populateDashAgentSelect();
 const { ff, agentQ, onlySelf } = _dashLogFilter();
 const agentLens = !onlySelf && !!mbWatchAgentId();
-window._mbDashLens = agentLens;
-if (pageDash) pageDash.classList.toggle('is-agent-home', dashRole === 'agent' || agentLens);
+window._mbDashLens = false;
 let dashLogs = [];
 const costEl = document.getElementById('dash-stat-cost');
 const liveWrap = document.getElementById('dash-live-wrap');
 const subEl = document.getElementById('dash-chart-sub');
-if (costEl) costEl.style.display = (onlySelf || agentLens) ? 'none' : '';
-const showLive = ['admin', 'super_admin', 'firm_admin'].includes(currentUser?.role || '') && !agentLens;
+if (costEl) costEl.style.display = onlySelf ? 'none' : '';
+const showLive = ['admin', 'super_admin', 'firm_admin'].includes(currentUser?.role || '');
 if (liveWrap) liveWrap.style.display = showLive ? '' : 'none';
 const liveAgentsP = showLive ? renderDashLiveAgents().catch((e) => console.warn('live', e)) : null;
 if (showLive && typeof mbStartLiveWatch === 'function') mbStartLiveWatch();
@@ -2665,7 +2664,7 @@ document.querySelectorAll('.dash-range-btn').forEach(b => {
 const { from, to, range: rangeKey } = _dashDateBounds();
 _dashUpdateStatLabels(rangeKey);
 _dashUpdateCardTitles(rangeKey);
-if ((onlySelf || agentLens) && subEl) {
+if (onlySelf && subEl) {
   subEl.textContent = t('dash.sub_agent_calls');
 }
 const now = new Date();
@@ -2680,7 +2679,7 @@ const rangeSuffix =
       ? (isTr ? 'bu hafta' : 'diese Woche')
       : rangeKey === 'month'
         ? (isTr ? 'bu ay' : 'diesen Monat')
-        : (isTr ? 'seçili aralık' : 'Zeitraum');
+        : (isTr ? 'tüm zamanlar' : 'gesamt');
 if (dashRole === 'field') {
   renderDashAgentBoard([]);
   document.querySelectorAll('[data-dash-row="analytics"],[data-dash-row="trend"],[data-dash-row="live"],[data-dash-row="jobs"]').forEach((el) => { el.style.display = 'none'; });
@@ -2698,9 +2697,9 @@ if (dashRole === 'field') {
 window._dashLogsReady = false;
 window._dashPendingLogs = null;
 const dashSeed = {
-  opsP: !agentLens && (dashRole === 'super' || dashRole === 'firm') && typeof mbDashOps === 'function' ? mbDashOps(ff) : Promise.resolve(null),
-  goalsP: (dashRole === 'super' || dashRole === 'firm' || dashRole === 'agent' || agentLens) && typeof mbDashGoalsData === 'function' ? mbDashGoalsData(ff, agentQ, agentLens ? 'agent' : dashRole) : Promise.resolve(null),
-  usersP: !agentLens && (dashRole === 'super' || dashRole === 'firm') ? sb(`users?select=id,name&is_active=eq.true${ff}&limit=300`).catch(() => []) : Promise.resolve([]),
+  opsP: (dashRole === 'super' || dashRole === 'firm') && typeof mbDashOps === 'function' ? mbDashOps(ff) : Promise.resolve(null),
+  goalsP: (dashRole === 'super' || dashRole === 'firm' || dashRole === 'agent') && typeof mbDashGoalsData === 'function' ? mbDashGoalsData(ff, agentQ, dashRole) : Promise.resolve(null),
+  usersP: (dashRole === 'super' || dashRole === 'firm') ? sb(`users?select=id,name&is_active=eq.true${ff}&limit=300`).catch(() => []) : Promise.resolve([]),
 };
 const dashCurP = typeof getFirmCurrency === 'function' ? getFirmCurrency() : Promise.resolve('EUR');
 const briefShell = typeof loadDashBrief === 'function'
@@ -2728,7 +2727,7 @@ if (dashRole === 'qc') {
 dashLogs = logs;
 window._dashPendingLogs = logs;
 window._dashLogsReady = true;
-const agentHome = dashRole === 'agent' || agentLens;
+const agentHome = dashRole === 'agent';
 renderDashAgentBoard(wantBoard ? apptAll : []);
 const resultHost = document.getElementById('dash-agent-results');
 if (agentHome) {
@@ -4404,7 +4403,8 @@ body: JSON.stringify({status:newStatus, updated_at:new Date().toISOString(), las
 const _st = _DASH_LIVE_STATUS[newStatus];
 const _lbl = _st ? (currentLang === 'de' ? _st.de : _st.tr) : newStatus;
 toast(currentLang === 'de' ? `Status: ${_lbl}` : `Durum: ${_lbl}`, 'ok');
-loadDashboard();
+if (document.getElementById('page-dashboard')?.classList.contains('active')) await renderDashLiveAgents();
+if (document.getElementById('page-supervisor')?.classList.contains('active') && typeof _supFetchSessions === 'function') await _supFetchSessions();
 } catch(e) { toast('Hata: '+e.message,'err'); }
 }
 

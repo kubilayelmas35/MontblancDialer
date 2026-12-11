@@ -4146,7 +4146,7 @@ box-shadow: var(--shadow);
 .agent-board-legend span { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; color: var(--text-2); }
 .agent-board-legend i,
 .agent-board th i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
-.agent-board-scroll { overflow-x: auto; }
+.agent-board-scroll { overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; }
 .agent-board table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .agent-board th {
   text-align: right;
@@ -4998,7 +4998,12 @@ tr.live-line td {
   background: color-mix(in srgb, var(--tone-b) calc(var(--live-age) * 100%), var(--tone-a));
   border-bottom-color: color-mix(in srgb, var(--ink) 16%, transparent);
 }
-#live-agents { overflow-x: auto; }
+#live-agents {
+  max-height: min(68vh, 640px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#page-dashboard.is-arranging { overflow-y: auto; }
 /* ============================================================
 CAMPAIGNS
 ============================================================ */
