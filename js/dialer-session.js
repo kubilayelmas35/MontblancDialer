@@ -385,6 +385,7 @@ async function toggleReady() {
     mbClearSavedLine();
     window._mbBreakHeld = false;
     window._mbManualHome = '';
+    window._mbFloorHold = '';
     setDialerStatus('ready');
     try {
       await upsertAgentSession({agent_id:currentUser.id,agent_name:currentUser.name,firm_id:currentUser.firm_id,status:'ready',last_seen:new Date().toISOString()});
@@ -2160,6 +2161,8 @@ function refreshDialerHealthPanel() {
 
 async function updateSessionInDB(status, extra = {}) {
   if (!currentUser) return;
+  window._mbSelfStatus = status;
+  window._mbSelfStatusAt = Date.now();
   try {
     const payload = {
       agent_id: currentUser.id, agent_name: currentUser.name,

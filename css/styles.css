@@ -5338,11 +5338,6 @@ tr.live-line td {
   overflow-y: hidden;
   overscroll-behavior-x: contain;
 }
-#live-agents .live-card,
-#live-agents .live-line {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 118px;
-}
 #page-dashboard.page.active { overflow-y: auto; }
 /* ============================================================
 CAMPAIGNS

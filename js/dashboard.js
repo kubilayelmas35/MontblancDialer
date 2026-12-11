@@ -46,8 +46,8 @@ function mbStartLiveWatch() {
     const dashOn = !!document.getElementById('page-dashboard')?.classList.contains('active');
     if (!dashOn) return;
     window._mbLineRefresh = (window._mbLineRefresh || 0) + 1;
-    if (window._mbLineRefresh % 2 === 0 && typeof mbDashRefreshLines === 'function') void mbDashRefreshLines();
-  }, 4000);
+    if (window._mbLineRefresh % 8 === 0 && typeof mbDashRefreshLines === 'function') void mbDashRefreshLines();
+  }, 1000);
 }
 
 function mbPresenceLeave() {
@@ -63,6 +63,67 @@ function mbPresenceLeave() {
   }).catch(() => {});
 }
 
+function mbApplyRemoteFloor(status) {
+  const next = status === 'ready' || status === 'break' || status === 'offline' ? status : '';
+  if (!next || typeof setDialerStatus !== 'function') return false;
+  const local = typeof dialerStatus === 'string' ? dialerStatus : '';
+  if (next === 'ready' && (local === 'calling' || local === 'on_call' || local === 'wrapping')) return false;
+  window._mbSelfStatus = next;
+  window._mbSelfStatusAt = Date.now();
+  window._mbFloorHold = next === 'ready' ? '' : next;
+  window._mbFloorHoldUntil = Date.now() + 12000;
+  if (next === 'break') {
+    window._mbBreakHeld = true;
+    window._mbManualHome = 'break';
+  } else {
+    window._mbBreakHeld = false;
+    window._mbManualHome = '';
+  }
+  const busy = local === 'calling' || local === 'on_call' || local === 'wrapping';
+  if (busy && next !== 'ready') {
+    if (typeof mbCancelHopper === 'function') mbCancelHopper({ refill: false });
+    if (local !== 'wrapping' && typeof hangup === 'function') hangup();
+  }
+  setDialerStatus(next);
+  if (typeof updateSessionInDB === 'function') updateSessionInDB(next);
+  if (next === 'ready') setTimeout(() => { if (typeof dialNext === 'function' && dialerStatus === 'ready') dialNext(); }, 500);
+  const pin = () => {
+    if (window._mbFloorHold !== next) return;
+    if (Date.now() > (window._mbFloorHoldUntil || 0)) return;
+    if (typeof dialerStatus === 'string' && dialerStatus !== next && dialerStatus !== 'on_call' && dialerStatus !== 'calling' && dialerStatus !== 'wrapping') {
+      setDialerStatus(next);
+    }
+  };
+  if (next !== 'ready') {
+    setTimeout(pin, 700);
+    setTimeout(pin, 1800);
+  }
+  return true;
+}
+
+function mbNoteRemoteFloor(remote) {
+  const status = String(remote || '');
+  if (status !== 'ready' && status !== 'break' && status !== 'offline') return false;
+  const local = typeof dialerStatus === 'string' ? dialerStatus : '';
+  if ((status === 'offline' || status === 'break') && window._mbFloorHold === status) return false;
+  if (status === 'ready' && (status === local || local === 'calling' || local === 'on_call' || local === 'wrapping')) return false;
+  if (status === window._mbSelfStatus && Date.now() - (window._mbSelfStatusAt || 0) < 4000) return false;
+  if (status === local && status === 'ready') return false;
+  return mbApplyRemoteFloor(status);
+}
+
+function mbStartFloorWatch() {
+  if (window._mbFloorWatch) return;
+  const tick = async () => {
+    if (!currentUser?.id || typeof sb !== 'function') return;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    const rows = await sb(`agent_sessions?agent_id=eq.${currentUser.id}&select=status&limit=1`).catch(() => []);
+    mbNoteRemoteFloor(rows?.[0]?.status);
+  };
+  tick();
+  window._mbFloorWatch = setInterval(tick, 3000);
+}
+
 function mbStartPresenceBeat() {
   if (window._mbPresenceBeat) return;
   const beat = async () => {
@@ -74,12 +135,17 @@ function mbStartPresenceBeat() {
     const seenMs = new Date(prev.last_seen || 0).getTime();
     const stale = !Number.isFinite(seenMs) || Date.now() - seenMs > mbLiveSeenMs();
     const now = new Date().toISOString();
+    const remote = String(prev.status || '');
+    if (typeof mbNoteRemoteFloor === 'function' && mbNoteRemoteFloor(remote)) return;
+    const held = window._mbFloorHold === 'offline' || window._mbFloorHold === 'break';
     const body = { last_seen: now };
     const dialerLive = ['ready', 'calling', 'on_call', 'wrapping', 'break'].includes(st);
-    const want = dialerLive ? st : 'online';
+    const want = held ? window._mbFloorHold : (dialerLive ? st : 'online');
     if (stale || String(prev.status || '') !== want) {
       body.status = want;
       body.updated_at = now;
+      window._mbSelfStatus = want;
+      window._mbSelfStatusAt = Date.now();
     }
     sb(`agent_sessions?agent_id=eq.${currentUser.id}`, {
       method: 'PATCH',
@@ -89,6 +155,7 @@ function mbStartPresenceBeat() {
   };
   beat();
   window._mbPresenceBeat = setInterval(beat, 20000);
+  mbStartFloorWatch();
   if (!window._mbPresenceLeave) {
     window._mbPresenceLeave = true;
     window.addEventListener('pagehide', mbPresenceLeave);
@@ -1838,6 +1905,26 @@ function _dashUpdateCardTitles(rangeKey) {
   }
 }
 
+async function mbFetchAgentBoardCounts(from, to, ff) {
+  const gte = typeof mbInstantGte === 'function' ? mbInstantGte(from) : `${from}T00:00:00`;
+  const lte = typeof mbInstantLte === 'function' ? mbInstantLte(to) : `${to}T23:59:59`;
+  let firm = typeof getActiveFirmId === 'function' ? getActiveFirmId() : '';
+  if (!firm) {
+    const hit = String(ff || '').match(/firm_id=eq\.([0-9a-f-]{36})/i);
+    if (hit) firm = hit[1];
+  }
+  try {
+    const rows = await sb('rpc/mb_dash_agent_board', {
+      method: 'POST',
+      body: JSON.stringify({ p_from: gte, p_to: lte, p_firm: firm || null }),
+    });
+    if (Array.isArray(rows)) return rows;
+  } catch (e) {
+    console.warn('board', e);
+  }
+  return (await fetchDashAppointmentsInRange(from, to, ff, '')) || [];
+}
+
 async function fetchDashAppointmentsInRange(from, to, ff, agentQ) {
   const gte = typeof mbInstantGte === 'function' ? mbInstantGte(from) : `${from}T00:00:00`;
   const lte = typeof mbInstantLte === 'function' ? mbInstantLte(to) : `${to}T23:59:59`;
@@ -1892,10 +1979,12 @@ function mbAgentBoardHtml(rows, selectedId) {
   (rows || []).forEach((row) => {
     const id = String(row?.agent_id || '');
     if (!/^[0-9a-f-]{36}$/i.test(id)) return;
+    const add = row && row.n != null ? Math.max(0, Number(row.n) || 0) : 1;
+    if (!add) return;
     if (!bag[id]) bag[id] = { basarili: 0, qc_bekleniyor: 0, beklemede: 0, ulasilamadi: 0, basarisiz: 0, iptal: 0, other: 0 };
     const key = typeof _dashDurBucket === 'function' ? _dashDurBucket(row.durum) : '';
-    if (Object.prototype.hasOwnProperty.call(bag[id], key)) bag[id][key] += 1;
-    else bag[id].other += 1;
+    if (Object.prototype.hasOwnProperty.call(bag[id], key)) bag[id][key] += add;
+    else bag[id].other += add;
   });
   const shownExtra = extra.filter((col) => Object.values(bag).some((item) => item[col.key] > 0));
   const spec = cols.concat(shownExtra);
@@ -2733,13 +2822,14 @@ qLogs += agentQ;
 qLogs += '&order=started_at.asc';
 const wantBoard = _dashCanUseAgentFilter() && dashRole !== 'field';
 const watchId = mbWatchAgentId();
-const [logsRaw, apptAllRaw] = await Promise.all([
+const separateBoard = wantBoard && !!watchId;
+const [logsRaw, apptRaw, boardRows] = await Promise.all([
   mbFetchAll(qLogs).catch((e) => { console.warn('dash logs', e); return []; }),
-  fetchDashAppointmentsInRange(from, to, ff, wantBoard ? '' : agentQ),
+  fetchDashAppointmentsInRange(from, to, ff, agentQ),
+  separateBoard ? mbFetchAgentBoardCounts(from, to, ff) : Promise.resolve(null),
   agentsP,
 ]);
-const apptAll = apptAllRaw || [];
-const apptRows = wantBoard && watchId ? apptAll.filter((row) => String(row?.agent_id || '') === watchId) : apptAll;
+const apptRows = apptRaw || [];
 const logs  = logsRaw || [];
 if (dashRole === 'qc') {
   logs.splice(0, logs.length, ...logs.filter((l) => l.outcome === 'appointment' || l.outcome === 'appointment_done'));
@@ -2748,7 +2838,7 @@ dashLogs = logs;
 window._dashPendingLogs = logs;
 window._dashLogsReady = true;
 const agentHome = dashRole === 'agent';
-renderDashAgentBoard(wantBoard ? apptAll : []);
+renderDashAgentBoard(wantBoard ? (boardRows || apptRows) : []);
 const resultHost = document.getElementById('dash-agent-results');
 if (agentHome) {
   renderDashAgentResults(apptRows);
@@ -4124,28 +4214,18 @@ function compareLiveAgents(a, b) {
   return String(a.agent_name || '').localeCompare(String(b.agent_name || ''), 'tr');
 }
 
-function livePaintAge(el, opts) {
+function livePaintAge(el) {
   if (!el) return;
   const iso = el.dataset.since || '';
-  const de = typeof currentLang !== 'undefined' && currentLang === 'de';
-  const clock = el.querySelector('[data-clock]');
-  if (clock) {
-    const text = liveClock(iso, de);
-    if (clock.textContent !== text) clock.textContent = text;
-  }
-  if (opts && opts.age === false) return;
   const age = iso ? liveAgeFromSec(liveStateAgeSec(iso)) : 0;
-  const bucket = age.toFixed(2);
-  if (el.dataset.ageBucket === bucket) return;
-  el.dataset.ageBucket = bucket;
-  el.style.setProperty('--live-age', bucket);
+  el.style.setProperty('--live-age', age.toFixed(3));
   el.classList.toggle('live-tone--deep', age >= 0.55);
+  const clock = el.querySelector('[data-clock]');
+  if (clock) clock.textContent = liveClock(iso, (typeof currentLang !== 'undefined' && currentLang === 'de'));
 }
 
 function _dashLiveTick() {
-  window._dashLiveTickN = (window._dashLiveTickN || 0) + 1;
-  const paintAge = window._dashLiveTickN % 8 === 1;
-  document.querySelectorAll('#live-agents [data-since]').forEach((el) => livePaintAge(el, { age: paintAge }));
+  document.querySelectorAll('#live-agents [data-since]').forEach(livePaintAge);
 }
 
 const _LIVE_DOT = {
@@ -4276,29 +4356,13 @@ function toggleLiveFloorStatus(st) {
 
 let _dashLiveCache = [];
 let _dashLiveCamps = {};
-let _dashLiveMetaAt = 0;
-let _dashLiveMetaKey = '';
-let _dashLivePaintSig = null;
 
-function mbDashLivePaintSig() {
-  const rows = _dashLiveCache || [];
-  const body = rows.map((s) => [
-    s.agent_id || '',
-    s.status || '',
-    s.campaign_id || '',
-    s.queue_id || '',
-    s.current_contact_name || '',
-    s.current_contact_phone || '',
-    liveStateSinceIso(s),
-  ].join('\t')).sort().join('\n');
-  const filter = liveFloorStatuses().map((st) => (liveFloorFilter()[st] === false ? '0' : '1')).join('');
-  return `${body}|${liveFloorLayout()}|${currentLang === 'de' ? 'de' : 'tr'}|${liveFloorAiOnly() ? '1' : '0'}|${filter}`;
-}
-
-async function mbEnsureDashLiveMeta(ff) {
-  const key = ff || '';
-  if (_dashLiveMetaKey === key && Date.now() - _dashLiveMetaAt < 60000) return;
-  const [camps, queues] = await Promise.all([
+async function renderDashLiveAgents() {
+  const live = document.getElementById('live-agents');
+  if (!live) return;
+  const ff = (typeof getFirmFilter === 'function' ? getFirmFilter('&') : '') || '';
+  const [sessions, camps, queues] = await Promise.all([
+    sb(`agent_sessions?select=*&order=agent_name.asc${ff}`).catch(() => []),
     sb(`campaigns?select=id,name${ff}`).catch(() => []),
     sb(`queues?select=id,name,campaign_id&limit=2000`).catch(() => []),
   ]);
@@ -4311,26 +4375,10 @@ async function mbEnsureDashLiveMeta(ff) {
     window._mbQueueNames[q.id] = q.name || '';
     if (!q.campaign_id) return;
     if (!window._mbQueueByCamp[q.campaign_id]) window._mbQueueByCamp[q.campaign_id] = [];
-    if (q.name && !window._mbQueueByCamp[q.campaign_id].includes(q.name)) window._mbQueueByCamp[q.campaign_id].push(q.name);
+    if (q.name) window._mbQueueByCamp[q.campaign_id].push(q.name);
   });
-  _dashLiveMetaAt = Date.now();
-  _dashLiveMetaKey = key;
-}
-
-async function renderDashLiveAgents() {
-  const live = document.getElementById('live-agents');
-  if (!live) return;
-  const ff = (typeof getFirmFilter === 'function' ? getFirmFilter('&') : '') || '';
-  const cols = 'agent_id,agent_name,status,break_code,campaign_id,queue_id,current_contact_name,current_contact_phone,call_started_at,call_start,break_start,login_at,updated_at,last_seen';
-  const [sessions] = await Promise.all([
-    sb(`agent_sessions?select=${cols}&order=agent_name.asc${ff}`).catch(() => mbLoadLiveRows(ff)),
-    mbEnsureDashLiveMeta(ff),
-  ]);
   _dashLiveCache = mbWithLiveStatus(sessions).slice().sort(compareLiveAgents);
   window._dashLiveCache = _dashLiveCache;
-  const sig = mbDashLivePaintSig();
-  const drawn = live.querySelector('.live-filters, .live-grid, .live-rows, .mb-empty-hint');
-  if (sig === _dashLivePaintSig && drawn) return;
   _paintDashLive();
 }
 
@@ -4439,17 +4487,11 @@ function _paintDashLive() {
       ? `<div class="live-rows${isAdmin ? ' live-rows--act' : ''}">${head}${people}</div>`
       : `<div class="live-grid">${people}</div>`)
     : `<div class="mb-empty-hint" style="font-size:13px;">${de ? 'Keine Mitarbeiter in dieser Auswahl.' : 'Bu seçimde temsilci yok.'}</div>`;
-  window._mbLiveInstant = true;
-  try {
-    _liveFlip(live, () => {
-      live.innerHTML = `<div class="live-filters">${chips}</div>${board}`;
-      if (typeof mbAfterLivePaint === 'function') mbAfterLivePaint(live);
-      else if (typeof mbFitLiveNames === 'function') requestAnimationFrame(() => mbFitLiveNames(live));
-    });
-  } finally {
-    window._mbLiveInstant = false;
-  }
-  _dashLivePaintSig = mbDashLivePaintSig();
+  _liveFlip(live, () => {
+    live.innerHTML = `<div class="live-filters">${chips}</div>${board}`;
+    if (typeof mbAfterLivePaint === 'function') mbAfterLivePaint(live);
+    else if (typeof mbFitLiveNames === 'function') requestAnimationFrame(() => mbFitLiveNames(live));
+  });
   if (window._dashLiveTimer) clearInterval(window._dashLiveTimer);
   window._dashLiveTimer = setInterval(() => {
     if (!document.getElementById('page-dashboard')?.classList.contains('active')) return;
