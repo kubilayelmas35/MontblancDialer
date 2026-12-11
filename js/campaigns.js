@@ -1540,7 +1540,7 @@ function queueRowsBody(camp) {
 <button type="button" class="btn btn-danger btn-xs" onclick="deleteQueue('${q.id}')">${campEsc(campT('camp.queue.delete', 'Sil'))}</button>`;
     const cells = {
       name: `<td><div class="queue-name">${campEsc(q.name)}</div>${text.bits.length ? `<div class="queue-sub">${campEsc(text.bits.join(' · '))}</div>` : ''}${guest ? '' : queueRecycleBox(camp, q)}</td>`,
-      status: `<td><span class="badge ${shownActive ? 'badge-green' : 'badge-gray'}">${campEsc(shownActive ? campT('camp.queue.active', 'Aktif') : campT('camp.queue.paused', 'Pasif'))}</span></td>`,
+      status: `<td><span class="badge ${shownActive ? 'badge-green' : 'badge-orange'}">${campEsc(shownActive ? campT('camp.queue.active', 'Aktif') : campT('camp.queue.paused', 'Pasif'))}</span></td>`,
       ratio: `<td class="num">${campEsc(text.ratio)}</td>`,
       dialed: `<td class="num">${campEsc(text.dialed)}</td>`,
       sales: `<td class="num">${campEsc(text.sales)}</td>`,

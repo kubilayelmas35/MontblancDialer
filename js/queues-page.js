@@ -129,7 +129,7 @@ function paintQueuesPage() {
     return `<tr class="camp-row${paused}" data-queue-id="${esc(q.id)}" onclick="openQueueOps('${q.id}')">
 <td><div class="queue-name">${esc(q.name || '—')}${badge}</div></td>
 <td>${esc(camp)}</td>
-<td><span class="badge ${text.active ? 'badge-green' : 'badge-gray'}">${esc(text.status || '')}</span></td>
+<td><span class="badge ${text.active ? 'badge-green' : 'badge-orange'}">${esc(text.status || '')}</span></td>
 <td class="num">${esc(text.ratio || '—')}</td>
 <td class="num">${esc(text.dialed || '—')}</td>
 <td class="num">${esc(text.sales || '—')}</td>

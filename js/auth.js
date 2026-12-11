@@ -824,18 +824,19 @@ function mbPlayLoginIntro() {
     el.style.background = '#fff';
     el.style.boxShadow = i === 0 ? shadow : 'none';
     el.style.transformOrigin = 'center center';
-    el.style.transform = 'scaleY(0.35)';
+    el.style.transform = 'scaleY(1)';
     el.style.opacity = '0';
     el.style.animation = 'none';
   });
   eyes.forEach((el) => {
     el.animate([
-      { offset: 0, opacity: 0, transform: 'scaleY(0.35)' },
-      { offset: 0.16, opacity: 1, transform: 'scaleY(1)' },
-      { offset: 0.34, opacity: 1, transform: 'scaleY(0.08)' },
-      { offset: 0.5, opacity: 1, transform: 'scaleY(1)' },
+      { offset: 0, opacity: 0, transform: 'scaleY(1)' },
+      { offset: 0.14, opacity: 1, transform: 'scaleY(1)' },
+      { offset: 0.46, opacity: 1, transform: 'scaleY(1)' },
+      { offset: 0.58, opacity: 1, transform: 'scaleY(0.08)' },
+      { offset: 0.72, opacity: 1, transform: 'scaleY(1)' },
       { offset: 1, opacity: 1, transform: 'scaleY(1)' }
-    ], { duration: 980, easing: 'ease', fill: 'forwards' });
+    ], { duration: 1200, easing: 'ease', fill: 'forwards' });
   });
   const bigEye = (c) => {
     const h = Math.round(c.height);
@@ -864,7 +865,7 @@ function mbPlayLoginIntro() {
         }
       ], { duration: 780, easing: ease, fill: 'forwards' });
     });
-  }, 980);
+  }, 1200);
   const turn = window.setTimeout(() => {
     const c = mbLoginIntroCard() || card;
     const dx = (c.left + c.width / 2) - window.innerWidth / 2;
@@ -873,7 +874,7 @@ function mbPlayLoginIntro() {
       { transform: 'translate(0px, 0px) rotate(-38deg)' },
       { transform: `translate(${dx}px, ${dy}px) rotate(0deg)` }
     ], { duration: 620, easing: ease, fill: 'forwards' });
-  }, 1760);
+  }, 1980);
   const open = window.setTimeout(() => {
     const c = mbLoginIntroCard() || card;
     const big = bigEye(c);
@@ -895,20 +896,20 @@ function mbPlayLoginIntro() {
         }
       ], { duration: 560, easing: ease, fill: 'forwards' });
     });
-  }, 2380);
+  }, 2600);
   const settle = window.setTimeout(() => {
     page.classList.add('is-login-box');
     morph.style.transition = 'opacity .45s ease';
     requestAnimationFrame(() => { morph.style.opacity = '0'; });
-  }, 2960);
+  }, 3180);
   const fill = window.setTimeout(() => {
     page.classList.add('is-login-fill');
-  }, 3380);
+  }, 3600);
   const write = window.setTimeout(() => {
     mbLoginInk(page.querySelector('.login-brand-name'));
     mbLoginInk(page.querySelector('.login-version'));
     page.classList.add('is-login-write', 'is-login-shown');
-  }, 4560);
+  }, 4780);
   window._loginIntroTimers = [merge, turn, open, settle, fill, write];
 }
 

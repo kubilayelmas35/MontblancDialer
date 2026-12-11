@@ -25,6 +25,17 @@ function takvimIsBerlinToday(dt) {
   return takvimFmtD(dt) === today;
 }
 
+function takvimDateForOpenWeek(date) {
+  const d = new Date(date);
+  d.setHours(0, 0, 0, 0);
+  if ((typeof takvimView === 'undefined' ? 'week' : takvimView) !== 'week') return d;
+  if (d.getDay() !== 5) return d;
+  const days = (typeof getCampaignTakvimSettings === 'function' ? getCampaignTakvimSettings().active_days : []) || [];
+  if (days.includes('cmt')) return d;
+  d.setDate(d.getDate() + 3);
+  return d;
+}
+
 function takvimGetMonday(d) {
   const dt = new Date(d);
   const day = dt.getDay() || 7;
@@ -817,7 +828,9 @@ async function loadTakvimPage() {
       }
     }
   }
-  takvimDate = takvimBerlinDate();
+  const rollFirm = (typeof getActiveFirmId === 'function' ? getActiveFirmId() : null) || currentUser?.firm_id;
+  await ensureFirmTakvimDefaultsLoaded(rollFirm);
+  takvimDate = takvimDateForOpenWeek(takvimBerlinDate());
   renderTakvimGrid();
   if (takvimCampId) loadTakvimSlots();
   else if (isAdmin) {
@@ -891,7 +904,7 @@ function takvimNext() {
 
 function takvimGoToday() {
   takvimClearMovePickMode();
-  takvimDate = takvimBerlinDate();
+  takvimDate = takvimDateForOpenWeek(takvimBerlinDate());
   takvimSlots=[]; takvimAppts=[];
   renderTakvimGrid();
   if (takvimCampId) loadTakvimSlots();
