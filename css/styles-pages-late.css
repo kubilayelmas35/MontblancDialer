@@ -1775,6 +1775,8 @@ button.firm-bal:hover { border-color: var(--green); }
   padding: 12px;
 }
 .asp-stage-title { font-weight: 800; font-size: 13px; margin-bottom: 8px; }
+.asp-trend-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.asp-trend-head .asp-stage-title { margin-bottom: 0; }
 .asp-stage-canvas { height: 240px; position: relative; }
 .asp-stage-rate { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; }
 .asp-stage-rate b { font-size: 36px; line-height: 1; }

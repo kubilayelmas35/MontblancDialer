@@ -2490,7 +2490,8 @@ function renderDashAgentCombo(logs, appts, rangeKey, from, to) {
   });
 }
 
-const MB_DASH_ROWS = ['brief', 'eom', 'jobs', 'analytics', 'trend', 'live'];
+const MB_DASH_ROWS = ['stats', 'board', 'range', 'brief', 'eom', 'jobs', 'analytics', 'trend', 'live'];
+const MB_DASH_FRONT = ['stats', 'board', 'range'];
 let _dashDragKey = '';
 
 function mbDashRowKey() {
@@ -2500,15 +2501,17 @@ function mbDashRowKey() {
 
 function mbApplyDashRowOrder() {
   const page = document.getElementById('page-dashboard');
-  const anchor = document.getElementById('dash-range-tabs');
+  const anchor = document.getElementById('dash-agent-day') || page.querySelector('.page-hdr');
   if (!page || !anchor) return;
   let order = MB_DASH_ROWS.slice();
   try {
     const saved = JSON.parse(localStorage.getItem(mbDashRowKey()) || '[]');
-    if (Array.isArray(saved)) {
+    if (Array.isArray(saved) && saved.length) {
       const known = saved.filter((key) => MB_DASH_ROWS.includes(key));
-      if (!known.includes('brief')) known.unshift('brief');
-      order = known.concat(MB_DASH_ROWS.filter((key) => !known.includes(key)));
+      const missing = MB_DASH_ROWS.filter((key) => !known.includes(key));
+      const front = MB_DASH_FRONT.filter((key) => missing.includes(key));
+      const tail = missing.filter((key) => !front.includes(key));
+      order = front.concat(known, tail);
     }
   } catch (e) {}
   let after = anchor;
@@ -2542,7 +2545,7 @@ function mbResetDashRows() {
 function mbSyncDashRows() {
   document.querySelectorAll('#page-dashboard .dash-row').forEach((row) => {
     const body = [...row.children].find((el) => !el.classList.contains('dash-row-handle'));
-    const hidden = !!body && body.style.display === 'none';
+    const hidden = !!body && (body.style.display === 'none' || body.hidden);
     row.classList.toggle('is-off', hidden);
   });
 }
@@ -2581,10 +2584,13 @@ function mbInitDashRows() {
     page.querySelectorAll('.dash-row').forEach((row) => row.classList.remove('is-dragging', 'is-drop'));
   });
   page.addEventListener('dragover', (e) => {
-    if (!_dashDragKey) return;
+    if (!_dashDragKey || !page.classList.contains('is-arranging')) return;
+    e.preventDefault();
+    const edge = 80;
+    if (e.clientY < edge) page.scrollTop -= 22;
+    else if (e.clientY > window.innerHeight - edge) page.scrollTop += 22;
     const row = e.target.closest?.('.dash-row');
     if (!row || row.classList.contains('is-off') || row.dataset.dashRow === _dashDragKey) return;
-    e.preventDefault();
     page.querySelectorAll('.dash-row.is-drop').forEach((item) => {
       if (item !== row) item.classList.remove('is-drop');
     });

@@ -4059,8 +4059,9 @@ box-shadow: var(--shadow);
   #page-dashboard.is-agent-home .stats-grid .stat-val { font-size: 26px; }
 }
 #page-dashboard.is-agent-home > .page-hdr { order: 1; }
-#page-dashboard.is-agent-home > .dash-range-tabs { order: 2; margin: 0; }
-#page-dashboard.is-agent-home > .stats-grid { order: 3; }
+#page-dashboard.is-agent-home > .dash-row[data-dash-row="range"] { order: 2; }
+#page-dashboard.is-agent-home > .dash-row[data-dash-row="range"] .dash-range-tabs { margin: 0; }
+#page-dashboard.is-agent-home > .dash-row[data-dash-row="stats"] { order: 3; }
 #page-dashboard.is-agent-home > #dash-agent-note { order: 4; }
 #page-dashboard.is-agent-home > #dash-agent-goals { order: 5; }
 #page-dashboard.is-agent-home > #dash-agent-day { order: 6; }
@@ -4115,7 +4116,8 @@ box-shadow: var(--shadow);
 #dash-agent-goals[hidden],
 #dash-agent-results[hidden],
 #dash-agent-board[hidden] { display: none !important; }
-#page-dashboard.is-agent-home > #dash-agent-board { order: 4; }
+#page-dashboard.is-agent-home > .dash-row[data-dash-row="board"] { order: 4; }
+#page-dashboard[data-dash-role="agent"] .dash-row[data-dash-row="board"],
 #page-dashboard[data-dash-role="agent"] #dash-agent-board { display: none !important; }
 .agent-pick { align-items: center; gap: 6px; font-size: 12px; font-weight: 800; color: var(--text-2); }
 .agent-pick span { white-space: nowrap; }
@@ -4619,52 +4621,36 @@ LOGIN PAGE
   position: fixed; inset: 0; z-index: 4; pointer-events: none;
 }
 .login-intro-morph {
-  position: fixed; left: 50%; top: 50%;
-  width: 240px; height: 240px;
-  transform: translate(-50%, -50%);
+  position: fixed; inset: 0;
   display: grid; place-items: center;
-  background: transparent; border-radius: 32px;
-  box-shadow: none;
+  background: transparent;
+  pointer-events: none;
 }
-.login-intro-morph.is-armed {
-  transform: none;
-  transition:
-    left .62s cubic-bezier(.2,.8,.2,1),
-    top .62s cubic-bezier(.2,.8,.2,1),
-    width .62s cubic-bezier(.2,.8,.2,1),
-    height .62s cubic-bezier(.2,.8,.2,1),
-    border-radius .62s cubic-bezier(.2,.8,.2,1),
-    background-color .4s ease,
-    box-shadow .4s ease,
-    opacity .28s ease;
+.login-intro-shape {
+  display: flex; align-items: center; justify-content: center; gap: 42px;
+  transform: rotate(-38deg);
+  transform-origin: center center;
+  background: transparent;
 }
-.login-intro-morph.is-box {
-  background: #fff;
-  border-radius: 22px;
-  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
-}
-.login-intro-morph.is-box .login-intro-svg { opacity: 0; transition: opacity .22s ease; }
-.login-intro-svg { display: block; }
 .login-intro-eye {
-  fill: #fff;
-  transform-box: fill-box;
-  transform-origin: center;
+  display: block; width: 112px; height: 204px; border-radius: 999px;
+  background: #fff; flex: 0 0 auto; transform-origin: center;
 }
-.login-intro-eye--l { animation: loginEyeL 1.15s ease forwards; }
-.login-intro-eye--r { animation: loginEyeR 1.15s ease forwards; }
+.login-intro-eye--l { animation: loginEyeL 1.4s ease forwards; }
+.login-intro-eye--r { animation: loginEyeR 1.4s ease forwards; }
 @keyframes loginEyeL {
-  0% { transform: translateX(0) scaleY(0.4); opacity: 0; }
+  0% { transform: translateX(0) scaleY(0.35); opacity: 0; }
   14% { transform: translateX(0) scaleY(1); opacity: 1; }
-  34% { transform: translateX(0) scaleY(0.08); opacity: 1; }
-  50%, 58% { transform: translateX(0) scaleY(1); opacity: 1; }
-  100% { transform: translateX(12px) scaleY(1); opacity: 1; }
+  30% { transform: translateX(0) scaleY(0.1); opacity: 1; }
+  46%, 58% { transform: translateX(0) scaleY(1); opacity: 1; }
+  100% { transform: translateX(77px) scaleY(1); opacity: 1; }
 }
 @keyframes loginEyeR {
-  0% { transform: translateX(0) scaleY(0.4); opacity: 0; }
+  0% { transform: translateX(0) scaleY(0.35); opacity: 0; }
   14% { transform: translateX(0) scaleY(1); opacity: 1; }
-  34% { transform: translateX(0) scaleY(0.08); opacity: 1; }
-  50%, 58% { transform: translateX(0) scaleY(1); opacity: 1; }
-  100% { transform: translateX(-12px) scaleY(1); opacity: 1; }
+  30% { transform: translateX(0) scaleY(0.1); opacity: 1; }
+  46%, 58% { transform: translateX(0) scaleY(1); opacity: 1; }
+  100% { transform: translateX(-77px) scaleY(1); opacity: 1; }
 }
 #page-login:not(.login-classic):not(.is-login-shown) .login-stage { pointer-events: none; }
 #page-login:not(.login-classic):not(.is-login-shown) .login-lockup,

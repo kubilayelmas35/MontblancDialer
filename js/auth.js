@@ -741,38 +741,54 @@ function mbPlayLoginIntro() {
   }
   page.classList.remove('is-login-shown');
   morph.classList.remove('is-armed', 'is-box');
-  morph.querySelectorAll('.login-intro-eye').forEach((el) => { el.style.animation = 'none'; });
-  void morph.offsetWidth;
-  morph.querySelectorAll('.login-intro-eye').forEach((el) => { el.style.animation = ''; });
-  morph.style.background = 'transparent';
-  morph.style.borderRadius = '32px';
   morph.style.opacity = '1';
-  const size = 240;
-  const place = (rect, useTransform) => {
-    morph.style.left = `${Math.round(rect.left)}px`;
-    morph.style.top = `${Math.round(rect.top)}px`;
-    morph.style.width = `${Math.round(rect.width)}px`;
-    morph.style.height = `${Math.round(rect.height)}px`;
-    morph.style.transform = useTransform ? 'none' : 'none';
-  };
-  place({
-    left: (window.innerWidth - size) / 2,
-    top: (window.innerHeight - size) / 2,
-    width: size,
-    height: size,
-  });
-  requestAnimationFrame(() => morph.classList.add('is-armed'));
+  const shape = document.getElementById('login-intro-shape');
+  if (shape) {
+    shape.getAnimations?.().forEach((anim) => anim.cancel());
+    shape.style.cssText = '';
+    shape.querySelectorAll('.login-intro-eye').forEach((el) => { el.style.animation = 'none'; el.style.opacity = ''; });
+    void shape.offsetWidth;
+    shape.querySelectorAll('.login-intro-eye').forEach((el) => { el.style.animation = ''; });
+  }
   const grow = window.setTimeout(() => {
-    const card = page.querySelector('.login-card');
-    const rect = card ? card.getBoundingClientRect() : null;
-    if (!rect || rect.width < 40) return;
-    morph.classList.add('is-box');
-    place(rect);
-  }, 1150);
+    const cardEl = page.querySelector('.login-card');
+    const card = cardEl ? cardEl.getBoundingClientRect() : null;
+    if (!shape || !card || card.width < 40) return;
+    const eyes = shape.getBoundingClientRect();
+    const w0 = 112;
+    const h0 = 204;
+    const x0 = eyes.left + eyes.width / 2 - w0 / 2;
+    const y0 = eyes.top + eyes.height / 2 - h0 / 2;
+    shape.querySelectorAll('.login-intro-eye').forEach((el) => {
+      el.getAnimations?.().forEach((anim) => anim.cancel());
+      el.style.animation = 'none';
+      el.style.opacity = '0';
+    });
+    shape.style.position = 'fixed';
+    shape.style.left = `${Math.round(x0)}px`;
+    shape.style.top = `${Math.round(y0)}px`;
+    shape.style.width = `${w0}px`;
+    shape.style.height = `${h0}px`;
+    shape.style.margin = '0';
+    shape.style.background = '#fff';
+    shape.style.borderRadius = '110px';
+    shape.style.transform = 'rotate(-38deg)';
+    shape.style.transformOrigin = 'center center';
+    shape.style.boxShadow = '0 24px 60px rgba(15, 23, 42, 0.28)';
+    requestAnimationFrame(() => {
+      shape.style.transition = 'left .85s cubic-bezier(.45,0,.2,1), top .85s cubic-bezier(.45,0,.2,1), width .85s cubic-bezier(.45,0,.2,1), height .85s cubic-bezier(.45,0,.2,1), border-radius .85s cubic-bezier(.45,0,.2,1), transform .85s cubic-bezier(.45,0,.2,1)';
+      shape.style.left = `${Math.round(card.left)}px`;
+      shape.style.top = `${Math.round(card.top)}px`;
+      shape.style.width = `${Math.round(card.width)}px`;
+      shape.style.height = `${Math.round(card.height)}px`;
+      shape.style.borderRadius = '22px';
+      shape.style.transform = 'rotate(0deg)';
+    });
+  }, 1450);
   const show = window.setTimeout(() => {
     page.classList.add('is-login-shown');
     morph.style.opacity = '0';
-  }, 1780);
+  }, 2360);
   window._loginIntroTimers = [grow, show];
 }
 

@@ -329,6 +329,87 @@ function _fEscPerf(value) {
   return String(value ?? '').replace(/[&<>]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]));
 }
 
+function aspSetTrend(mode) {
+  window._aspTrend = mode === 'week' || mode === 'month' ? mode : 'day';
+  if (typeof loadPerformansimPage === 'function') loadPerformansimPage();
+}
+
+function _aspTrendSpan(mode) {
+  const today = typeof mbBusinessToday === 'function' ? mbBusinessToday() : new Date().toISOString().slice(0, 10);
+  if (mode === 'week') {
+    const start = typeof mbShiftDate === 'function' ? mbShiftDate(today, -7 * 11) : today;
+    return { start, end: today };
+  }
+  const now = new Date();
+  const from = new Date(now.getFullYear(), now.getMonth() - 11, 1);
+  return {
+    start: `${from.getFullYear()}-${String(from.getMonth() + 1).padStart(2, '0')}-01`,
+    end: today,
+  };
+}
+
+function _aspWallDay(raw) {
+  const wall = typeof mbIsoToWallInput === 'function' ? mbIsoToWallInput(raw) : '';
+  const day = wall ? wall.slice(0, 10) : String(raw || '').slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}/.test(day) ? day.slice(0, 10) : '';
+}
+
+function _aspMonday(day) {
+  const parts = String(day || '').split('-').map(Number);
+  if (parts.length < 3 || !parts[0]) return '';
+  const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+  dt.setDate(dt.getDate() - ((dt.getDay() + 6) % 7));
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+}
+
+function _aspTrendSeries(mode, ym, appts, apptMode, de) {
+  const buckets = new Map();
+  const bump = (key, kind) => {
+    if (!key) return;
+    if (!buckets.has(key)) buckets.set(key, { total: 0, ok: 0 });
+    buckets.get(key)[kind] += 1;
+  };
+  const keyOf = (day) => {
+    if (!day) return '';
+    if (mode === 'month') return day.slice(0, 7);
+    if (mode === 'week') return _aspMonday(day);
+    return day;
+  };
+  (appts || []).forEach((row) => {
+    const raw = apptMode === 'created' ? (row.kayit_tarihi || row.created_at) : row.termin_tarih;
+    const key = keyOf(_aspWallDay(raw));
+    bump(key, 'total');
+    if (_aspApptBucket(row.durum) === 'ok') bump(key, 'ok');
+  });
+  let keys = [];
+  if (mode === 'day') keys = _aspDaysInMonth(ym);
+  else if (mode === 'week') {
+    const end = typeof mbBusinessToday === 'function' ? mbBusinessToday() : new Date().toISOString().slice(0, 10);
+    let cur = _aspMonday(typeof mbShiftDate === 'function' ? mbShiftDate(end, -7 * 11) : end);
+    for (let i = 0; i < 12 && cur; i += 1) {
+      keys.push(cur);
+      cur = typeof mbShiftDate === 'function' ? mbShiftDate(cur, 7) : '';
+    }
+  } else {
+    const now = new Date();
+    for (let i = 11; i >= 0; i -= 1) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      keys.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+    }
+  }
+  const labels = keys.map((key) => {
+    if (mode === 'day') return key.slice(8, 10);
+    if (mode === 'week') return `${key.slice(8, 10)}.${key.slice(5, 7)}`;
+    const dt = new Date(`${key}-01T12:00:00`);
+    return dt.toLocaleDateString(de ? 'de-DE' : 'tr-TR', { month: 'short', year: '2-digit' });
+  });
+  return {
+    labels,
+    bars: keys.map((key) => buckets.get(key)?.total || 0),
+    line: keys.map((key) => buckets.get(key)?.ok || 0),
+  };
+}
+
 async function loadAgentSelfPerformanceDash(fid, ym, rules) {
   const host = document.getElementById('muh-agent-perf-wrap');
   if (!host) return;
@@ -395,6 +476,16 @@ async function loadAgentSelfPerformanceDash(fid, ym, rules) {
   const allAppts = appts || [];
   const apRows = watchId ? allAppts.filter((row) => String(row?.agent_id || '') === watchId) : allAppts;
   const callRows = calls || [];
+  const trend = window._aspTrend === 'week' || window._aspTrend === 'month' ? window._aspTrend : 'day';
+  let trendAppts = apRows;
+  if (trend !== 'day') {
+    const span = _aspTrendSpan(trend);
+    const wide = firmWide && !watchId;
+    const wideAp = await _aspFetchAppointments(fid, personId, span.start, span.end, apptMode, wide);
+    if (gen !== _aspLoadGen) return;
+    trendAppts = watchId ? (wideAp || []).filter((row) => String(row?.agent_id || '') === watchId) : (wideAp || []);
+  }
+  const trendSeries = _aspTrendSeries(trend, ym, trendAppts, apptMode, de);
 
   const ok = apRows.filter((a) => _aspApptBucket(a.durum) === 'ok').length;
   const pend = apRows.filter((a) => _aspApptBucket(a.durum) === 'pend').length;
@@ -444,6 +535,19 @@ async function loadAgentSelfPerformanceDash(fid, ym, rules) {
   body.innerHTML = `
 ${topHtml}
 ${_aspSummaryHtml(resultCounts, tot, de, { calls: cTot, conv, avg: `${mm}:${ss}`, delta })}
+<div class="asp-stage" style="grid-template-columns:1fr;">
+<div class="asp-stage-chart">
+<div class="asp-trend-head">
+<div class="asp-stage-title">${de ? 'Leistungsdiagramm' : 'Performans grafiği'}</div>
+<div class="asp-seg" role="group">
+<button type="button" class="${trend === 'day' ? 'is-on' : ''}" onclick="aspSetTrend('day')">${de ? 'Tag' : 'Günlük'}</button>
+<button type="button" class="${trend === 'week' ? 'is-on' : ''}" onclick="aspSetTrend('week')">${de ? 'Woche' : 'Haftalık'}</button>
+<button type="button" class="${trend === 'month' ? 'is-on' : ''}" onclick="aspSetTrend('month')">${de ? 'Monat' : 'Aylık'}</button>
+</div>
+</div>
+<div class="asp-stage-canvas"><canvas id="asp-chart-trend"></canvas></div>
+</div>
+</div>
 <div class="asp-stage">
 <div class="asp-stage-chart">
 <div class="asp-stage-title">${apptMode === 'created' ? (de ? 'Tage (Erfassung)' : 'Günlük (kayıt tarihi)') : (de ? 'Termine pro Tag' : 'Günlük randevular')}</div>
@@ -522,6 +626,47 @@ ${delta ? `<small>${_uiEsc(delta)}</small>` : ''}
   aspDestroyCharts();
   const ChartCtor = window.Chart;
   if (!ChartCtor) return;
+
+  const trendEl = document.getElementById('asp-chart-trend');
+  if (trendEl && trendSeries) {
+    _aspCharts.trend = new ChartCtor(trendEl.getContext('2d'), {
+      data: {
+        labels: trendSeries.labels,
+        datasets: [
+          {
+            type: 'bar',
+            label: de ? 'Termine' : 'Randevu',
+            data: trendSeries.bars,
+            backgroundColor: '#3b82f6',
+            borderRadius: 4,
+            order: 2,
+          },
+          {
+            type: 'line',
+            label: de ? 'Erfolgreich' : 'Başarılı',
+            data: trendSeries.line,
+            borderColor: '#f97316',
+            backgroundColor: 'transparent',
+            borderWidth: 2,
+            tension: 0.35,
+            pointRadius: 3,
+            pointBackgroundColor: '#f97316',
+            order: 1,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        scales: {
+          x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 16, font: { size: 10 } } },
+          y: { beginAtZero: true, ticks: { precision: 0 } },
+        },
+        plugins: { legend: { position: 'top', labels: { boxWidth: 10, font: { size: 11 } } } },
+      },
+    });
+  }
 
   const dayEl = document.getElementById('asp-chart-day');
   if (dayEl) {
