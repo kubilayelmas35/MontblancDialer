@@ -1526,13 +1526,17 @@ async function mbHeadCountExact(path) {
 }
 
 async function reconcileQueueTotals(list) {
+  const pack = typeof mbCampCounts === 'function' ? await mbCampCounts() : null;
+  if (!pack?.queues) return;
+  const totals = {};
+  pack.queues.forEach((row) => { if (row?.id) totals[row.id] = Number(row.n) || 0; });
   const jobs = [];
   (list || []).forEach((camp) => {
     (camp.queues || []).forEach((queue) => {
       if (!queue?.id) return;
       jobs.push((async () => {
-        const total = await mbHeadCountExact(`contacts?queue_id=eq.${queue.id}&select=id`);
-        if (total == null || total === Number(queue.total_contacts || 0)) return;
+        const total = Object.prototype.hasOwnProperty.call(totals, queue.id) ? totals[queue.id] : 0;
+        if (total === Number(queue.total_contacts || 0)) return;
         queue.total_contacts = total;
         (campaigns || []).forEach((c) => {
           (c.queues || []).forEach((q) => { if (q.id === queue.id) q.total_contacts = total; });

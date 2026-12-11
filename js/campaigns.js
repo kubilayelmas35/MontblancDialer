@@ -386,39 +386,15 @@ function mbManualQueueIds(camp) {
 }
 
 async function attachCampaignDialCounts() {
-  const ids = (campaigns || []).map((c) => c.id).filter(Boolean);
-  const left = {};
-  const stuck = {};
-  const looseMap = {};
-  const chunk = 6;
-  for (let i = 0; i < ids.length; i += chunk) {
-    const slice = ids.slice(i, i + chunk);
-    await Promise.all(slice.map(async (id) => {
-      const dialable = typeof mbDialableContactFilter === 'function'
-        ? mbDialableContactFilter(id)
-        : 'or=(status.eq.pending)';
-      const jobs = [
-        typeof mbDashCount === 'function'
-          ? mbDashCount(`contacts?select=id&campaign_id=eq.${id}&${dialable}`)
-          : null,
-        typeof mbDashCount === 'function'
-          ? mbDashCount(`contacts?select=id&campaign_id=eq.${id}&status=eq.calling`)
-          : null,
-        typeof mbDashCount === 'function'
-          ? mbDashCount(`contacts?select=id&campaign_id=eq.${id}&queue_id=is.null&status=in.(pending,no_answer,callback)`)
-          : null,
-      ];
-      const nums = await Promise.all(jobs);
-      const remain = nums[0];
-      left[id] = remain == null ? null : Math.max(0, Number(remain) || 0);
-      stuck[id] = nums[1];
-      looseMap[id] = nums[2];
-    }));
-  }
+  const pack = typeof mbCampCounts === 'function' ? await mbCampCounts() : null;
+  if (!pack?.camps) return;
+  const byId = {};
+  pack.camps.forEach((row) => { if (row?.id) byId[row.id] = row; });
   (campaigns || []).forEach((c) => {
-    c._left = Object.prototype.hasOwnProperty.call(left, c.id) ? left[c.id] : null;
-    c._stuck = Object.prototype.hasOwnProperty.call(stuck, c.id) ? stuck[c.id] : null;
-    c._loose = Object.prototype.hasOwnProperty.call(looseMap, c.id) ? looseMap[c.id] : null;
+    const row = byId[c.id];
+    c._left = row ? Number(row.left) || 0 : 0;
+    c._stuck = row ? Number(row.calling) || 0 : 0;
+    c._loose = row ? Number(row.loose) || 0 : 0;
   });
 }
 

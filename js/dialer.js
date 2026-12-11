@@ -276,8 +276,11 @@ async function mbPaintCampLeft(camps) {
   if (!rows.length || typeof mbDashRemainMap !== 'function') return;
   let map = {};
   try {
-    const got = await mbDashRemainMap(rows.map((c) => c.id));
-    map = got?.map || {};
+    const visible = rows.filter((camp) => document.getElementById(`camp-left-${camp.id}`));
+    if (!visible.length) return;
+    const got = await mbDashRemainMap(visible.map((c) => c.id));
+    if (!got?.ok) return;
+    map = got.map || {};
   } catch (e) {
     return;
   }
@@ -368,7 +371,7 @@ function mbEnsureCampLeftPulse() {
       return;
     }
     if (typeof campaigns !== 'undefined') void mbPaintCampLeft(campaigns);
-  }, 3000);
+  }, 15000);
 }
 
 function mbTouchCampLeft(queueId, delta) {

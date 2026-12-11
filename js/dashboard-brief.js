@@ -204,16 +204,48 @@ function mbDashOpenPage(page) {
   if (typeof navigate === 'function') navigate(page);
 }
 
+let _mbCampCountAt = 0;
+let _mbCampCountFirm = '';
+let _mbCampCount = null;
+let _mbCampCountFlight = null;
+
+async function mbCampCounts(firmId) {
+  const selected = typeof getActiveFirmId === 'function' ? getActiveFirmId() : '';
+  const fid = firmId || selected || currentUser?.firm_id || '';
+  if (!fid) return null;
+  const now = Date.now();
+  if (_mbCampCount && _mbCampCountFirm === String(fid) && now - _mbCampCountAt < 15000) return _mbCampCount;
+  if (_mbCampCountFlight && _mbCampCountFirm === String(fid)) return _mbCampCountFlight;
+  _mbCampCountFirm = String(fid);
+  _mbCampCountFlight = (async () => {
+    try {
+      const raw = await sb('rpc/mb_camp_counts', {
+        method: 'POST',
+        body: JSON.stringify({ p_firm: fid }),
+      });
+      const pack = raw && raw.camps ? raw : (Array.isArray(raw) ? raw[0] : null);
+      if (!pack || !Array.isArray(pack.camps)) return _mbCampCount;
+      const data = { camps: pack.camps || [], queues: pack.queues || [] };
+      _mbCampCount = data;
+      _mbCampCountAt = Date.now();
+      return data;
+    } catch (e) {
+      return _mbCampCount;
+    } finally {
+      _mbCampCountFlight = null;
+    }
+  })();
+  return _mbCampCountFlight;
+}
+
 async function mbDashRemainMap(ids) {
   const map = {};
   if (!ids.length) return { map, ok: true };
-  const counts = await Promise.all(ids.map((id) => {
-    const filter = typeof mbDialableContactFilter === 'function'
-      ? mbDialableContactFilter(id)
-      : 'or=(status.eq.pending)';
-    return mbDashCount(`contacts?select=id&campaign_id=eq.${id}&${filter}`);
-  }));
-  ids.forEach((id, i) => { map[id] = counts[i] == null ? 0 : counts[i]; });
+  const pack = await mbCampCounts();
+  if (!pack?.camps) return { map, ok: false };
+  const byId = {};
+  pack.camps.forEach((row) => { if (row?.id) byId[row.id] = Number(row.left) || 0; });
+  ids.forEach((id) => { map[id] = byId[id] || 0; });
   return { map, ok: true };
 }
 

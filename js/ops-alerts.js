@@ -2015,11 +2015,14 @@ async function opsTickData() {
   const min = opsClamp(_opsAlerts.dataMin, 1000, 1, 100000);
   try {
     const camps = await sb(`campaigns?firm_id=eq.${fid}&status=eq.active&select=id,name&limit=30`) || [];
+    const pack = typeof mbCampCounts === 'function' ? await mbCampCounts(fid) : null;
+    if (!pack?.camps) return;
+    const byId = {};
+    pack.camps.forEach((row) => { if (row?.id) byId[row.id] = Number(row.left) || 0; });
     const lowNow = [];
     for (const camp of camps) {
       if (!camp?.id) continue;
-      const n = await mbHeadCountExact(`contacts?campaign_id=eq.${camp.id}&status=in.(pending,no_answer,callback)&select=id`);
-      if (n == null) continue;
+      const n = byId[camp.id] || 0;
       const id = String(camp.id);
       /* Boş kuyruk (0) = fiilen bitmiş — gürültü yapma. Yalnız 0 < n < min uyar. */
       if (n > 0 && n < min) {
