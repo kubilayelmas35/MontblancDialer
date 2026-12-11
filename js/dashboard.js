@@ -112,10 +112,43 @@ function mbNoteRemoteFloor(remote) {
   return mbApplyRemoteFloor(status);
 }
 
+function mbForceFloorLogout() {
+  if (window._mbFloorLogout) return;
+  window._mbFloorLogout = true;
+  if (window._mbFloorWatch) {
+    clearInterval(window._mbFloorWatch);
+    window._mbFloorWatch = null;
+  }
+  if (window._mbPresenceBeat) {
+    clearInterval(window._mbPresenceBeat);
+    window._mbPresenceBeat = null;
+  }
+  const local = typeof dialerStatus === 'string' ? dialerStatus : '';
+  if (local === 'calling' || local === 'on_call') {
+    try { if (typeof mbCancelHopper === 'function') mbCancelHopper({ refill: false }); } catch (_) {}
+    try { if (typeof hangup === 'function') hangup(); } catch (_) {}
+  }
+  try { if (typeof setDialerStatus === 'function') setDialerStatus('offline'); } catch (_) {}
+  if (typeof mbDropDeadSession === 'function') mbDropDeadSession();
+}
+
 function mbStartFloorWatch() {
   if (window._mbFloorWatch) return;
+  window._mbFloorLogout = false;
+  window._mbWhoamiMiss = 0;
   const tick = async () => {
-    if (!currentUser?.id || typeof sb !== 'function') return;
+    if (!currentUser?.id || typeof sb !== 'function' || window._mbFloorLogout) return;
+    if (typeof mbWhoami === 'function') {
+      const me = await mbWhoami();
+      if (me?.user_id) window._mbWhoamiMiss = 0;
+      else if (!me?._error) {
+        window._mbWhoamiMiss = (window._mbWhoamiMiss || 0) + 1;
+        if (window._mbWhoamiMiss >= 2) {
+          mbForceFloorLogout();
+          return;
+        }
+      }
+    }
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
     const rows = await sb(`agent_sessions?agent_id=eq.${currentUser.id}&select=status&limit=1`).catch(() => []);
     mbNoteRemoteFloor(rows?.[0]?.status);
@@ -2090,9 +2123,14 @@ async function populateDashAgentSelect() {
     const agents = users
       .filter((user) => String(user.role || '') === 'agent')
       .sort((a, b) => Number(a.is_active === false) - Number(b.is_active === false) || String(a.name || '').localeCompare(String(b.name || ''), 'tr'));
+    const sig = agents.map((user) => `${user.id}:${user.is_active === false ? 0 : 1}:${user.name || ''}`).join('\n');
     const prev = mbWatchAgentId();
-    _dashPaintAgentOptions(sel, agents, prev);
-    _dashPaintAgentOptions(perfSel, agents, prev);
+    if (sel?.dataset.agentSig !== sig || perfSel?.dataset.agentSig !== sig) {
+      _dashPaintAgentOptions(sel, agents, prev);
+      _dashPaintAgentOptions(perfSel, agents, prev);
+      if (sel) sel.dataset.agentSig = sig;
+      if (perfSel) perfSel.dataset.agentSig = sig;
+    }
     window._mbWatchAgent = sel?.value || perfSel?.value || '';
   } catch (e) {
     console.error(e);
@@ -2108,9 +2146,19 @@ function _dashCssVar(name, fallback) {
   return v || fallback;
 }
 
+function _dashChartFresh(chart, sig) {
+  return !!(chart && chart.$mbSig === sig && chart.canvas && chart.canvas.isConnected);
+}
+
+function _dashMarkChart(chart, sig) {
+  if (chart) chart.$mbSig = sig;
+}
+
 function renderDashChart7d(logsByDay, labels, opts) {
   const canvas = document.getElementById('dash-chart-7d');
   if (!canvas || typeof Chart === 'undefined') return;
+  const sig = `7|${opts?.datasetLabel || ''}|${(labels || []).join('\u001f')}|${(logsByDay || []).join(',')}`;
+  if (_dashChartFresh(window._dashChart7d, sig)) return;
   const accent = _dashCssVar('--accent', '#2563eb');
   const border = _dashCssVar('--border', '#e2e8f0');
   if (window._dashChart7d) { window._dashChart7d.destroy(); window._dashChart7d = null; }
@@ -2141,6 +2189,7 @@ function renderDashChart7d(logsByDay, labels, opts) {
       }
     }
   });
+  _dashMarkChart(window._dashChart7d, sig);
 }
 
 /** Bugün — saatlik: çubuk = toplam çağrı, çizgi = termin */
@@ -2157,6 +2206,8 @@ function renderDashHourlyMixed(logs) {
     if (_isTerminOutcome(l.outcome)) hourlyTermin[h]++;
   });
   const labels = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0') + ':00');
+  const sig = `h|${hourly.join(',')}|${hourlyTermin.join(',')}`;
+  if (_dashChartFresh(window._dashChartHourly, sig)) return;
   const accent = _dashCssVar('--accent', '#2563eb');
   const green = _dashCssVar('--green', '#16a34a');
   const border = _dashCssVar('--border', '#e2e8f0');
@@ -2222,6 +2273,7 @@ function renderDashHourlyMixed(logs) {
       }
     }
   });
+  _dashMarkChart(window._dashChartHourly, sig);
 }
 
 /** Hafta/ay/24 ay — günlük veya aylık çubuk + termin çizgisi */
@@ -2253,9 +2305,18 @@ function renderDashPeriodMixed(logs, rangeKey, from, to) {
       const dt = new Date(d + 'T12:00:00');
       return dt.toLocaleDateString(mbLocale(), { weekday: 'short', day: 'numeric' });
     });
-    bar = days.map(d => (logs || []).filter(l => _logDayKey(l) === d).length);
-    line = days.map(d => (logs || []).filter(l => _logDayKey(l) === d && _isTerminOutcome(l.outcome)).length);
+    const ix = new Map(days.map((d, i) => [d, i]));
+    bar = Array(days.length).fill(0);
+    line = Array(days.length).fill(0);
+    (logs || []).forEach((l) => {
+      const i = ix.get(_logDayKey(l));
+      if (i == null) return;
+      bar[i]++;
+      if (_isTerminOutcome(l.outcome)) line[i]++;
+    });
   }
+  const periodSig = `p|${rangeKey}|${labels.join('\u001f')}|${bar.join(',')}|${line.join(',')}`;
+  if (_dashChartFresh(window._dashChartHourly, periodSig)) return;
   if (window._dashChartHourly) { window._dashChartHourly.destroy(); window._dashChartHourly = null; }
   window._dashChartHourly = new Chart(canvas, {
     type: 'bar',
@@ -2318,6 +2379,7 @@ function renderDashPeriodMixed(logs, rangeKey, from, to) {
       }
     }
   });
+  _dashMarkChart(window._dashChartHourly, periodSig);
 }
 
 /** Termin randevuları — durum dağılımı (doughnut) */
@@ -2366,12 +2428,14 @@ function renderDashTerminDonut(appts) {
     data.push(n);
     colors.push(named ? '#64748b' : _dashCssVar('--text-3', '#9ca3af'));
   });
-  if (window._dashChartOutcomes) { window._dashChartOutcomes.destroy(); window._dashChartOutcomes = null; }
   if (!data.length) {
     labels.push(t('dash.donut_no_data'));
     data.push(1);
     colors.push('#e5e7eb');
   }
+  const donutSig = `d|${labels.join('\u001f')}|${data.join(',')}`;
+  if (_dashChartFresh(window._dashChartOutcomes, donutSig)) return;
+  if (window._dashChartOutcomes) { window._dashChartOutcomes.destroy(); window._dashChartOutcomes = null; }
   const sliceBorder = _dashCssVar('--bg-2', '#ffffff');
   window._dashChartOutcomes = new Chart(canvas, {
     type: 'doughnut',
@@ -2404,6 +2468,7 @@ function renderDashTerminDonut(appts) {
       }
     }
   });
+  _dashMarkChart(window._dashChartOutcomes, donutSig);
 }
 
 /** Üçüncü grafik: aralığa göre trend */
@@ -2442,7 +2507,12 @@ function renderDashTrendForRange(rangeKey, logs, from, to) {
     return;
   }
   const days = _eachDayInRange(from, to);
-  const counts = days.map(d => (logs || []).filter(l => _logDayKey(l) === d).length);
+  const ix = new Map(days.map((d, i) => [d, i]));
+  const counts = Array(days.length).fill(0);
+  (logs || []).forEach((l) => {
+    const i = ix.get(_logDayKey(l));
+    if (i != null) counts[i]++;
+  });
   const labels = days.map(d => {
     const dt = new Date(d + 'T12:00:00');
     return dt.toLocaleDateString(mbLocale(), { weekday: 'short', day: 'numeric' });
@@ -2533,9 +2603,21 @@ function renderDashAgentCombo(logs, appts, rangeKey, from, to) {
       const dt = new Date(d + 'T12:00:00');
       return dt.toLocaleDateString(mbLocale(), { weekday: 'short', day: 'numeric' });
     });
-    calls = days.map((d) => (logs || []).filter((row) => _logDayKey(row) === d).length);
-    wins = days.map((d) => (appts || []).filter((row) => _dashDurBucket(row?.durum) === 'basarili' && _dashApptDayKey(row) === d).length);
+    const ix = new Map(days.map((d, i) => [d, i]));
+    calls = Array(days.length).fill(0);
+    wins = Array(days.length).fill(0);
+    (logs || []).forEach((row) => {
+      const i = ix.get(_logDayKey(row));
+      if (i != null) calls[i] += 1;
+    });
+    (appts || []).forEach((row) => {
+      if (_dashDurBucket(row?.durum) !== 'basarili') return;
+      const i = ix.get(_dashApptDayKey(row));
+      if (i != null) wins[i] += 1;
+    });
   }
+  const comboSig = `c|${rangeKey}|${labels.join('\u001f')}|${calls.join(',')}|${wins.join(',')}`;
+  if (_dashChartFresh(window._dashChart7d, comboSig)) return;
   const accent = _dashCssVar('--accent', '#2563eb');
   const green = _dashCssVar('--green', '#16a34a');
   const border = _dashCssVar('--border', '#e2e8f0');
@@ -2577,6 +2659,7 @@ function renderDashAgentCombo(logs, appts, rangeKey, from, to) {
       },
     },
   });
+  _dashMarkChart(window._dashChart7d, comboSig);
 }
 
 const MB_DASH_ROWS = ['stats', 'board', 'range', 'brief', 'eom', 'jobs', 'analytics', 'trend', 'live'];
@@ -2807,9 +2890,6 @@ const dashSeed = {
   usersP: (dashRole === 'super' || dashRole === 'firm') ? sb(`users?select=id,name&is_active=eq.true${ff}&limit=300`).catch(() => []) : Promise.resolve([]),
 };
 const dashCurP = typeof getFirmCurrency === 'function' ? getFirmCurrency() : Promise.resolve('EUR');
-const briefShell = typeof loadDashBrief === 'function'
-  ? loadDashBrief({ logs: [], ff, agentQ, rangeKey, from, to, seed: dashSeed }).catch((e) => console.warn('brief', e))
-  : Promise.resolve();
 try {
 const logGte = typeof mbInstantGte === 'function' ? mbInstantGte(from) : `${from}T00:00:00`;
 const logLte = typeof mbInstantLte === 'function' ? mbInstantLte(to) : `${to}T23:59:59`;
@@ -2820,13 +2900,12 @@ let qLogs = `call_logs?select=${logCols}&started_at=gte.${encodeURIComponent(log
 qLogs += ff;
 qLogs += agentQ;
 qLogs += '&order=started_at.asc';
-const wantBoard = _dashCanUseAgentFilter() && dashRole !== 'field';
-const watchId = mbWatchAgentId();
-const separateBoard = wantBoard && !!watchId;
+const noBoardFirm = typeof mbIsSuperAdmin === 'function' && mbIsSuperAdmin() && !(typeof getActiveFirmId === 'function' && getActiveFirmId());
+const wantBoard = _dashCanUseAgentFilter() && dashRole !== 'field' && !noBoardFirm;
 const [logsRaw, apptRaw, boardRows] = await Promise.all([
   mbFetchAll(qLogs).catch((e) => { console.warn('dash logs', e); return []; }),
   fetchDashAppointmentsInRange(from, to, ff, agentQ),
-  separateBoard ? mbFetchAgentBoardCounts(from, to, ff) : Promise.resolve(null),
+  wantBoard ? mbFetchAgentBoardCounts(from, to, ff) : Promise.resolve(null),
   agentsP,
 ]);
 const apptRows = apptRaw || [];
@@ -2838,18 +2917,10 @@ dashLogs = logs;
 window._dashPendingLogs = logs;
 window._dashLogsReady = true;
 const agentHome = dashRole === 'agent';
-renderDashAgentBoard(wantBoard ? (boardRows || apptRows) : []);
+renderDashAgentBoard(wantBoard ? (boardRows || []) : []);
 const resultHost = document.getElementById('dash-agent-results');
-if (agentHome) {
-  renderDashAgentResults(apptRows);
-  renderDashAgentCombo(logs, apptRows, rangeKey, from, to);
-} else {
-  if (resultHost) { resultHost.hidden = true; resultHost.innerHTML = ''; }
-  if (rangeKey === 'today') renderDashHourlyMixed(logs);
-  else renderDashPeriodMixed(logs, rangeKey, from, to);
-  renderDashTerminDonut(apptRows);
-  renderDashTrendForRange(rangeKey, logs, from, to);
-}
+if (agentHome) renderDashAgentResults(apptRows);
+else if (resultHost) { resultHost.hidden = true; resultHost.innerHTML = ''; }
 const total = logs.length;
 const appts = (apptRows || []).filter((a) => a && a.durum !== 'ai_sales' && a.durum !== 'callback' && a.termin_tarih).length;
 const cbs   = logs.filter(l=>l.outcome==='callback').length;
@@ -2883,6 +2954,18 @@ document.getElementById('d-appt-m').textContent = total > 0
 document.getElementById('d-avg').textContent    = isTr
   ? `ort. ${total > 0 ? Math.round(talk / total) : 0}sn/çağrı`
   : `Ø ${total > 0 ? Math.round(talk / total) : 0}s/Anruf`;
+const drawCharts = () => {
+  if (!document.getElementById('page-dashboard')?.classList.contains('active')) return;
+  if (agentHome) renderDashAgentCombo(logs, apptRows, rangeKey, from, to);
+  else if (rangeKey === 'today') renderDashHourlyMixed(logs);
+  else renderDashPeriodMixed(logs, rangeKey, from, to);
+  if (!agentHome) {
+    renderDashTerminDonut(apptRows);
+    renderDashTrendForRange(rangeKey, logs, from, to);
+  }
+};
+if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => requestAnimationFrame(drawCharts));
+else drawCharts();
 } catch(e){
   console.error(e);
   renderDashAgentBoard([]);
@@ -2902,7 +2985,7 @@ if (liveAgentsP) dashTail.push(liveAgentsP);
 if (eomP) dashTail.push(eomP);
 if (typeof loadJobMarketKpi === 'function') dashTail.push(loadJobMarketKpi().catch(() => {}));
 if (typeof loadJobFinanceSummary === 'function') dashTail.push(loadJobFinanceSummary().catch(() => {}));
-dashTail.push(briefShell.then(() => (typeof mbDashApplyLogs === 'function' ? mbDashApplyLogs({ logs: dashLogs, ff, agentQ, rangeKey, from, to }) : null)).catch((e) => console.warn('brief', e)));
+if (typeof loadDashBrief === 'function') dashTail.push(loadDashBrief({ logs: dashLogs, ff, agentQ, rangeKey, from, to, seed: dashSeed }).catch((e) => console.warn('brief', e)));
 await Promise.all(dashTail);
 if (typeof mbSyncDashRows === 'function') mbSyncDashRows();
 }
@@ -4505,6 +4588,10 @@ function _paintDashLive() {
 
 async function remoteChangeAgentStatus(agentId, newStatus) {
 try {
+if (newStatus === 'offline') {
+  await sb('rpc/mb_kick_user', { method: 'POST', body: JSON.stringify({ p_user: agentId }) });
+  toast(currentLang === 'de' ? 'Sitzung beendet' : 'Oturum kapatıldı', 'ok');
+} else {
 await sb(`agent_sessions?agent_id=eq.${agentId}`,{
 method:'PATCH', prefer:'return=minimal',
 body: JSON.stringify({status:newStatus, updated_at:new Date().toISOString(), last_seen:new Date().toISOString()})
@@ -4512,6 +4599,7 @@ body: JSON.stringify({status:newStatus, updated_at:new Date().toISOString(), las
 const _st = _DASH_LIVE_STATUS[newStatus];
 const _lbl = _st ? (currentLang === 'de' ? _st.de : _st.tr) : newStatus;
 toast(currentLang === 'de' ? `Status: ${_lbl}` : `Durum: ${_lbl}`, 'ok');
+}
 if (document.getElementById('page-dashboard')?.classList.contains('active')) await renderDashLiveAgents();
 if (document.getElementById('page-supervisor')?.classList.contains('active') && typeof _supFetchSessions === 'function') await _supFetchSessions();
 } catch(e) { toast('Hata: '+e.message,'err'); }

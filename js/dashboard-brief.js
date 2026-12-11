@@ -848,6 +848,23 @@ async function mbAgentDay() {
   host.hidden = false;
 }
 
+function mbDashBriefSig(role, rangeKey, from, to, ff, agentQ, logs) {
+  let n = 0;
+  let ap = 0;
+  let cb = 0;
+  let vm = 0;
+  const list = logs || [];
+  for (let i = 0; i < list.length; i++) {
+    const row = list[i];
+    n++;
+    const outcome = row?.outcome;
+    if (outcome === 'appointment' || outcome === 'appointment_done') ap++;
+    else if (outcome === 'callback') cb++;
+    if (row?.amd_result === 'machine') vm++;
+  }
+  return `${role}|${rangeKey}|${from}|${to}|${ff}|${agentQ}|${n}|${ap}|${cb}|${vm}`;
+}
+
 async function loadDashBrief(ctx) {
   void mbAgentDay();
   const host = document.getElementById('dash-brief');
@@ -864,13 +881,17 @@ async function loadDashBrief(ctx) {
   const rangeKey = ctx?.rangeKey || 'today';
   const from = ctx?.from;
   const to = ctx?.to;
+  const briefSig = mbDashBriefSig(role, rangeKey, from, to, ff, agentQ, logs);
+  if (briefSig === host.dataset.briefSig && host.querySelector('.dash-brief-grid')) return;
   if (role === 'qc') {
     const calls = document.getElementById('stat-lbl-calls');
     if (calls) calls.textContent = mbDashTr('Kalite kontrol kayıtları', 'QC-Einträge');
     const apptLbl = document.getElementById('d-appt')?.closest('.stat-card')?.querySelector('.stat-lbl');
     if (apptLbl) apptLbl.textContent = mbDashTr('Kapanan Kalite kontrol', 'Abgeschlossene QC');
   }
-  host.innerHTML = `<div class="dash-brief-scope">${mbDashEsc(scopeText)}</div><div class="mb-empty-hint">${mbDashTr('Yükleniyor...', 'Laden...')}</div>`;
+  if (!host.querySelector('.dash-brief')) {
+    host.innerHTML = `<div class="dash-brief-scope">${mbDashEsc(scopeText)}</div><div class="mb-empty-hint">${mbDashTr('Yükleniyor...', 'Laden...')}</div>`;
+  }
   if (role === 'field') {
     const fieldHtml = await mbDashFieldBlock(rangeKey, from, to);
     host.innerHTML = `<div class="dash-brief"><div class="dash-brief-scope">${mbDashEsc(mbDashScopeLine(role))}</div><div class="dash-brief-grid">${fieldHtml}</div></div>`;
@@ -932,6 +953,7 @@ async function loadDashBrief(ctx) {
   if (gen !== _dashBriefGen) return;
   const snap = { gen, ops, ff, agentQ, usersP, usedLogs: ready, deltas: false };
   window._dashBriefSnap = snap;
+  host.dataset.briefSig = briefSig;
   host.innerHTML = `<div class="dash-brief"><div class="dash-brief-scope">${mbDashEsc(scopeText)}</div>${alerts}<div class="dash-brief-grid">${parts.join('')}</div></div>`;
   mbPackBrief(host);
   mbInitBriefDrag();

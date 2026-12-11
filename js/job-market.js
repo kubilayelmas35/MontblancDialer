@@ -2199,8 +2199,15 @@ async function loadJobMarketKpi() {
   if (!wrap) return;
   const canView = mbIsFirmAdmin();
   if (!canView) { wrap.style.display = 'none'; return; }
+  if (window._mbJobKpiBusy) return;
+  if (wrap.dataset.kpiReady === '1' && Date.now() - (window._mbJobKpiAt || 0) < 20000) return;
+  window._mbJobKpiBusy = true;
   const jobs = await sb(`job_posts?select=id,status,created_at,first_submission_at,retraction_deadline_at&order=created_at.desc&limit=400`).catch(() => []);
-  if (!jobs?.length) { wrap.style.display = 'none'; return; }
+  if (!jobs?.length) {
+    window._mbJobKpiBusy = false;
+    wrap.style.display = 'none';
+    return;
+  }
   wrap.style.display = '';
   const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v); };
   set('kpi-job-published', (jobs || []).filter((x) => ['published', 'in_progress'].includes(x.status)).length);
@@ -2245,6 +2252,9 @@ async function loadJobMarketKpi() {
   if (tEl) tEl.textContent = isTr
     ? `Geri çekmeye uygun (tahmini): ${retractable} · Otomatik kural + tarih`
     : `Rückzug möglich (geschätzt): ${retractable} · Automatik + Datum`;
+  wrap.dataset.kpiReady = '1';
+  window._mbJobKpiAt = Date.now();
+  window._mbJobKpiBusy = false;
 }
 
 function exportJobPolygon() {

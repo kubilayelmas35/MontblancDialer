@@ -150,10 +150,10 @@ function _supRenderCards() {
     const agentRaw = s.agent_name || s.agent_id?.slice(0, 8) || '?';
     const agentAi = typeof _supIsAiAgent === 'function' && _supIsAiAgent(s.agent_id);
     const agentName = escapeHtml(agentRaw);
+    const tone = _SUP_STATUS_LABEL[s.status] ? s.status : 'offline';
     const avatar = agentAi
       ? (typeof mbAiMarkHtml === 'function' ? mbAiMarkHtml(tone === 'offline' ? 'is-on-dark' : 'is-blink is-on-dark', s.agent_id) : escapeHtml(String(agentRaw).trim().charAt(0).toUpperCase() || '?'))
       : escapeHtml(String(agentRaw).trim().charAt(0).toUpperCase() || '?');
-    const tone = _SUP_STATUS_LABEL[s.status] ? s.status : 'offline';
     const withCustomer = tone === 'on_call' || tone === 'calling' || tone === 'wrapping';
     const name = escapeHtml(withCustomer ? (s.current_contact_name || '—') : '—');
     const phone = escapeHtml(withCustomer ? (s.current_contact_phone || '—') : '—');
@@ -274,30 +274,53 @@ function _supUpdateSummary() {
   if (statusEl) statusEl.textContent = lang === 'tr' ? `${onCall} aktif görüşme` : `${onCall} aktive Gespräche`;
 }
 
+async function _supLoadRows(firmQ) {
+  const full = `agent_sessions?select=agent_id,agent_name,status,campaign_id,queue_id,firm_id,current_contact_id,current_contact_name,current_contact_phone,telnyx_call_control_id,call_started_at,call_start,break_start,updated_at,last_seen&order=agent_name.asc${firmQ}`;
+  const plain = `agent_sessions?select=agent_id,agent_name,status,campaign_id,firm_id,current_contact_name,current_contact_phone,call_started_at,updated_at,last_seen&order=agent_name.asc${firmQ}`;
+  try {
+    return (await sb(full)) || [];
+  } catch (_) {
+    return (await sb(plain)) || [];
+  }
+}
+
 async function _supFetchSessions() {
-  if (!currentUser?.firm_id && !mbIsSuperAdmin()) return;
+  const grid = document.getElementById('sup-agent-grid');
+  if (!currentUser?.firm_id && !(typeof mbIsSuperAdmin === 'function' && mbIsSuperAdmin())) {
+    if (grid) grid.innerHTML = `<div class="sup-empty">${_supLang() === 'de' ? 'Keine Firma ausgewählt.' : 'Firma seçilmedi.'}</div>`;
+    return;
+  }
   const firmQ = (typeof getFirmFilter === 'function' ? getFirmFilter('&') : '') || '';
   let rows = [];
-  let camps = [];
-  let queues = [];
   try {
-    [rows, camps, queues] = await Promise.all([
-      sb(`agent_sessions?select=agent_id,agent_name,status,campaign_id,queue_id,firm_id,current_contact_id,current_contact_name,current_contact_phone,telnyx_call_control_id,call_started_at,call_start,break_start,updated_at,last_seen&order=agent_name.asc${firmQ}`),
-      sb(`campaigns?select=id,name${firmQ}`),
-      sb(`queues?select=id,name&limit=2000`),
-    ]);
+    rows = await _supLoadRows(firmQ);
   } catch (e) {
-    const grid = document.getElementById('sup-agent-grid');
     if (grid) grid.innerHTML = `<div class="sup-empty">${escapeHtml(e?.message || 'Yüklenemedi')}</div>`;
     return;
   }
   _supSessions = typeof mbWithLiveStatus === 'function' ? mbWithLiveStatus(rows) : (Array.isArray(rows) ? rows : []);
-  _supCampaigns = {};
-  window._mbQueueNames = window._mbQueueNames || {};
-  (Array.isArray(camps) ? camps : []).forEach((c) => { if (c?.id) _supCampaigns[c.id] = c.name || c.id; });
-  (Array.isArray(queues) ? queues : []).forEach((q) => { if (q?.id) window._mbQueueNames[q.id] = q.name || ''; });
-  _supRenderCards();
-  _supUpdateSummary();
+  try {
+    _supRenderCards();
+    _supUpdateSummary();
+  } catch (e) {
+    if (grid) grid.innerHTML = `<div class="sup-empty">${escapeHtml(e?.message || 'Yüklenemedi')}</div>`;
+    return;
+  }
+  const stale = !window._supMetaAt || Date.now() - window._supMetaAt > 30000;
+  if (!stale) return;
+  window._supMetaAt = Date.now();
+  Promise.all([
+    sb(`campaigns?select=id,name${firmQ}`).catch(() => []),
+    sb('queues?select=id,name&limit=2000').catch(() => []),
+  ]).then(([camps, queues]) => {
+    _supCampaigns = {};
+    window._mbQueueNames = window._mbQueueNames || {};
+    (Array.isArray(camps) ? camps : []).forEach((c) => { if (c?.id) _supCampaigns[c.id] = c.name || c.id; });
+    (Array.isArray(queues) ? queues : []).forEach((q) => { if (q?.id) window._mbQueueNames[q.id] = q.name || ''; });
+    if (document.getElementById('page-supervisor')?.classList.contains('active')) {
+      try { _supRenderCards(); } catch (_) {}
+    }
+  }).catch(() => {});
 }
 
 async function _supStartRealtime() {

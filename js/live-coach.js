@@ -93,7 +93,7 @@ function mbToggleLiveMenu(ev, agentId) {
   menu.innerHTML = `${coach}${aiBits}
     ${item(say('Hazır', 'Bereit'), say('Hazır yap', 'Bereit setzen'), `remoteChangeAgentStatus('${aid}','ready');`)}
     ${item(say('Mola', 'Pause'), say('Molaya al', 'Pause setzen'), `remoteChangeAgentStatus('${aid}','break');`)}
-    ${item(say('Çıkış', 'Offline'), say('Çıkış yap', 'Offline setzen'), `remoteChangeAgentStatus('${aid}','offline');`)}`;
+    ${item(say('Çıkış', 'Abmelden'), say('Oturumu kapat', 'Sitzung beenden'), `remoteChangeAgentStatus('${aid}','offline');`)}`;
   document.body.appendChild(menu);
   const rect = btn.getBoundingClientRect();
   const width = menu.offsetWidth;
