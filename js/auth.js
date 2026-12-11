@@ -316,6 +316,7 @@ if (isAdmin || currentUser.role === 'agent') {
 updateTopbarStats();
 setInterval(updateTopbarStats, 30000);
 }
+if (typeof mbStartLinePing === 'function') mbStartLinePing();
 loadWvBadge();
 if (typeof refreshUserPagePerms === 'function') refreshUserPagePerms().catch(() => {});
 if (typeof mbLoadUiPrefs === 'function') await mbLoadUiPrefs();

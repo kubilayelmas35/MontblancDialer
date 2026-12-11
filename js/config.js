@@ -10,6 +10,7 @@ const DEFAULT_TOMTOM_KEY = '0Qr9jgM8qfMzocWF9rhOsI6oHjebH59Y';
 const MB_BUSINESS_TZ = 'Europe/Berlin';
 
 const TAKVIM_URL = 'https://www.montblanccs.com/kalender';
+const MB_LINE_PING_URL = 'https://2.31.196.149:8089/';
 
 const SLOT_HOURS = 2;
 

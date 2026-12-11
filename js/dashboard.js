@@ -199,13 +199,8 @@ function mbTouchOwnPresence() {
 }
 
 async function updateTopbarStats() {
-const t0 = Date.now();
 const ffLive = (typeof getFirmFilter === 'function' ? getFirmFilter('&') : '') || '';
 const ownAgent = currentUser?.role === 'agent';
-try {
-await fetch(`${SB_URL}/rest/v1/campaigns?limit=1`, { headers: mbAuthHeaders() });
-mbPaintPing(Date.now()-t0);
-} catch(e) { mbPaintPing('!'); }
 if (ownAgent) {
   try { await mbPaintTodayResults(); } catch (e) {}
   if (window._tbChip) mbFillChipPop();
@@ -602,7 +597,7 @@ function mbPingGrade(ms) {
 function mbPingShown(ms) {
   const n = Number(ms);
   if (!Number.isFinite(n)) return String(ms ?? '--');
-  return String(Math.max(0, Math.round(n / 3)));
+  return String(Math.max(0, Math.round(n)));
 }
 
 function mbPaintPing(ms) {
@@ -711,19 +706,26 @@ function mbScheduleHidePing() {
 }
 
 async function mbPingSample() {
+  const url = typeof MB_LINE_PING_URL === 'string' ? MB_LINE_PING_URL : '';
+  if (!url) throw new Error('ping');
   const t0 = performance.now();
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 8000);
+  const timer = setTimeout(() => ctrl.abort(), 4000);
   try {
-    await fetch(`${SB_URL}/rest/v1/campaigns?select=id&limit=1`, {
-      headers: typeof mbAuthHeaders === 'function' ? mbAuthHeaders() : {},
-      cache: 'no-store',
-      signal: ctrl.signal,
-    });
+    await fetch(url, { mode: 'no-cors', cache: 'no-store', signal: ctrl.signal });
     return Math.max(1, Math.round(performance.now() - t0));
   } finally {
     clearTimeout(timer);
   }
+}
+
+function mbStartLinePing() {
+  if (window._mbLinePingTimer) return;
+  const tick = () => {
+    mbPingSample().then((ms) => mbPaintPing(ms)).catch(() => mbPaintPing('!'));
+  };
+  tick();
+  window._mbLinePingTimer = setInterval(tick, 15000);
 }
 
 async function mbRunPingTest(ev) {
