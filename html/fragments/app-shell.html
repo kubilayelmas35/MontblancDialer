@@ -4537,16 +4537,38 @@ Süper admin olarak yarışı görmek için üstten firma seçin.
 </div>
 <div class="card settings-card-wide" id="login-theme-card">
 <div class="card-title" style="margin-bottom:8px;" data-tr="Giriş Ekranı" data-de="Anmeldebild">Giriş Ekranı</div>
-<p style="font-size:12px;color:var(--text-3);margin:0 0 14px;" data-tr="Giriş animasyonunun teması. Varsayılan mavi ekran durur. Yılbaşı kar yağdırır, köşelere kırmızı ve yeşil ışık koyar, logoya şapka ekler." data-de="Thema der Anmeldung. Das blaue Standardbild bleibt. Weihnachten lässt Schnee fallen, setzt rotes und grünes Licht und eine Mütze aufs Logo.">Giriş animasyonunun teması. Varsayılan mavi ekran durur. Yılbaşı kar yağdırır, köşelere kırmızı ve yeşil ışık koyar, logoya şapka ekler.</p>
+<p style="font-size:12px;color:var(--text-3);margin:0 0 14px;" data-tr="Giriş animasyonunun teması. Yılbaşı temaları kar ve şapka kullanır. Diğer temalar sade renktir." data-de="Thema der Anmeldung. Weihnachten bringt Schnee und eine Mütze. Die anderen Themen sind nur Farbe.">Giriş animasyonunun teması. Yılbaşı temaları kar ve şapka kullanır. Diğer temalar sade renktir.</p>
+<div class="login-theme-kicker" data-tr="Yılbaşı" data-de="Weihnachten">Yılbaşı</div>
 <div class="login-theme-grid" id="login-theme-grid">
+<button type="button" class="login-theme-pick" data-login-theme="noel" onclick="mbPickLoginTheme('noel')"><span class="login-theme-swatch is-noel"></span><span data-tr="Kar" data-de="Schnee">Kar</span></button>
+<button type="button" class="login-theme-pick" data-login-theme="noel-gold" onclick="mbPickLoginTheme('noel-gold')"><span class="login-theme-swatch is-noel-gold"></span><span data-tr="Altın" data-de="Gold">Altın</span></button>
+<button type="button" class="login-theme-pick" data-login-theme="noel-pine" onclick="mbPickLoginTheme('noel-pine')"><span class="login-theme-swatch is-noel-pine"></span><span data-tr="Çam" data-de="Tanne">Çam</span></button>
+</div>
+<div class="login-theme-kicker" data-tr="Diğer" data-de="Weitere">Diğer</div>
+<div class="login-theme-grid">
 <button type="button" class="login-theme-pick is-on" data-login-theme="aurora" onclick="mbPickLoginTheme('aurora')"><span class="login-theme-swatch is-aurora"></span><span data-tr="Varsayılan" data-de="Standard">Varsayılan</span></button>
-<button type="button" class="login-theme-pick" data-login-theme="noel" onclick="mbPickLoginTheme('noel')"><span class="login-theme-swatch is-noel"></span><span data-tr="Yılbaşı" data-de="Weihnachten">Yılbaşı</span></button>
+<button type="button" class="login-theme-pick" data-login-theme="night" onclick="mbPickLoginTheme('night')"><span class="login-theme-swatch is-night"></span><span data-tr="Gece" data-de="Nacht">Gece</span></button>
+<button type="button" class="login-theme-pick" data-login-theme="ember" onclick="mbPickLoginTheme('ember')"><span class="login-theme-swatch is-ember"></span><span data-tr="Kor" data-de="Glut">Kor</span></button>
+<button type="button" class="login-theme-pick" data-login-theme="sea" onclick="mbPickLoginTheme('sea')"><span class="login-theme-swatch is-sea"></span><span data-tr="Deniz" data-de="Meer">Deniz</span></button>
 </div>
 <button type="button" class="btn btn-primary btn-sm" style="margin-top:14px;" onclick="mbSaveLoginTheme()"><i class="ph ph-floppy-disk"></i> <span data-tr="Temayı kaydet" data-de="Thema speichern">Temayı kaydet</span></button>
 </div>
 <div class="card settings-card-wide" id="logo-settings-card">
 <div class="card-title" style="margin-bottom:12px;" data-tr="Logo" data-de="Logo">Logo</div>
-<div class="tb-logo is-blink is-box" id="logo-set-preview" style="margin-bottom:14px;">
+<p style="font-size:12px;color:var(--text-3);margin:0 0 10px;" data-tr="Üst çubuktaki logonun süsleri. Renk ve kırpma ayarları durur." data-de="Schmuck für das Logo in der Leiste. Farben und Blinzeln bleiben.">Üst çubuktaki logonun süsleri. Renk ve kırpma ayarları durur.</p>
+<div class="login-theme-kicker" data-tr="Yılbaşı" data-de="Weihnachten">Yılbaşı</div>
+<div class="login-theme-grid" id="logo-look-grid">
+<button type="button" class="login-theme-pick" data-logo-look="hat" onclick="mbPickLogoLook('hat', true)"><span class="login-theme-swatch is-look-hat"></span><span data-tr="Şapka" data-de="Mütze">Şapka</span></button>
+<button type="button" class="login-theme-pick" data-logo-look="lights" onclick="mbPickLogoLook('lights', true)"><span class="login-theme-swatch is-look-lights"></span><span data-tr="Işık" data-de="Lichter">Işık</span></button>
+<button type="button" class="login-theme-pick" data-logo-look="holly" onclick="mbPickLogoLook('holly', true)"><span class="login-theme-swatch is-look-holly"></span><span data-tr="Çobanpüskülü" data-de="Stechpalme">Çobanpüskülü</span></button>
+</div>
+<div class="login-theme-kicker" data-tr="Diğer" data-de="Weitere">Diğer</div>
+<div class="login-theme-grid">
+<button type="button" class="login-theme-pick is-on" data-logo-look="none" onclick="mbPickLogoLook('none', true)"><span class="login-theme-swatch is-look-none"></span><span data-tr="Sade" data-de="Schlicht">Sade</span></button>
+<button type="button" class="login-theme-pick" data-logo-look="gold" onclick="mbPickLogoLook('gold', true)"><span class="login-theme-swatch is-look-gold"></span><span data-tr="Altın" data-de="Gold">Altın</span></button>
+<button type="button" class="login-theme-pick" data-logo-look="night" onclick="mbPickLogoLook('night', true)"><span class="login-theme-swatch is-look-night"></span><span data-tr="Gece" data-de="Nacht">Gece</span></button>
+</div>
+<div class="tb-logo is-blink is-box" id="logo-set-preview" style="margin:14px 0;">
 <div class="tb-logo-aurora fluid-aurora fluid-aurora--logo" aria-hidden="true"></div>
 <div class="tb-logo-inner">
 <div class="tb-logo-mark">

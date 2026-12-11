@@ -913,11 +913,17 @@ function mbPlayLoginIntro() {
   window._loginIntroTimers = [merge, turn, open, settle, fill, write];
 }
 
+const MB_LOGIN_THEMES = ['aurora', 'noel', 'noel-gold', 'noel-pine', 'night', 'ember', 'sea'];
+
+function mbLoginThemeName(theme) {
+  return MB_LOGIN_THEMES.includes(theme) ? theme : 'aurora';
+}
+
 function mbApplyLoginTheme(theme) {
   const page = document.getElementById('page-login');
   if (!page) return 'aurora';
-  const name = theme === 'noel' ? 'noel' : 'aurora';
-  page.classList.toggle('is-login-noel', name === 'noel');
+  const name = mbLoginThemeName(theme);
+  page.classList.toggle('is-login-noel', name.indexOf('noel') === 0);
   page.dataset.loginTheme = name;
   return name;
 }
@@ -963,7 +969,7 @@ async function mbLoadLoginThemeForm() {
     try {
       const rows = await sb('firms?id=eq.00000000-0000-0000-0000-000000000001&select=settings:settings_public');
       const saved = rows?.[0]?.settings?.login_theme;
-      if (saved === 'noel' || saved === 'aurora') theme = saved;
+      if (MB_LOGIN_THEMES.includes(saved)) theme = saved;
     } catch (_) {}
   }
   mbPickLoginTheme(theme);
@@ -971,7 +977,7 @@ async function mbLoadLoginThemeForm() {
 
 async function mbSaveLoginTheme() {
   if (typeof mbIsSuperAdmin === 'function' && !mbIsSuperAdmin()) return;
-  const theme = document.querySelector('[data-login-theme].is-on')?.dataset.loginTheme === 'noel' ? 'noel' : 'aurora';
+  const theme = mbLoginThemeName(document.querySelector('[data-login-theme].is-on')?.dataset.loginTheme);
   mbApplyLoginTheme(theme);
   try { localStorage.setItem('mb_login_theme', theme); } catch (_) {}
   if (typeof sb !== 'function') return;
@@ -986,9 +992,10 @@ async function mbSaveLoginTheme() {
         body: JSON.stringify({ settings: { ...prev, login_theme: theme } }),
       });
     }
-    if (typeof toast === 'function') toast(theme === 'noel' ? 'Yılbaşı teması kaydedildi' : 'Varsayılan giriş teması kaydedildi', 'success');
+    const savedKey = theme === 'aurora' ? 'login.theme.savedDefault' : 'login.theme.saved';
+    if (typeof toast === 'function') toast(typeof t === 'function' ? t(savedKey) : 'Giriş teması kaydedildi', 'success');
   } catch (_) {
-    if (typeof toast === 'function') toast('Tema bu tarayıcıda duruyor, kayıt yazılamadı', 'warn');
+    if (typeof toast === 'function') toast(typeof t === 'function' ? t('login.theme.saveFail') : 'Tema bu tarayıcıda duruyor, kayıt yazılamadı', 'warn');
   }
 }
 

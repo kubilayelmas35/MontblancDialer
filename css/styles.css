@@ -4723,6 +4723,36 @@ LOGIN PAGE
 #page-login.is-login-noel {
   background: radial-gradient(900px 520px at 50% 42%, #16352c 0%, #0c1c28 58%, #071018 100%);
 }
+#page-login[data-login-theme="noel-gold"] {
+  background: radial-gradient(900px 520px at 50% 40%, #3b2a12 0%, #1a1208 55%, #0c0906 100%);
+}
+#page-login[data-login-theme="noel-pine"] {
+  background: radial-gradient(900px 520px at 50% 38%, #14532d 0%, #052e16 50%, #04140c 100%);
+}
+#page-login[data-login-theme="night"] {
+  background: radial-gradient(800px 480px at 50% 28%, #1e293b 0%, #020617 72%);
+}
+#page-login[data-login-theme="ember"] {
+  background: radial-gradient(900px 520px at 50% 82%, #9a3412 0%, #431407 42%, #1c0a04 100%);
+}
+#page-login[data-login-theme="sea"] {
+  background: radial-gradient(900px 520px at 50% 100%, #0e7490 0%, #083344 46%, #04121a 100%);
+}
+#page-login[data-login-theme="night"]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(1.5px 1.5px at 12% 22%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 28% 64%, #fff, transparent),
+    radial-gradient(1px 1px at 46% 18%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 63% 38%, #fff, transparent),
+    radial-gradient(1px 1px at 78% 16%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 88% 58%, #fff, transparent),
+    radial-gradient(1px 1px at 18% 78%, #fff, transparent);
+}
 #page-login.is-login-noel .fluid-aurora--login { opacity: 0.2; }
 #page-login.is-login-noel .login-snow {
   display: block;
@@ -4765,6 +4795,18 @@ LOGIN PAGE
     radial-gradient(420px 240px at 12% 88%, rgba(185, 28, 28, 0.28), transparent 70%),
     radial-gradient(380px 220px at 88% 8%, rgba(21, 128, 61, 0.32), transparent 72%);
 }
+#page-login[data-login-theme="noel-gold"] .login-snow i { background: #fde68a; }
+#page-login[data-login-theme="noel-gold"]::after {
+  background:
+    radial-gradient(420px 240px at 10% 90%, rgba(217, 119, 6, 0.42), transparent 70%),
+    radial-gradient(380px 220px at 90% 8%, rgba(252, 211, 77, 0.28), transparent 72%);
+}
+#page-login[data-login-theme="noel-pine"]::after {
+  background:
+    radial-gradient(280px 180px at 8% 92%, rgba(22, 163, 74, 0.5), transparent 70%),
+    radial-gradient(260px 160px at 92% 88%, rgba(21, 128, 61, 0.45), transparent 70%),
+    radial-gradient(220px 120px at 50% 100%, rgba(250, 204, 21, 0.2), transparent 70%);
+}
 .login-santa { display: none; }
 #page-login.is-login-noel .login-santa {
   display: block;
@@ -4799,7 +4841,117 @@ LOGIN PAGE
   position: relative;
   overflow: hidden;
 }
+.login-theme-kicker {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--text-3);
+  margin: 12px 0 8px;
+}
 .login-theme-swatch.is-aurora { background: linear-gradient(160deg, #1e3a8a, #2563eb 55%, #0b1736); }
+.login-theme-swatch.is-noel-gold {
+  background:
+    radial-gradient(40px 18px at 18% 82%, rgba(217, 119, 6, 0.7), transparent 70%),
+    radial-gradient(36px 16px at 82% 16%, rgba(252, 211, 77, 0.55), transparent 70%),
+    linear-gradient(180deg, #3b2a12, #1a1208);
+}
+.login-theme-swatch.is-noel-pine {
+  background:
+    radial-gradient(46px 22px at 16% 88%, rgba(22, 163, 74, 0.7), transparent 72%),
+    radial-gradient(40px 18px at 84% 86%, rgba(21, 128, 61, 0.65), transparent 72%),
+    linear-gradient(180deg, #14532d, #04140c);
+}
+.login-theme-swatch.is-night {
+  background:
+    radial-gradient(2px 2px at 22% 28%, #fff, transparent),
+    radial-gradient(2px 2px at 68% 42%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 40% 70%, #fff, transparent),
+    linear-gradient(180deg, #1e293b, #020617);
+}
+.login-theme-swatch.is-ember { background: linear-gradient(180deg, #9a3412, #431407 55%, #1c0a04); }
+.login-theme-swatch.is-sea { background: linear-gradient(180deg, #0e7490, #083344 50%, #04121a); }
+.login-theme-swatch.is-look-none { background: linear-gradient(160deg, #e2e8f0, #2563eb); }
+.login-theme-swatch.is-look-hat {
+  background: linear-gradient(180deg, #b91c1c 0 28%, #f8fafc 28% 42%, #0f172a 42%);
+}
+.login-theme-swatch.is-look-lights {
+  background:
+    radial-gradient(circle at 18% 30%, #ef4444 5px, transparent 6px),
+    radial-gradient(circle at 40% 30%, #22c55e 5px, transparent 6px),
+    radial-gradient(circle at 62% 30%, #eab308 5px, transparent 6px),
+    radial-gradient(circle at 84% 30%, #3b82f6 5px, transparent 6px),
+    linear-gradient(180deg, #0f172a, #1e293b);
+}
+.login-theme-swatch.is-look-holly {
+  background:
+    radial-gradient(circle at 38% 42%, #15803d 10px, transparent 11px),
+    radial-gradient(circle at 62% 42%, #166534 10px, transparent 11px),
+    radial-gradient(circle at 50% 68%, #b91c1c 6px, transparent 7px),
+    linear-gradient(180deg, #0f172a, #1e293b);
+}
+.login-theme-swatch.is-look-gold { background: linear-gradient(160deg, #fde68a, #b45309); }
+.login-theme-swatch.is-look-night { background: radial-gradient(circle at 50% 60%, #38bdf8, #020617 70%); }
+.tb-logo.is-look-hat,
+.tb-logo.is-look-lights,
+.tb-logo.is-look-holly { overflow: visible; }
+.tb-logo.is-look-hat .tb-logo-mark,
+.tb-logo.is-look-lights .tb-logo-mark,
+.tb-logo.is-look-holly .tb-logo-mark { position: relative; }
+.tb-logo.is-look-hat .tb-logo-mark::before {
+  content: '';
+  position: absolute;
+  width: 26px;
+  height: 16px;
+  left: 1px;
+  top: -9px;
+  z-index: 3;
+  pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 40'%3E%3Cpath d='M8 32c6-16 18-24 40-20 3 7-2 12-7 14-7 2-14 4-20 6H8z' fill='%23b91c1c'/%3E%3Cellipse cx='28' cy='32' rx='22' ry='6' fill='%23fff'/%3E%3Ccircle cx='50' cy='10' r='6' fill='%23fff'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.tb-logo.is-look-lights .tb-logo-mark::after {
+  content: '';
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  top: -2px;
+  height: 8px;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 12% 50%, #ef4444 2.5px, transparent 3px),
+    radial-gradient(circle at 38% 50%, #22c55e 2.5px, transparent 3px),
+    radial-gradient(circle at 64% 50%, #eab308 2.5px, transparent 3px),
+    radial-gradient(circle at 90% 50%, #3b82f6 2.5px, transparent 3px);
+  animation: logoBulb 1.6s ease-in-out infinite;
+}
+.tb-logo.is-look-holly .tb-logo-mark::after {
+  content: '';
+  position: absolute;
+  right: -3px;
+  top: -5px;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 32% 40%, #15803d 4px, transparent 4.5px),
+    radial-gradient(circle at 70% 38%, #166534 4px, transparent 4.5px),
+    radial-gradient(circle at 52% 72%, #b91c1c 3px, transparent 3.5px);
+}
+@keyframes logoBulb {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+.tb-logo.is-look-gold .tb-logo-eye--l,
+.tb-logo.is-look-gold .tb-logo-eye--r { fill: #d97706 !important; }
+.tb-logo.is-look-gold .tb-logo-one { color: #d97706 !important; }
+.tb-logo.is-look-gold .tb-logo-name { color: #b45309 !important; }
+#sidebar .tb-logo.is-look-gold .tb-logo-name,
+#sidebar .tb-logo.is-look-gold .tb-logo-mark { color: #fbbf24 !important; }
+.tb-logo.is-look-night .tb-logo-eye { filter: drop-shadow(0 0 3px #38bdf8); }
+#page-login.is-login-noel .login-stage .tb-logo.is-look-hat .tb-logo-mark::before { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .tb-logo.is-look-lights .tb-logo-mark::after { animation: none; }
+}
 .login-theme-swatch.is-noel {
   background:
     radial-gradient(40px 16px at 18% 80%, rgba(185, 28, 28, 0.55), transparent 70%),

@@ -25,15 +25,54 @@ function takvimIsBerlinToday(dt) {
   return takvimFmtD(dt) === today;
 }
 
+function takvimIsoWeekday(iso) {
+  const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return -1;
+  return new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))).getUTCDay();
+}
+
+function takvimDateFromIso(iso) {
+  const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return takvimBerlinDate();
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+function takvimSaturdayOpen() {
+  try {
+    const days = (typeof getCampaignTakvimSettings === 'function' ? getCampaignTakvimSettings().active_days : []) || [];
+    return days.includes('cmt');
+  } catch (_) {
+    return false;
+  }
+}
+
+let _takvimHoldWeek = false;
+
 function takvimDateForOpenWeek(date) {
   const d = new Date(date);
   d.setHours(0, 0, 0, 0);
+  if (_takvimHoldWeek) return d;
   if ((typeof takvimView === 'undefined' ? 'week' : takvimView) !== 'week') return d;
-  if (d.getDay() !== 5) return d;
-  const days = (typeof getCampaignTakvimSettings === 'function' ? getCampaignTakvimSettings().active_days : []) || [];
-  if (days.includes('cmt')) return d;
+  if (takvimIsoWeekday(takvimFmtD(d)) !== 5) return d;
+  if (takvimSaturdayOpen()) return d;
   d.setDate(d.getDate() + 3);
   return d;
+}
+
+function takvimApplyFridayRoll() {
+  if (_takvimHoldWeek) return;
+  if ((typeof takvimView === 'undefined' ? 'week' : takvimView) !== 'week') return;
+  if (takvimSaturdayOpen()) return;
+  const todayIso = typeof mbBusinessToday === 'function' ? mbBusinessToday() : takvimFmtD(new Date());
+  if (takvimIsoWeekday(todayIso) !== 5) return;
+  const today = takvimDateFromIso(todayIso);
+  if (takvimFmtD(takvimGetMonday(takvimDate)) !== takvimFmtD(takvimGetMonday(today))) return;
+  const next = new Date(today);
+  next.setDate(next.getDate() + 3);
+  next.setHours(0, 0, 0, 0);
+  takvimDate = next;
 }
 
 function takvimGetMonday(d) {
@@ -830,6 +869,7 @@ async function loadTakvimPage() {
   }
   const rollFirm = (typeof getActiveFirmId === 'function' ? getActiveFirmId() : null) || currentUser?.firm_id;
   await ensureFirmTakvimDefaultsLoaded(rollFirm);
+  _takvimHoldWeek = false;
   takvimDate = takvimDateForOpenWeek(takvimBerlinDate());
   renderTakvimGrid();
   if (takvimCampId) loadTakvimSlots();
@@ -883,6 +923,7 @@ function setTakvimView(v) {
 }
 
 function takvimPrev() {
+  _takvimHoldWeek = true;
   takvimClearMovePickMode();
   if (takvimView==='day') takvimDate.setDate(takvimDate.getDate()-1);
   else if (takvimView==='week') takvimDate.setDate(takvimDate.getDate()-7);
@@ -893,6 +934,7 @@ function takvimPrev() {
 }
 
 function takvimNext() {
+  _takvimHoldWeek = true;
   takvimClearMovePickMode();
   if (takvimView==='day') takvimDate.setDate(takvimDate.getDate()+1);
   else if (takvimView==='week') takvimDate.setDate(takvimDate.getDate()+7);
@@ -903,6 +945,7 @@ function takvimNext() {
 }
 
 function takvimGoToday() {
+  _takvimHoldWeek = false;
   takvimClearMovePickMode();
   takvimDate = takvimDateForOpenWeek(takvimBerlinDate());
   takvimSlots=[]; takvimAppts=[];
@@ -1076,6 +1119,7 @@ async function takvimShowCreatedSlot(tarih, bas) {
 function renderTakvimGrid() {
   const grid = takvimGridEl();
   if (!grid) return;
+  if (takvimView === 'week') takvimApplyFridayRoll();
   if (takvimView==='month') { renderTakvimMonthGrid(grid); void paintTakvimWeekCustomer(); return; }
   const isDay = takvimView==='day';
   const tset = getCampaignTakvimSettings();

@@ -1,4 +1,7 @@
+const MB_LOGO_LOOKS = ['none', 'hat', 'lights', 'holly', 'gold', 'night'];
+
 const MB_LOGO_DEFAULT = {
+  look: 'none',
   blink: true,
   blinkMode: 'sync',
   blinkSec: 5,
@@ -74,7 +77,9 @@ function mbLogoNormalize(raw) {
     if (!legacy || (gate && gate !== lang)) return '';
     return legacy;
   };
+  const look = MB_LOGO_LOOKS.includes(src.look) ? src.look : MB_LOGO_DEFAULT.look;
   return {
+    look,
     blink: src.blink !== false,
     blinkMode,
     blinkSec,
@@ -172,6 +177,9 @@ function mbLogoApply(raw) {
     root.classList.toggle('is-one-dark', !!cfg.oneDark);
     root.classList.toggle('is-aurora-l', cfg.eyeLAurora);
     root.classList.toggle('is-aurora-r', cfg.eyeRAurora);
+    MB_LOGO_LOOKS.forEach((look) => {
+      root.classList.toggle('is-look-' + look, cfg.look === look && look !== 'none');
+    });
     root.style.setProperty('--logo-gap', cfg.gap + 'px');
     root.style.setProperty('--logo-blink', cfg.blinkSec + 's');
     root.style.setProperty('--logo-one', cfg.one);
@@ -230,6 +238,7 @@ function mbLogoFromForm() {
   const eyeLSame = document.getElementById('logo-eye-l-dark-same');
   const eyeRSame = document.getElementById('logo-eye-r-dark-same');
   return mbLogoNormalize({
+    look: document.querySelector('[data-logo-look].is-on')?.dataset.logoLook || 'none',
     blink: !!document.getElementById('logo-blink')?.checked,
     blinkMode: document.getElementById('logo-blink-mode')?.value,
     blinkSec: document.getElementById('logo-blink-sec')?.value,
@@ -275,6 +284,7 @@ function mbLogoFillForm(raw) {
     else el.value = value;
     return el;
   };
+  mbPickLogoLook(cfg.look);
   set('logo-blink', cfg.blink);
   set('logo-blink-mode', cfg.blinkMode);
   set('logo-blink-sec', String(cfg.blinkSec));
@@ -409,6 +419,14 @@ async function mbSaveLogoSettings() {
   } catch (e) {
     if (typeof toast === 'function') toast('Logo bu oturumda duruyor, kayıt yazılamadı', 'warn');
   }
+}
+
+function mbPickLogoLook(look, apply) {
+  const name = MB_LOGO_LOOKS.includes(look) ? look : 'none';
+  document.querySelectorAll('[data-logo-look]').forEach((btn) => {
+    btn.classList.toggle('is-on', btn.dataset.logoLook === name);
+  });
+  if (apply) mbLogoApply(mbLogoFromForm());
 }
 
 function mbLogoBind() {

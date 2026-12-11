@@ -1988,7 +1988,12 @@ async function openTakvimOverlay() {
 
   if (typeof syncTakvimViewButtonStyles === 'function') syncTakvimViewButtonStyles();
 
-  if (!takvimDate) takvimDate = typeof takvimBerlinDate === 'function' ? takvimBerlinDate() : new Date();
+  if (typeof _takvimHoldWeek !== 'undefined') _takvimHoldWeek = false;
+  if (typeof takvimDateForOpenWeek === 'function') {
+    takvimDate = takvimDateForOpenWeek(typeof takvimBerlinDate === 'function' ? takvimBerlinDate() : new Date());
+  } else if (!takvimDate) {
+    takvimDate = typeof takvimBerlinDate === 'function' ? takvimBerlinDate() : new Date();
+  }
   // Re-render after layout is ready so clientHeight is correct for row height calc
   requestAnimationFrame(() => {
     renderTakvimGrid();
