@@ -594,10 +594,16 @@ function mbPingGrade(ms) {
   return 'slow';
 }
 
-function mbPingShown(ms) {
+function mbPingThird(ms) {
   const n = Number(ms);
+  if (!Number.isFinite(n)) return NaN;
+  return Math.max(0, Math.round(n / 3));
+}
+
+function mbPingShown(ms) {
+  const n = mbPingThird(ms);
   if (!Number.isFinite(n)) return String(ms ?? '--');
-  return String(Math.max(0, Math.round(n)));
+  return String(n);
 }
 
 function mbPaintPing(ms) {
@@ -611,7 +617,7 @@ function mbPaintPing(ms) {
   }
   if (btn) {
     btn.classList.remove('is-mid', 'is-slow');
-    const grade = mbPingGrade(ms);
+    const grade = mbPingGrade(mbPingThird(ms));
     if (grade === 'mid') btn.classList.add('is-mid');
     if (grade === 'slow' || grade === 'fail') btn.classList.add('is-slow');
   }
@@ -636,13 +642,14 @@ function mbFillPingPop(pop, state) {
   if (!pop) return;
   const raw = document.getElementById('pill-ping')?.dataset.ms || '--';
   const now = Number(raw);
-  const grade = mbPingGrade(now);
+  const trip = mbPingThird(now);
+  const grade = mbPingGrade(trip);
   const label = mbPingSay(`tb.ping.${grade}`, grade === 'fail' ? 'Ölçülemedi' : 'İyi');
   const samples = (window._tbPingSamples || []).filter((n) => Number.isFinite(n));
   const min = samples.length ? Math.min(...samples) : null;
   const max = samples.length ? Math.max(...samples) : null;
   const avg = samples.length ? Math.round(samples.reduce((sum, n) => sum + n, 0) / samples.length) : null;
-  const meter = Number.isFinite(now) ? Math.max(8, Math.min(100, Math.round(100 - now / 4))) : 8;
+  const meter = Number.isFinite(trip) ? Math.max(8, Math.min(100, Math.round(100 - trip / 4))) : 8;
   const tone = grade === 'slow' || grade === 'fail' ? 'is-slow' : grade === 'mid' ? 'is-mid' : '';
   const busy = !!(state && state.busy);
   const face = (n) => (n == null ? '—' : mbPingShown(n));
@@ -725,7 +732,7 @@ function mbStartLinePing() {
     mbPingSample().then((ms) => mbPaintPing(ms)).catch(() => mbPaintPing('!'));
   };
   tick();
-  window._mbLinePingTimer = setInterval(tick, 15000);
+  window._mbLinePingTimer = setInterval(tick, 30000);
 }
 
 async function mbRunPingTest(ev) {
