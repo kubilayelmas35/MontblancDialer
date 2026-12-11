@@ -1698,6 +1698,7 @@ let _mbPoolBeatAt = 0;
 let _mbPoolBeatKey = '';
 let _mbPoolBeatFlight = null;
 let _mbPoolErrAt = 0;
+let _mbPoolFailStreak = 0;
 let _mbPoolRetry = null;
 let _mbPoolLineToastAt = 0;
 
@@ -1802,6 +1803,7 @@ async function mbServerPoolBeat(status, campaigns) {
   _mbPoolBeatFlight = (async () => {
     try {
       const body = await mbAmdEdge('pool', { status: st, campaigns: ids }, 25000);
+      _mbPoolFailStreak = 0;
       const faultSub = document.querySelector('#cust-empty .cust-empty-sub');
       if (faultSub) delete faultSub.dataset.poolFault;
       mbPaintServerPool(body);
@@ -1821,6 +1823,9 @@ async function mbServerPoolBeat(status, campaigns) {
         _mbPoolRetry = picked;
         return;
       }
+      _mbPoolFailStreak += 1;
+      const slow = /abort|timeout|zaman/i.test(msg);
+      if (slow && _mbPoolFailStreak < 3) return;
       mbShowPoolFault(msg);
       if (now - _mbPoolErrAt > 20000 && typeof toast === 'function') {
         _mbPoolErrAt = Date.now();

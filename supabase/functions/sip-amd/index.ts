@@ -374,6 +374,42 @@ async function drivePool(admin: ReturnType<typeof createClient>, ami: Ami, trunk
   return { ok: true, offer: plan.offer || null, waiting: plan.waiting || 0, ringing: plan.ringing || 0 };
 }
 
+const poolJobs: Array<() => Promise<void>> = [];
+let poolPump: Promise<void> | null = null;
+
+function pumpPoolDrive() {
+  if (poolPump) return;
+  const runtime = (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime;
+  const keep = (async () => {
+    while (poolJobs.length) {
+      const job = poolJobs.shift();
+      if (job) await job();
+    }
+  })().finally(() => {
+    poolPump = null;
+    if (poolJobs.length) pumpPoolDrive();
+  });
+  poolPump = keep;
+  if (runtime?.waitUntil) runtime.waitUntil(keep);
+}
+
+function enqueuePoolDrive(
+  admin: ReturnType<typeof createClient>,
+  ami: Ami,
+  trunk: string,
+  firmId: string,
+  plan: Record<string, any>,
+) {
+  const dial = Array.isArray(plan.dial) ? plan.dial : [];
+  const deliver = Array.isArray(plan.deliver) ? plan.deliver : [];
+  const hangup = Array.isArray(plan.hangup) ? plan.hangup : [];
+  if (!dial.length && !deliver.length && !hangup.length) return;
+  poolJobs.push(() => drivePool(admin, ami, trunk, firmId, plan).then(() => undefined, (err) => {
+    console.log('[pool-drive]', String((err as Error)?.message || err));
+  }));
+  pumpPoolDrive();
+}
+
 // İnsan açtığında 8 sn'lik taramayı beklemeden boş koltuğa verir. Planlayıcı firma kilidiyle çalışır.
 async function deliverNow(admin: ReturnType<typeof createClient>, firmId: string) {
   if (!uuidRe.test(firmId)) return;
@@ -1548,11 +1584,7 @@ Deno.serve(async (req) => {
     if (error || !plan) return json({ error: 'db', detail: String(error?.message || '').slice(0, 180) }, 500);
     const ready = plan as Record<string, any>;
     const reply = { ok: true, offer: ready.offer || null, waiting: ready.waiting || 0, ringing: ready.ringing || 0 };
-    const dial = drivePool(admin, ami, trunk, firmId, ready).catch((err) => {
-      console.log('[pool-drive]', String((err as Error)?.message || err));
-    });
-    const runtime = (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime;
-    if (runtime?.waitUntil) runtime.waitUntil(dial);
+    enqueuePoolDrive(admin, ami, trunk, firmId, ready);
     return json(reply);
   }
 
