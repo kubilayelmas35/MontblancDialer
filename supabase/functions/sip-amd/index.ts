@@ -66,9 +66,19 @@ async function amiSend(cfg: Ami, lines: string[], waitMs = 8000) {
   return res || { channel: '' };
 }
 
+function amiOpen(cfg: Ami, ms = 4000) {
+  const connect = cfg.tls
+    ? Deno.connectTls({ hostname: cfg.host, port: cfg.port })
+    : Deno.connect({ hostname: cfg.host, port: cfg.port });
+  return new Promise<Deno.Conn>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('ami-timeout')), ms);
+    connect.then((conn) => { clearTimeout(timer); resolve(conn); }, (err) => { clearTimeout(timer); reject(err); });
+  });
+}
+
 async function amiCommand(cfg: Ami, command: string) {
-  const { host, port, user, secret } = cfg;
-  const conn = cfg.tls ? await Deno.connectTls({ hostname: host, port }) : await Deno.connect({ hostname: host, port });
+  const { user, secret } = cfg;
+  const conn = await amiOpen(cfg);
   const enc = new TextEncoder();
   const dec = new TextDecoder();
   const reader = conn.readable.getReader();
@@ -120,8 +130,8 @@ async function amiCommand(cfg: Ami, command: string) {
 }
 
 async function amiMany(cfg: Ami, batches: string[][], waitMs = 8000) {
-  const { host, port, user, secret } = cfg;
-  const conn = cfg.tls ? await Deno.connectTls({ hostname: host, port }) : await Deno.connect({ hostname: host, port });
+  const { user, secret } = cfg;
+  const conn = await amiOpen(cfg);
   const enc = new TextEncoder();
   const dec = new TextDecoder();
   const reader = conn.readable.getReader();
@@ -1536,7 +1546,14 @@ Deno.serve(async (req) => {
       p_campaigns: camps,
     });
     if (error || !plan) return json({ error: 'db', detail: String(error?.message || '').slice(0, 180) }, 500);
-    return json(await drivePool(admin, ami, trunk, firmId, plan as Record<string, any>));
+    const ready = plan as Record<string, any>;
+    const reply = { ok: true, offer: ready.offer || null, waiting: ready.waiting || 0, ringing: ready.ringing || 0 };
+    const dial = drivePool(admin, ami, trunk, firmId, ready).catch((err) => {
+      console.log('[pool-drive]', String((err as Error)?.message || err));
+    });
+    const runtime = (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime;
+    if (runtime?.waitUntil) runtime.waitUntil(dial);
+    return json(reply);
   }
 
   return json({ error: 'action' }, 400);
