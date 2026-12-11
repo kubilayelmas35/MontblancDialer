@@ -3545,6 +3545,8 @@ Süper admin olarak yarışı görmek için üstten firma seçin.
 </div>
 <div class="settings-tabs" id="settings-tabs">
 <button type="button" class="btn btn-ghost btn-sm settings-tab-btn active" data-tab="general" onclick="setSettingsTab('general')" data-tr="Görünüm" data-de="Darstellung">Görünüm</button>
+<button type="button" class="btn btn-ghost btn-sm settings-tab-btn" data-tab="login" onclick="setSettingsTab('login')" data-tr="Giriş Ekranı" data-de="Anmeldebild">Giriş Ekranı</button>
+<button type="button" class="btn btn-ghost btn-sm settings-tab-btn" data-tab="logo" onclick="setSettingsTab('logo')" data-tr="Logo" data-de="Logo">Logo</button>
 <button type="button" class="btn btn-ghost btn-sm settings-tab-btn" data-tab="mascot" onclick="setSettingsTab('mascot')" data-tr="Maskot" data-de="Maskottchen">Maskot</button>
 <button type="button" class="btn btn-ghost btn-sm settings-tab-btn" data-tab="communication" onclick="setSettingsTab('communication')" data-tr="İletişim" data-de="Kommunikation">İletişim</button>
 <button type="button" class="btn btn-ghost btn-sm settings-tab-btn" data-tab="notifications" onclick="setSettingsTab('notifications'); if (typeof opsEnsureNotifFirmForm==='function') opsEnsureNotifFirmForm();" data-tr="Bildirim" data-de="Hinweis">Bildirim</button>
@@ -4532,6 +4534,15 @@ Süper admin olarak yarışı görmek için üstten firma seçin.
 </div>
 </div>
 <button type="button" class="btn btn-primary btn-sm" style="margin-top:12px;" onclick="mbSaveMascotDefault()"><i class="ph ph-floppy-disk"></i> <span data-tr="Varsayılanı kaydet" data-de="Standard speichern">Varsayılanı kaydet</span></button>
+</div>
+<div class="card settings-card-wide" id="login-theme-card">
+<div class="card-title" style="margin-bottom:8px;" data-tr="Giriş Ekranı" data-de="Anmeldebild">Giriş Ekranı</div>
+<p style="font-size:12px;color:var(--text-3);margin:0 0 14px;" data-tr="Giriş animasyonunun teması. Varsayılan mavi ekran durur. Yılbaşı kar yağdırır, köşelere kırmızı ve yeşil ışık koyar, logoya şapka ekler." data-de="Thema der Anmeldung. Das blaue Standardbild bleibt. Weihnachten lässt Schnee fallen, setzt rotes und grünes Licht und eine Mütze aufs Logo.">Giriş animasyonunun teması. Varsayılan mavi ekran durur. Yılbaşı kar yağdırır, köşelere kırmızı ve yeşil ışık koyar, logoya şapka ekler.</p>
+<div class="login-theme-grid" id="login-theme-grid">
+<button type="button" class="login-theme-pick is-on" data-login-theme="aurora" onclick="mbPickLoginTheme('aurora')"><span class="login-theme-swatch is-aurora"></span><span data-tr="Varsayılan" data-de="Standard">Varsayılan</span></button>
+<button type="button" class="login-theme-pick" data-login-theme="noel" onclick="mbPickLoginTheme('noel')"><span class="login-theme-swatch is-noel"></span><span data-tr="Yılbaşı" data-de="Weihnachten">Yılbaşı</span></button>
+</div>
+<button type="button" class="btn btn-primary btn-sm" style="margin-top:14px;" onclick="mbSaveLoginTheme()"><i class="ph ph-floppy-disk"></i> <span data-tr="Temayı kaydet" data-de="Thema speichern">Temayı kaydet</span></button>
 </div>
 <div class="card settings-card-wide" id="logo-settings-card">
 <div class="card-title" style="margin-bottom:12px;" data-tr="Logo" data-de="Logo">Logo</div>

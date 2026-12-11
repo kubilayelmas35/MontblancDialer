@@ -913,9 +913,89 @@ function mbPlayLoginIntro() {
   window._loginIntroTimers = [merge, turn, open, settle, fill, write];
 }
 
+function mbApplyLoginTheme(theme) {
+  const page = document.getElementById('page-login');
+  if (!page) return 'aurora';
+  const name = theme === 'noel' ? 'noel' : 'aurora';
+  page.classList.toggle('is-login-noel', name === 'noel');
+  page.dataset.loginTheme = name;
+  return name;
+}
+
+async function mbPrimeLoginTheme() {
+  let theme = 'aurora';
+  try { theme = localStorage.getItem('mb_login_theme') || 'aurora'; } catch (_) {}
+  mbApplyLoginTheme(theme);
+  if (typeof SB_URL !== 'string' || typeof SB_KEY !== 'string') return;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 700);
+  try {
+    const res = await fetch(`${SB_URL}/rest/v1/rpc/mb_login_theme`, {
+      method: 'POST',
+      signal: ctrl.signal,
+      headers: {
+        apikey: SB_KEY,
+        Authorization: `Bearer ${SB_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: '{}',
+    });
+    if (!res.ok) return;
+    const saved = await res.json();
+    if (typeof saved === 'string' && saved) {
+      const name = mbApplyLoginTheme(saved);
+      try { localStorage.setItem('mb_login_theme', name); } catch (_) {}
+    }
+  } catch (_) {}
+  finally { clearTimeout(timer); }
+}
+
+function mbPickLoginTheme(theme) {
+  document.querySelectorAll('[data-login-theme]').forEach((btn) => {
+    btn.classList.toggle('is-on', btn.dataset.loginTheme === theme);
+  });
+}
+
+async function mbLoadLoginThemeForm() {
+  let theme = 'aurora';
+  try { theme = localStorage.getItem('mb_login_theme') || 'aurora'; } catch (_) {}
+  if (typeof sb === 'function') {
+    try {
+      const rows = await sb('firms?id=eq.00000000-0000-0000-0000-000000000001&select=settings:settings_public');
+      const saved = rows?.[0]?.settings?.login_theme;
+      if (saved === 'noel' || saved === 'aurora') theme = saved;
+    } catch (_) {}
+  }
+  mbPickLoginTheme(theme);
+}
+
+async function mbSaveLoginTheme() {
+  if (typeof mbIsSuperAdmin === 'function' && !mbIsSuperAdmin()) return;
+  const theme = document.querySelector('[data-login-theme].is-on')?.dataset.loginTheme === 'noel' ? 'noel' : 'aurora';
+  mbApplyLoginTheme(theme);
+  try { localStorage.setItem('mb_login_theme', theme); } catch (_) {}
+  if (typeof sb !== 'function') return;
+  try {
+    const firms = await sb('firms?select=id,settings:settings_public');
+    for (const firm of firms || []) {
+      if (!firm?.id) continue;
+      const prev = firm.settings && typeof firm.settings === 'object' ? firm.settings : {};
+      await sb(`firms?id=eq.${firm.id}`, {
+        method: 'PATCH',
+        prefer: 'return=minimal',
+        body: JSON.stringify({ settings: { ...prev, login_theme: theme } }),
+      });
+    }
+    if (typeof toast === 'function') toast(theme === 'noel' ? 'Yılbaşı teması kaydedildi' : 'Varsayılan giriş teması kaydedildi', 'success');
+  } catch (_) {
+    if (typeof toast === 'function') toast('Tema bu tarayıcıda duruyor, kayıt yazılamadı', 'warn');
+  }
+}
+
 (function bootLoginRemember() {
-  const run = () => {
+  const run = async () => {
     try { fillLoginRemember(); } catch (_) {}
+    try { await mbPrimeLoginTheme(); } catch (_) {}
     try { mbPlayLoginIntro(); } catch (_) {}
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);

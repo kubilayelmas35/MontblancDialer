@@ -55,6 +55,7 @@ const MB_CHROME = [
   { id: 'feature-flags-card', roles: ['super_admin'] },
   { id: 'job-permissions-card', roles: ['super_admin'] },
   { id: 'logo-settings-card', roles: ['super_admin'] },
+  { id: 'login-theme-card', roles: ['super_admin'] },
   { id: 'mascot-default-card', roles: ['super_admin'] },
 ];
 

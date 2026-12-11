@@ -364,7 +364,9 @@ function initSettingsTabs(preferTab) {
   if (!page) return;
   const cards = [...page.querySelectorAll('.settings-layout > .card')];
   const groups = {
-    general: new Set(['settings-appearance-card', 'logo-settings-card']),
+    general: new Set(['settings-appearance-card']),
+    login: new Set(['login-theme-card']),
+    logo: new Set(['logo-settings-card']),
     mascot: new Set(['settings-mascot-card', 'mascot-default-card']),
     communication: new Set(['incoming-calls-settings-card', 'chat-settings-card']),
     notifications: new Set(['notif-settings-card']),
@@ -451,6 +453,7 @@ function setSettingsTab(tabId) {
       look.style.display = '';
     }
   }
+  if (tabId === 'login' && typeof mbLoadLoginThemeForm === 'function') mbLoadLoginThemeForm();
   if (tabId === 'mascot') {
     const mascot = document.getElementById('settings-mascot-card');
     if (mascot) {
