@@ -46,8 +46,8 @@ function mbStartLiveWatch() {
     const dashOn = !!document.getElementById('page-dashboard')?.classList.contains('active');
     if (!dashOn) return;
     window._mbLineRefresh = (window._mbLineRefresh || 0) + 1;
-    if (window._mbLineRefresh % 8 === 0 && typeof mbDashRefreshLines === 'function') void mbDashRefreshLines();
-  }, 1000);
+    if (window._mbLineRefresh % 2 === 0 && typeof mbDashRefreshLines === 'function') void mbDashRefreshLines();
+  }, 4000);
 }
 
 function mbPresenceLeave() {
@@ -2661,7 +2661,7 @@ if (pageDash) {
   pageDash.classList.toggle('is-agent-home', dashRole === 'agent');
 }
 renderFirmSelector('dash-firm-selector', loadDashboard);
-await populateDashAgentSelect();
+const agentsP = populateDashAgentSelect();
 const { ff, agentQ, onlySelf } = _dashLogFilter();
 const agentLens = !onlySelf && !!mbWatchAgentId();
 window._mbDashLens = false;
@@ -2736,6 +2736,7 @@ const watchId = mbWatchAgentId();
 const [logsRaw, apptAllRaw] = await Promise.all([
   mbFetchAll(qLogs).catch((e) => { console.warn('dash logs', e); return []; }),
   fetchDashAppointmentsInRange(from, to, ff, wantBoard ? '' : agentQ),
+  agentsP,
 ]);
 const apptAll = apptAllRaw || [];
 const apptRows = wantBoard && watchId ? apptAll.filter((row) => String(row?.agent_id || '') === watchId) : apptAll;
@@ -4123,18 +4124,28 @@ function compareLiveAgents(a, b) {
   return String(a.agent_name || '').localeCompare(String(b.agent_name || ''), 'tr');
 }
 
-function livePaintAge(el) {
+function livePaintAge(el, opts) {
   if (!el) return;
   const iso = el.dataset.since || '';
-  const age = iso ? liveAgeFromSec(liveStateAgeSec(iso)) : 0;
-  el.style.setProperty('--live-age', age.toFixed(3));
-  el.classList.toggle('live-tone--deep', age >= 0.55);
+  const de = typeof currentLang !== 'undefined' && currentLang === 'de';
   const clock = el.querySelector('[data-clock]');
-  if (clock) clock.textContent = liveClock(iso, (typeof currentLang !== 'undefined' && currentLang === 'de'));
+  if (clock) {
+    const text = liveClock(iso, de);
+    if (clock.textContent !== text) clock.textContent = text;
+  }
+  if (opts && opts.age === false) return;
+  const age = iso ? liveAgeFromSec(liveStateAgeSec(iso)) : 0;
+  const bucket = age.toFixed(2);
+  if (el.dataset.ageBucket === bucket) return;
+  el.dataset.ageBucket = bucket;
+  el.style.setProperty('--live-age', bucket);
+  el.classList.toggle('live-tone--deep', age >= 0.55);
 }
 
 function _dashLiveTick() {
-  document.querySelectorAll('#live-agents [data-since]').forEach(livePaintAge);
+  window._dashLiveTickN = (window._dashLiveTickN || 0) + 1;
+  const paintAge = window._dashLiveTickN % 8 === 1;
+  document.querySelectorAll('#live-agents [data-since]').forEach((el) => livePaintAge(el, { age: paintAge }));
 }
 
 const _LIVE_DOT = {
@@ -4265,14 +4276,29 @@ function toggleLiveFloorStatus(st) {
 
 let _dashLiveCache = [];
 let _dashLiveCamps = {};
+let _dashLiveMetaAt = 0;
+let _dashLiveMetaKey = '';
+let _dashLivePaintSig = null;
 
-async function renderDashLiveAgents() {
-  const live = document.getElementById('live-agents');
-  if (!live) return;
-  const de = currentLang === 'de';
-  const ff = (typeof getFirmFilter === 'function' ? getFirmFilter('&') : '') || '';
-  const [sessions, camps, queues] = await Promise.all([
-    sb(`agent_sessions?select=*&order=agent_name.asc${ff}`).catch(() => []),
+function mbDashLivePaintSig() {
+  const rows = _dashLiveCache || [];
+  const body = rows.map((s) => [
+    s.agent_id || '',
+    s.status || '',
+    s.campaign_id || '',
+    s.queue_id || '',
+    s.current_contact_name || '',
+    s.current_contact_phone || '',
+    liveStateSinceIso(s),
+  ].join('\t')).sort().join('\n');
+  const filter = liveFloorStatuses().map((st) => (liveFloorFilter()[st] === false ? '0' : '1')).join('');
+  return `${body}|${liveFloorLayout()}|${currentLang === 'de' ? 'de' : 'tr'}|${liveFloorAiOnly() ? '1' : '0'}|${filter}`;
+}
+
+async function mbEnsureDashLiveMeta(ff) {
+  const key = ff || '';
+  if (_dashLiveMetaKey === key && Date.now() - _dashLiveMetaAt < 60000) return;
+  const [camps, queues] = await Promise.all([
     sb(`campaigns?select=id,name${ff}`).catch(() => []),
     sb(`queues?select=id,name,campaign_id&limit=2000`).catch(() => []),
   ]);
@@ -4285,10 +4311,26 @@ async function renderDashLiveAgents() {
     window._mbQueueNames[q.id] = q.name || '';
     if (!q.campaign_id) return;
     if (!window._mbQueueByCamp[q.campaign_id]) window._mbQueueByCamp[q.campaign_id] = [];
-    if (q.name) window._mbQueueByCamp[q.campaign_id].push(q.name);
+    if (q.name && !window._mbQueueByCamp[q.campaign_id].includes(q.name)) window._mbQueueByCamp[q.campaign_id].push(q.name);
   });
+  _dashLiveMetaAt = Date.now();
+  _dashLiveMetaKey = key;
+}
+
+async function renderDashLiveAgents() {
+  const live = document.getElementById('live-agents');
+  if (!live) return;
+  const ff = (typeof getFirmFilter === 'function' ? getFirmFilter('&') : '') || '';
+  const cols = 'agent_id,agent_name,status,break_code,campaign_id,queue_id,current_contact_name,current_contact_phone,call_started_at,call_start,break_start,login_at,updated_at,last_seen';
+  const [sessions] = await Promise.all([
+    sb(`agent_sessions?select=${cols}&order=agent_name.asc${ff}`).catch(() => mbLoadLiveRows(ff)),
+    mbEnsureDashLiveMeta(ff),
+  ]);
   _dashLiveCache = mbWithLiveStatus(sessions).slice().sort(compareLiveAgents);
   window._dashLiveCache = _dashLiveCache;
+  const sig = mbDashLivePaintSig();
+  const drawn = live.querySelector('.live-filters, .live-grid, .live-rows, .mb-empty-hint');
+  if (sig === _dashLivePaintSig && drawn) return;
   _paintDashLive();
 }
 
@@ -4397,11 +4439,17 @@ function _paintDashLive() {
       ? `<div class="live-rows${isAdmin ? ' live-rows--act' : ''}">${head}${people}</div>`
       : `<div class="live-grid">${people}</div>`)
     : `<div class="mb-empty-hint" style="font-size:13px;">${de ? 'Keine Mitarbeiter in dieser Auswahl.' : 'Bu seçimde temsilci yok.'}</div>`;
-  _liveFlip(live, () => {
-    live.innerHTML = `<div class="live-filters">${chips}</div>${board}`;
-    if (typeof mbAfterLivePaint === 'function') mbAfterLivePaint(live);
-    else if (typeof mbFitLiveNames === 'function') requestAnimationFrame(() => mbFitLiveNames(live));
-  });
+  window._mbLiveInstant = true;
+  try {
+    _liveFlip(live, () => {
+      live.innerHTML = `<div class="live-filters">${chips}</div>${board}`;
+      if (typeof mbAfterLivePaint === 'function') mbAfterLivePaint(live);
+      else if (typeof mbFitLiveNames === 'function') requestAnimationFrame(() => mbFitLiveNames(live));
+    });
+  } finally {
+    window._mbLiveInstant = false;
+  }
+  _dashLivePaintSig = mbDashLivePaintSig();
   if (window._dashLiveTimer) clearInterval(window._dashLiveTimer);
   window._dashLiveTimer = setInterval(() => {
     if (!document.getElementById('page-dashboard')?.classList.contains('active')) return;
