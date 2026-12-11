@@ -355,17 +355,8 @@ function mbBalRow(label, value) {
 
 async function mbTodaySpend(fid) {
   const today = typeof mbBusinessToday === 'function' ? mbBusinessToday() : new Date().toISOString().slice(0, 10);
-  const gte = typeof mbInstantGte === 'function' ? mbInstantGte(today) : `${today}T00:00:00`;
-  const lte = typeof mbInstantLte === 'function' ? mbInstantLte(today) : `${today}T23:59:59`;
-  const logs = await mbFetchAll(`call_logs?select=id,duration_sec,cost_usd&firm_id=eq.${fid}&started_at=gte.${gte}&started_at=lte.${lte}&order=started_at.asc`).catch(() => []);
-  let cost = 0;
-  let sec = 0;
-  (logs || []).forEach((l) => {
-    sec += Number(l.duration_sec) || 0;
-    if (l.cost_usd == null || l.cost_usd === '') return;
-    cost += Number(l.cost_usd) || 0;
-  });
-  return { cost, sec, n: (logs || []).length };
+  const pack = await mbFetchDashCallPack(today, today, `&firm_id=eq.${fid}`, '', 'none', false, { detail: false });
+  return { cost: Number(pack.cost) || 0, sec: Number(pack.talk) || 0, n: Number(pack.n) || 0 };
 }
 
 async function mbTodayAiSpend(fid) {
@@ -374,20 +365,13 @@ async function mbTodayAiSpend(fid) {
     return { cost: c.billed || 0, sec: c.secs || 0, n: c.n || 0, estimate: c.estimate || 0, rate: c.rate || 0 };
   }
   const today = typeof mbBusinessToday === 'function' ? mbBusinessToday() : new Date().toISOString().slice(0, 10);
-  const gte = typeof mbInstantGte === 'function' ? mbInstantGte(today) : `${today}T00:00:00`;
-  const lte = typeof mbInstantLte === 'function' ? mbInstantLte(today) : `${today}T23:59:59`;
-  const [logs, firms] = await Promise.all([
-    mbFetchAll(`call_logs?select=id,duration_sec,cost_usd,ai_cost&firm_id=eq.${fid}&started_at=gte.${gte}&started_at=lte.${lte}&or=(work_type.eq.ai_sales,work_type.eq.ai_qc,ai_staff_id.not.is.null)&order=started_at.asc`).catch(() => mbFetchAll(`call_logs?select=id,duration_sec,cost_usd&firm_id=eq.${fid}&started_at=gte.${gte}&started_at=lte.${lte}&or=(work_type.eq.ai_sales,work_type.eq.ai_qc,ai_staff_id.not.is.null)&order=started_at.asc`).catch(() => [])),
+  const [pack, firms] = await Promise.all([
+    mbFetchDashCallPack(today, today, `&firm_id=eq.${fid}`, '', 'none', false, { detail: false, ai: true }),
     sb(`firms?id=eq.${fid}&select=settings:settings_public`).catch(() => []),
   ]);
-  let cost = 0;
-  let sec = 0;
-  (logs || []).forEach((l) => {
-    sec += Number(l.duration_sec) || 0;
-    if (l.ai_cost != null && l.ai_cost !== '') cost += Number(l.ai_cost) || 0;
-  });
+  const cost = Number(pack.ai_cost) || 0;
   const rate = Number(firms?.[0]?.settings?.ai?.rate) || 0;
-  return { cost, sec, n: (logs || []).length, estimate: cost, rate };
+  return { cost, sec: Number(pack.talk) || 0, n: Number(pack.n) || 0, estimate: cost, rate };
 }
 
 // Starter paket: 75 dahil dakika, dakika 0,08 $. Dönem her ayın son günü 03:01 UTC'de biter.
@@ -432,8 +416,8 @@ async function mbLoadProviderBal() {
   let usedSec = 0;
   try {
     const start = mbElPeriodStart(new Date());
-    const rows = await mbFetchAll(`call_logs?select=id,duration_sec&started_at=gte.${encodeURIComponent(start)}&or=(work_type.eq.ai_sales,work_type.eq.ai_qc,ai_staff_id.not.is.null)`);
-    (rows || []).forEach((row) => { usedSec += Number(row.duration_sec) || 0; });
+    const pack = await mbFetchDashCallPack(start, new Date().toISOString(), '', '', 'none', false, { detail: false, ai: true });
+    usedSec = Number(pack.talk) || 0;
   } catch (e) {
     usedSec = 0;
   }
@@ -1905,6 +1889,73 @@ function _dashUpdateCardTitles(rangeKey) {
   }
 }
 
+function mbEmptyCallPack() {
+  return { n: 0, termin: 0, callback: 0, machine: 0, negative: 0, no_answer: 0, cost: 0, ai_cost: 0, talk: 0, buckets: [], agents: [], camps: [], wins: [] };
+}
+
+function mbUnpackCallPack(raw) {
+  if (!raw) return null;
+  if (Array.isArray(raw)) return mbUnpackCallPack(raw[0]);
+  if (raw.mb_dash_call_pack) return raw.mb_dash_call_pack;
+  if (raw.n != null || raw.buckets || raw.talk != null) return raw;
+  return null;
+}
+
+async function mbFetchDashCallPack(from, to, ff, agentQ, rangeKey, terminOnly, opts) {
+  const bound = (value, end) => {
+    const s = String(value || '');
+    if (s.includes('T')) return s;
+    if (end) return typeof mbInstantLte === 'function' ? mbInstantLte(s) : `${s}T23:59:59`;
+    return typeof mbInstantGte === 'function' ? mbInstantGte(s) : `${s}T00:00:00`;
+  };
+  const gte = bound(from, false);
+  const lte = bound(to, true);
+  let firm = typeof getActiveFirmId === 'function' ? getActiveFirmId() : '';
+  if (!firm) {
+    const hit = String(ff || '').match(/firm_id=eq\.([0-9a-f-]{36})/i);
+    if (hit) firm = hit[1];
+  }
+  const agentHit = String(agentQ || '').match(/agent_id=eq\.([0-9a-f-]{36})/i);
+  const grain = rangeKey === 'today' ? 'hour' : rangeKey === 'all' ? 'month' : (rangeKey === 'none' ? 'none' : 'day');
+  const detail = !(opts && opts.detail === false);
+  const ai = !!(opts && opts.ai);
+  try {
+    const raw = await sb('rpc/mb_dash_call_pack', {
+      method: 'POST',
+      body: JSON.stringify({
+        p_from: gte,
+        p_to: lte,
+        p_firm: firm || null,
+        p_agent: agentHit ? agentHit[1] : null,
+        p_grain: grain,
+        p_termin_only: !!terminOnly,
+        p_ai: ai,
+        p_detail: detail,
+      }),
+    });
+    return mbUnpackCallPack(raw) || mbEmptyCallPack();
+  } catch (e) {
+    console.warn('dash pack', e);
+    return mbEmptyCallPack();
+  }
+}
+
+function mbDashChartRows(pack) {
+  const map = {};
+  (pack?.buckets || []).forEach((row) => {
+    const key = String(row?.k ?? '');
+    if (!key) return;
+    map[key] = { bucket: key, n: Number(row.n) || 0, termin: Number(row.termin) || 0, wins: 0 };
+  });
+  (pack?.wins || []).forEach((row) => {
+    const key = String(row?.k ?? '');
+    if (!key) return;
+    if (!map[key]) map[key] = { bucket: key, n: 0, termin: 0, wins: 0 };
+    map[key].wins = Number(row.n) || 0;
+  });
+  return Object.values(map);
+}
+
 async function mbFetchAgentBoardCounts(from, to, ff) {
   const gte = typeof mbInstantGte === 'function' ? mbInstantGte(from) : `${from}T00:00:00`;
   const lte = typeof mbInstantLte === 'function' ? mbInstantLte(to) : `${to}T23:59:59`;
@@ -1922,7 +1973,7 @@ async function mbFetchAgentBoardCounts(from, to, ff) {
   } catch (e) {
     console.warn('board', e);
   }
-  return (await fetchDashAppointmentsInRange(from, to, ff, '')) || [];
+  return [];
 }
 
 async function fetchDashAppointmentsInRange(from, to, ff, agentQ) {
@@ -2166,6 +2217,13 @@ function renderDashHourlyMixed(logs) {
   const hourly = Array(24).fill(0);
   const hourlyTermin = Array(24).fill(0);
   (logs || []).forEach(l => {
+    if (l && l.bucket != null && l.n != null) {
+      const h = Number(l.bucket);
+      if (h < 0 || h > 23) return;
+      hourly[h] += Number(l.n) || 0;
+      hourlyTermin[h] += Number(l.termin) || 0;
+      return;
+    }
     if (!l.started_at) return;
     const h = typeof mbBerlinHour === 'function' ? mbBerlinHour(l.started_at) : new Date(l.started_at).getHours();
     if (h < 0 || h > 23) return;
@@ -2260,11 +2318,12 @@ function renderDashPeriodMixed(logs, rangeKey, from, to) {
     bar = Array(keys.length).fill(0);
     line = Array(keys.length).fill(0);
     (logs || []).forEach(l => {
-      const mk = _logMonthKey(l);
+      const mk = l && l.bucket != null ? String(l.bucket) : _logMonthKey(l);
       const ix = keys.indexOf(mk);
       if (ix < 0) return;
-      bar[ix]++;
-      if (_isTerminOutcome(l.outcome)) line[ix]++;
+      const add = l && l.n != null ? Number(l.n) || 0 : 1;
+      bar[ix] += add;
+      line[ix] += l && l.termin != null ? Number(l.termin) || 0 : (_isTerminOutcome(l.outcome) ? add : 0);
     });
   } else {
     const days = _eachDayInRange(from, to);
@@ -2276,10 +2335,12 @@ function renderDashPeriodMixed(logs, rangeKey, from, to) {
     bar = Array(days.length).fill(0);
     line = Array(days.length).fill(0);
     (logs || []).forEach((l) => {
-      const i = ix.get(_logDayKey(l));
+      const key = l && l.bucket != null ? String(l.bucket) : _logDayKey(l);
+      const i = ix.get(key);
       if (i == null) return;
-      bar[i]++;
-      if (_isTerminOutcome(l.outcome)) line[i]++;
+      const add = l && l.n != null ? Number(l.n) || 0 : 1;
+      bar[i] += add;
+      line[i] += l && l.termin != null ? Number(l.termin) || 0 : (_isTerminOutcome(l.outcome) ? add : 0);
     });
   }
   const periodSig = `p|${rangeKey}|${labels.join('\u001f')}|${bar.join(',')}|${line.join(',')}`;
@@ -2372,11 +2433,12 @@ function renderDashTerminDonut(appts) {
   });
   const extras = new Map();
   (appts || []).forEach((a) => {
+    const add = a && a.n != null ? Number(a.n) || 0 : 1;
     const k = typeof _perfDurKey === 'function'
       ? _perfDurKey(a?.durum)
       : String(a?.durum || '').toLowerCase();
-    if (known.has(k)) known.get(k).n++;
-    else extras.set(k || 'other', (extras.get(k || 'other') || 0) + 1);
+    if (known.has(k)) known.get(k).n += add;
+    else extras.set(k || 'other', (extras.get(k || 'other') || 0) + add);
   });
   const labels = [];
   const data = [];
@@ -2443,6 +2505,11 @@ function renderDashTrendForRange(rangeKey, logs, from, to) {
   if (rangeKey === 'today') {
     const hourly = Array(24).fill(0);
     (logs || []).forEach(l => {
+      if (l && l.bucket != null && l.n != null) {
+        const h = Number(l.bucket);
+        if (h >= 0 && h <= 23) hourly[h] += Number(l.n) || 0;
+        return;
+      }
       if (!l.started_at) return;
       const h = typeof mbBerlinHour === 'function' ? mbBerlinHour(l.started_at) : new Date(l.started_at).getHours();
       if (h >= 0 && h <= 23) hourly[h]++;
@@ -2466,9 +2533,9 @@ function renderDashTrendForRange(rangeKey, logs, from, to) {
     const keys = months.map(m => m.key);
     const counts = Array(keys.length).fill(0);
     (logs || []).forEach(l => {
-      const mk = _logMonthKey(l);
+      const mk = l && l.bucket != null ? String(l.bucket) : _logMonthKey(l);
       const ix = keys.indexOf(mk);
-      if (ix >= 0) counts[ix]++;
+      if (ix >= 0) counts[ix] += l && l.n != null ? Number(l.n) || 0 : 1;
     });
     renderDashChart7d(counts, months.map(m => m.label), { maxTicksLimit: 12 });
     return;
@@ -2477,8 +2544,9 @@ function renderDashTrendForRange(rangeKey, logs, from, to) {
   const ix = new Map(days.map((d, i) => [d, i]));
   const counts = Array(days.length).fill(0);
   (logs || []).forEach((l) => {
-    const i = ix.get(_logDayKey(l));
-    if (i != null) counts[i]++;
+    const key = l && l.bucket != null ? String(l.bucket) : _logDayKey(l);
+    const i = ix.get(key);
+    if (i != null) counts[i] += l && l.n != null ? Number(l.n) || 0 : 1;
   });
   const labels = days.map(d => {
     const dt = new Date(d + 'T12:00:00');
@@ -2515,7 +2583,8 @@ function renderDashAgentResults(appts) {
   spec.forEach(([k]) => { bag[k] = 0; });
   (appts || []).forEach((row) => {
     const k = _dashDurBucket(row?.durum);
-    if (bag[k] != null) bag[k] += 1;
+    const add = row && row.n != null ? Number(row.n) || 0 : 1;
+    if (bag[k] != null) bag[k] += add;
   });
   host.hidden = false;
   host.innerHTML = spec.filter(([k]) => bag[k] > 0).map(([k, label, cls]) => (
@@ -2538,11 +2607,20 @@ function renderDashAgentCombo(logs, appts, rangeKey, from, to) {
     calls = Array(24).fill(0);
     wins = Array(24).fill(0);
     (logs || []).forEach((row) => {
+      if (row && row.bucket != null && row.n != null) {
+        const h = Number(row.bucket);
+        if (h >= 0 && h <= 23) {
+          calls[h] += Number(row.n) || 0;
+          wins[h] += Number(row.wins) || 0;
+        }
+        return;
+      }
       if (!row.started_at) return;
       const h = typeof mbBerlinHour === 'function' ? mbBerlinHour(row.started_at) : new Date(row.started_at).getHours();
       if (h >= 0 && h <= 23) calls[h] += 1;
     });
     (appts || []).forEach((row) => {
+      if (row && row.bucket != null) return;
       if (_dashDurBucket(row?.durum) !== 'basarili' || !row.termin_tarih) return;
       const h = typeof mbBerlinHour === 'function' ? mbBerlinHour(row.termin_tarih) : new Date(row.termin_tarih).getHours();
       if (h >= 0 && h <= 23) wins[h] += 1;
@@ -2555,10 +2633,14 @@ function renderDashAgentCombo(logs, appts, rangeKey, from, to) {
     calls = Array(keys.length).fill(0);
     wins = Array(keys.length).fill(0);
     (logs || []).forEach((row) => {
-      const ix = keys.indexOf(_logMonthKey(row));
-      if (ix >= 0) calls[ix] += 1;
+      const key = row && row.bucket != null ? String(row.bucket) : _logMonthKey(row);
+      const ix = keys.indexOf(key);
+      if (ix < 0) return;
+      calls[ix] += row && row.n != null ? Number(row.n) || 0 : 1;
+      if (row && row.wins != null) wins[ix] += Number(row.wins) || 0;
     });
     (appts || []).forEach((row) => {
+      if (row && row.bucket != null) return;
       if (_dashDurBucket(row?.durum) !== 'basarili') return;
       const day = _dashApptDayKey(row);
       const ix = keys.indexOf(day.slice(0, 7));
@@ -2574,10 +2656,14 @@ function renderDashAgentCombo(logs, appts, rangeKey, from, to) {
     calls = Array(days.length).fill(0);
     wins = Array(days.length).fill(0);
     (logs || []).forEach((row) => {
-      const i = ix.get(_logDayKey(row));
-      if (i != null) calls[i] += 1;
+      const key = row && row.bucket != null ? String(row.bucket) : _logDayKey(row);
+      const i = ix.get(key);
+      if (i == null) return;
+      calls[i] += row && row.n != null ? Number(row.n) || 0 : 1;
+      if (row && row.wins != null) wins[i] += Number(row.wins) || 0;
     });
     (appts || []).forEach((row) => {
+      if (row && row.bucket != null) return;
       if (_dashDurBucket(row?.durum) !== 'basarili') return;
       const i = ix.get(_dashApptDayKey(row));
       if (i != null) wins[i] += 1;
@@ -2858,43 +2944,34 @@ const dashSeed = {
 };
 const dashCurP = typeof getFirmCurrency === 'function' ? getFirmCurrency() : Promise.resolve('EUR');
 try {
-const logGte = typeof mbInstantGte === 'function' ? mbInstantGte(from) : `${from}T00:00:00`;
-const logLte = typeof mbInstantLte === 'function' ? mbInstantLte(to) : `${to}T23:59:59`;
-const logCols = rangeKey === 'all'
-  ? 'id,started_at,outcome,amd_result,cost_usd,ai_cost,duration_sec,agent_id,campaign_id'
-  : '*';
-let qLogs = `call_logs?select=${logCols}&started_at=gte.${encodeURIComponent(logGte)}&started_at=lte.${encodeURIComponent(logLte)}`;
-qLogs += ff;
-qLogs += agentQ;
-qLogs += '&order=started_at.desc&limit=2000';
 const noBoardFirm = typeof mbIsSuperAdmin === 'function' && mbIsSuperAdmin() && !(typeof getActiveFirmId === 'function' && getActiveFirmId());
 const wantBoard = _dashCanUseAgentFilter() && dashRole !== 'field' && !noBoardFirm;
-const [logsRaw, apptRaw, boardRows] = await Promise.all([
-  mbFetchAll(qLogs).catch((e) => { console.warn('dash logs', e); return []; }),
-  fetchDashAppointmentsInRange(from, to, ff, agentQ),
+const [packRaw, boardRows] = await Promise.all([
+  mbFetchDashCallPack(from, to, ff, agentQ, rangeKey, dashRole === 'qc'),
   wantBoard ? mbFetchAgentBoardCounts(from, to, ff) : Promise.resolve(null),
   agentsP,
 ]);
-const apptRows = apptRaw || [];
-const logs  = logsRaw || [];
-if (dashRole === 'qc') {
-  logs.splice(0, logs.length, ...logs.filter((l) => l.outcome === 'appointment' || l.outcome === 'appointment_done'));
-}
-dashLogs = logs;
-window._dashPendingLogs = logs;
+const pack = packRaw || mbEmptyCallPack();
+window._dashCallPack = pack;
+const focusHit = String(agentQ || '').match(/agent_id=eq\.([0-9a-f-]{36})/i);
+const boardMine = (boardRows || []).filter((row) => !focusHit || String(row.agent_id || '') === focusHit[1]);
+const chartRows = mbDashChartRows(pack);
+dashLogs = chartRows;
+window._dashPendingLogs = chartRows;
 window._dashLogsReady = true;
 const agentHome = dashRole === 'agent';
 renderDashAgentBoard(wantBoard ? (boardRows || []) : []);
 const resultHost = document.getElementById('dash-agent-results');
-if (agentHome) renderDashAgentResults(apptRows);
+if (agentHome) renderDashAgentResults(boardMine);
 else if (resultHost) { resultHost.hidden = true; resultHost.innerHTML = ''; }
-const total = logs.length;
-const appts = (apptRows || []).filter((a) => a && a.durum !== 'ai_sales' && a.durum !== 'callback' && a.termin_tarih).length;
-const cbs   = logs.filter(l=>l.outcome==='callback').length;
-const vms   = logs.filter(l=>l.amd_result==='machine').length;
-const okAppts = (apptRows || []).filter((a) => _dashDurBucket(a?.durum) === 'basarili').length;
-const cost  = logs.reduce((s,l)=>s+(l.cost_usd||0),0);
-const talk  = logs.reduce((s,l)=>s+(l.duration_sec||0),0);
+const rowN = (row) => row && row.n != null ? Number(row.n) || 0 : 1;
+const total = Number(pack.n) || 0;
+const appts = boardMine.reduce((sum, row) => sum + rowN(row), 0);
+const cbs   = Number(pack.callback) || 0;
+const vms   = Number(pack.machine) || 0;
+const okAppts = boardMine.reduce((sum, row) => sum + (_dashDurBucket(row?.durum) === 'basarili' ? rowN(row) : 0), 0);
+const cost  = Number(pack.cost) || 0;
+const talk  = Number(pack.talk) || 0;
 document.getElementById('d-calls').textContent  = total;
 document.getElementById('d-appt').textContent   = appts;
 document.getElementById('d-cb').textContent     = cbs;
@@ -2923,12 +3000,12 @@ document.getElementById('d-avg').textContent    = isTr
   : `Ø ${total > 0 ? Math.round(talk / total) : 0}s/Anruf`;
 const drawCharts = () => {
   if (!document.getElementById('page-dashboard')?.classList.contains('active')) return;
-  if (agentHome) renderDashAgentCombo(logs, apptRows, rangeKey, from, to);
-  else if (rangeKey === 'today') renderDashHourlyMixed(logs);
-  else renderDashPeriodMixed(logs, rangeKey, from, to);
+  if (agentHome) renderDashAgentCombo(chartRows, [], rangeKey, from, to);
+  else if (rangeKey === 'today') renderDashHourlyMixed(chartRows);
+  else renderDashPeriodMixed(chartRows, rangeKey, from, to);
   if (!agentHome) {
-    renderDashTerminDonut(apptRows);
-    renderDashTrendForRange(rangeKey, logs, from, to);
+    renderDashTerminDonut(boardMine);
+    renderDashTrendForRange(rangeKey, chartRows, from, to);
   }
 };
 if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => requestAnimationFrame(drawCharts));

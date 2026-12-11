@@ -347,23 +347,18 @@ function renderAgents() {
 
 async function agentFetchCounts(ff) {
   const day = typeof mbBusinessToday === 'function' ? mbBusinessToday() : new Date().toISOString().slice(0, 10);
-  const gte = encodeURIComponent(typeof mbInstantGte === 'function' ? mbInstantGte(day) : `${day}T00:00:00`);
-  const lte = encodeURIComponent(typeof mbInstantLte === 'function' ? mbInstantLte(day) : `${day}T23:59:59`);
-  const shell = '&termin_tarih=not.is.null&durum=not.in.(ai_sales,callback)';
-  const [calls, booked, visits] = await Promise.all([
-    mbFetchAll(`call_logs?select=id,agent_id&started_at=gte.${gte}&started_at=lte.${lte}${ff}&order=started_at.asc`).catch(() => null),
-    mbFetchAll(`appointments?select=id,agent_id&kayit_tarihi=gte.${gte}&kayit_tarihi=lte.${lte}${shell}${ff}&order=kayit_tarihi.asc,id.asc`).catch(() => null),
-    mbFetchAll(`appointments?select=id,agent_id&termin_tarih=gte.${gte}&termin_tarih=lte.${lte}${shell}${ff}&order=termin_tarih.asc,id.asc`).catch(() => null),
-  ]);
-  if (!Array.isArray(booked) && !Array.isArray(visits)) return { calls: agentCountMap(calls), appts: null };
-  const seen = new Set();
-  const appts = [];
-  [...(booked || []), ...(visits || [])].forEach((row) => {
-    if (!row?.id || seen.has(row.id)) return;
-    seen.add(row.id);
-    appts.push(row);
+  const pack = typeof mbFetchDashCallPack === 'function'
+    ? await mbFetchDashCallPack(day, day, ff, '', 'today', false, { detail: true })
+    : null;
+  const calls = {};
+  const appts = {};
+  (pack?.agents || []).forEach((row) => {
+    const id = String(row?.id || '');
+    if (!id) return;
+    calls[id] = Number(row.n) || 0;
+    appts[id] = Number(row.termin) || 0;
   });
-  return { calls: agentCountMap(calls), appts: agentCountMap(appts) };
+  return { calls, appts };
 }
 
 function agentStoreSessions(rows) {
