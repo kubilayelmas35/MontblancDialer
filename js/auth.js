@@ -201,6 +201,7 @@ _impersonation = null;
 document.getElementById('page-login').style.display = 'flex';
 document.getElementById('app').style.display = 'none';
 fillLoginRemember();
+mbPlayLoginIntro();
 }
 
 let _mbWhoamiAt = 0;
@@ -223,6 +224,7 @@ function mbDropDeadSession() {
     errEl.style.display = 'block';
   }
   fillLoginRemember();
+  mbPlayLoginIntro();
 }
 
 function mbApplyWhoami(me) {
@@ -722,8 +724,63 @@ bootApp();
 } catch(e) { _clearSessionStorageSafe(); }
 })();
 
+function mbPlayLoginIntro() {
+  const page = document.getElementById('page-login');
+  const morph = document.getElementById('login-intro-morph');
+  if (!page || !morph) return;
+  if (window._loginIntroTimers) window._loginIntroTimers.forEach((id) => clearTimeout(id));
+  window._loginIntroTimers = [];
+  const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const classic = page.classList.contains('login-classic');
+  const hidden = page.style.display === 'none';
+  const hasSession = !!localStorage.getItem('mb_session');
+  if (reduce || classic || hidden || hasSession) {
+    page.classList.add('is-login-shown');
+    morph.classList.remove('is-armed', 'is-box');
+    return;
+  }
+  page.classList.remove('is-login-shown');
+  morph.classList.remove('is-armed', 'is-box');
+  morph.querySelectorAll('.login-intro-eye').forEach((el) => { el.style.animation = 'none'; });
+  void morph.offsetWidth;
+  morph.querySelectorAll('.login-intro-eye').forEach((el) => { el.style.animation = ''; });
+  morph.style.background = 'transparent';
+  morph.style.borderRadius = '32px';
+  morph.style.opacity = '1';
+  const size = 240;
+  const place = (rect, useTransform) => {
+    morph.style.left = `${Math.round(rect.left)}px`;
+    morph.style.top = `${Math.round(rect.top)}px`;
+    morph.style.width = `${Math.round(rect.width)}px`;
+    morph.style.height = `${Math.round(rect.height)}px`;
+    morph.style.transform = useTransform ? 'none' : 'none';
+  };
+  place({
+    left: (window.innerWidth - size) / 2,
+    top: (window.innerHeight - size) / 2,
+    width: size,
+    height: size,
+  });
+  requestAnimationFrame(() => morph.classList.add('is-armed'));
+  const grow = window.setTimeout(() => {
+    const card = page.querySelector('.login-card');
+    const rect = card ? card.getBoundingClientRect() : null;
+    if (!rect || rect.width < 40) return;
+    morph.classList.add('is-box');
+    place(rect);
+  }, 1150);
+  const show = window.setTimeout(() => {
+    page.classList.add('is-login-shown');
+    morph.style.opacity = '0';
+  }, 1780);
+  window._loginIntroTimers = [grow, show];
+}
+
 (function bootLoginRemember() {
-  const run = () => { try { fillLoginRemember(); } catch (_) {} };
+  const run = () => {
+    try { fillLoginRemember(); } catch (_) {}
+    try { mbPlayLoginIntro(); } catch (_) {}
+  };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);
   else run();
 })();

@@ -1841,7 +1841,7 @@ function _dashUpdateCardTitles(rangeKey) {
 async function fetchDashAppointmentsInRange(from, to, ff, agentQ) {
   const gte = typeof mbInstantGte === 'function' ? mbInstantGte(from) : `${from}T00:00:00`;
   const lte = typeof mbInstantLte === 'function' ? mbInstantLte(to) : `${to}T23:59:59`;
-  let q = `appointments?select=id,durum,termin_tarih,agent_id&termin_tarih=gte.${gte}&termin_tarih=lte.${lte}&durum=not.in.(ai_sales,callback)&order=termin_tarih.asc,id.asc`;
+  let q = `appointments?select=id,durum,termin_tarih,agent_id&termin_tarih=gte.${encodeURIComponent(gte)}&termin_tarih=lte.${encodeURIComponent(lte)}&durum=not.in.(ai_sales,callback)&order=termin_tarih.asc,id.asc`;
   if (ff) q += ff;
   if (agentQ) q += agentQ;
   try {
@@ -2603,6 +2603,16 @@ function mbInitDashRows() {
     mbSaveDashRowOrder();
     requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
   });
+  page.addEventListener('wheel', (ev) => {
+    if (!page.classList.contains('active')) return;
+    const trap = ev.target.closest?.('#live-agents, .agent-board-scroll, .live-filters');
+    if (!trap || !page.contains(trap)) return;
+    const y = getComputedStyle(trap).overflowY;
+    const canY = y !== 'hidden' && y !== 'visible' && trap.scrollHeight > trap.clientHeight + 2;
+    if (canY) return;
+    page.scrollTop += ev.deltaY;
+    ev.preventDefault();
+  }, { passive: false });
   const watch = ['dash-eom-card', 'dash-job-market-kpi', 'dash-live-wrap'];
   const obs = new MutationObserver(() => mbSyncDashRows());
   watch.forEach((id) => {
@@ -2708,14 +2718,17 @@ const briefShell = typeof loadDashBrief === 'function'
 try {
 const logGte = typeof mbInstantGte === 'function' ? mbInstantGte(from) : `${from}T00:00:00`;
 const logLte = typeof mbInstantLte === 'function' ? mbInstantLte(to) : `${to}T23:59:59`;
-let qLogs = `call_logs?select=*&started_at=gte.${encodeURIComponent(logGte)}&started_at=lte.${encodeURIComponent(logLte)}`;
+const logCols = rangeKey === 'all'
+  ? 'id,started_at,outcome,amd_result,cost_usd,ai_cost,duration_sec,agent_id,campaign_id'
+  : '*';
+let qLogs = `call_logs?select=${logCols}&started_at=gte.${encodeURIComponent(logGte)}&started_at=lte.${encodeURIComponent(logLte)}`;
 qLogs += ff;
 qLogs += agentQ;
 qLogs += '&order=started_at.asc';
 const wantBoard = _dashCanUseAgentFilter() && dashRole !== 'field';
 const watchId = mbWatchAgentId();
 const [logsRaw, apptAllRaw] = await Promise.all([
-  mbFetchAll(qLogs).catch((e) => { throw e; }),
+  mbFetchAll(qLogs).catch((e) => { console.warn('dash logs', e); return []; }),
   fetchDashAppointmentsInRange(from, to, ff, wantBoard ? '' : agentQ),
 ]);
 const apptAll = apptAllRaw || [];

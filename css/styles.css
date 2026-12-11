@@ -4615,6 +4615,83 @@ LOGIN PAGE
   width:min(400px, calc(100% - 32px));
   display:flex; flex-direction:column; gap:22px;
 }
+#page-login > .login-intro {
+  position: fixed; inset: 0; z-index: 4; pointer-events: none;
+}
+.login-intro-morph {
+  position: fixed; left: 50%; top: 50%;
+  width: 240px; height: 240px;
+  transform: translate(-50%, -50%);
+  display: grid; place-items: center;
+  background: transparent; border-radius: 32px;
+  box-shadow: none;
+}
+.login-intro-morph.is-armed {
+  transform: none;
+  transition:
+    left .62s cubic-bezier(.2,.8,.2,1),
+    top .62s cubic-bezier(.2,.8,.2,1),
+    width .62s cubic-bezier(.2,.8,.2,1),
+    height .62s cubic-bezier(.2,.8,.2,1),
+    border-radius .62s cubic-bezier(.2,.8,.2,1),
+    background-color .4s ease,
+    box-shadow .4s ease,
+    opacity .28s ease;
+}
+.login-intro-morph.is-box {
+  background: #fff;
+  border-radius: 22px;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+}
+.login-intro-morph.is-box .login-intro-svg { opacity: 0; transition: opacity .22s ease; }
+.login-intro-svg { display: block; }
+.login-intro-eye {
+  fill: #fff;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.login-intro-eye--l { animation: loginEyeL 1.15s ease forwards; }
+.login-intro-eye--r { animation: loginEyeR 1.15s ease forwards; }
+@keyframes loginEyeL {
+  0% { transform: translateX(0) scaleY(0.4); opacity: 0; }
+  14% { transform: translateX(0) scaleY(1); opacity: 1; }
+  34% { transform: translateX(0) scaleY(0.08); opacity: 1; }
+  50%, 58% { transform: translateX(0) scaleY(1); opacity: 1; }
+  100% { transform: translateX(12px) scaleY(1); opacity: 1; }
+}
+@keyframes loginEyeR {
+  0% { transform: translateX(0) scaleY(0.4); opacity: 0; }
+  14% { transform: translateX(0) scaleY(1); opacity: 1; }
+  34% { transform: translateX(0) scaleY(0.08); opacity: 1; }
+  50%, 58% { transform: translateX(0) scaleY(1); opacity: 1; }
+  100% { transform: translateX(-12px) scaleY(1); opacity: 1; }
+}
+#page-login:not(.login-classic):not(.is-login-shown) .login-stage { pointer-events: none; }
+#page-login:not(.login-classic):not(.is-login-shown) .login-lockup,
+#page-login:not(.login-classic):not(.is-login-shown) .login-card,
+#page-login:not(.login-classic):not(.is-login-shown) .login-version {
+  opacity: 0 !important;
+  animation: none !important;
+}
+#page-login:not(.login-classic) .login-card { animation: none; }
+#page-login.is-login-shown .login-intro { opacity: 0; transition: opacity .28s ease; }
+#page-login.is-login-shown .login-card { opacity: 1; animation: loginFade .28s ease; }
+#page-login.is-login-shown .login-lockup { opacity: 1; animation: loginRise .42s ease .14s both; }
+#page-login.is-login-shown .login-version { opacity: 1; animation: loginFade .3s ease .32s both; }
+#page-login.is-login-shown .login-stage { pointer-events: auto; }
+#page-login.login-classic .login-intro { display: none; }
+@keyframes loginFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes loginRise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .login-intro { display: none !important; }
+  #page-login .login-lockup,
+  #page-login .login-card,
+  #page-login .login-version { opacity: 1 !important; animation: none !important; }
+  #page-login .login-stage { pointer-events: auto !important; }
+}
 .login-lockup { display:flex; align-items:center; gap:14px; color:#fff; padding:0 4px; }
 .login-logo-svg {
   width:auto; height:auto; border-radius:0;
@@ -4998,12 +5075,13 @@ tr.live-line td {
   background: color-mix(in srgb, var(--tone-b) calc(var(--live-age) * 100%), var(--tone-a));
   border-bottom-color: color-mix(in srgb, var(--ink) 16%, transparent);
 }
-#live-agents {
-  max-height: min(68vh, 640px);
-  overflow: auto;
-  overscroll-behavior: contain;
+#live-agents,
+.live-filters {
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
 }
-#page-dashboard.is-arranging { overflow-y: auto; }
+#page-dashboard.page.active { overflow-y: auto; }
 /* ============================================================
 CAMPAIGNS
 ============================================================ */
