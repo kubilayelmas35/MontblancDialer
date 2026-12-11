@@ -4622,35 +4622,29 @@ LOGIN PAGE
 }
 .login-intro-morph {
   position: fixed; inset: 0;
-  display: grid; place-items: center;
   background: transparent;
   pointer-events: none;
 }
 .login-intro-shape {
-  display: flex; align-items: center; justify-content: center; gap: 42px;
-  transform: rotate(-38deg);
-  transform-origin: center center;
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  transform: translate(0, 0) rotate(-38deg);
+  transform-origin: 0 0;
   background: transparent;
 }
 .login-intro-eye {
-  display: block; width: 112px; height: 204px; border-radius: 999px;
-  background: #fff; flex: 0 0 auto; transform-origin: center;
-}
-.login-intro-eye--l { animation: loginEyeL 1.4s ease forwards; }
-.login-intro-eye--r { animation: loginEyeR 1.4s ease forwards; }
-@keyframes loginEyeL {
-  0% { transform: translateX(0) scaleY(0.35); opacity: 0; }
-  14% { transform: translateX(0) scaleY(1); opacity: 1; }
-  30% { transform: translateX(0) scaleY(0.1); opacity: 1; }
-  46%, 58% { transform: translateX(0) scaleY(1); opacity: 1; }
-  100% { transform: translateX(77px) scaleY(1); opacity: 1; }
-}
-@keyframes loginEyeR {
-  0% { transform: translateX(0) scaleY(0.35); opacity: 0; }
-  14% { transform: translateX(0) scaleY(1); opacity: 1; }
-  30% { transform: translateX(0) scaleY(0.1); opacity: 1; }
-  46%, 58% { transform: translateX(0) scaleY(1); opacity: 1; }
-  100% { transform: translateX(-77px) scaleY(1); opacity: 1; }
+  position: absolute;
+  display: block;
+  width: 104px;
+  height: 196px;
+  margin: 0;
+  border-radius: 999px;
+  background: #fff;
+  opacity: 0;
+  transform-origin: center center;
 }
 #page-login:not(.login-classic):not(.is-login-shown) .login-stage { pointer-events: none; }
 #page-login:not(.login-classic):not(.is-login-shown) .login-lockup,

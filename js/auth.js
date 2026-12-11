@@ -724,72 +724,149 @@ bootApp();
 } catch(e) { _clearSessionStorageSafe(); }
 })();
 
+function mbLoginIntroCard() {
+  const cardEl = document.querySelector('#page-login .login-card');
+  if (!cardEl) return null;
+  const card = cardEl.getBoundingClientRect();
+  if (card.width < 40 || card.height < 40) return null;
+  return card;
+}
+
 function mbPlayLoginIntro() {
   const page = document.getElementById('page-login');
   const morph = document.getElementById('login-intro-morph');
-  if (!page || !morph) return;
+  const shape = document.getElementById('login-intro-shape');
+  if (!page || !morph || !shape) return;
   if (window._loginIntroTimers) window._loginIntroTimers.forEach((id) => clearTimeout(id));
   window._loginIntroTimers = [];
+  const eyes = [...shape.querySelectorAll('.login-intro-eye')];
+  const stopMotion = () => {
+    shape.getAnimations?.().forEach((anim) => anim.cancel());
+    eyes.forEach((el) => el.getAnimations?.().forEach((anim) => anim.cancel()));
+  };
+  stopMotion();
   const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const classic = page.classList.contains('login-classic');
   const hidden = page.style.display === 'none';
   const hasSession = !!localStorage.getItem('mb_session');
   if (reduce || classic || hidden || hasSession) {
     page.classList.add('is-login-shown');
-    morph.classList.remove('is-armed', 'is-box');
+    morph.style.opacity = '';
+    shape.style.cssText = '';
+    eyes.forEach((el) => { el.style.cssText = ''; });
+    return;
+  }
+  const card = mbLoginIntroCard();
+  if (!card) {
+    page.classList.add('is-login-shown');
     return;
   }
   page.classList.remove('is-login-shown');
-  morph.classList.remove('is-armed', 'is-box');
   morph.style.opacity = '1';
-  const shape = document.getElementById('login-intro-shape');
-  if (shape) {
-    shape.getAnimations?.().forEach((anim) => anim.cancel());
-    shape.style.cssText = '';
-    shape.querySelectorAll('.login-intro-eye').forEach((el) => { el.style.animation = 'none'; el.style.opacity = ''; });
-    void shape.offsetWidth;
-    shape.querySelectorAll('.login-intro-eye').forEach((el) => { el.style.animation = ''; });
-  }
-  const grow = window.setTimeout(() => {
-    const cardEl = page.querySelector('.login-card');
-    const card = cardEl ? cardEl.getBoundingClientRect() : null;
-    if (!shape || !card || card.width < 40) return;
-    const eyes = shape.getBoundingClientRect();
-    const w0 = 112;
-    const h0 = 204;
-    const x0 = eyes.left + eyes.width / 2 - w0 / 2;
-    const y0 = eyes.top + eyes.height / 2 - h0 / 2;
-    shape.querySelectorAll('.login-intro-eye').forEach((el) => {
-      el.getAnimations?.().forEach((anim) => anim.cancel());
-      el.style.animation = 'none';
-      el.style.opacity = '0';
+  const ew = 104;
+  const eh = 196;
+  const gap = 36;
+  const spread = ew + gap;
+  const ease = 'cubic-bezier(.45,0,.2,1)';
+  const shadow = '0 24px 60px rgba(15, 23, 42, 0.28)';
+  shape.style.position = 'fixed';
+  shape.style.left = `${window.innerWidth / 2}px`;
+  shape.style.top = `${window.innerHeight / 2}px`;
+  shape.style.width = '0';
+  shape.style.height = '0';
+  shape.style.margin = '0';
+  shape.style.background = 'transparent';
+  shape.style.transformOrigin = '0 0';
+  shape.style.transform = 'translate(0px, 0px) rotate(-38deg)';
+  eyes.forEach((el, i) => {
+    const side = i === 0 ? -1 : 1;
+    el.style.position = 'absolute';
+    el.style.left = `${side * spread / 2 - ew / 2}px`;
+    el.style.top = `${-eh / 2}px`;
+    el.style.width = `${ew}px`;
+    el.style.height = `${eh}px`;
+    el.style.margin = '0';
+    el.style.borderRadius = '999px';
+    el.style.background = '#fff';
+    el.style.boxShadow = i === 0 ? shadow : 'none';
+    el.style.transformOrigin = 'center center';
+    el.style.transform = 'scaleY(0.35)';
+    el.style.opacity = '0';
+    el.style.animation = 'none';
+  });
+  eyes.forEach((el) => {
+    el.animate([
+      { offset: 0, opacity: 0, transform: 'scaleY(0.35)' },
+      { offset: 0.16, opacity: 1, transform: 'scaleY(1)' },
+      { offset: 0.34, opacity: 1, transform: 'scaleY(0.08)' },
+      { offset: 0.5, opacity: 1, transform: 'scaleY(1)' },
+      { offset: 1, opacity: 1, transform: 'scaleY(1)' }
+    ], { duration: 980, easing: 'ease', fill: 'forwards' });
+  });
+  const bigEye = (c) => {
+    const h = Math.round(c.height);
+    const w = Math.round(h * (ew / eh));
+    return { w, h };
+  };
+  const merge = window.setTimeout(() => {
+    const c = mbLoginIntroCard() || card;
+    const big = bigEye(c);
+    eyes.forEach((el, i) => {
+      const side = i === 0 ? -1 : 1;
+      el.animate([
+        {
+          left: `${side * spread / 2 - ew / 2}px`,
+          top: `${-eh / 2}px`,
+          width: `${ew}px`,
+          height: `${eh}px`,
+          borderRadius: '999px'
+        },
+        {
+          left: `${-big.w / 2}px`,
+          top: `${-big.h / 2}px`,
+          width: `${big.w}px`,
+          height: `${big.h}px`,
+          borderRadius: '999px'
+        }
+      ], { duration: 780, easing: ease, fill: 'forwards' });
     });
-    shape.style.position = 'fixed';
-    shape.style.left = `${Math.round(x0)}px`;
-    shape.style.top = `${Math.round(y0)}px`;
-    shape.style.width = `${w0}px`;
-    shape.style.height = `${h0}px`;
-    shape.style.margin = '0';
-    shape.style.background = '#fff';
-    shape.style.borderRadius = '110px';
-    shape.style.transform = 'rotate(-38deg)';
-    shape.style.transformOrigin = 'center center';
-    shape.style.boxShadow = '0 24px 60px rgba(15, 23, 42, 0.28)';
-    requestAnimationFrame(() => {
-      shape.style.transition = 'left .85s cubic-bezier(.45,0,.2,1), top .85s cubic-bezier(.45,0,.2,1), width .85s cubic-bezier(.45,0,.2,1), height .85s cubic-bezier(.45,0,.2,1), border-radius .85s cubic-bezier(.45,0,.2,1), transform .85s cubic-bezier(.45,0,.2,1)';
-      shape.style.left = `${Math.round(card.left)}px`;
-      shape.style.top = `${Math.round(card.top)}px`;
-      shape.style.width = `${Math.round(card.width)}px`;
-      shape.style.height = `${Math.round(card.height)}px`;
-      shape.style.borderRadius = '22px';
-      shape.style.transform = 'rotate(0deg)';
+  }, 980);
+  const turn = window.setTimeout(() => {
+    const c = mbLoginIntroCard() || card;
+    const dx = (c.left + c.width / 2) - window.innerWidth / 2;
+    const dy = (c.top + c.height / 2) - window.innerHeight / 2;
+    shape.animate([
+      { transform: 'translate(0px, 0px) rotate(-38deg)' },
+      { transform: `translate(${dx}px, ${dy}px) rotate(0deg)` }
+    ], { duration: 620, easing: ease, fill: 'forwards' });
+  }, 1760);
+  const open = window.setTimeout(() => {
+    const c = mbLoginIntroCard() || card;
+    const big = bigEye(c);
+    eyes.forEach((el) => {
+      el.animate([
+        {
+          left: `${-big.w / 2}px`,
+          top: `${-big.h / 2}px`,
+          width: `${big.w}px`,
+          height: `${big.h}px`,
+          borderRadius: `${Math.round(big.w / 2)}px`
+        },
+        {
+          left: `${-c.width / 2}px`,
+          top: `${-c.height / 2}px`,
+          width: `${c.width}px`,
+          height: `${c.height}px`,
+          borderRadius: '22px'
+        }
+      ], { duration: 560, easing: ease, fill: 'forwards' });
     });
-  }, 1450);
+  }, 2380);
   const show = window.setTimeout(() => {
     page.classList.add('is-login-shown');
     morph.style.opacity = '0';
-  }, 2360);
-  window._loginIntroTimers = [grow, show];
+  }, 2980);
+  window._loginIntroTimers = [merge, turn, open, show];
 }
 
 (function bootLoginRemember() {
