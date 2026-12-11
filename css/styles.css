@@ -4646,30 +4646,78 @@ LOGIN PAGE
   opacity: 0;
   transform-origin: center center;
 }
-#page-login:not(.login-classic):not(.is-login-shown) .login-stage { pointer-events: none; }
-#page-login:not(.login-classic):not(.is-login-shown) .login-lockup,
-#page-login:not(.login-classic):not(.is-login-shown) .login-card,
-#page-login:not(.login-classic):not(.is-login-shown) .login-version {
+#page-login:not(.login-classic):not(.is-login-box) .login-stage { pointer-events: none; }
+#page-login:not(.login-classic):not(.is-login-box) .login-card,
+#page-login:not(.login-classic):not(.is-login-write) .login-lockup,
+#page-login:not(.login-classic):not(.is-login-write) .login-version {
   opacity: 0 !important;
   animation: none !important;
 }
 #page-login:not(.login-classic) .login-card { animation: none; }
-#page-login.is-login-shown .login-intro { opacity: 0; transition: opacity .28s ease; }
-#page-login.is-login-shown .login-card { opacity: 1; animation: loginFade .28s ease; }
-#page-login.is-login-shown .login-lockup { opacity: 1; animation: loginRise .42s ease .14s both; }
-#page-login.is-login-shown .login-version { opacity: 1; animation: loginFade .3s ease .32s both; }
-#page-login.is-login-shown .login-stage { pointer-events: auto; }
+#page-login.is-login-box .login-card { opacity: 1; }
+#page-login.is-login-box .login-stage { pointer-events: auto; }
+#page-login.is-login-box:not(.is-login-fill) .form-row,
+#page-login.is-login-box:not(.is-login-fill) .login-remember-row,
+#page-login.is-login-box:not(.is-login-fill) .login-window,
+#page-login.is-login-box:not(.is-login-fill) .login-demo,
+#page-login.is-login-box:not(.is-login-fill) .login-lang {
+  opacity: 0;
+}
+#page-login.is-login-fill .form-row,
+#page-login.is-login-fill .login-remember-row,
+#page-login.is-login-fill .login-window,
+#page-login.is-login-fill .login-demo,
+#page-login.is-login-fill .login-lang {
+  animation: loginFill .7s cubic-bezier(.2,.7,.2,1) both;
+}
+#page-login.is-login-fill .form-row:nth-child(2) { animation-delay: .16s; }
+#page-login.is-login-fill .login-remember-row { animation-delay: .32s; }
+#page-login.is-login-fill .login-window { animation-delay: .48s; }
+#page-login.is-login-fill .login-demo { animation-delay: .62s; }
+#page-login.is-login-fill .login-lang { animation-delay: .74s; }
+#page-login.is-login-write .login-lockup,
+#page-login.is-login-write .login-version { opacity: 1; }
+#page-login.is-login-write .login-logo-svg .tb-logo-eye--l {
+  animation: loginEyeDraw .46s cubic-bezier(.2,.7,.2,1) both, mbLogoBlink 5.4s ease-in-out 1.3s infinite;
+}
+#page-login.is-login-write .login-logo-svg .tb-logo-eye--r {
+  animation: loginEyeDraw .46s cubic-bezier(.2,.7,.2,1) .2s both, mbLogoBlink 5.4s ease-in-out 1.5s infinite;
+}
+#page-login.is-login-write .login-brand-name .login-ink {
+  animation-delay: calc(.55s + var(--i) * 78ms);
+}
+#page-login.is-login-write .login-version .login-ink {
+  animation-delay: calc(1.45s + var(--i) * 52ms);
+}
+.login-ink {
+  display: inline-block;
+  clip-path: inset(0 100% -40% 0);
+  animation: loginInk .42s cubic-bezier(.2,.8,.2,1) forwards;
+}
 #page-login.login-classic .login-intro { display: none; }
-@keyframes loginFade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes loginRise {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: none; }
+@keyframes loginFill {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes loginEyeDraw {
+  from { transform: scaleY(0); opacity: 0; }
+  to { transform: scaleY(1); opacity: 1; }
+}
+@keyframes loginInk {
+  0% { clip-path: inset(0 100% -40% 0); transform: translateY(2px); }
+  100% { clip-path: inset(-8% -12% -40% -6%); transform: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .login-intro { display: none !important; }
   #page-login .login-lockup,
   #page-login .login-card,
-  #page-login .login-version { opacity: 1 !important; animation: none !important; }
+  #page-login .login-version,
+  #page-login .form-row,
+  #page-login .login-remember-row,
+  #page-login .login-window,
+  #page-login .login-demo,
+  #page-login .login-lang,
+  #page-login .login-ink { opacity: 1 !important; animation: none !important; clip-path: none !important; transform: none !important; }
   #page-login .login-stage { pointer-events: auto !important; }
 }
 .login-lockup { display:flex; align-items:center; gap:14px; color:#fff; padding:0 4px; }
