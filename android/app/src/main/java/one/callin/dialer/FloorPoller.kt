@@ -26,7 +26,9 @@ data class FloorView(
     val ready: Int?,
     val wrap: Int?,
     val pause: Int?,
+    val busy: Int?,
     val today: Int?,
+    val hour: Int?,
     val events: List<FloorEvent>,
     val authFailed: Boolean,
 )
@@ -58,18 +60,19 @@ class FloorPoller {
 
     fun poll(session: Session, prefs: MobilePrefs): FloorView {
         if (session.firmId.isBlank()) {
-            return FloorView(null, null, null, null, null, null, null, null, emptyList(), false)
+            return FloorView(null, null, null, null, null, null, null, null, null, null, emptyList(), false)
         }
         val liveRows = getArray(session, "agent_sessions?firm_id=eq.${enc(session.firmId)}&select=agent_id,status,last_seen,updated_at&limit=500")
-        if (liveRows.authFailed) return FloorView(null, null, null, null, null, null, null, null, emptyList(), true)
+        if (liveRows.authFailed) return FloorView(null, null, null, null, null, null, null, null, null, null, emptyList(), true)
         loadNames(session)
         val counts = countLive(liveRows.rows)
 
         val today = countToday(session)
+        val hour = countHour(session)
         val events = ArrayList<FloorEvent>()
         events.addAll(decorate(diff(session), prefs))
         events.addAll(agentDiff(liveRows.rows, session, prefs))
-        return FloorView(counts.live, counts.ring, counts.talk, counts.calling, counts.ready, counts.wrap, counts.pause, today, events.take(8), false)
+        return FloorView(counts.live, counts.ring, counts.talk, counts.calling, counts.ready, counts.wrap, counts.pause, counts.busy, today, hour, events.take(8), false)
     }
 
     private fun decorate(raw: List<FloorEvent>, prefs: MobilePrefs): List<FloorEvent> {
@@ -96,10 +99,11 @@ class FloorPoller {
         val ready: Int?,
         val wrap: Int?,
         val pause: Int?,
+        val busy: Int?,
     )
 
     private fun countLive(rows: JSONArray?): LiveCounts {
-        if (rows == null) return LiveCounts(null, null, null, null, null, null, null)
+        if (rows == null) return LiveCounts(null, null, null, null, null, null, null, null)
         val now = System.currentTimeMillis()
         var live = 0
         var ring = 0
@@ -122,7 +126,8 @@ class FloorPoller {
             if (status == "wrapping") wrap += 1
             if (status == "break") pause += 1
         }
-        return LiveCounts(live, ring, talk, calling, ready, wrap, pause)
+        val busy = ring + talk + wrap
+        return LiveCounts(live, ring, talk, calling, ready, wrap, pause, busy)
     }
 
     private fun loadNames(session: Session) {
@@ -192,6 +197,15 @@ class FloorPoller {
         val day = LocalDate.now(zone)
         val start = day.atStartOfDay(zone).toInstant().toString()
         val end = day.plusDays(1).atStartOfDay(zone).toInstant().minusMillis(1).toString()
+        val mine = if (session.role == "agent" || session.role == "field_agent") "&agent_id=eq.${enc(session.userId)}" else ""
+        val path = "appointments?select=id&firm_id=eq.${enc(session.firmId)}&kayit_tarihi=gte.${enc(start)}&kayit_tarihi=lte.${enc(end)}$mine"
+        return getCount(session, path)
+    }
+
+    private fun countHour(session: Session): Int? {
+        val now = java.time.ZonedDateTime.now(zone).withMinute(0).withSecond(0).withNano(0)
+        val start = now.toInstant().toString()
+        val end = now.plusHours(1).minusNanos(1_000_000).toInstant().toString()
         val mine = if (session.role == "agent" || session.role == "field_agent") "&agent_id=eq.${enc(session.userId)}" else ""
         val path = "appointments?select=id&firm_id=eq.${enc(session.firmId)}&kayit_tarihi=gte.${enc(start)}&kayit_tarihi=lte.${enc(end)}$mine"
         return getCount(session, path)

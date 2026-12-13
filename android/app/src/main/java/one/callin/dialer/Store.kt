@@ -32,12 +32,15 @@ data class MobilePrefs(
     val ready: Boolean,
     val wrap: Boolean,
     val pause: Boolean,
+    val busy: Boolean,
     val today: Boolean,
-    val chipLeft: String,
-    val chipCenter: String,
-    val chipRight: String,
+    val hour: Boolean,
+    val slots: List<String>,
     val colors: Map<String, String>,
 ) {
+    val chipLeft: String get() = slots.getOrElse(0) { "live" }
+    val chipCenter: String get() = slots.getOrElse(1) { "calling" }
+    val chipRight: String get() = slots.getOrElse(2) { "today" }
     fun tune(key: String): EventTune? {
         val name = when {
             key.startsWith("pick") -> "pick"
@@ -54,7 +57,7 @@ data class MobilePrefs(
     }
 
     fun anyEvent(): Boolean = events.values.any { it.on }
-    fun anyPersist(): Boolean = live || ring || talk || calling || ready || wrap || pause || today
+    fun anyPersist(): Boolean = live || ring || talk || calling || ready || wrap || pause || busy || today || hour || slots.any { it != "off" }
     fun any(): Boolean = anyEvent() || anyPersist()
     fun enabled(which: String): Boolean = when (which) {
         "off" -> false
@@ -62,9 +65,11 @@ data class MobilePrefs(
         "talk" -> talk
         "calling" -> calling
         "today" -> today
+        "hour" -> hour
         "ready" -> ready
         "wrap" -> wrap
         "pause" -> pause
+        "busy" -> busy
         "live" -> live
         else -> false
     }
@@ -81,12 +86,14 @@ data class MobilePrefs(
         val cols = METRICS.joinToString(",") { key ->
             "\"$key\":\"${colorHex(key)}\""
         }
-        return "{\"live\":$live,\"ring\":$ring,\"talk\":$talk,\"calling\":$calling,\"ready\":$ready,\"wrap\":$wrap,\"pause\":$pause,\"today\":$today," +
-            "\"chipLeft\":\"$chipLeft\",\"chipCenter\":\"$chipCenter\",\"chipRight\":\"$chipRight\",\"colors\":{$cols},\"events\":{$ev}}"
+        val slotJson = slots.joinToString(",") { "\"$it\"" }
+        return "{\"live\":$live,\"ring\":$ring,\"talk\":$talk,\"calling\":$calling,\"ready\":$ready,\"wrap\":$wrap,\"pause\":$pause,\"busy\":$busy,\"today\":$today,\"hour\":$hour," +
+            "\"slots\":[$slotJson],\"chipLeft\":\"$chipLeft\",\"chipCenter\":\"$chipCenter\",\"chipRight\":\"$chipRight\",\"colors\":{$cols},\"events\":{$ev}}"
     }
 
     companion object {
-        val METRICS = listOf("live", "ring", "talk", "calling", "ready", "wrap", "pause", "today")
+        val METRICS = listOf("live", "ring", "talk", "calling", "ready", "wrap", "pause", "busy", "today", "hour")
+        const val SLOT_COUNT = 10
         private val SIDES = METRICS.toSet() + "off"
         private val KEYS = listOf("pick", "book", "drop", "clear", "move", "online", "offline", "talk")
         val DEFAULT = from(null)
@@ -120,14 +127,35 @@ data class MobilePrefs(
                 metric("talk", true),
                 metric("calling", true),
                 metric("ready", true),
-                metric("wrap", false),
-                metric("pause", false),
+                metric("wrap", true),
+                metric("pause", true),
+                metric("busy", true),
                 metric("today", true),
-                side("chipLeft", "live"),
-                side("chipCenter", "calling", true),
-                side("chipRight", "today"),
+                metric("hour", true),
+                readSlots(raw),
                 colors,
             )
+        }
+
+        fun readSlots(raw: JSONObject?): List<String> {
+            val arr = raw?.optJSONArray("slots")
+            if (arr != null && arr.length() > 0) {
+                return List(SLOT_COUNT) { index ->
+                    val value = arr.optString(index)
+                    when {
+                        value == "off" -> "off"
+                        METRICS.contains(value) -> value
+                        else -> "off"
+                    }
+                }
+            }
+            if (raw == null) return METRICS.take(SLOT_COUNT)
+            val picked = listOf("chipLeft", "chipCenter", "chipRight").map { key ->
+                val value = raw.optString(key)
+                if (value == "off" || METRICS.contains(value)) value else ""
+            }.filter { it.isNotBlank() && it != "off" }
+            val rest = METRICS.filter { it !in picked }
+            return (picked + rest + List(SLOT_COUNT) { "off" }).take(SLOT_COUNT)
         }
 
         fun fallbackColor(key: String): String = when (key) {
@@ -137,7 +165,9 @@ data class MobilePrefs(
             "ready" -> "#38bdf8"
             "wrap" -> "#fbbf24"
             "pause" -> "#a78bfa"
+            "busy" -> "#f43f5e"
             "today" -> "#e8b84a"
+            "hour" -> "#2dd4bf"
             else -> "#22c55e"
         }
 

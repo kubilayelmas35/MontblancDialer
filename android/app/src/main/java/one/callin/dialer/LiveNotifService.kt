@@ -77,9 +77,11 @@ class LiveNotifService : Service() {
                         val de = session.lang == "de"
                         showText(if (de) "Sitzung abgelaufen. App öffnen." else "Oturum kapandı. Uygulamayı açın.")
                     } else {
+                        val fresh = view.events.filter { event -> recent.none { it.key == event.key } }
                         remember(view.events)
                         showChip(session, prefs, view)
                         WatchSync.push(this, prefs, view, recent.toList(), session.lang == "de")
+                        fresh.forEach { WatchSync.pushEvent(this, it) }
                         if (!isForeground()) view.events.forEach { Notifier.event(this, it) }
                     }
                 } catch (_: Exception) {
@@ -103,30 +105,13 @@ class LiveNotifService : Service() {
 
     private fun showChip(session: Session, prefs: MobilePrefs, view: FloorView) {
         val de = session.lang == "de"
-        val left = side(prefs.chipLeft, view)
-        val center = side(prefs.chipCenter, view)
-        val right = side(prefs.chipRight, view)
-        val face = LiveFace(
-            left = num(left.second),
-            leftLabel = metricLabel(left.first, de),
-            leftColor = parseColor(prefs.colorHex(left.first)),
-            center = num(center.second),
-            centerLabel = metricLabel(center.first, de),
-            centerColor = parseColor(prefs.colorHex(center.first)),
-            showCenter = center.first != "off",
-            right = num(right.second),
-            rightLabel = metricLabel(right.first, de),
-            rightColor = parseColor(prefs.colorHex(right.first)),
-            detail = statusText(session, prefs, view),
-        )
+        val cells = prefs.slots.mapNotNull { key ->
+            if (key == "off" || !MobilePrefs.METRICS.contains(key)) return@mapNotNull null
+            ChipCell(num(metricValue(key, view)), metricLabel(key, de), parseColor(prefs.colorHex(key)))
+        }
+        val face = LiveFace(if (cells.isEmpty()) listOf(ChipCell("–", if (de) "Live" else "Canlı", parseColor("#22c55e"))) else cells)
         val nm = getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager
         nm.notify(Notifier.LIVE_ID, Notifier.ongoingChip(this, face, de))
-    }
-
-    private fun side(preferred: String, view: FloorView): Pair<String, Int?> {
-        if (preferred == "off") return "off" to null
-        val pick = if (MobilePrefs.METRICS.contains(preferred)) preferred else "live"
-        return pick to metricValue(pick, view)
     }
 
     private fun metricValue(key: String, view: FloorView): Int? {
@@ -137,8 +122,9 @@ class LiveNotifService : Service() {
             "ready" -> view.ready
             "wrap" -> view.wrap
             "pause" -> view.pause
+            "busy" -> view.busy
             "today" -> view.today
-            "off" -> null
+            "hour" -> view.hour
             else -> view.live
         }
     }
@@ -149,9 +135,11 @@ class LiveNotifService : Service() {
             "talk" -> if (de) "Gespräch" else "Görüşme"
             "calling" -> if (de) "Anruf" else "Arama"
             "today" -> if (de) "Heute" else "Bugün"
+            "hour" -> if (de) "Stunde" else "Saat"
             "ready" -> if (de) "Bereit" else "Hazır"
             "wrap" -> if (de) "Abschluss" else "Sonuç"
             "pause" -> if (de) "Pause" else "Mola"
+            "busy" -> if (de) "Belegt" else "Meşgul"
             else -> if (de) "Live" else "Canlı"
         }
     }
@@ -183,7 +171,9 @@ class LiveNotifService : Service() {
         if (prefs.ready && view.ready != null) lines.add(if (de) "${view.ready} bereit" else "${view.ready} kişi hazır")
         if (prefs.wrap && view.wrap != null) lines.add(if (de) "${view.wrap} Abschluss" else "${view.wrap} sonuçta")
         if (prefs.pause && view.pause != null) lines.add(if (de) "${view.pause} Pause" else "${view.pause} kişi molada")
+        if (prefs.busy && view.busy != null) lines.add(if (de) "${view.busy} belegt" else "${view.busy} meşgul")
         if (prefs.today && view.today != null) lines.add(if (de) "Heute ${view.today} Termine" else "Bugün ${view.today} randevu")
+        if (prefs.hour && view.hour != null) lines.add(if (de) "Diese Stunde ${view.hour}" else "Bu saat ${view.hour} randevu")
         if (lines.isEmpty()) {
             return if (prefs.anyEvent()) {
                 if (de) "Slot- und Terminhinweise sind an" else "Slot ve randevu bildirimleri açık"

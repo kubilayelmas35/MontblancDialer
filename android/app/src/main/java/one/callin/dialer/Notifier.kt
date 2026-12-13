@@ -9,23 +9,14 @@ import android.content.Intent
 import android.os.Build
 import android.provider.Settings
 import android.media.AudioAttributes
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 
-data class LiveFace(
-    val left: String,
-    val leftLabel: String,
-    val leftColor: Int,
-    val center: String,
-    val centerLabel: String,
-    val centerColor: Int,
-    val showCenter: Boolean,
-    val right: String,
-    val rightLabel: String,
-    val rightColor: Int,
-    val detail: String,
-)
+data class ChipCell(val value: String, val label: String, val color: Int)
+
+data class LiveFace(val cells: List<ChipCell>)
 
 object Notifier {
     const val LIVE_ID = 41
@@ -60,14 +51,14 @@ object Notifier {
         ensure(ctx)
         val small = RemoteViews(ctx.packageName, R.layout.notif_live)
         val big = RemoteViews(ctx.packageName, R.layout.notif_live)
-        bind(small, face, false)
-        bind(big, face, true)
+        bind(small, face, true)
+        bind(big, face, false)
+        val line = face.cells.joinToString(" · ") { "${it.value} ${it.label}" }
         return base(ctx, LIVE_CH)
             .setContentTitle("callin.one")
-            .setContentText(face.detail.replace("\n", " · "))
+            .setContentText(line)
             .setCustomContentView(small)
             .setCustomBigContentView(big)
-            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
@@ -102,19 +93,40 @@ object Notifier {
         ctx.startActivity(systemSettingsIntent(ctx))
     }
 
-    private fun bind(views: RemoteViews, face: LiveFace, detail: Boolean) {
-        views.setTextViewText(R.id.chip_left, face.left)
-        views.setTextViewText(R.id.chip_left_label, face.leftLabel)
-        views.setTextColor(R.id.chip_left, face.leftColor)
-        views.setTextViewText(R.id.chip_center, face.center)
-        views.setTextViewText(R.id.chip_center_label, face.centerLabel)
-        views.setTextColor(R.id.chip_center, face.centerColor)
-        views.setViewVisibility(R.id.chip_center_box, if (face.showCenter) View.VISIBLE else View.GONE)
-        views.setTextViewText(R.id.chip_right, face.right)
-        views.setTextViewText(R.id.chip_right_label, face.rightLabel)
-        views.setTextColor(R.id.chip_right, face.rightColor)
-        views.setTextViewText(R.id.chip_detail, face.detail)
-        views.setViewVisibility(R.id.chip_detail, if (detail) View.VISIBLE else View.GONE)
+    private val cells = intArrayOf(R.id.c0, R.id.c1, R.id.c2, R.id.c3, R.id.c4, R.id.c5, R.id.c6, R.id.c7, R.id.c8, R.id.c9)
+    private val nums = intArrayOf(R.id.n0, R.id.n1, R.id.n2, R.id.n3, R.id.n4, R.id.n5, R.id.n6, R.id.n7, R.id.n8, R.id.n9)
+    private val labels = intArrayOf(R.id.l0, R.id.l1, R.id.l2, R.id.l3, R.id.l4, R.id.l5, R.id.l6, R.id.l7, R.id.l8, R.id.l9)
+
+    private fun bind(views: RemoteViews, face: LiveFace, compact: Boolean) {
+        val shown = face.cells.size
+        val numberSize = when {
+            compact && shown > 5 -> 12f
+            compact -> 15f
+            shown <= 3 -> 22f
+            shown <= 6 -> 16f
+            else -> 13f
+        }
+        val labelSize = when {
+            compact -> 8f
+            shown <= 3 -> 11f
+            shown <= 6 -> 9f
+            else -> 8f
+        }
+        for (i in 0 until 10) {
+            val cell = face.cells.getOrNull(i)
+            if (cell == null || (compact && i >= 5)) {
+                views.setViewVisibility(cells[i], View.GONE)
+                continue
+            }
+            views.setViewVisibility(cells[i], View.VISIBLE)
+            views.setTextViewText(nums[i], cell.value)
+            views.setTextColor(nums[i], cell.color)
+            views.setTextViewTextSize(nums[i], TypedValue.COMPLEX_UNIT_SP, numberSize)
+            views.setTextViewText(labels[i], cell.label)
+            views.setTextViewTextSize(labels[i], TypedValue.COMPLEX_UNIT_SP, labelSize)
+        }
+        val second = face.cells.size > 5 && !compact
+        views.setViewVisibility(R.id.chip_row_1, if (second) View.VISIBLE else View.GONE)
     }
 
     private fun eventChannel(ctx: Context, event: FloorEvent): String {

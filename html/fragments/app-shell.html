@@ -3717,48 +3717,9 @@ Süper admin olarak yarışı görmek için üstten firma seçin.
 <div class="mb-evt" data-evt="talk"><label class="mb-evt-on"><input type="checkbox" data-on onchange="mbMobileSave()"> <b data-tr="Görüşme başlayınca" data-de="Gespräch beginnt">Görüşme başlayınca</b></label><label><input type="checkbox" data-sound checked onchange="mbMobileSave()"> <span data-tr="Ses" data-de="Ton">Ses</span></label><label><input type="checkbox" data-vibrate checked onchange="mbMobileSave()"> <span data-tr="Titreşim" data-de="Vibration">Titreşim</span></label><label><input type="checkbox" data-names checked onchange="mbMobileSave()"> <span data-tr="İsim" data-de="Name">İsim</span></label></div>
 </div>
 <div class="form-label" data-tr="Kalıcı bildirim" data-de="Dauerhafte Mitteilung">Kalıcı bildirim</div>
-<p class="ops-camp-hint" data-tr="Telefonda üç sayı durur. Sol, orta ve sağı buradan seçersin. Ortayı boş da bırakabilirsin. Saat aynı seçimi ve renkleri kullanır." data-de="Auf dem Telefon stehen drei Zahlen. Links, Mitte und rechts wählst du hier. Die Mitte kann leer bleiben. Die Uhr nutzt dieselbe Wahl und dieselben Farben.">Telefonda üç sayı durur. Sol, orta ve sağı buradan seçersin. Ortayı boş da bırakabilirsin. Saat aynı seçimi ve renkleri kullanır.</p>
-<div class="mb-chip-preview" id="mb-chip-preview" aria-hidden="true">
-<span class="mb-chip-side" id="mb-chip-left-box"><span class="mb-chip-num" id="mb-chip-left">13</span><span class="mb-chip-lbl" id="mb-chip-left-lbl" data-tr="Canlı" data-de="Live">Canlı</span></span>
-<span class="mb-chip-side" id="mb-chip-center-box"><span class="mb-chip-num" id="mb-chip-center">4</span><span class="mb-chip-lbl" id="mb-chip-center-lbl" data-tr="Arama" data-de="Anruf">Arama</span></span>
-<span class="mb-chip-side" id="mb-chip-right-box"><span class="mb-chip-num" id="mb-chip-right">13</span><span class="mb-chip-lbl" id="mb-chip-right-lbl" data-tr="Bugün" data-de="Heute">Bugün</span></span>
-</div>
-<div class="mb-chip-picks">
-<label><span data-tr="Sol sayı" data-de="Linke Zahl">Sol sayı</span>
-<select id="mb-m-left" class="form-input" onchange="mbMobileSave()">
-<option value="live" data-tr="Canlı" data-de="Live">Canlı</option>
-<option value="ring" data-tr="Çalıyor" data-de="Klingelt">Çalıyor</option>
-<option value="talk" data-tr="Görüşmede" data-de="Im Gespräch">Görüşmede</option>
-<option value="calling" data-tr="Aramada" data-de="In der Wahl">Aramada</option>
-<option value="ready" data-tr="Hazır" data-de="Bereit">Hazır</option>
-<option value="wrap" data-tr="Sonuçta" data-de="Abschluss">Sonuçta</option>
-<option value="pause" data-tr="Molada" data-de="Pause">Molada</option>
-<option value="today" data-tr="Bugünkü randevu" data-de="Heutige Termine">Bugünkü randevu</option>
-</select></label>
-<label><span data-tr="Orta sayı" data-de="Mittlere Zahl">Orta sayı</span>
-<select id="mb-m-center" class="form-input" onchange="mbMobileSave()">
-<option value="off" data-tr="Boş" data-de="Leer">Boş</option>
-<option value="live" data-tr="Canlı" data-de="Live">Canlı</option>
-<option value="ring" data-tr="Çalıyor" data-de="Klingelt">Çalıyor</option>
-<option value="talk" data-tr="Görüşmede" data-de="Im Gespräch">Görüşmede</option>
-<option value="calling" selected data-tr="Aramada" data-de="In der Wahl">Aramada</option>
-<option value="ready" data-tr="Hazır" data-de="Bereit">Hazır</option>
-<option value="wrap" data-tr="Sonuçta" data-de="Abschluss">Sonuçta</option>
-<option value="pause" data-tr="Molada" data-de="Pause">Molada</option>
-<option value="today" data-tr="Bugünkü randevu" data-de="Heutige Termine">Bugünkü randevu</option>
-</select></label>
-<label><span data-tr="Sağ sayı" data-de="Rechte Zahl">Sağ sayı</span>
-<select id="mb-m-right" class="form-input" onchange="mbMobileSave()">
-<option value="live" data-tr="Canlı" data-de="Live">Canlı</option>
-<option value="ring" data-tr="Çalıyor" data-de="Klingelt">Çalıyor</option>
-<option value="talk" data-tr="Görüşmede" data-de="Im Gespräch">Görüşmede</option>
-<option value="calling" data-tr="Aramada" data-de="In der Wahl">Aramada</option>
-<option value="ready" data-tr="Hazır" data-de="Bereit">Hazır</option>
-<option value="wrap" data-tr="Sonuçta" data-de="Abschluss">Sonuçta</option>
-<option value="pause" data-tr="Molada" data-de="Pause">Molada</option>
-<option value="today" selected data-tr="Bugünkü randevu" data-de="Heutige Termine">Bugünkü randevu</option>
-</select></label>
-</div>
+<p class="ops-camp-hint" data-tr="On sayıya kadar seçebilirsin. Bildirimde ortaya dizilir, sayı arttıkça yazı küçülür. Boş olan yer görünmez. Saat aynı listeyi kullanır; saatin kendi ayarı da var." data-de="Bis zu zehn Zahlen. Sie stehen mittig, die Schrift wird kleiner, je mehr es sind. Leere Plätze verschwinden. Die Uhr nutzt dieselbe Liste und hat eigene Einstellungen.">On sayıya kadar seçebilirsin. Bildirimde ortaya dizilir, sayı arttıkça yazı küçülür. Boş olan yer görünmez. Saat aynı listeyi kullanır; saatin kendi ayarı da var.</p>
+<div class="mb-chip-grid" id="mb-chip-grid" aria-hidden="true"></div>
+<div class="mb-slot-list" id="mb-slot-list"></div>
 <div class="mb-metrics">
 <label class="mb-metric"><input type="checkbox" id="mb-m-live" checked onchange="mbMobileSave()"><span data-tr="Canlı" data-de="Live">Canlı</span><input type="color" id="mb-c-live" value="#22c55e" onchange="mbMobileSave()" aria-label="Canlı rengi"></label>
 <label class="mb-metric"><input type="checkbox" id="mb-m-ring" checked onchange="mbMobileSave()"><span data-tr="Çalıyor" data-de="Klingelt">Çalıyor</span><input type="color" id="mb-c-ring" value="#fb7185" onchange="mbMobileSave()" aria-label="Çalıyor rengi"></label>
@@ -3766,8 +3727,10 @@ Süper admin olarak yarışı görmek için üstten firma seçin.
 <label class="mb-metric"><input type="checkbox" id="mb-m-calling" checked onchange="mbMobileSave()"><span data-tr="Aramada" data-de="In der Wahl">Aramada</span><input type="color" id="mb-c-calling" value="#f97316" onchange="mbMobileSave()" aria-label="Arama rengi"></label>
 <label class="mb-metric"><input type="checkbox" id="mb-m-ready" checked onchange="mbMobileSave()"><span data-tr="Hazır" data-de="Bereit">Hazır</span><input type="color" id="mb-c-ready" value="#38bdf8" onchange="mbMobileSave()" aria-label="Hazır rengi"></label>
 <label class="mb-metric"><input type="checkbox" id="mb-m-wrap" onchange="mbMobileSave()"><span data-tr="Sonuçta" data-de="Abschluss">Sonuçta</span><input type="color" id="mb-c-wrap" value="#fbbf24" onchange="mbMobileSave()" aria-label="Sonuç rengi"></label>
-<label class="mb-metric"><input type="checkbox" id="mb-m-pause" onchange="mbMobileSave()"><span data-tr="Molada" data-de="Pause">Molada</span><input type="color" id="mb-c-pause" value="#a78bfa" onchange="mbMobileSave()" aria-label="Mola rengi"></label>
+<label class="mb-metric"><input type="checkbox" id="mb-m-pause" checked onchange="mbMobileSave()"><span data-tr="Molada" data-de="Pause">Molada</span><input type="color" id="mb-c-pause" value="#a78bfa" onchange="mbMobileSave()" aria-label="Mola rengi"></label>
+<label class="mb-metric"><input type="checkbox" id="mb-m-busy" checked onchange="mbMobileSave()"><span data-tr="Meşgul" data-de="Belegt">Meşgul</span><input type="color" id="mb-c-busy" value="#f43f5e" onchange="mbMobileSave()" aria-label="Meşgul rengi"></label>
 <label class="mb-metric"><input type="checkbox" id="mb-m-today" checked onchange="mbMobileSave()"><span data-tr="Bugünkü randevu" data-de="Heutige Termine">Bugünkü randevu</span><input type="color" id="mb-c-today" value="#e8b84a" onchange="mbMobileSave()" aria-label="Randevu rengi"></label>
+<label class="mb-metric"><input type="checkbox" id="mb-m-hour" checked onchange="mbMobileSave()"><span data-tr="Bu saat" data-de="Diese Stunde">Bu saat</span><input type="color" id="mb-c-hour" value="#2dd4bf" onchange="mbMobileSave()" aria-label="Saat rengi"></label>
 </div>
 <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">
 <button type="button" class="btn btn-ghost btn-sm" id="mb-m-test" hidden onclick="mbMobileTest()" data-tr="Deneme bildirimi" data-de="Testmitteilung">Deneme bildirimi</button>

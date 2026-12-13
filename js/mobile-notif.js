@@ -1,8 +1,8 @@
 // Mobil bildirim tercihleri. Yalnız yönetici. Android CallinAndroid köprüsünden okur.
 const MB_MOBILE_KEY = 'mb-mobile-notif';
 const MB_MOBILE_EVENTS = ['pick', 'book', 'drop', 'clear', 'move', 'online', 'offline', 'talk'];
-const MB_MOBILE_METRICS = ['live', 'ring', 'talk', 'calling', 'ready', 'wrap', 'pause', 'today'];
-const MB_MOBILE_SIDES = MB_MOBILE_METRICS.concat(['off']);
+const MB_MOBILE_METRICS = ['live', 'ring', 'talk', 'calling', 'ready', 'wrap', 'pause', 'busy', 'today', 'hour'];
+const MB_MOBILE_SLOT_COUNT = 10;
 const MB_MOBILE_SIDE_LABEL = {
   live: ['Canlı', 'Live'],
   ring: ['Çalıyor', 'Klingelt'],
@@ -11,7 +11,9 @@ const MB_MOBILE_SIDE_LABEL = {
   ready: ['Hazır', 'Bereit'],
   wrap: ['Sonuç', 'Abschluss'],
   pause: ['Mola', 'Pause'],
+  busy: ['Meşgul', 'Belegt'],
   today: ['Bugün', 'Heute'],
+  hour: ['Bu saat', 'Stunde'],
   off: ['Boş', 'Leer'],
 };
 const MB_MOBILE_COLORS = {
@@ -22,7 +24,9 @@ const MB_MOBILE_COLORS = {
   ready: '#38bdf8',
   wrap: '#fbbf24',
   pause: '#a78bfa',
+  busy: '#f43f5e',
   today: '#e8b84a',
+  hour: '#2dd4bf',
 };
 const MB_MOBILE_DEFAULT = {
   live: true,
@@ -30,12 +34,12 @@ const MB_MOBILE_DEFAULT = {
   talk: true,
   calling: true,
   ready: true,
-  wrap: false,
-  pause: false,
+  wrap: true,
+  pause: true,
+  busy: true,
   today: true,
-  chipLeft: 'live',
-  chipCenter: 'calling',
-  chipRight: 'today',
+  hour: true,
+  slots: MB_MOBILE_METRICS.slice(),
   colors: Object.assign({}, MB_MOBILE_COLORS),
   events: {
     pick: { on: true, sound: true, vibrate: true, names: true },
@@ -53,9 +57,24 @@ function mbMobileBool(value, fallback) {
   return typeof value === 'boolean' ? value : !!fallback;
 }
 
-function mbMobileSide(value, fallback, allowOff) {
-  if (value === 'off') return allowOff ? 'off' : fallback;
-  return MB_MOBILE_METRICS.indexOf(value) >= 0 ? value : fallback;
+function mbMobileSlotValue(value) {
+  if (value === 'off') return 'off';
+  return MB_MOBILE_METRICS.indexOf(value) >= 0 ? value : 'off';
+}
+
+function mbMobileSlots(src) {
+  if (src && Array.isArray(src.slots) && src.slots.length) {
+    return Array.from({ length: MB_MOBILE_SLOT_COUNT }, (_, i) => mbMobileSlotValue(src.slots[i]));
+  }
+  const seeded = [];
+  ['chipLeft', 'chipCenter', 'chipRight'].forEach((key) => {
+    const value = src && src[key];
+    if (value && value !== 'off' && MB_MOBILE_METRICS.indexOf(value) >= 0 && seeded.indexOf(value) < 0) seeded.push(value);
+  });
+  MB_MOBILE_METRICS.forEach((key) => {
+    if (seeded.indexOf(key) < 0) seeded.push(key);
+  });
+  return seeded.slice(0, MB_MOBILE_SLOT_COUNT);
 }
 
 function mbMobileColor(value, fallback) {
@@ -78,9 +97,7 @@ function mbMobileEvent(raw, fallback) {
 function mbMobileNormalize(raw) {
   const src = raw && typeof raw === 'object' ? raw : {};
   const out = {
-    chipLeft: mbMobileSide(src.chipLeft, MB_MOBILE_DEFAULT.chipLeft),
-    chipCenter: mbMobileSide(src.chipCenter, MB_MOBILE_DEFAULT.chipCenter, true),
-    chipRight: mbMobileSide(src.chipRight, MB_MOBILE_DEFAULT.chipRight),
+    slots: mbMobileSlots(src),
     colors: {},
     events: {},
   };
@@ -126,12 +143,10 @@ function mbMobileRead() {
     const color = document.getElementById('mb-c-' + key);
     if (color) prefs.colors[key] = mbMobileColor(color.value, MB_MOBILE_COLORS[key]);
   });
-  const left = document.getElementById('mb-m-left');
-  const center = document.getElementById('mb-m-center');
-  const right = document.getElementById('mb-m-right');
-  if (left) prefs.chipLeft = mbMobileSide(left.value, prefs.chipLeft);
-  if (center) prefs.chipCenter = mbMobileSide(center.value, prefs.chipCenter, true);
-  if (right) prefs.chipRight = mbMobileSide(right.value, prefs.chipRight);
+  prefs.slots = Array.from({ length: MB_MOBILE_SLOT_COUNT }, (_, i) => {
+    const el = document.getElementById('mb-slot-' + i);
+    return el ? mbMobileSlotValue(el.value) : (prefs.slots[i] || 'off');
+  });
   document.querySelectorAll('.mb-evt[data-evt]').forEach((row) => {
     const key = row.getAttribute('data-evt');
     if (MB_MOBILE_EVENTS.indexOf(key) < 0) return;
@@ -155,22 +170,53 @@ function mbMobileSideLabel(key) {
   return de ? pair[1] : pair[0];
 }
 
+function mbMobileSlotMarkup(selected) {
+  const de = typeof currentLang === 'string' && currentLang === 'de';
+  return ['off'].concat(MB_MOBILE_METRICS).map((key) => {
+    const pair = MB_MOBILE_SIDE_LABEL[key] || MB_MOBILE_SIDE_LABEL.off;
+    const label = de ? pair[1] : pair[0];
+    return `<option value="${key}" data-tr="${pair[0]}" data-de="${pair[1]}"${key === selected ? ' selected' : ''}>${label}</option>`;
+  }).join('');
+}
+
+function mbMobileEnsureSlots(prefs) {
+  const host = document.getElementById('mb-slot-list');
+  if (!host) return;
+  if (host.childElementCount !== MB_MOBILE_SLOT_COUNT) {
+    host.innerHTML = '';
+    for (let i = 0; i < MB_MOBILE_SLOT_COUNT; i += 1) {
+      const label = document.createElement('label');
+      label.innerHTML = `<span data-tr="Sayı ${i + 1}" data-de="Zahl ${i + 1}">Sayı ${i + 1}</span><select id="mb-slot-${i}" class="form-input" onchange="mbMobileSave()"></select>`;
+      host.appendChild(label);
+    }
+  }
+  prefs.slots.forEach((key, i) => {
+    const el = document.getElementById('mb-slot-' + i);
+    if (el) el.innerHTML = mbMobileSlotMarkup(key);
+  });
+}
+
 function mbMobilePreview(prefs) {
-  const slots = [
-    ['left', prefs.chipLeft],
-    ['center', prefs.chipCenter],
-    ['right', prefs.chipRight],
-  ];
+  const host = document.getElementById('mb-chip-grid');
+  if (!host) return;
+  const shown = (prefs.slots || []).filter((key) => key && key !== 'off');
+  host.classList.toggle('is-many', shown.length > 4);
+  host.classList.toggle('is-full', shown.length > 6);
+  host.innerHTML = '';
   const colors = prefs.colors || {};
-  slots.forEach(([side, key]) => {
-    const box = document.getElementById('mb-chip-' + side + '-box');
-    const lbl = document.getElementById('mb-chip-' + side + '-lbl');
-    const num = document.getElementById('mb-chip-' + side);
-    const hidden = key === 'off';
-    if (box) box.hidden = hidden;
-    if (hidden) return;
-    if (lbl) lbl.textContent = mbMobileSideLabel(key);
-    if (num) num.style.color = mbMobileColor(colors[key], MB_MOBILE_COLORS[key] || '#22c55e');
+  shown.forEach((key) => {
+    const box = document.createElement('span');
+    box.className = 'mb-chip-side';
+    const num = document.createElement('span');
+    num.className = 'mb-chip-num';
+    num.textContent = '0';
+    num.style.color = mbMobileColor(colors[key], MB_MOBILE_COLORS[key] || '#22c55e');
+    const lbl = document.createElement('span');
+    lbl.className = 'mb-chip-lbl';
+    lbl.textContent = mbMobileSideLabel(key);
+    box.appendChild(num);
+    box.appendChild(lbl);
+    host.appendChild(box);
   });
 }
 
@@ -182,12 +228,7 @@ function mbMobilePaint(prefs) {
     const color = document.getElementById('mb-c-' + key);
     if (color) color.value = mbMobileColor(next.colors && next.colors[key], MB_MOBILE_COLORS[key]);
   });
-  const left = document.getElementById('mb-m-left');
-  const center = document.getElementById('mb-m-center');
-  const right = document.getElementById('mb-m-right');
-  if (left) left.value = next.chipLeft;
-  if (center) center.value = next.chipCenter;
-  if (right) right.value = next.chipRight;
+  mbMobileEnsureSlots(next);
   document.querySelectorAll('.mb-evt[data-evt]').forEach((row) => {
     const key = row.getAttribute('data-evt');
     const tune = next.events[key];
