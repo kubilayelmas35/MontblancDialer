@@ -92,8 +92,8 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener {
         root.addView(wordmark())
         root.addView(heroRow(data, colors))
 
-        val rest = listOf("live", "calling", "ready", "pause", "today").filter { key ->
-            on.optBoolean(key) && key != data.optString("left") && key != data.optString("right")
+        val rest = listOf("live", "ring", "talk", "calling", "ready", "wrap", "pause", "today").filter { key ->
+            on.optBoolean(key) && key != data.optString("left") && key != data.optString("center") && key != data.optString("right")
         }
         if (rest.isNotEmpty()) {
             val grid = LinearLayout(this).apply {
@@ -118,11 +118,15 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener {
 
     private fun heroRow(data: JSONObject, colors: JSONObject): LinearLayout {
         val left = data.optString("left", "live")
+        val center = data.optString("center", "calling")
         val right = data.optString("right", "today")
         return LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, dp(6), 0, 0)
             addView(tile(label(left), number(data, left), color(colors, left), false))
+            if (center.isNotBlank() && center != "off") {
+                addView(tile(label(center), number(data, center), color(colors, center), false))
+            }
             addView(tile(label(right), number(data, right), color(colors, right), false))
         }
     }
@@ -222,8 +226,11 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener {
 
     private fun label(key: String): String {
         return when (key) {
-            "calling" -> if (de) "Gespräch" else "Arama"
+            "ring" -> if (de) "Klingelt" else "Çalıyor"
+            "talk" -> if (de) "Gespräch" else "Görüşme"
+            "calling" -> if (de) "Anruf" else "Arama"
             "ready" -> if (de) "Bereit" else "Hazır"
+            "wrap" -> if (de) "Abschluss" else "Sonuç"
             "pause" -> if (de) "Pause" else "Mola"
             "today" -> if (de) "Heute" else "Bugün"
             else -> if (de) "Live" else "Canlı"
@@ -241,8 +248,11 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener {
 
     private fun fallback(key: String): Int {
         return Color.parseColor(when (key) {
+            "ring" -> "#fb7185"
+            "talk" -> "#ef4444"
             "calling" -> "#f97316"
             "ready" -> "#38bdf8"
+            "wrap" -> "#fbbf24"
             "pause" -> "#a78bfa"
             "today" -> "#e8b84a"
             else -> "#22c55e"

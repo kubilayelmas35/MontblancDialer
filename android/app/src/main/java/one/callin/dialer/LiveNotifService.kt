@@ -103,12 +103,17 @@ class LiveNotifService : Service() {
 
     private fun showChip(session: Session, prefs: MobilePrefs, view: FloorView) {
         val de = session.lang == "de"
-        val left = side(prefs.chipLeft, prefs, view)
-        val right = side(prefs.chipRight, prefs, view)
+        val left = side(prefs.chipLeft, view)
+        val center = side(prefs.chipCenter, view)
+        val right = side(prefs.chipRight, view)
         val face = LiveFace(
             left = num(left.second),
             leftLabel = metricLabel(left.first, de),
             leftColor = parseColor(prefs.colorHex(left.first)),
+            center = num(center.second),
+            centerLabel = metricLabel(center.first, de),
+            centerColor = parseColor(prefs.colorHex(center.first)),
+            showCenter = center.first != "off",
             right = num(right.second),
             rightLabel = metricLabel(right.first, de),
             rightColor = parseColor(prefs.colorHex(right.first)),
@@ -118,24 +123,34 @@ class LiveNotifService : Service() {
         nm.notify(Notifier.LIVE_ID, Notifier.ongoingChip(this, face, de))
     }
 
-    private fun side(preferred: String, prefs: MobilePrefs, view: FloorView): Pair<String, Int?> {
-        val order = listOf(preferred, "live", "calling", "ready", "pause", "today").distinct()
-        val pick = order.firstOrNull { prefs.enabled(it) } ?: preferred
-        val value = when (pick) {
+    private fun side(preferred: String, view: FloorView): Pair<String, Int?> {
+        if (preferred == "off") return "off" to null
+        val pick = if (MobilePrefs.METRICS.contains(preferred)) preferred else "live"
+        return pick to metricValue(pick, view)
+    }
+
+    private fun metricValue(key: String, view: FloorView): Int? {
+        return when (key) {
+            "ring" -> view.ring
+            "talk" -> view.talk
             "calling" -> view.calling
-            "today" -> view.today
             "ready" -> view.ready
+            "wrap" -> view.wrap
             "pause" -> view.pause
+            "today" -> view.today
+            "off" -> null
             else -> view.live
         }
-        return pick to value
     }
 
     private fun metricLabel(key: String, de: Boolean): String {
         return when (key) {
-            "calling" -> if (de) "Gespräch" else "Arama"
+            "ring" -> if (de) "Klingelt" else "Çalıyor"
+            "talk" -> if (de) "Gespräch" else "Görüşme"
+            "calling" -> if (de) "Anruf" else "Arama"
             "today" -> if (de) "Heute" else "Bugün"
             "ready" -> if (de) "Bereit" else "Hazır"
+            "wrap" -> if (de) "Abschluss" else "Sonuç"
             "pause" -> if (de) "Pause" else "Mola"
             else -> if (de) "Live" else "Canlı"
         }
@@ -162,8 +177,11 @@ class LiveNotifService : Service() {
         val de = session.lang == "de"
         val lines = ArrayList<String>()
         if (prefs.live && view.live != null) lines.add(if (de) "${view.live} live" else "${view.live} kişi canlı")
-        if (prefs.calling && view.calling != null) lines.add(if (de) "${view.calling} im Gespräch" else "${view.calling} kişi aramada")
+        if (prefs.ring && view.ring != null) lines.add(if (de) "${view.ring} klingeln" else "${view.ring} kişi çalıyor")
+        if (prefs.talk && view.talk != null) lines.add(if (de) "${view.talk} im Gespräch" else "${view.talk} görüşmede")
+        if (prefs.calling && view.calling != null) lines.add(if (de) "${view.calling} in der Wahl" else "${view.calling} kişi aramada")
         if (prefs.ready && view.ready != null) lines.add(if (de) "${view.ready} bereit" else "${view.ready} kişi hazır")
+        if (prefs.wrap && view.wrap != null) lines.add(if (de) "${view.wrap} Abschluss" else "${view.wrap} sonuçta")
         if (prefs.pause && view.pause != null) lines.add(if (de) "${view.pause} Pause" else "${view.pause} kişi molada")
         if (prefs.today && view.today != null) lines.add(if (de) "Heute ${view.today} Termine" else "Bugün ${view.today} randevu")
         if (lines.isEmpty()) {

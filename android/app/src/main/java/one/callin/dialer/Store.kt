@@ -26,11 +26,15 @@ data class EventTune(
 data class MobilePrefs(
     val events: Map<String, EventTune>,
     val live: Boolean,
+    val ring: Boolean,
+    val talk: Boolean,
     val calling: Boolean,
     val ready: Boolean,
+    val wrap: Boolean,
     val pause: Boolean,
     val today: Boolean,
     val chipLeft: String,
+    val chipCenter: String,
     val chipRight: String,
     val colors: Map<String, String>,
 ) {
@@ -50,12 +54,16 @@ data class MobilePrefs(
     }
 
     fun anyEvent(): Boolean = events.values.any { it.on }
-    fun anyPersist(): Boolean = live || calling || ready || pause || today
+    fun anyPersist(): Boolean = live || ring || talk || calling || ready || wrap || pause || today
     fun any(): Boolean = anyEvent() || anyPersist()
     fun enabled(which: String): Boolean = when (which) {
+        "off" -> false
+        "ring" -> ring
+        "talk" -> talk
         "calling" -> calling
         "today" -> today
         "ready" -> ready
+        "wrap" -> wrap
         "pause" -> pause
         "live" -> live
         else -> false
@@ -70,15 +78,16 @@ data class MobilePrefs(
         val ev = events.entries.joinToString(",") { (key, tune) ->
             "\"$key\":{\"on\":${tune.on},\"sound\":${tune.sound},\"vibrate\":${tune.vibrate},\"names\":${tune.names}}"
         }
-        val cols = listOf("live", "calling", "ready", "pause", "today").joinToString(",") { key ->
+        val cols = METRICS.joinToString(",") { key ->
             "\"$key\":\"${colorHex(key)}\""
         }
-        return "{\"live\":$live,\"calling\":$calling,\"ready\":$ready,\"pause\":$pause,\"today\":$today," +
-            "\"chipLeft\":\"$chipLeft\",\"chipRight\":\"$chipRight\",\"colors\":{$cols},\"events\":{$ev}}"
+        return "{\"live\":$live,\"ring\":$ring,\"talk\":$talk,\"calling\":$calling,\"ready\":$ready,\"wrap\":$wrap,\"pause\":$pause,\"today\":$today," +
+            "\"chipLeft\":\"$chipLeft\",\"chipCenter\":\"$chipCenter\",\"chipRight\":\"$chipRight\",\"colors\":{$cols},\"events\":{$ev}}"
     }
 
     companion object {
-        private val SIDES = setOf("live", "calling", "ready", "pause", "today")
+        val METRICS = listOf("live", "ring", "talk", "calling", "ready", "wrap", "pause", "today")
+        private val SIDES = METRICS.toSet() + "off"
         private val KEYS = listOf("pick", "book", "drop", "clear", "move", "online", "offline", "talk")
         val DEFAULT = from(null)
 
@@ -87,9 +96,10 @@ data class MobilePrefs(
                 if (raw == null || !raw.has(key)) return fallback
                 return raw.optBoolean(key, fallback)
             }
-            fun side(key: String, fallback: String): String {
+            fun side(key: String, fallback: String, allowOff: Boolean = false): String {
                 val value = raw?.optString(key).orEmpty()
-                return if (SIDES.contains(value)) value else fallback
+                if (value == "off") return if (allowOff) "off" else fallback
+                return if (METRICS.contains(value)) value else fallback
             }
             val nested = raw?.optJSONObject("events")
             val events = HashMap<String, EventTune>()
@@ -99,26 +109,33 @@ data class MobilePrefs(
             }
             val colorObj = raw?.optJSONObject("colors")
             val colors = HashMap<String, String>()
-            listOf("live", "calling", "ready", "pause", "today").forEach { key ->
+            METRICS.forEach { key ->
                 val value = colorObj?.optString(key).orEmpty()
                 colors[key] = if (value.matches(Regex("#[0-9a-fA-F]{6}"))) value else fallbackColor(key)
             }
             return MobilePrefs(
                 events,
                 metric("live", true),
+                metric("ring", true),
+                metric("talk", true),
                 metric("calling", true),
                 metric("ready", true),
+                metric("wrap", false),
                 metric("pause", false),
                 metric("today", true),
                 side("chipLeft", "live"),
+                side("chipCenter", "calling", true),
                 side("chipRight", "today"),
                 colors,
             )
         }
 
         fun fallbackColor(key: String): String = when (key) {
+            "ring" -> "#fb7185"
+            "talk" -> "#ef4444"
             "calling" -> "#f97316"
             "ready" -> "#38bdf8"
+            "wrap" -> "#fbbf24"
             "pause" -> "#a78bfa"
             "today" -> "#e8b84a"
             else -> "#22c55e"

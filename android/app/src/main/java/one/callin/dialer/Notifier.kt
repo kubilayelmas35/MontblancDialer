@@ -17,6 +17,10 @@ data class LiveFace(
     val left: String,
     val leftLabel: String,
     val leftColor: Int,
+    val center: String,
+    val centerLabel: String,
+    val centerColor: Int,
+    val showCenter: Boolean,
     val right: String,
     val rightLabel: String,
     val rightColor: Int,
@@ -102,6 +106,10 @@ object Notifier {
         views.setTextViewText(R.id.chip_left, face.left)
         views.setTextViewText(R.id.chip_left_label, face.leftLabel)
         views.setTextColor(R.id.chip_left, face.leftColor)
+        views.setTextViewText(R.id.chip_center, face.center)
+        views.setTextViewText(R.id.chip_center_label, face.centerLabel)
+        views.setTextColor(R.id.chip_center, face.centerColor)
+        views.setViewVisibility(R.id.chip_center_box, if (face.showCenter) View.VISIBLE else View.GONE)
         views.setTextViewText(R.id.chip_right, face.right)
         views.setTextViewText(R.id.chip_right_label, face.rightLabel)
         views.setTextColor(R.id.chip_right, face.rightColor)

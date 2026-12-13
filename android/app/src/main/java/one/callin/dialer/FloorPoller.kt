@@ -20,8 +20,11 @@ data class FloorEvent(
 
 data class FloorView(
     val live: Int?,
+    val ring: Int?,
+    val talk: Int?,
     val calling: Int?,
     val ready: Int?,
+    val wrap: Int?,
     val pause: Int?,
     val today: Int?,
     val events: List<FloorEvent>,
@@ -55,10 +58,10 @@ class FloorPoller {
 
     fun poll(session: Session, prefs: MobilePrefs): FloorView {
         if (session.firmId.isBlank()) {
-            return FloorView(null, null, null, null, null, emptyList(), false)
+            return FloorView(null, null, null, null, null, null, null, null, emptyList(), false)
         }
         val liveRows = getArray(session, "agent_sessions?firm_id=eq.${enc(session.firmId)}&select=agent_id,status,last_seen,updated_at&limit=500")
-        if (liveRows.authFailed) return FloorView(null, null, null, null, null, emptyList(), true)
+        if (liveRows.authFailed) return FloorView(null, null, null, null, null, null, null, null, emptyList(), true)
         loadNames(session)
         val counts = countLive(liveRows.rows)
 
@@ -66,7 +69,7 @@ class FloorPoller {
         val events = ArrayList<FloorEvent>()
         events.addAll(decorate(diff(session), prefs))
         events.addAll(agentDiff(liveRows.rows, session, prefs))
-        return FloorView(counts.live, counts.calling, counts.ready, counts.pause, today, events.take(8), false)
+        return FloorView(counts.live, counts.ring, counts.talk, counts.calling, counts.ready, counts.wrap, counts.pause, today, events.take(8), false)
     }
 
     private fun decorate(raw: List<FloorEvent>, prefs: MobilePrefs): List<FloorEvent> {
@@ -85,14 +88,25 @@ class FloorPoller {
         return parts.drop(1).joinToString(" · ")
     }
 
-    private data class LiveCounts(val live: Int?, val calling: Int?, val ready: Int?, val pause: Int?)
+    private data class LiveCounts(
+        val live: Int?,
+        val ring: Int?,
+        val talk: Int?,
+        val calling: Int?,
+        val ready: Int?,
+        val wrap: Int?,
+        val pause: Int?,
+    )
 
     private fun countLive(rows: JSONArray?): LiveCounts {
-        if (rows == null) return LiveCounts(null, null, null, null)
+        if (rows == null) return LiveCounts(null, null, null, null, null, null, null)
         val now = System.currentTimeMillis()
         var live = 0
+        var ring = 0
+        var talk = 0
         var calling = 0
         var ready = 0
+        var wrap = 0
         var pause = 0
         for (i in 0 until rows.length()) {
             val row = rows.optJSONObject(i) ?: continue
@@ -101,11 +115,14 @@ class FloorPoller {
             val status = row.optString("status")
             if (status == "offline" || status.isBlank()) continue
             live += 1
+            if (status == "calling") ring += 1
+            if (status == "on_call") talk += 1
             if (status == "calling" || status == "on_call") calling += 1
             if (status == "ready") ready += 1
+            if (status == "wrapping") wrap += 1
             if (status == "break") pause += 1
         }
-        return LiveCounts(live, calling, ready, pause)
+        return LiveCounts(live, ring, talk, calling, ready, wrap, pause)
     }
 
     private fun loadNames(session: Session) {
