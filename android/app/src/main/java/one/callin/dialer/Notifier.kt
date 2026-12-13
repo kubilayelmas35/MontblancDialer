@@ -16,8 +16,10 @@ import androidx.core.app.NotificationCompat
 data class LiveFace(
     val left: String,
     val leftLabel: String,
+    val leftColor: Int,
     val right: String,
     val rightLabel: String,
+    val rightColor: Int,
     val detail: String,
 )
 
@@ -99,8 +101,10 @@ object Notifier {
     private fun bind(views: RemoteViews, face: LiveFace, detail: Boolean) {
         views.setTextViewText(R.id.chip_left, face.left)
         views.setTextViewText(R.id.chip_left_label, face.leftLabel)
+        views.setTextColor(R.id.chip_left, face.leftColor)
         views.setTextViewText(R.id.chip_right, face.right)
         views.setTextViewText(R.id.chip_right_label, face.rightLabel)
+        views.setTextColor(R.id.chip_right, face.rightColor)
         views.setTextViewText(R.id.chip_detail, face.detail)
         views.setViewVisibility(R.id.chip_detail, if (detail) View.VISIBLE else View.GONE)
     }

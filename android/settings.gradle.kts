@@ -14,3 +14,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "callin"
 include(":app")
+include(":wear")

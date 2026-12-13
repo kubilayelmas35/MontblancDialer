@@ -1,16 +1,19 @@
 package one.callin.dialer
 
 import android.app.Service
+import android.graphics.Color
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import java.util.ArrayDeque
 import android.os.PowerManager
 import androidx.core.content.ContextCompat
 
 class LiveNotifService : Service() {
     private val poller = FloorPoller()
+    private val recent = ArrayDeque<FloorEvent>()
     private val running = java.util.concurrent.atomic.AtomicBoolean(false)
     private val wake = java.util.concurrent.atomic.AtomicBoolean(false)
     private var thread: Thread? = null
@@ -74,7 +77,9 @@ class LiveNotifService : Service() {
                         val de = session.lang == "de"
                         showText(if (de) "Sitzung abgelaufen. App öffnen." else "Oturum kapandı. Uygulamayı açın.")
                     } else {
+                        remember(view.events)
                         showChip(session, prefs, view)
+                        WatchSync.push(this, prefs, view, recent.toList(), session.lang == "de")
                         if (!isForeground()) view.events.forEach { Notifier.event(this, it) }
                     }
                 } catch (_: Exception) {
@@ -103,8 +108,10 @@ class LiveNotifService : Service() {
         val face = LiveFace(
             left = num(left.second),
             leftLabel = metricLabel(left.first, de),
+            leftColor = parseColor(prefs.colorHex(left.first)),
             right = num(right.second),
             rightLabel = metricLabel(right.first, de),
+            rightColor = parseColor(prefs.colorHex(right.first)),
             detail = statusText(session, prefs, view),
         )
         val nm = getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager
@@ -135,6 +142,21 @@ class LiveNotifService : Service() {
     }
 
     private fun num(value: Int?): String = value?.toString() ?: "–"
+
+    private fun parseColor(hex: String): Int {
+        return try {
+            Color.parseColor(hex)
+        } catch (_: Exception) {
+            Color.parseColor("#22c55e")
+        }
+    }
+
+    private fun remember(events: List<FloorEvent>) {
+        events.forEach { event ->
+            if (recent.none { it.key == event.key }) recent.addFirst(event)
+        }
+        while (recent.size > 8) recent.removeLast()
+    }
 
     private fun statusText(session: Session, prefs: MobilePrefs, view: FloorView): String {
         val de = session.lang == "de"

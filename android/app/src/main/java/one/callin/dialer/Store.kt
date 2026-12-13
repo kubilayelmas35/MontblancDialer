@@ -32,6 +32,7 @@ data class MobilePrefs(
     val today: Boolean,
     val chipLeft: String,
     val chipRight: String,
+    val colors: Map<String, String>,
 ) {
     fun tune(key: String): EventTune? {
         val name = when {
@@ -60,12 +61,20 @@ data class MobilePrefs(
         else -> false
     }
 
+    fun colorHex(key: String): String {
+        val raw = colors[key].orEmpty()
+        return if (raw.matches(Regex("#[0-9a-fA-F]{6}"))) raw else fallbackColor(key)
+    }
+
     fun toJson(): String {
         val ev = events.entries.joinToString(",") { (key, tune) ->
             "\"$key\":{\"on\":${tune.on},\"sound\":${tune.sound},\"vibrate\":${tune.vibrate},\"names\":${tune.names}}"
         }
+        val cols = listOf("live", "calling", "ready", "pause", "today").joinToString(",") { key ->
+            "\"$key\":\"${colorHex(key)}\""
+        }
         return "{\"live\":$live,\"calling\":$calling,\"ready\":$ready,\"pause\":$pause,\"today\":$today," +
-            "\"chipLeft\":\"$chipLeft\",\"chipRight\":\"$chipRight\",\"events\":{$ev}}"
+            "\"chipLeft\":\"$chipLeft\",\"chipRight\":\"$chipRight\",\"colors\":{$cols},\"events\":{$ev}}"
     }
 
     companion object {
@@ -88,6 +97,12 @@ data class MobilePrefs(
                 val fallbackOn = key == "pick" || key == "book" || key == "drop" || key == "clear" || key == "move"
                 events[key] = tuneOf(nested?.opt(key) ?: raw?.opt(key), fallbackOn)
             }
+            val colorObj = raw?.optJSONObject("colors")
+            val colors = HashMap<String, String>()
+            listOf("live", "calling", "ready", "pause", "today").forEach { key ->
+                val value = colorObj?.optString(key).orEmpty()
+                colors[key] = if (value.matches(Regex("#[0-9a-fA-F]{6}"))) value else fallbackColor(key)
+            }
             return MobilePrefs(
                 events,
                 metric("live", true),
@@ -97,7 +112,16 @@ data class MobilePrefs(
                 metric("today", true),
                 side("chipLeft", "live"),
                 side("chipRight", "today"),
+                colors,
             )
+        }
+
+        fun fallbackColor(key: String): String = when (key) {
+            "calling" -> "#f97316"
+            "ready" -> "#38bdf8"
+            "pause" -> "#a78bfa"
+            "today" -> "#e8b84a"
+            else -> "#22c55e"
         }
 
         private fun tuneOf(value: Any?, fallbackOn: Boolean): EventTune {

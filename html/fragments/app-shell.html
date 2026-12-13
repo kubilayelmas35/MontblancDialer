@@ -3717,7 +3717,7 @@ Süper admin olarak yarışı görmek için üstten firma seçin.
 <div class="mb-evt" data-evt="talk"><label class="mb-evt-on"><input type="checkbox" data-on onchange="mbMobileSave()"> <b data-tr="Görüşme başlayınca" data-de="Gespräch beginnt">Görüşme başlayınca</b></label><label><input type="checkbox" data-sound checked onchange="mbMobileSave()"> <span data-tr="Ses" data-de="Ton">Ses</span></label><label><input type="checkbox" data-vibrate checked onchange="mbMobileSave()"> <span data-tr="Titreşim" data-de="Vibration">Titreşim</span></label><label><input type="checkbox" data-names checked onchange="mbMobileSave()"> <span data-tr="İsim" data-de="Name">İsim</span></label></div>
 </div>
 <div class="form-label" data-tr="Kalıcı bildirim" data-de="Dauerhafte Mitteilung">Kalıcı bildirim</div>
-<p class="ops-camp-hint" data-tr="Telefonda sürekli durur. İki sayı seçilir. Ortada renk yok." data-de="Bleibt auf dem Telefon. Zwei Zahlen, keine Farben in der Mitte.">Telefonda sürekli durur. İki sayı seçilir. Ortada renk yok.</p>
+<p class="ops-camp-hint" data-tr="Telefonda iki sayı durur. Hangileri görünsün, hangi renkte olsun buradan seçilir. Saat aynı renkleri kullanır." data-de="Auf dem Telefon stehen zwei Zahlen. Hier wählst du, welche sichtbar sind und in welcher Farbe. Die Uhr nutzt dieselben Farben.">Telefonda iki sayı durur. Hangileri görünsün, hangi renkte olsun buradan seçilir. Saat aynı renkleri kullanır.</p>
 <div class="mb-chip-preview" id="mb-chip-preview" aria-hidden="true">
 <span class="mb-chip-side"><span class="mb-chip-num" id="mb-chip-left">13</span><span class="mb-chip-lbl" id="mb-chip-left-lbl" data-tr="Canlı" data-de="Live">Canlı</span></span>
 <span class="mb-chip-side"><span class="mb-chip-num" id="mb-chip-right">13</span><span class="mb-chip-lbl" id="mb-chip-right-lbl" data-tr="Bugün" data-de="Heute">Bugün</span></span>
@@ -3740,12 +3740,12 @@ Süper admin olarak yarışı görmek için üstten firma seçin.
 <option value="today" selected data-tr="Bugünkü randevu" data-de="Heutige Termine">Bugünkü randevu</option>
 </select></label>
 </div>
-<div class="ops-set-checks">
-<label><input type="checkbox" id="mb-m-live" checked onchange="mbMobileSave()"> <span data-tr="Kaç kişi canlıda" data-de="Wie viele Personen live">Kaç kişi canlıda</span></label>
-<label><input type="checkbox" id="mb-m-calling" checked onchange="mbMobileSave()"> <span data-tr="Kaç kişi aramada" data-de="Wie viele Personen im Gespräch">Kaç kişi aramada</span></label>
-<label><input type="checkbox" id="mb-m-ready" checked onchange="mbMobileSave()"> <span data-tr="Kaç kişi hazır" data-de="Wie viele Personen bereit">Kaç kişi hazır</span></label>
-<label><input type="checkbox" id="mb-m-pause" onchange="mbMobileSave()"> <span data-tr="Kaç kişi molada" data-de="Wie viele Personen in Pause">Kaç kişi molada</span></label>
-<label><input type="checkbox" id="mb-m-today" checked onchange="mbMobileSave()"> <span data-tr="Bugün kaç randevu yapıldı" data-de="Wie viele Termine heute">Bugün kaç randevu yapıldı</span></label>
+<div class="mb-metrics">
+<label class="mb-metric"><input type="checkbox" id="mb-m-live" checked onchange="mbMobileSave()"><span data-tr="Canlı" data-de="Live">Canlı</span><input type="color" id="mb-c-live" value="#22c55e" onchange="mbMobileSave()" aria-label="Canlı rengi"></label>
+<label class="mb-metric"><input type="checkbox" id="mb-m-calling" checked onchange="mbMobileSave()"><span data-tr="Aramada" data-de="Im Gespräch">Aramada</span><input type="color" id="mb-c-calling" value="#f97316" onchange="mbMobileSave()" aria-label="Arama rengi"></label>
+<label class="mb-metric"><input type="checkbox" id="mb-m-ready" checked onchange="mbMobileSave()"><span data-tr="Hazır" data-de="Bereit">Hazır</span><input type="color" id="mb-c-ready" value="#38bdf8" onchange="mbMobileSave()" aria-label="Hazır rengi"></label>
+<label class="mb-metric"><input type="checkbox" id="mb-m-pause" onchange="mbMobileSave()"><span data-tr="Molada" data-de="Pause">Molada</span><input type="color" id="mb-c-pause" value="#a78bfa" onchange="mbMobileSave()" aria-label="Mola rengi"></label>
+<label class="mb-metric"><input type="checkbox" id="mb-m-today" checked onchange="mbMobileSave()"><span data-tr="Bugünkü randevu" data-de="Heutige Termine">Bugünkü randevu</span><input type="color" id="mb-c-today" value="#e8b84a" onchange="mbMobileSave()" aria-label="Randevu rengi"></label>
 </div>
 <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">
 <button type="button" class="btn btn-ghost btn-sm" id="mb-m-test" hidden onclick="mbMobileTest()" data-tr="Deneme bildirimi" data-de="Testmitteilung">Deneme bildirimi</button>
