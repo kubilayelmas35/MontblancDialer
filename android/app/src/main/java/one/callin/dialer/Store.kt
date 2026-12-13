@@ -10,6 +10,11 @@ data class Session(
     val role: String,
     val name: String,
     val lang: String,
+    val firmName: String = "",
+    val roleLabel: String = "",
+    val campId: String = "",
+    val campName: String = "",
+    val camps: List<Pair<String, String>> = emptyList(),
 ) {
     fun isFloorAdmin(): Boolean {
         return role == "firm_admin" || role == "admin" || role == "super_admin"
@@ -37,6 +42,7 @@ data class MobilePrefs(
     val hour: Boolean,
     val slots: List<String>,
     val colors: Map<String, String>,
+    val textSize: Int = 2,
 ) {
     val chipLeft: String get() = slots.getOrElse(0) { "live" }
     val chipCenter: String get() = slots.getOrElse(1) { "calling" }
@@ -88,7 +94,7 @@ data class MobilePrefs(
         }
         val slotJson = slots.joinToString(",") { "\"$it\"" }
         return "{\"live\":$live,\"ring\":$ring,\"talk\":$talk,\"calling\":$calling,\"ready\":$ready,\"wrap\":$wrap,\"pause\":$pause,\"busy\":$busy,\"today\":$today,\"hour\":$hour," +
-            "\"slots\":[$slotJson],\"chipLeft\":\"$chipLeft\",\"chipCenter\":\"$chipCenter\",\"chipRight\":\"$chipRight\",\"colors\":{$cols},\"events\":{$ev}}"
+            "\"textSize\":$textSize,\"slots\":[$slotJson],\"chipLeft\":\"$chipLeft\",\"chipCenter\":\"$chipCenter\",\"chipRight\":\"$chipRight\",\"colors\":{$cols},\"events\":{$ev}}"
     }
 
     companion object {
@@ -134,7 +140,13 @@ data class MobilePrefs(
                 metric("hour", true),
                 readSlots(raw),
                 colors,
+                textSizeOf(raw),
             )
+        }
+
+        fun textSizeOf(raw: JSONObject?): Int {
+            val n = raw?.optInt("textSize", 2) ?: 2
+            return if (n == 1 || n == 3) n else 2
         }
 
         fun readSlots(raw: JSONObject?): List<String> {
@@ -186,6 +198,18 @@ data class MobilePrefs(
     }
 }
 
+private fun readCamps(raw: JSONObject): List<Pair<String, String>> {
+    val arr = raw.optJSONArray("camps") ?: return emptyList()
+    val out = ArrayList<Pair<String, String>>()
+    for (i in 0 until arr.length()) {
+        val row = arr.optJSONObject(i) ?: continue
+        val id = row.optString("id")
+        val name = row.optString("name").trim()
+        if (id.isNotBlank() && name.isNotBlank()) out.add(id to name)
+    }
+    return out.take(16)
+}
+
 object Store {
     private const val FILE = "callin"
     private const val SESSION = "session"
@@ -219,6 +243,11 @@ object Store {
                 role = o.optString("role"),
                 name = o.optString("name"),
                 lang = if (o.optString("lang") == "de") "de" else "tr",
+                firmName = o.optString("firmName"),
+                roleLabel = o.optString("roleLabel"),
+                campId = o.optString("campId"),
+                campName = o.optString("campName"),
+                camps = readCamps(o),
             )
         } catch (_: Exception) {
             null

@@ -997,11 +997,25 @@ button.tb-pill.pill-camp {
   background: var(--bg-2);
 }
 .mb-chip-grid .mb-chip-side { min-width: 64px; }
-.mb-chip-grid.is-many .mb-chip-num { font-size: 18px; }
-.mb-chip-grid.is-many .mb-chip-side { min-width: 52px; }
-.mb-chip-grid.is-full .mb-chip-num { font-size: 15px; }
-.mb-chip-grid.is-full .mb-chip-lbl { font-size: 10px; }
-.mb-chip-grid.is-full .mb-chip-side { min-width: 44px; }
+.mb-chip-grid.is-sm .mb-chip-num { font-size: 16px; }
+.mb-chip-grid.is-sm .mb-chip-lbl { font-size: 11px; }
+.mb-chip-grid.is-lg .mb-chip-num { font-size: 26px; }
+.mb-chip-grid.is-lg .mb-chip-lbl { font-size: 13px; }
+.mb-size { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
+.mb-size button {
+  border: 1px solid var(--border);
+  background: var(--bg-2);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-weight: 700;
+  font-size: 12px;
+  cursor: pointer;
+}
+.mb-size button.is-on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, var(--bg-2));
+}
 .mb-slot-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin-bottom: 8px; }
 .mb-slot-list label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; }
 .mb-slot-list select { font-weight: 600; }

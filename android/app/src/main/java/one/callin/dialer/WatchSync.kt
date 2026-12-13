@@ -23,18 +23,23 @@ object WatchSync {
         }
     }
 
-    fun push(ctx: Context, prefs: MobilePrefs, view: FloorView, recent: List<FloorEvent>, de: Boolean) {
+    fun push(ctx: Context, session: Session, prefs: MobilePrefs, view: FloorView, recent: List<FloorEvent>) {
+        val de = session.lang == "de"
         val root = JSONObject()
-        root.put("live", view.live ?: JSONObject.NULL)
-        root.put("ring", view.ring ?: JSONObject.NULL)
-        root.put("talk", view.talk ?: JSONObject.NULL)
-        root.put("calling", view.calling ?: JSONObject.NULL)
-        root.put("ready", view.ready ?: JSONObject.NULL)
-        root.put("wrap", view.wrap ?: JSONObject.NULL)
-        root.put("pause", view.pause ?: JSONObject.NULL)
-        root.put("busy", view.busy ?: JSONObject.NULL)
-        root.put("today", view.today ?: JSONObject.NULL)
-        root.put("hour", view.hour ?: JSONObject.NULL)
+        root.put("floor", view.floor && session.isFloorAdmin())
+        root.put("textSize", prefs.textSize)
+        if (view.floor && session.isFloorAdmin()) {
+            root.put("live", view.live ?: JSONObject.NULL)
+            root.put("ring", view.ring ?: JSONObject.NULL)
+            root.put("talk", view.talk ?: JSONObject.NULL)
+            root.put("calling", view.calling ?: JSONObject.NULL)
+            root.put("ready", view.ready ?: JSONObject.NULL)
+            root.put("wrap", view.wrap ?: JSONObject.NULL)
+            root.put("pause", view.pause ?: JSONObject.NULL)
+            root.put("busy", view.busy ?: JSONObject.NULL)
+            root.put("today", view.today ?: JSONObject.NULL)
+            root.put("hour", view.hour ?: JSONObject.NULL)
+        }
         val slots = JSONArray()
         prefs.slots.forEach { slots.put(it) }
         root.put("slots", slots)
@@ -42,6 +47,22 @@ object WatchSync {
         root.put("center", prefs.chipCenter)
         root.put("right", prefs.chipRight)
         root.put("de", de)
+        val who = JSONObject()
+            .put("name", session.name)
+            .put("role", session.roleLabel.ifBlank { roleLabel(session.role, de) })
+            .put("firm", session.firmName)
+        root.put("who", who)
+        root.put("camp", JSONObject().put("id", session.campId).put("name", session.campName))
+        val camps = JSONArray()
+        session.camps.take(16).forEach { (id, name) ->
+            camps.put(JSONObject().put("id", id).put("name", name))
+        }
+        root.put("camps", camps)
+        val appts = JSONArray()
+        view.appts.take(6).forEach { appt ->
+            appts.put(JSONObject().put("who", appt.who).put("when", appt.whenText).put("camp", appt.camp))
+        }
+        root.put("appts", appts)
         val on = JSONObject()
         MobilePrefs.METRICS.forEach { key -> on.put(key, prefs.enabled(key)) }
         root.put("on", on)
@@ -61,5 +82,15 @@ object WatchSync {
             dataMap.putLong("t", System.currentTimeMillis())
         }.asPutDataRequest().setUrgent()
         Wearable.getDataClient(ctx).putDataItem(request)
+    }
+
+    private fun roleLabel(role: String, de: Boolean): String {
+        return when (role) {
+            "super_admin" -> if (de) "Superadmin" else "Süper admin"
+            "firm_admin", "admin" -> if (de) "Firmenadmin" else "Firma admin"
+            "qc" -> "QC"
+            "field_agent" -> if (de) "Außendienst" else "Saha"
+            else -> if (de) "Mitarbeiter" else "Temsilci"
+        }
     }
 }

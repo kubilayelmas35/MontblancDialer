@@ -16,7 +16,7 @@ import androidx.core.app.NotificationCompat
 
 data class ChipCell(val value: String, val label: String, val color: Int)
 
-data class LiveFace(val cells: List<ChipCell>)
+data class LiveFace(val cells: List<ChipCell>, val scale: Int = 2)
 
 object Notifier {
     const val LIVE_ID = 41
@@ -98,19 +98,16 @@ object Notifier {
     private val labels = intArrayOf(R.id.l0, R.id.l1, R.id.l2, R.id.l3, R.id.l4, R.id.l5, R.id.l6, R.id.l7, R.id.l8, R.id.l9)
 
     private fun bind(views: RemoteViews, face: LiveFace, compact: Boolean) {
-        val shown = face.cells.size
-        val numberSize = when {
-            compact && shown > 5 -> 12f
-            compact -> 15f
-            shown <= 3 -> 22f
-            shown <= 6 -> 16f
-            else -> 13f
+        val scale = if (face.scale == 1 || face.scale == 3) face.scale else 2
+        val numberSize = when (scale) {
+            1 -> if (compact) 16f else 18f
+            3 -> if (compact) 20f else 24f
+            else -> if (compact) 18f else 22f
         }
-        val labelSize = when {
-            compact -> 8f
-            shown <= 3 -> 11f
-            shown <= 6 -> 9f
-            else -> 8f
+        val labelSize = when (scale) {
+            1 -> if (compact) 11f else 12f
+            3 -> if (compact) 13f else 14f
+            else -> if (compact) 12f else 13f
         }
         for (i in 0 until 10) {
             val cell = face.cells.getOrNull(i)

@@ -40,6 +40,7 @@ const MB_MOBILE_DEFAULT = {
   today: true,
   hour: true,
   slots: MB_MOBILE_METRICS.slice(),
+  textSize: 2,
   colors: Object.assign({}, MB_MOBILE_COLORS),
   events: {
     pick: { on: true, sound: true, vibrate: true, names: true },
@@ -94,10 +95,16 @@ function mbMobileEvent(raw, fallback) {
   };
 }
 
+function mbMobileTextSize(value) {
+  const n = Number(value);
+  return n === 1 || n === 3 ? n : 2;
+}
+
 function mbMobileNormalize(raw) {
   const src = raw && typeof raw === 'object' ? raw : {};
   const out = {
     slots: mbMobileSlots(src),
+    textSize: mbMobileTextSize(src.textSize),
     colors: {},
     events: {},
   };
@@ -147,6 +154,8 @@ function mbMobileRead() {
     const el = document.getElementById('mb-slot-' + i);
     return el ? mbMobileSlotValue(el.value) : (prefs.slots[i] || 'off');
   });
+  const sizeBtn = document.querySelector('#mb-size button.is-on');
+  prefs.textSize = sizeBtn ? mbMobileTextSize(sizeBtn.getAttribute('data-size')) : mbMobileTextSize(prefs.textSize);
   document.querySelectorAll('.mb-evt[data-evt]').forEach((row) => {
     const key = row.getAttribute('data-evt');
     if (MB_MOBILE_EVENTS.indexOf(key) < 0) return;
@@ -200,8 +209,9 @@ function mbMobilePreview(prefs) {
   const host = document.getElementById('mb-chip-grid');
   if (!host) return;
   const shown = (prefs.slots || []).filter((key) => key && key !== 'off');
-  host.classList.toggle('is-many', shown.length > 4);
-  host.classList.toggle('is-full', shown.length > 6);
+  const size = mbMobileTextSize(prefs.textSize);
+  host.classList.toggle('is-sm', size === 1);
+  host.classList.toggle('is-lg', size === 3);
   host.innerHTML = '';
   const colors = prefs.colors || {};
   shown.forEach((key) => {
@@ -229,6 +239,9 @@ function mbMobilePaint(prefs) {
     if (color) color.value = mbMobileColor(next.colors && next.colors[key], MB_MOBILE_COLORS[key]);
   });
   mbMobileEnsureSlots(next);
+  document.querySelectorAll('#mb-size button').forEach((btn) => {
+    btn.classList.toggle('is-on', mbMobileTextSize(btn.getAttribute('data-size')) === mbMobileTextSize(next.textSize));
+  });
   document.querySelectorAll('.mb-evt[data-evt]').forEach((row) => {
     const key = row.getAttribute('data-evt');
     const tune = next.events[key];
@@ -251,26 +264,65 @@ function mbMobileApplyRemote(raw) {
   mbMobilePush(true);
 }
 
+function mbMobileCamps() {
+  const list = (typeof campaigns !== 'undefined' && Array.isArray(campaigns)) ? campaigns : [];
+  const uid = (typeof currentUser !== 'undefined' && currentUser) ? currentUser.id : '';
+  const out = [];
+  list.forEach((camp) => {
+    if (!camp || !camp.id) return;
+    if (String(camp.status || 'active') === 'archived') return;
+    if (typeof mbUserSeesCampaign === 'function' && uid && !mbUserSeesCampaign(camp, uid)) return;
+    const name = String(camp.name || '').trim();
+    if (!name) return;
+    const id = String(camp.id);
+    if (out.some((row) => row.id === id)) return;
+    out.push({ id, name });
+  });
+  return out.slice(0, 16);
+}
+
 function mbMobileSession() {
   const user = (typeof currentUser !== 'undefined' && currentUser) ? currentUser : null;
   if (!user?.id || !user.session_token) return null;
+  const role = String(user.role || '');
+  const camps = mbMobileCamps();
+  const campId = (typeof selectedCampId !== 'undefined' && selectedCampId) ? String(selectedCampId) : '';
+  const camp = camps.find((row) => row.id === campId);
   return {
     token: String(user.session_token),
     userId: String(user.id),
-    firmId: String((typeof getActiveFirmId === 'function' && getActiveFirmId()) || user.firm_id || ''),
-    role: String(user.role || ''),
+    firmId: String((typeof getActiveFirmId === 'function' ? getActiveFirmId() : user.firm_id) || ''),
+    role,
     name: String(user.name || ''),
     lang: (typeof currentLang === 'string' && currentLang === 'de') ? 'de' : 'tr',
+    firmName: (typeof mbFirmLabel === 'function' ? String(mbFirmLabel() || '') : ''),
+    roleLabel: (typeof mbRoleLabel === 'function' ? String(mbRoleLabel(role) || '') : role),
+    campId,
+    campName: camp ? camp.name : '',
+    camps,
   };
+}
+
+function mbWatchSelectCamp(id) {
+  const campId = String(id || '').trim();
+  if (!/^[0-9a-f-]{36}$/i.test(campId) || typeof selectCamp !== 'function') return;
+  const list = (typeof campaigns !== 'undefined' && Array.isArray(campaigns)) ? campaigns : [];
+  const camp = list.find((row) => String(row.id) === campId);
+  if (camp && typeof mbUserSeesCampaign === 'function' && !mbUserSeesCampaign(camp, currentUser && currentUser.id)) return;
+  selectCamp(campId, (camp && camp.name) || campId);
+  mbMobilePush(true);
+}
+
+function mbMobileSize(n) {
+  document.querySelectorAll('#mb-size button').forEach((btn) => {
+    btn.classList.toggle('is-on', mbMobileTextSize(btn.getAttribute('data-size')) === mbMobileTextSize(n));
+  });
+  mbMobileSave();
 }
 
 function mbMobilePush(force) {
   const bridge = window.CallinAndroid;
   if (!bridge || typeof bridge.setSession !== 'function') return;
-  if (!mbMobileIsAdmin()) {
-    mbMobileClear();
-    return;
-  }
   const session = mbMobileSession();
   if (!session) {
     let saved = false;
@@ -282,13 +334,13 @@ function mbMobilePush(force) {
     return;
   }
   mbMobilePush._cleared = false;
-  const prefs = mbMobileRead();
+  const prefs = mbMobileIsAdmin() ? mbMobileRead() : null;
   const sig = JSON.stringify({ session, prefs });
   if (!force && sig === mbMobilePush._sig) return;
   mbMobilePush._sig = sig;
   try {
     bridge.setSession(JSON.stringify(session));
-    bridge.setPrefs(JSON.stringify(prefs));
+    if (prefs) bridge.setPrefs(JSON.stringify(prefs));
   } catch (e) {}
 }
 
@@ -362,8 +414,8 @@ function mbMobilePaintChrome() {
   if (hint && on) {
     const de = typeof currentLang === 'string' && currentLang === 'de';
     hint.textContent = de
-      ? 'Nur für die Leitung. Die dauerhafte Zeile bleibt stehen und erneuert die beiden Zahlen.'
-      : 'Yalnız yöneticide. Kalıcı satır telefonda durur ve iki sayı yenilenir.';
+      ? 'Nur für die Leitung. Die Zahlen stehen mittig. Die Schriftgröße bleibt, wie du sie wählst.'
+      : 'Yalnız yöneticide. Sayılar ortaya dizilir. Yazı boyutu seçtiğin ölçüde kalır.';
   }
 }
 

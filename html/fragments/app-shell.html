@@ -3717,7 +3717,13 @@ Süper admin olarak yarışı görmek için üstten firma seçin.
 <div class="mb-evt" data-evt="talk"><label class="mb-evt-on"><input type="checkbox" data-on onchange="mbMobileSave()"> <b data-tr="Görüşme başlayınca" data-de="Gespräch beginnt">Görüşme başlayınca</b></label><label><input type="checkbox" data-sound checked onchange="mbMobileSave()"> <span data-tr="Ses" data-de="Ton">Ses</span></label><label><input type="checkbox" data-vibrate checked onchange="mbMobileSave()"> <span data-tr="Titreşim" data-de="Vibration">Titreşim</span></label><label><input type="checkbox" data-names checked onchange="mbMobileSave()"> <span data-tr="İsim" data-de="Name">İsim</span></label></div>
 </div>
 <div class="form-label" data-tr="Kalıcı bildirim" data-de="Dauerhafte Mitteilung">Kalıcı bildirim</div>
-<p class="ops-camp-hint" data-tr="On sayıya kadar seçebilirsin. Bildirimde ortaya dizilir, sayı arttıkça yazı küçülür. Boş olan yer görünmez. Saat aynı listeyi kullanır; saatin kendi ayarı da var." data-de="Bis zu zehn Zahlen. Sie stehen mittig, die Schrift wird kleiner, je mehr es sind. Leere Plätze verschwinden. Die Uhr nutzt dieselbe Liste und hat eigene Einstellungen.">On sayıya kadar seçebilirsin. Bildirimde ortaya dizilir, sayı arttıkça yazı küçülür. Boş olan yer görünmez. Saat aynı listeyi kullanır; saatin kendi ayarı da var.</p>
+<p class="ops-camp-hint" data-tr="On sayıya kadar seçebilirsin. Ortaya dizilir. Yazı boyutunu seçersen o boyda kalır. Boş yuva gizlenir. Saat aynı listeyi kullanır; saatin kendi ayarı da var." data-de="Bis zu zehn Zahlen, mittig. Die Schriftgröße bleibt, wie du sie wählst. Leere Plätze verschwinden. Die Uhr nutzt dieselbe Liste und hat eigene Einstellungen.">On sayıya kadar seçebilirsin. Ortaya dizilir. Yazı boyutunu seçersen o boyda kalır. Boş yuva gizlenir. Saat aynı listeyi kullanır; saatin kendi ayarı da var.</p>
+<div class="form-label" data-tr="Yazı boyutu" data-de="Schriftgröße">Yazı boyutu</div>
+<div class="mb-size" id="mb-size">
+<button type="button" data-size="1" onclick="mbMobileSize(1)" data-tr="Küçük" data-de="Klein">Küçük</button>
+<button type="button" class="is-on" data-size="2" onclick="mbMobileSize(2)" data-tr="Normal" data-de="Normal">Normal</button>
+<button type="button" data-size="3" onclick="mbMobileSize(3)" data-tr="Büyük" data-de="Groß">Büyük</button>
+</div>
 <div class="mb-chip-grid" id="mb-chip-grid" aria-hidden="true"></div>
 <div class="mb-slot-list" id="mb-slot-list"></div>
 <div class="mb-metrics">

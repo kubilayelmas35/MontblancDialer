@@ -18,6 +18,13 @@ data class FloorEvent(
     val vibrate: Boolean = true,
 )
 
+data class DeskAppt(
+    val id: String,
+    val who: String,
+    val whenText: String,
+    val camp: String,
+)
+
 data class FloorView(
     val live: Int?,
     val ring: Int?,
@@ -31,12 +38,16 @@ data class FloorView(
     val hour: Int?,
     val events: List<FloorEvent>,
     val authFailed: Boolean,
+    val floor: Boolean = true,
+    val appts: List<DeskAppt> = emptyList(),
 )
 
 class FloorPoller {
     private val zone = ZoneId.of("Europe/Berlin")
     private var primed = false
     private var agentsPrimed = false
+    private var ownPrimed = false
+    private val ownSeen = HashSet<String>()
     private val slots = HashMap<String, SlotSnap>()
     private val appts = HashMap<String, ApptSnap>()
     private val camps = HashMap<String, String>()
@@ -53,9 +64,19 @@ class FloorPoller {
     fun reset() {
         primed = false
         agentsPrimed = false
+        ownPrimed = false
+        ownSeen.clear()
         agents.clear()
         slots.clear()
         appts.clear()
+    }
+
+    fun pollOwn(session: Session): FloorView {
+        if (session.firmId.isBlank()) {
+            return FloorView(null, null, null, null, null, null, null, null, null, null, emptyList(), false, floor = false)
+        }
+        val list = upcoming(session, true)
+        return FloorView(null, null, null, null, null, null, null, null, null, null, ownNews(session, list), false, floor = false, appts = list)
     }
 
     fun poll(session: Session, prefs: MobilePrefs): FloorView {
@@ -72,7 +93,43 @@ class FloorPoller {
         val events = ArrayList<FloorEvent>()
         events.addAll(decorate(diff(session), prefs))
         events.addAll(agentDiff(liveRows.rows, session, prefs))
-        return FloorView(counts.live, counts.ring, counts.talk, counts.calling, counts.ready, counts.wrap, counts.pause, counts.busy, today, hour, events.take(8), false)
+        val list = upcoming(session, false)
+        return FloorView(counts.live, counts.ring, counts.talk, counts.calling, counts.ready, counts.wrap, counts.pause, counts.busy, today, hour, events.take(8), false, floor = true, appts = list)
+    }
+
+    private fun upcoming(session: Session, mine: Boolean): List<DeskAppt> {
+        val from = LocalDate.now(zone).toString()
+        val who = if (mine) "&agent_id=eq.${enc(session.userId)}" else ""
+        val rows = getArray(
+            session,
+            "appointments?firm_id=eq.${enc(session.firmId)}&termin_tarih=gte.${from}T00:00:00&select=id,nachname,termin_tarih,campaign_id&order=termin_tarih.asc&limit=6$who",
+        ).rows ?: return emptyList()
+        rememberCamps(session, JSONArray(), rows)
+        val out = ArrayList<DeskAppt>()
+        for (i in 0 until rows.length()) {
+            val row = rows.optJSONObject(i) ?: continue
+            val id = row.optString("id")
+            if (id.isBlank()) continue
+            out.add(DeskAppt(id, row.optString("nachname").trim(), isoWhen(row.optString("termin_tarih")), campName(row.optString("campaign_id"))))
+        }
+        return out
+    }
+
+    private fun ownNews(session: Session, list: List<DeskAppt>): List<FloorEvent> {
+        if (!ownPrimed) {
+            ownPrimed = true
+            ownSeen.clear()
+            list.forEach { ownSeen.add(it.id) }
+            return emptyList()
+        }
+        val de = session.lang == "de"
+        val out = ArrayList<FloorEvent>()
+        list.forEach { appt ->
+            if (ownSeen.add(appt.id)) {
+                out.add(FloorEvent("book:${appt.id}", if (de) "Termin" else "Randevu", join(appt.who, appt.camp, appt.whenText)))
+            }
+        }
+        return out.take(6)
     }
 
     private fun decorate(raw: List<FloorEvent>, prefs: MobilePrefs): List<FloorEvent> {

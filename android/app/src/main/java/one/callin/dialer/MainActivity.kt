@@ -87,6 +87,7 @@ class MainActivity : AppCompatActivity() {
         android.webkit.CookieManager.getInstance().setAcceptCookie(true)
         android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
         web.addJavascriptInterface(CallinBridge(this), "CallinAndroid")
+        CallinRuntime.attach(web)
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                 val uri = request?.url ?: return false
@@ -194,6 +195,11 @@ class MainActivity : AppCompatActivity() {
         val controller = WindowInsetsControllerCompat(window, window.decorView)
         controller.hide(WindowInsetsCompat.Type.statusBars())
         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+    }
+
+    override fun onDestroy() {
+        if (::web.isInitialized) CallinRuntime.detach(web)
+        super.onDestroy()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
