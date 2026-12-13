@@ -28,7 +28,7 @@ class LiveNotifService : Service() {
         } else {
             startForeground(Notifier.LIVE_ID, note)
         }
-        if (session == null || !prefs.any()) {
+        if (session == null || !session.isFloorAdmin() || !prefs.any()) {
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
@@ -43,7 +43,7 @@ class LiveNotifService : Service() {
     override fun onTaskRemoved(rootIntent: Intent?) {
         val session = Store.session(this)
         val prefs = Store.prefs(this)
-        if (session != null && prefs.any()) {
+        if (session != null && session.isFloorAdmin() && prefs.any()) {
             ContextCompat.startForegroundService(this, Intent(this, LiveNotifService::class.java))
         }
         super.onTaskRemoved(rootIntent)
@@ -61,14 +61,14 @@ class LiveNotifService : Service() {
             while (running.get() && !Thread.currentThread().isInterrupted) {
                 val session = Store.session(this)
                 var prefs = Store.prefs(this)
-                if (session == null || !prefs.any()) break
+                if (session == null || !session.isFloorAdmin() || !prefs.any()) break
                 try {
                     lock.acquire(20_000L)
                     poller.accountPrefs(session)?.let {
                         prefs = it
-                        Store.savePrefs(this, prefsJson(it))
+                        Store.savePrefs(this, it.toJson())
                     }
-                    if (!prefs.any()) break
+                    if (!session.isFloorAdmin() || !prefs.any()) break
                     val view = poller.poll(session, prefs)
                     if (view.authFailed) {
                         val de = session.lang == "de"
@@ -100,32 +100,38 @@ class LiveNotifService : Service() {
         val de = session.lang == "de"
         val left = side(prefs.chipLeft, prefs, view)
         val right = side(prefs.chipRight, prefs, view)
-        val caps = LinkedHashSet<String>()
-        if (prefs.live) caps.add("live")
-        if (prefs.calling) caps.add("calling")
-        if (prefs.today) caps.add("today")
-        if (prefs.pick) caps.add("pick")
-        if (prefs.book) caps.add("book")
-        if (prefs.move) caps.add("move")
         val face = LiveFace(
             left = num(left.second),
+            leftLabel = metricLabel(left.first, de),
             right = num(right.second),
+            rightLabel = metricLabel(right.first, de),
             detail = statusText(session, prefs, view),
-            caps = caps,
         )
         val nm = getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager
         nm.notify(Notifier.LIVE_ID, Notifier.ongoingChip(this, face, de))
     }
 
     private fun side(preferred: String, prefs: MobilePrefs, view: FloorView): Pair<String, Int?> {
-        val order = listOf(preferred, "live", "calling", "today").distinct()
+        val order = listOf(preferred, "live", "calling", "ready", "pause", "today").distinct()
         val pick = order.firstOrNull { prefs.enabled(it) } ?: preferred
         val value = when (pick) {
             "calling" -> view.calling
             "today" -> view.today
+            "ready" -> view.ready
+            "pause" -> view.pause
             else -> view.live
         }
         return pick to value
+    }
+
+    private fun metricLabel(key: String, de: Boolean): String {
+        return when (key) {
+            "calling" -> if (de) "Gespräch" else "Arama"
+            "today" -> if (de) "Heute" else "Bugün"
+            "ready" -> if (de) "Bereit" else "Hazır"
+            "pause" -> if (de) "Pause" else "Mola"
+            else -> if (de) "Live" else "Canlı"
+        }
     }
 
     private fun num(value: Int?): String = value?.toString() ?: "–"
@@ -135,6 +141,8 @@ class LiveNotifService : Service() {
         val lines = ArrayList<String>()
         if (prefs.live && view.live != null) lines.add(if (de) "${view.live} live" else "${view.live} kişi canlı")
         if (prefs.calling && view.calling != null) lines.add(if (de) "${view.calling} im Gespräch" else "${view.calling} kişi aramada")
+        if (prefs.ready && view.ready != null) lines.add(if (de) "${view.ready} bereit" else "${view.ready} kişi hazır")
+        if (prefs.pause && view.pause != null) lines.add(if (de) "${view.pause} Pause" else "${view.pause} kişi molada")
         if (prefs.today && view.today != null) lines.add(if (de) "Heute ${view.today} Termine" else "Bugün ${view.today} randevu")
         if (lines.isEmpty()) {
             return if (prefs.anyEvent()) {
@@ -169,18 +177,10 @@ class LiveNotifService : Service() {
         }
     }
 
-    private fun prefsJson(prefs: MobilePrefs): String {
-        return "{" +
-            "\"pick\":${prefs.pick},\"book\":${prefs.book},\"drop\":${prefs.drop}," +
-            "\"clear\":${prefs.clear},\"move\":${prefs.move},\"live\":${prefs.live}," +
-            "\"calling\":${prefs.calling},\"today\":${prefs.today}," +
-            "\"chipLeft\":\"${prefs.chipLeft}\",\"chipRight\":\"${prefs.chipRight}\"}"
-    }
-
     companion object {
         fun start(ctx: Context) {
             val session = Store.session(ctx) ?: return
-            if (!Store.prefs(ctx).any()) return
+            if (!session.isFloorAdmin() || !Store.prefs(ctx).any()) return
             ContextCompat.startForegroundService(ctx, Intent(ctx, LiveNotifService::class.java).putExtra("user", session.userId))
         }
 

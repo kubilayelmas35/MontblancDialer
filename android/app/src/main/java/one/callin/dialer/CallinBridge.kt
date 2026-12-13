@@ -38,4 +38,9 @@ class CallinBridge(private val activity: MainActivity) {
     fun openSystemSettings() {
         activity.runOnUiThread { Notifier.openSystemSettings(activity) }
     }
+
+    @JavascriptInterface
+    fun setCallRoute(inCall: Boolean, speaker: Boolean) {
+        activity.runOnUiThread { activity.applyCallRoute(inCall, speaker) }
+    }
 }

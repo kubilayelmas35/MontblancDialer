@@ -10,11 +10,19 @@ import java.nio.charset.StandardCharsets
 import java.time.LocalDate
 import java.time.ZoneId
 
-data class FloorEvent(val key: String, val title: String, val body: String)
+data class FloorEvent(
+    val key: String,
+    val title: String,
+    val body: String,
+    val sound: Boolean = true,
+    val vibrate: Boolean = true,
+)
 
 data class FloorView(
     val live: Int?,
     val calling: Int?,
+    val ready: Int?,
+    val pause: Int?,
     val today: Int?,
     val events: List<FloorEvent>,
     val authFailed: Boolean,
@@ -23,9 +31,12 @@ data class FloorView(
 class FloorPoller {
     private val zone = ZoneId.of("Europe/Berlin")
     private var primed = false
+    private var agentsPrimed = false
     private val slots = HashMap<String, SlotSnap>()
     private val appts = HashMap<String, ApptSnap>()
     private val camps = HashMap<String, String>()
+    private val people = HashMap<String, String>()
+    private val agents = HashMap<String, String>()
 
     fun accountPrefs(session: Session): MobilePrefs? {
         val rows = getArray(session, "users?id=eq.${enc(session.userId)}&select=ui_prefs&limit=1").rows ?: return null
@@ -36,39 +47,53 @@ class FloorPoller {
 
     fun reset() {
         primed = false
+        agentsPrimed = false
+        agents.clear()
         slots.clear()
         appts.clear()
     }
 
     fun poll(session: Session, prefs: MobilePrefs): FloorView {
         if (session.firmId.isBlank()) {
-            return FloorView(null, null, null, emptyList(), false)
+            return FloorView(null, null, null, null, null, emptyList(), false)
         }
         val liveRows = getArray(session, "agent_sessions?firm_id=eq.${enc(session.firmId)}&select=agent_id,status,last_seen,updated_at&limit=500")
-        if (liveRows.authFailed) return FloorView(null, null, null, emptyList(), true)
+        if (liveRows.authFailed) return FloorView(null, null, null, null, null, emptyList(), true)
+        loadNames(session)
         val counts = countLive(liveRows.rows)
 
         val today = countToday(session)
-        val events = diff(session).filter { allows(it.key, prefs) }
-        return FloorView(counts.first, counts.second, today, events, false)
+        val events = ArrayList<FloorEvent>()
+        events.addAll(decorate(diff(session), prefs))
+        events.addAll(agentDiff(liveRows.rows, session, prefs))
+        return FloorView(counts.live, counts.calling, counts.ready, counts.pause, today, events.take(8), false)
     }
 
-    private fun allows(key: String, prefs: MobilePrefs): Boolean {
-        return when {
-            key.startsWith("pick") -> prefs.pick
-            key.startsWith("book") -> prefs.book
-            key.startsWith("drop") -> prefs.drop
-            key.startsWith("clear") -> prefs.clear
-            key.startsWith("move") -> prefs.move
-            else -> false
+    private fun decorate(raw: List<FloorEvent>, prefs: MobilePrefs): List<FloorEvent> {
+        return raw.mapNotNull { event ->
+            val tune = prefs.tune(event.key) ?: return@mapNotNull null
+            if (!tune.on) return@mapNotNull null
+            val named = event.key.startsWith("book") || event.key.startsWith("clear") || event.key.startsWith("move")
+            val body = if (tune.names || !named) event.body else dropName(event.body)
+            event.copy(body = body, sound = tune.sound, vibrate = tune.vibrate)
         }
     }
 
-    private fun countLive(rows: JSONArray?): Pair<Int?, Int?> {
-        if (rows == null) return null to null
+    private fun dropName(body: String): String {
+        val parts = body.split(" · ").filter { it.isNotBlank() }
+        if (parts.size < 2) return body
+        return parts.drop(1).joinToString(" · ")
+    }
+
+    private data class LiveCounts(val live: Int?, val calling: Int?, val ready: Int?, val pause: Int?)
+
+    private fun countLive(rows: JSONArray?): LiveCounts {
+        if (rows == null) return LiveCounts(null, null, null, null)
         val now = System.currentTimeMillis()
         var live = 0
         var calling = 0
+        var ready = 0
+        var pause = 0
         for (i in 0 until rows.length()) {
             val row = rows.optJSONObject(i) ?: continue
             val seen = parseTime(row.optString("last_seen").ifBlank { row.optString("updated_at") })
@@ -77,8 +102,73 @@ class FloorPoller {
             if (status == "offline" || status.isBlank()) continue
             live += 1
             if (status == "calling" || status == "on_call") calling += 1
+            if (status == "ready") ready += 1
+            if (status == "break") pause += 1
         }
-        return live to calling
+        return LiveCounts(live, calling, ready, pause)
+    }
+
+    private fun loadNames(session: Session) {
+        val rows = getArray(session, "users?firm_id=eq.${enc(session.firmId)}&select=id,name&limit=400").rows ?: return
+        for (i in 0 until rows.length()) {
+            val row = rows.optJSONObject(i) ?: continue
+            val id = row.optString("id")
+            val name = row.optString("name").trim()
+            if (id.isNotBlank() && name.isNotBlank()) people[id] = name
+        }
+    }
+
+    private fun agentDiff(rows: JSONArray?, session: Session, prefs: MobilePrefs): List<FloorEvent> {
+        if (rows == null) return emptyList()
+        val now = System.currentTimeMillis()
+        val next = HashMap<String, String>()
+        for (i in 0 until rows.length()) {
+            val row = rows.optJSONObject(i) ?: continue
+            val id = row.optString("agent_id")
+            if (id.isBlank()) continue
+            val seen = parseTime(row.optString("last_seen").ifBlank { row.optString("updated_at") })
+            if (seen <= 0L || now - seen > 90_000L) continue
+            val status = row.optString("status")
+            if (status == "offline" || status.isBlank()) continue
+            next[id] = status
+        }
+        if (!agentsPrimed) {
+            agentsPrimed = true
+            agents.clear()
+            agents.putAll(next)
+            return emptyList()
+        }
+        val de = session.lang == "de"
+        val out = ArrayList<FloorEvent>()
+        for ((id, status) in next) {
+            val old = agents[id]
+            val tuneName = people[id].orEmpty()
+            if (old == null) {
+                val tune = prefs.tune("online")
+                if (tune?.on == true) {
+                    out.add(FloorEvent("online:$id", if (de) "Bereit" else "Hazır", person(tuneName, tune.names), tune.sound, tune.vibrate))
+                }
+            }
+            val wasTalk = old == "calling" || old == "on_call"
+            val nowTalk = status == "calling" || status == "on_call"
+            if (!wasTalk && nowTalk) {
+                val tune = prefs.tune("talk")
+                if (tune?.on == true) {
+                    out.add(FloorEvent("talk:$id:$status", if (de) "Gespräch" else "Görüşme", person(tuneName, tune.names), tune.sound, tune.vibrate))
+                }
+            }
+        }
+        for (id in agents.keys) {
+            if (next.containsKey(id)) continue
+            val tune = prefs.tune("offline")
+            if (tune?.on == true) {
+                val tuneName = people[id].orEmpty()
+                out.add(FloorEvent("offline:$id", if (de) "Offline" else "Düştü", person(tuneName, tune.names), tune.sound, tune.vibrate))
+            }
+        }
+        agents.clear()
+        agents.putAll(next)
+        return out
     }
 
     private fun countToday(session: Session): Int? {
@@ -214,8 +304,12 @@ class FloorPoller {
         return camps[id].orEmpty()
     }
 
+    private fun person(name: String, show: Boolean): String {
+        return if (show && name.isNotBlank()) name else "callin.one"
+    }
+
     private fun event(key: String, title: String, body: String, de: Boolean): FloorEvent {
-        return FloorEvent(key, title, body.ifBlank { if (de) "callin.one" else "callin.one" })
+        return FloorEvent(key, title, body.ifBlank { "callin.one" })
     }
 
     private data class Bag(val rows: JSONArray?, val authFailed: Boolean)

@@ -1,19 +1,34 @@
-// Mobil bildirim tercihleri. Android uygulaması CallinAndroid köprüsünden okur.
+// Mobil bildirim tercihleri. Yalnız yönetici. Android CallinAndroid köprüsünden okur.
 const MB_MOBILE_KEY = 'mb-mobile-notif';
+const MB_MOBILE_EVENTS = ['pick', 'book', 'drop', 'clear', 'move', 'online', 'offline', 'talk'];
+const MB_MOBILE_METRICS = ['live', 'calling', 'ready', 'pause', 'today'];
+const MB_MOBILE_SIDES = ['live', 'calling', 'ready', 'pause', 'today'];
+const MB_MOBILE_SIDE_LABEL = {
+  live: ['Canlı', 'Live'],
+  calling: ['Arama', 'Gespräch'],
+  ready: ['Hazır', 'Bereit'],
+  pause: ['Mola', 'Pause'],
+  today: ['Bugün', 'Heute'],
+};
 const MB_MOBILE_DEFAULT = {
-  pick: true,
-  book: true,
-  drop: true,
-  clear: true,
-  move: true,
   live: true,
   calling: true,
+  ready: true,
+  pause: false,
   today: true,
   chipLeft: 'live',
   chipRight: 'today',
+  events: {
+    pick: { on: true, sound: true, vibrate: true, names: true },
+    book: { on: true, sound: true, vibrate: true, names: true },
+    drop: { on: true, sound: true, vibrate: true, names: true },
+    clear: { on: true, sound: true, vibrate: true, names: true },
+    move: { on: true, sound: true, vibrate: true, names: true },
+    online: { on: false, sound: true, vibrate: true, names: true },
+    offline: { on: false, sound: true, vibrate: true, names: true },
+    talk: { on: false, sound: true, vibrate: true, names: true },
+  },
 };
-
-const MB_MOBILE_SIDES = ['live', 'calling', 'today'];
 
 function mbMobileBool(value, fallback) {
   return typeof value === 'boolean' ? value : !!fallback;
@@ -23,16 +38,40 @@ function mbMobileSide(value, fallback) {
   return MB_MOBILE_SIDES.indexOf(value) >= 0 ? value : fallback;
 }
 
+function mbMobileEvent(raw, fallback) {
+  const base = fallback || { on: true, sound: true, vibrate: true, names: true };
+  if (typeof raw === 'boolean') return { on: raw, sound: true, vibrate: true, names: true };
+  const src = raw && typeof raw === 'object' ? raw : {};
+  return {
+    on: mbMobileBool(src.on, base.on),
+    sound: mbMobileBool(src.sound, base.sound),
+    vibrate: mbMobileBool(src.vibrate, base.vibrate),
+    names: mbMobileBool(src.names, base.names),
+  };
+}
+
 function mbMobileNormalize(raw) {
   const src = raw && typeof raw === 'object' ? raw : {};
-  const out = {};
-  Object.keys(MB_MOBILE_DEFAULT).forEach((key) => {
-    if (key === 'chipLeft' || key === 'chipRight') return;
+  const out = {
+    chipLeft: mbMobileSide(src.chipLeft, MB_MOBILE_DEFAULT.chipLeft),
+    chipRight: mbMobileSide(src.chipRight, MB_MOBILE_DEFAULT.chipRight),
+    events: {},
+  };
+  MB_MOBILE_METRICS.forEach((key) => {
     out[key] = mbMobileBool(src[key], MB_MOBILE_DEFAULT[key]);
   });
-  out.chipLeft = mbMobileSide(src.chipLeft, MB_MOBILE_DEFAULT.chipLeft);
-  out.chipRight = mbMobileSide(src.chipRight, MB_MOBILE_DEFAULT.chipRight);
+  MB_MOBILE_EVENTS.forEach((key) => {
+    const legacy = src[key];
+    const nested = src.events && src.events[key];
+    out.events[key] = mbMobileEvent(nested != null ? nested : legacy, MB_MOBILE_DEFAULT.events[key]);
+  });
   return out;
+}
+
+function mbMobileIsAdmin() {
+  const user = (typeof currentUser !== 'undefined' && currentUser) ? currentUser : null;
+  const role = String(user?.role || '');
+  return role === 'firm_admin' || role === 'admin' || role === 'super_admin';
 }
 
 function mbMobileStored() {
@@ -51,64 +90,69 @@ function mbMobilePrefsForAccount() {
 
 function mbMobileRead() {
   const prefs = mbMobileStored();
-  const map = {
-    pick: 'mb-m-pick',
-    book: 'mb-m-book',
-    drop: 'mb-m-drop',
-    clear: 'mb-m-clear',
-    move: 'mb-m-move',
-    live: 'mb-m-live',
-    calling: 'mb-m-calling',
-    today: 'mb-m-today',
-  };
-  Object.keys(map).forEach((key) => {
-    const el = document.getElementById(map[key]);
+  MB_MOBILE_METRICS.forEach((key) => {
+    const el = document.getElementById('mb-m-' + key);
     if (el) prefs[key] = !!el.checked;
   });
   const left = document.getElementById('mb-m-left');
   const right = document.getElementById('mb-m-right');
   if (left) prefs.chipLeft = mbMobileSide(left.value, prefs.chipLeft);
   if (right) prefs.chipRight = mbMobileSide(right.value, prefs.chipRight);
+  document.querySelectorAll('.mb-evt[data-evt]').forEach((row) => {
+    const key = row.getAttribute('data-evt');
+    if (MB_MOBILE_EVENTS.indexOf(key) < 0) return;
+    const tune = prefs.events[key] || mbMobileEvent(null, MB_MOBILE_DEFAULT.events[key]);
+    const on = row.querySelector('[data-on]');
+    const sound = row.querySelector('[data-sound]');
+    const vibrate = row.querySelector('[data-vibrate]');
+    const names = row.querySelector('[data-names]');
+    if (on) tune.on = !!on.checked;
+    if (sound) tune.sound = !!sound.checked;
+    if (vibrate) tune.vibrate = !!vibrate.checked;
+    if (names) tune.names = !!names.checked;
+    prefs.events[key] = tune;
+  });
   return prefs;
+}
+
+function mbMobileSideLabel(key) {
+  const pair = MB_MOBILE_SIDE_LABEL[key] || MB_MOBILE_SIDE_LABEL.live;
+  const de = typeof currentLang === 'string' && currentLang === 'de';
+  return de ? pair[1] : pair[0];
+}
+
+function mbMobilePreview(prefs) {
+  const left = document.getElementById('mb-chip-left-lbl');
+  const right = document.getElementById('mb-chip-right-lbl');
+  if (left) left.textContent = mbMobileSideLabel(prefs.chipLeft);
+  if (right) right.textContent = mbMobileSideLabel(prefs.chipRight);
 }
 
 function mbMobilePaint(prefs) {
   const next = mbMobileNormalize(prefs);
-  const map = {
-    pick: 'mb-m-pick',
-    book: 'mb-m-book',
-    drop: 'mb-m-drop',
-    clear: 'mb-m-clear',
-    move: 'mb-m-move',
-    live: 'mb-m-live',
-    calling: 'mb-m-calling',
-    today: 'mb-m-today',
-  };
-  Object.keys(map).forEach((key) => {
-    const el = document.getElementById(map[key]);
+  MB_MOBILE_METRICS.forEach((key) => {
+    const el = document.getElementById('mb-m-' + key);
     if (el) el.checked = !!next[key];
   });
   const left = document.getElementById('mb-m-left');
   const right = document.getElementById('mb-m-right');
   if (left) left.value = next.chipLeft;
   if (right) right.value = next.chipRight;
+  document.querySelectorAll('.mb-evt[data-evt]').forEach((row) => {
+    const key = row.getAttribute('data-evt');
+    const tune = next.events[key];
+    if (!tune) return;
+    const on = row.querySelector('[data-on]');
+    const sound = row.querySelector('[data-sound]');
+    const vibrate = row.querySelector('[data-vibrate]');
+    const names = row.querySelector('[data-names]');
+    if (on) on.checked = !!tune.on;
+    if (sound) sound.checked = !!tune.sound;
+    if (vibrate) vibrate.checked = !!tune.vibrate;
+    if (names) names.checked = !!tune.names;
+  });
   mbMobilePreview(next);
   try { localStorage.setItem(MB_MOBILE_KEY, JSON.stringify(next)); } catch (e) {}
-}
-
-function mbMobilePreview(prefs) {
-  const caps = {
-    live: 'live',
-    calling: 'calling',
-    today: 'today',
-    pick: 'pick',
-    book: 'book',
-    move: 'move',
-  };
-  Object.keys(caps).forEach((key) => {
-    const el = document.querySelector('#mb-chip-preview [data-cap="' + key + '"]');
-    if (el) el.classList.toggle('is-off', !prefs[key]);
-  });
 }
 
 function mbMobileApplyRemote(raw) {
@@ -132,6 +176,10 @@ function mbMobileSession() {
 function mbMobilePush(force) {
   const bridge = window.CallinAndroid;
   if (!bridge || typeof bridge.setSession !== 'function') return;
+  if (!mbMobileIsAdmin()) {
+    mbMobileClear();
+    return;
+  }
   const session = mbMobileSession();
   if (!session) {
     let saved = false;
@@ -178,6 +226,38 @@ function mbMobileSystem() {
   try { window.CallinAndroid?.openSystemSettings?.(); } catch (e) {}
 }
 
+function mbMobileCallActive() {
+  if (typeof dialerStatus === 'undefined') return false;
+  return dialerStatus === 'calling' || dialerStatus === 'on_call';
+}
+
+function mbMobileSpeakerOn() {
+  try { return localStorage.getItem('mb_mobile_speaker') === 'speaker'; } catch (e) { return false; }
+}
+
+function mbMobileSyncAudio() {
+  const bridge = window.CallinAndroid;
+  if (!bridge || typeof bridge.setCallRoute !== 'function') return;
+  try { bridge.setCallRoute(mbMobileCallActive(), mbMobileSpeakerOn()); } catch (e) {}
+}
+
+function mbMobilePickRoute(which) {
+  try { localStorage.setItem('mb_mobile_speaker', which === 'speaker' ? 'speaker' : 'ear'); } catch (e) {}
+  mbMobilePaintRoute();
+  mbMobileSyncAudio();
+}
+
+function mbMobilePaintRoute() {
+  const box = document.getElementById('mic-mobile-route');
+  const on = !!(window.CallinAndroid && typeof window.CallinAndroid.setCallRoute === 'function');
+  if (box) box.hidden = !on;
+  const speaker = mbMobileSpeakerOn();
+  const ear = document.getElementById('mic-route-ear');
+  const spk = document.getElementById('mic-route-speaker');
+  if (ear) ear.classList.toggle('is-on', !speaker);
+  if (spk) spk.classList.toggle('is-on', speaker);
+}
+
 function mbMobilePaintChrome() {
   const on = !!window.CallinAndroid;
   const test = document.getElementById('mb-m-test');
@@ -186,12 +266,13 @@ function mbMobilePaintChrome() {
   if (test) test.hidden = !on;
   if (battery) battery.hidden = !on;
   if (system) system.hidden = !on;
+  mbMobilePaintRoute();
   const hint = document.getElementById('mb-mobile-hint');
   if (hint && on) {
     const de = typeof currentLang === 'string' && currentLang === 'de';
     hint.textContent = de
-      ? 'Diese App darf auch geschlossen benachrichtigen. Die dauerhafte Zeile bleibt stehen und erneuert die Zahlen.'
-      : 'Bu uygulama kapalıyken de bildirim gelir. Kalıcı satır telefonda durur ve sayılar yenilenir.';
+      ? 'Nur für die Leitung. Die dauerhafte Zeile bleibt stehen und erneuert die beiden Zahlen.'
+      : 'Yalnız yöneticide. Kalıcı satır telefonda durur ve iki sayı yenilenir.';
   }
 }
 
@@ -199,12 +280,14 @@ function mbMobileBoot() {
   mbMobilePaint(mbMobileStored());
   mbMobilePaintChrome();
   mbMobilePush(true);
+  mbMobileSyncAudio();
 }
 
 if (!window._mbMobileTimer) {
   window._mbMobileTimer = setInterval(() => {
     mbMobilePaintChrome();
     mbMobilePush(false);
+    mbMobileSyncAudio();
   }, 4000);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mbMobileBoot);
   else mbMobileBoot();

@@ -3,6 +3,8 @@ package one.callin.dialer
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -31,6 +33,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var web: WebView
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var pendingWeb: PermissionRequest? = null
+    private var callLive = false
+    private var callSpeaker = false
 
     private val files = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val cb = fileCallback
@@ -141,6 +145,38 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         hideStatusBar()
+        routeAudio()
+    }
+
+    override fun onPause() {
+        if (!callLive) routeAudio()
+        super.onPause()
+    }
+
+    fun applyCallRoute(inCall: Boolean, speaker: Boolean) {
+        callLive = inCall
+        callSpeaker = speaker
+        routeAudio()
+    }
+
+    private fun routeAudio() {
+        val am = getSystemService(AUDIO_SERVICE) as AudioManager
+        if (!callLive) {
+            am.mode = AudioManager.MODE_NORMAL
+            @Suppress("DEPRECATION")
+            am.isSpeakerphoneOn = false
+            if (Build.VERSION.SDK_INT >= 31) am.clearCommunicationDevice()
+            return
+        }
+        am.mode = AudioManager.MODE_IN_COMMUNICATION
+        if (Build.VERSION.SDK_INT >= 31) {
+            val type = if (callSpeaker) AudioDeviceInfo.TYPE_BUILTIN_SPEAKER else AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
+            val device = am.availableCommunicationDevices.firstOrNull { it.type == type }
+            if (device != null) am.setCommunicationDevice(device)
+        } else {
+            @Suppress("DEPRECATION")
+            am.isSpeakerphoneOn = callSpeaker
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

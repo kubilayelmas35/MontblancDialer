@@ -815,6 +815,7 @@ function mbPaintDialerStatusLabel() {
 function setDialerStatus(s) {
   const prev = dialerStatus;
   dialerStatus = s;
+  if (typeof mbMobileSyncAudio === 'function') mbMobileSyncAudio();
   if ((s === 'calling' || s === 'on_call' || s === 'wrapping') && typeof mbMascotQuietForCall === 'function') {
     mbMascotQuietForCall();
   }

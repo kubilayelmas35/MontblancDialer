@@ -10,45 +10,107 @@ data class Session(
     val role: String,
     val name: String,
     val lang: String,
+) {
+    fun isFloorAdmin(): Boolean {
+        return role == "firm_admin" || role == "admin" || role == "super_admin"
+    }
+}
+
+data class EventTune(
+    val on: Boolean,
+    val sound: Boolean,
+    val vibrate: Boolean,
+    val names: Boolean,
 )
 
 data class MobilePrefs(
-    val pick: Boolean,
-    val book: Boolean,
-    val drop: Boolean,
-    val clear: Boolean,
-    val move: Boolean,
+    val events: Map<String, EventTune>,
     val live: Boolean,
     val calling: Boolean,
+    val ready: Boolean,
+    val pause: Boolean,
     val today: Boolean,
     val chipLeft: String,
     val chipRight: String,
 ) {
-    fun anyEvent(): Boolean = pick || book || drop || clear || move
-    fun anyPersist(): Boolean = live || calling || today
+    fun tune(key: String): EventTune? {
+        val name = when {
+            key.startsWith("pick") -> "pick"
+            key.startsWith("book") -> "book"
+            key.startsWith("drop") -> "drop"
+            key.startsWith("clear") -> "clear"
+            key.startsWith("move") -> "move"
+            key.startsWith("online") -> "online"
+            key.startsWith("offline") -> "offline"
+            key.startsWith("talk") -> "talk"
+            else -> return null
+        }
+        return events[name]
+    }
+
+    fun anyEvent(): Boolean = events.values.any { it.on }
+    fun anyPersist(): Boolean = live || calling || ready || pause || today
     fun any(): Boolean = anyEvent() || anyPersist()
     fun enabled(which: String): Boolean = when (which) {
         "calling" -> calling
         "today" -> today
+        "ready" -> ready
+        "pause" -> pause
         "live" -> live
         else -> false
     }
 
+    fun toJson(): String {
+        val ev = events.entries.joinToString(",") { (key, tune) ->
+            "\"$key\":{\"on\":${tune.on},\"sound\":${tune.sound},\"vibrate\":${tune.vibrate},\"names\":${tune.names}}"
+        }
+        return "{\"live\":$live,\"calling\":$calling,\"ready\":$ready,\"pause\":$pause,\"today\":$today," +
+            "\"chipLeft\":\"$chipLeft\",\"chipRight\":\"$chipRight\",\"events\":{$ev}}"
+    }
+
     companion object {
-        val DEFAULT = MobilePrefs(true, true, true, true, true, true, true, true, "live", "today")
+        private val SIDES = setOf("live", "calling", "ready", "pause", "today")
+        private val KEYS = listOf("pick", "book", "drop", "clear", "move", "online", "offline", "talk")
+        val DEFAULT = from(null)
 
         fun from(raw: JSONObject?): MobilePrefs {
-            if (raw == null) return DEFAULT
-            fun on(key: String) = if (raw.has(key)) raw.optBoolean(key) else true
+            fun metric(key: String, fallback: Boolean): Boolean {
+                if (raw == null || !raw.has(key)) return fallback
+                return raw.optBoolean(key, fallback)
+            }
             fun side(key: String, fallback: String): String {
-                val value = raw.optString(key)
-                return if (value == "live" || value == "calling" || value == "today") value else fallback
+                val value = raw?.optString(key).orEmpty()
+                return if (SIDES.contains(value)) value else fallback
+            }
+            val nested = raw?.optJSONObject("events")
+            val events = HashMap<String, EventTune>()
+            KEYS.forEach { key ->
+                val fallbackOn = key == "pick" || key == "book" || key == "drop" || key == "clear" || key == "move"
+                events[key] = tuneOf(nested?.opt(key) ?: raw?.opt(key), fallbackOn)
             }
             return MobilePrefs(
-                on("pick"), on("book"), on("drop"), on("clear"), on("move"),
-                on("live"), on("calling"), on("today"),
-                side("chipLeft", "live"), side("chipRight", "today"),
+                events,
+                metric("live", true),
+                metric("calling", true),
+                metric("ready", true),
+                metric("pause", false),
+                metric("today", true),
+                side("chipLeft", "live"),
+                side("chipRight", "today"),
             )
+        }
+
+        private fun tuneOf(value: Any?, fallbackOn: Boolean): EventTune {
+            if (value is Boolean) return EventTune(value, true, true, true)
+            if (value is JSONObject) {
+                return EventTune(
+                    if (value.has("on")) value.optBoolean("on") else fallbackOn,
+                    if (value.has("sound")) value.optBoolean("sound") else true,
+                    if (value.has("vibrate")) value.optBoolean("vibrate") else true,
+                    if (value.has("names")) value.optBoolean("names") else true,
+                )
+            }
+            return EventTune(fallbackOn, true, true, true)
         }
     }
 }

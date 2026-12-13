@@ -1170,6 +1170,7 @@ function toggleMicAudioDrawer() {
   closeManualDialDrawer();
   _micDrawerWireControlsOnce();
   _micDrawerLoadPrefs();
+  if (typeof mbMobilePaintRoute === 'function') mbMobilePaintRoute();
   void mbRefreshNoisePolicy();
   el.style.display = 'block';
   void refreshMicDeviceLists();

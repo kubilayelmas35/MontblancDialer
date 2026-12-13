@@ -8,15 +8,17 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
+import android.media.AudioAttributes
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 
 data class LiveFace(
     val left: String,
+    val leftLabel: String,
     val right: String,
+    val rightLabel: String,
     val detail: String,
-    val caps: Set<String>,
 )
 
 object Notifier {
@@ -70,7 +72,7 @@ object Notifier {
     fun event(ctx: Context, event: FloorEvent) {
         ensure(ctx)
         val id = (event.key.hashCode() and 0x7fffffff) % 20000 + 100
-        val note = base(ctx, channelFor(event.key))
+        val note = base(ctx, eventChannel(ctx, event))
             .setContentTitle(event.title)
             .setContentText(event.body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(event.body))
@@ -96,19 +98,47 @@ object Notifier {
 
     private fun bind(views: RemoteViews, face: LiveFace, detail: Boolean) {
         views.setTextViewText(R.id.chip_left, face.left)
+        views.setTextViewText(R.id.chip_left_label, face.leftLabel)
         views.setTextViewText(R.id.chip_right, face.right)
+        views.setTextViewText(R.id.chip_right_label, face.rightLabel)
         views.setTextViewText(R.id.chip_detail, face.detail)
         views.setViewVisibility(R.id.chip_detail, if (detail) View.VISIBLE else View.GONE)
-        cap(views, R.id.cap_live, "live", face)
-        cap(views, R.id.cap_calling, "calling", face)
-        cap(views, R.id.cap_today, "today", face)
-        cap(views, R.id.cap_pick, "pick", face)
-        cap(views, R.id.cap_book, "book", face)
-        cap(views, R.id.cap_move, "move", face)
     }
 
-    private fun cap(views: RemoteViews, id: Int, key: String, face: LiveFace) {
-        views.setViewVisibility(id, if (face.caps.contains(key)) View.VISIBLE else View.GONE)
+    private fun eventChannel(ctx: Context, event: FloorEvent): String {
+        val base = channelFor(event.key)
+        val id = base + (if (event.sound) "_s" else "_q") + (if (event.vibrate) "v" else "s")
+        if (Build.VERSION.SDK_INT >= 26) {
+            val nm = ctx.getSystemService(NotificationManager::class.java)
+            if (nm.getNotificationChannel(id) == null) {
+                val importance = if (event.sound) NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_LOW
+                val ch = NotificationChannel(id, channelName(base), importance)
+                ch.enableVibration(event.vibrate)
+                if (event.sound) {
+                    ch.setSound(Settings.System.DEFAULT_NOTIFICATION_URI, AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                        .build())
+                } else {
+                    ch.setSound(null, null)
+                }
+                nm.createNotificationChannel(ch)
+            }
+        }
+        return id
+    }
+
+    private fun channelName(base: String): String {
+        return when (base) {
+            "callin_evt_pick" -> "Slot seçildi"
+            "callin_evt_book" -> "Randevu"
+            "callin_evt_drop" -> "Slot iptal"
+            "callin_evt_clear" -> "Randevu silindi"
+            "callin_evt_move" -> "Saat değişti"
+            "callin_evt_online" -> "Temsilci hazır"
+            "callin_evt_offline" -> "Temsilci düştü"
+            "callin_evt_talk" -> "Görüşme"
+            else -> "Bildirim"
+        }
     }
 
     private fun channelFor(key: String): String {
@@ -118,6 +148,9 @@ object Notifier {
             key.startsWith("drop") -> "callin_evt_drop"
             key.startsWith("clear") -> "callin_evt_clear"
             key.startsWith("move") -> "callin_evt_move"
+            key.startsWith("online") -> "callin_evt_online"
+            key.startsWith("offline") -> "callin_evt_offline"
+            key.startsWith("talk") -> "callin_evt_talk"
             else -> EVENT_CH
         }
     }
