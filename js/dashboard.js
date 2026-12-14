@@ -1336,11 +1336,14 @@ async function mbPaintTodayResults() {
   const gte = typeof mbInstantGte === 'function' ? mbInstantGte(today) : `${today}T00:00:00`;
   const lte = typeof mbInstantLte === 'function' ? mbInstantLte(today) : `${today}T23:59:59`;
   const defs = fid && typeof loadFirmAppointmentResults === 'function'
-    ? await loadFirmAppointmentResults(fid, true).catch(() => [])
+    ? await loadFirmAppointmentResults(fid, false).catch(() => window._apptResultsByFirm?.[fid] || [])
     : (typeof defaultAppointmentResults === 'function' ? defaultAppointmentResults() : []);
   const todaySelect = 'id,nachname,durum,agent_id,contact_id,termin_tarih,kayit_tarihi';
   const todayQ = `appointments?select=${todaySelect}&kayit_tarihi=gte.${gte}&kayit_tarihi=lte.${lte}${ff}${mine}&order=kayit_tarihi.desc&limit=400`;
-  const rows = mbResCountRows(await sb(todayQ).catch(() => []) || []);
+  let rawRows = null;
+  try { rawRows = await sb(todayQ); } catch (_) { return; }
+  if (!Array.isArray(rawRows)) return;
+  const rows = mbResCountRows(rawRows);
   const norm = (value) => (typeof _normResultKey === 'function' ? _normResultKey(value) : String(value || ''));
   const list = (defs || []).map((def) => ({
     key: norm(def.key),

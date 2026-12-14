@@ -574,7 +574,10 @@ async function loadFirmAppointmentResults(fid, force = false) {
   try {
     const firms = await sb(`firms?id=eq.${firmId}&select=settings:settings_public`);
     settings = firms?.[0]?.settings || {};
-  } catch (e) {}
+  } catch (e) {
+    if (window._apptResultsByFirm[firmId]) return window._apptResultsByFirm[firmId];
+    return defaultAppointmentResults();
+  }
   const raw = Array.isArray(settings?.appointment_results) ? settings.appointment_results : [];
   const norm = raw.length
     ? raw.map(r => ({
