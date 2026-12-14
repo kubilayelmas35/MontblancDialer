@@ -4503,11 +4503,13 @@ async function renderDashLiveAgents() {
   const ff = (typeof getFirmFilter === 'function' ? getFirmFilter('&') : '') || '';
   const quick = { timeoutMs: 4000 };
   const cols = 'agent_id,agent_name,status,break_code,break_start,login_at,campaign_id,queue_id,firm_id,current_contact_id,current_contact_name,current_contact_phone,call_started_at,call_start,updated_at,last_seen';
+  const queuesDue = !window._dashQueuesAt || Date.now() - window._dashQueuesAt > 60000;
   const [sessionsRaw, camps, queues] = await Promise.all([
     sb(`agent_sessions?select=${cols}&order=agent_name.asc${ff}`, quick).catch(() => null),
     sb(`campaigns?select=id,name${ff}`, quick).catch(() => null),
-    sb(`queues?select=id,name,campaign_id&limit=2000`, quick).catch(() => null),
+    queuesDue ? sb(`queues?select=id,name,campaign_id&limit=2000`, quick).catch(() => null) : Promise.resolve(null),
   ]);
+  if (Array.isArray(queues)) window._dashQueuesAt = Date.now();
   const sessions = Array.isArray(sessionsRaw)
     ? sessionsRaw
     : await sb(`agent_sessions?select=agent_id,agent_name,status,break_start,campaign_id,current_contact_name,call_started_at,updated_at,last_seen&order=agent_name.asc${ff}`, quick).catch(() => null);
