@@ -3053,7 +3053,7 @@ if (typeof mbSyncDashRows === 'function') mbSyncDashRows();
 
 const STATS_COL = 11;
 const STATS_STD = ['appointment', 'negative', 'callback', 'no_answer', 'voicemail', 'dnc'];
-const STATS_CAP = 50000;
+const STATS_CAP = 4000;
 
 function statsEsc(v) {
   return typeof escapeHtml === 'function' ? escapeHtml(v ?? '') : String(v ?? '');
@@ -3115,21 +3115,16 @@ async function statsFillFilters(fid) {
 
 async function statsPullLogs(ff, gte, lte, camp, agent) {
   const tail = `${ff}&started_at=gte.${gte}&started_at=lte.${lte}${camp ? `&campaign_id=eq.${camp}` : ''}${agent ? `&agent_id=eq.${agent}` : ''}&order=started_at.desc`;
-  const rich = `call_logs?select=id,outcome,agent_id,operator_name,ai_staff_id,work_type,campaign_id,firm_id,duration_sec,cost_usd,cost_settled,started_at,phone,users(id,name,role),campaigns(id,name)${tail}`;
-  const mid = `call_logs?select=id,outcome,agent_id,operator_name,ai_staff_id,work_type,campaign_id,firm_id,duration_sec,cost_usd,started_at,phone,users(id,name,role),campaigns(id,name)${tail}`;
-  const plain = `call_logs?select=id,outcome,agent_id,operator_name,ai_staff_id,work_type,campaign_id,firm_id,duration_sec${tail}`;
-  try {
-    const rows = await mbFetchAll(rich);
-    return { rows: rows || [], capped: !!rows?.capped };
-  } catch (e) {
-    try {
-      const rows = await mbFetchAll(mid);
-      return { rows: rows || [], capped: !!rows?.capped };
-    } catch (err) {
-      const rows = await mbFetchAll(plain);
-      return { rows: rows || [], capped: !!rows?.capped };
-    }
+  const plain = `call_logs?select=id,outcome,agent_id,operator_name,ai_staff_id,work_type,campaign_id,firm_id,duration_sec,cost_usd,started_at,phone${tail}`;
+  const page = 1000;
+  const rows = [];
+  for (let offset = 0; offset < STATS_CAP; offset += page) {
+    const part = await sb(`${plain}&limit=${page}&offset=${offset}`, { timeoutMs: 6000 });
+    if (!Array.isArray(part) || !part.length) break;
+    rows.push(...part);
+    if (part.length < page) break;
   }
+  return { rows, capped: rows.length >= STATS_CAP };
 }
 
 async function statsPullAppts(ff, gte, lte, camp, agent) {
@@ -3598,7 +3593,7 @@ async function statsPaintDetail(logs, fid) {
 <div class="tbl-wrap"><table><thead><tr><th>${statsEsc(t('stats.col.prefix'))}</th><th>${statsEsc(t('stats.col.dest'))}</th><th>${statsEsc(t('stats.col.time'))}</th><th>${statsEsc(t('stats.col.cost'))}</th></tr></thead><tbody>${costRows}</tbody></table></div></div>`;
 }
 
-const CH_CAP = 50000;
+const CH_CAP = 200;
 let _chRows = [];
 let _chSort = { key: 'when', dir: 'desc' };
 let _chFilters = {};
@@ -3869,20 +3864,16 @@ async function chPullLogs(ff, gte, lte, camp, agent, outcome) {
   const tail = `${ff}&started_at=gte.${gteQ}&started_at=lte.${lteQ}${camp ? `&campaign_id=eq.${camp}` : ''}${agent ? `&agent_id=eq.${agent}` : ''}${outcomeQ}&order=started_at.desc`;
   const fields = 'id,started_at,ended_at,dial_at,answered_at,outcome,agent_id,operator_name,ai_staff_id,campaign_id,firm_id,phone,caller_number,work_type,hangup_by,duration_sec,cost_usd,cost_settled,ai_cost,ai_cost_settled,contact_id,recording_url,notes,callback_at,telnyx_call_id';
   const legacy = 'id,started_at,ended_at,outcome,agent_id,campaign_id,firm_id,phone,duration_sec,cost_usd,contact_id,recording_url,notes,callback_at,telnyx_call_id';
-  const rich = `call_logs?select=${fields},users(id,name,role),campaigns(name,telnyx_did),contacts(first_name,last_name,phone)${tail}`;
-  const mid = `call_logs?select=${legacy},users(id,name,role),campaigns(name,telnyx_did),contacts(first_name,last_name,phone)${tail}`;
-  const plain = `call_logs?select=${legacy}${tail}`;
-  const chain = [rich, mid, plain];
-  let lastErr = null;
-  for (let i = 0; i < chain.length; i += 1) {
-    try {
-      const rows = await mbFetchAll(chain[i]);
-      return { rows: rows || [], capped: !!rows?.capped };
-    } catch (e) {
-      lastErr = e;
-    }
+  const rich = `call_logs?select=${fields},campaigns(name,telnyx_did)${tail}&limit=${CH_CAP}`;
+  const plain = `call_logs?select=${legacy}${tail}&limit=${CH_CAP}`;
+  let rows = null;
+  try {
+    rows = await sb(rich, { timeoutMs: 6000 });
+  } catch (e) {
+    rows = await sb(plain, { timeoutMs: 6000 });
   }
-  throw lastErr;
+  const list = Array.isArray(rows) ? rows : [];
+  return { rows: list, capped: list.length >= CH_CAP };
 }
 
 function chRenderHead() {

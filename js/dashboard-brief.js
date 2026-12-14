@@ -214,16 +214,23 @@ async function mbCampCounts(firmId) {
   const fid = firmId || selected || currentUser?.firm_id || '';
   if (!fid) return null;
   const now = Date.now();
-  if (_mbCampCount && _mbCampCountFirm === String(fid) && now - _mbCampCountAt < 15000) return _mbCampCount;
+  if (_mbCampCount && _mbCampCountFirm === String(fid) && now - _mbCampCountAt < 30000) return _mbCampCount;
   if (_mbCampCountFlight && _mbCampCountFirm === String(fid)) return _mbCampCountFlight;
   _mbCampCountFirm = String(fid);
   _mbCampCountFlight = (async () => {
     try {
-      const raw = await sb('rpc/mb_camp_counts', {
+      const pull = () => sb('rpc/mb_camp_counts', {
         method: 'POST',
         body: JSON.stringify({ p_firm: fid }),
+        timeoutMs: 6000,
       });
-      const pack = raw && raw.camps ? raw : (Array.isArray(raw) ? raw[0] : null);
+      let raw = await pull();
+      let pack = raw && raw.camps ? raw : (Array.isArray(raw) ? raw[0] : null);
+      if ((!pack || !Array.isArray(pack.camps)) && !_mbCampCount) {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        raw = await pull();
+        pack = raw && raw.camps ? raw : (Array.isArray(raw) ? raw[0] : null);
+      }
       if (!pack || !Array.isArray(pack.camps)) return _mbCampCount;
       const data = { camps: pack.camps || [], queues: pack.queues || [] };
       _mbCampCount = data;
@@ -273,22 +280,33 @@ async function mbDashRefreshLines() {
   ops.liveSeats = live;
   ops.ready = live.filter((row) => row.status === 'ready').length;
   ops.onCall = live.filter((row) => row.status === 'on_call').length;
-  if (ops.ids?.length) ops.ringing = await mbDashLinesOut(ops.ids);
+  if (ops.ids?.length) {
+    const ringing = await mbDashLinesOut(ops.ids);
+    if (ringing != null) ops.ringing = ringing;
+  }
   mbDashPaintPills(ops);
 }
 
+async function mbDashWindowCount(path) {
+  try {
+    const rows = await sb(`${path}&limit=40`, { timeoutMs: 4000 });
+    return Array.isArray(rows) ? rows.length : null;
+  } catch (e) {
+    return null;
+  }
+}
+
 async function mbDashLinesOut(ids) {
-  if (!ids.length || typeof sb !== 'function') return 0;
+  if (!ids.length || typeof sb !== 'function') return null;
   const camp = ids.map((id) => encodeURIComponent(id)).join(',');
   const sinceCall = encodeURIComponent(new Date(Date.now() - 3 * 60 * 1000).toISOString());
   const sinceLog = encodeURIComponent(new Date(Date.now() - 90 * 1000).toISOString());
   const [calling, recent] = await Promise.all([
-    mbDashCount(`contacts?select=id&status=eq.calling&campaign_id=in.(${camp})&last_called_at=gte.${sinceCall}`),
-    mbDashCount(`call_logs?select=id&campaign_id=in.(${camp})&started_at=gte.${sinceLog}`),
+    mbDashWindowCount(`contacts?select=id&status=eq.calling&campaign_id=in.(${camp})&last_called_at=gte.${sinceCall}`),
+    mbDashWindowCount(`call_logs?select=id&campaign_id=in.(${camp})&started_at=gte.${sinceLog}`),
   ]);
-  const live = calling == null ? 0 : calling;
-  const just = recent == null ? 0 : recent;
-  return Math.max(live, just);
+  if (calling == null && recent == null) return null;
+  return Math.max(calling || 0, recent || 0);
 }
 
 async function mbDashOps(ff) {
@@ -321,7 +339,7 @@ async function mbDashOps(ff) {
     onCall,
     liveSeats,
     target: mbDashPaceTarget(list, liveSeats),
-    ringing: ringing == null ? 0 : ringing,
+    ringing: ringing == null ? null : ringing,
     pool: null,
     firmName,
     ff,
@@ -334,7 +352,7 @@ async function mbDashOpsSlow(ops) {
   ops.camps.forEach((camp) => { camp.left = remain.map[camp.id] == null ? null : remain.map[camp.id]; });
   ops.pool = remain.ok
     ? ops.ids.reduce((sum, id) => sum + (remain.map[id] || 0), 0)
-    : ((await mbDashCount(`contacts?select=id&status=in.(pending,no_answer,callback)&campaign_id=in.(${ops.ids.join(',')})`)) || 0);
+    : null;
   return ops;
 }
 

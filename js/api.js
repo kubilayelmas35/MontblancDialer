@@ -88,6 +88,29 @@ const _mbAllCache = new Map();
 const _mbAllFlight = new Map();
 const _mbFetchEpoch = new Map();
 const MB_ALL_TTL = 20000;
+const _mbShare = new Map();
+const _mbShareFlight = new Map();
+const MB_SHARE_TTL = 45000;
+
+function mbShareKey(path) {
+  const text = String(path || '');
+  const root = _mbPathRoot(text);
+  if (root !== 'users' && root !== 'campaigns' && root !== 'firms') return '';
+  if (/settings/i.test(text)) return '';
+  if (!/select=id,name/.test(text)) return '';
+  return text;
+}
+
+function mbShareDrop(root) {
+  const name = String(root || '').split('?')[0];
+  if (name !== 'users' && name !== 'campaigns' && name !== 'firms') return;
+  for (const key of [..._mbShare.keys()]) {
+    if (_mbPathRoot(key) === name) _mbShare.delete(key);
+  }
+  for (const key of [..._mbShareFlight.keys()]) {
+    if (_mbPathRoot(key) === name) _mbShareFlight.delete(key);
+  }
+}
 
 function mbFetchAllBase(path) {
   let base = String(path || '');
@@ -239,7 +262,30 @@ function sbAcquire(waitMs) {
 async function sb(path, opts={}) {
 const method = String(opts?.method || 'GET').toUpperCase();
 const read = method === 'GET' || method === 'HEAD';
+const shareKey = read ? mbShareKey(path) : '';
+if (!read) mbShareDrop(_mbPathRoot(path));
+if (shareKey) {
+  const hit = _mbShare.get(shareKey);
+  if (hit && Date.now() - hit.at < MB_SHARE_TTL) {
+    return Array.isArray(hit.rows) ? hit.rows.slice() : hit.rows;
+  }
+  const flight = _mbShareFlight.get(shareKey);
+  if (flight) return flight;
+}
 const timeoutMs = Number(opts.timeoutMs || (read ? 6000 : 20000));
+if (shareKey) {
+  const job = sbRead(path, opts, method, read, timeoutMs);
+  _mbShareFlight.set(shareKey, job);
+  job.finally(() => {
+    if (_mbShareFlight.get(shareKey) === job) _mbShareFlight.delete(shareKey);
+  });
+  return job;
+}
+return sbRead(path, opts, method, read, timeoutMs);
+}
+
+async function sbRead(path, opts, method, read, timeoutMs) {
+const shareKey = read ? mbShareKey(path) : '';
 let held = false;
 try {
   await sbAcquire(read ? 6000 : 12000);
@@ -300,8 +346,11 @@ if (method !== 'GET' && method !== 'HEAD') mbForgetFetch(_mbPathRoot(path));
 if (r.status === 204) return null;
 const txt = await r.text();
 if (!txt || !txt.trim()) return null;
-try { return JSON.parse(txt); }
-catch(e) { return null; }
+try {
+  const parsed = JSON.parse(txt);
+  if (shareKey && parsed != null) _mbShare.set(shareKey, { at: Date.now(), rows: parsed });
+  return parsed;
+} catch(e) { return null; }
 }
 
 async function sbUpsert(table, data, onConflict) {
@@ -318,7 +367,10 @@ headers: {
 },
 body: JSON.stringify(data)
 });
-if (res.ok || res.status === 409) mbForgetFetch(_mbPathRoot(table));
+if (res.ok || res.status === 409) {
+  mbForgetFetch(_mbPathRoot(table));
+  mbShareDrop(_mbPathRoot(table));
+}
 // 409 conflict durumunda PATCH ile dene
 if (res.status === 409 && data[onConflict]) {
 await fetch(`${SB_URL}/rest/v1/${table}?${onConflict}=eq.${data[onConflict]}`, {
