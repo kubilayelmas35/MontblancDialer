@@ -176,11 +176,16 @@ function mbWithLiveStatus(rows) {
 
 async function mbAnnouncePresence() {
   if (!currentUser?.id || typeof sb !== 'function') return;
-  const rows = await sb(`agent_sessions?agent_id=eq.${currentUser.id}&select=status&limit=1`).catch(() => []);
+  const rows = await sb(`agent_sessions?agent_id=eq.${currentUser.id}&select=status,break_start&limit=1`).catch(() => []);
   const st = String(rows?.[0]?.status || '');
   const onDialer = ['ready', 'calling', 'on_call', 'wrapping', 'break'].includes(st);
   if (onDialer && typeof setDialerStatus === 'function') {
     setDialerStatus(st);
+    const breakMs = new Date(rows?.[0]?.break_start || '').getTime();
+    if (st === 'break' && dialerStatus === 'break' && Number.isFinite(breakMs) && breakMs <= Date.now() && Date.now() - breakMs < 86400000) {
+      _breakStartedAt = breakMs;
+      if (typeof refreshBreakCustEmpty === 'function') refreshBreakCustEmpty();
+    }
     sb(`agent_sessions?agent_id=eq.${currentUser.id}`, {
       method: 'PATCH',
       prefer: 'return=minimal',
@@ -862,8 +867,8 @@ function mbChipWhen(iso) {
 }
 
 async function mbLoadLiveRows(ff) {
-  const rich = 'agent_id,agent_name,status,break_code,campaign_id,current_contact_name,call_started_at,call_start,updated_at,last_seen';
-  const mid = 'agent_id,agent_name,status,break_code,campaign_id,current_contact_name,call_started_at,updated_at,last_seen';
+  const rich = 'agent_id,agent_name,status,break_code,break_start,login_at,campaign_id,current_contact_name,call_started_at,call_start,updated_at,last_seen';
+  const mid = 'agent_id,agent_name,status,break_code,break_start,campaign_id,current_contact_name,call_started_at,updated_at,last_seen';
   const plain = 'agent_id,agent_name,status,campaign_id,current_contact_name,call_started_at,updated_at,last_seen';
   try {
     return (await sb(`agent_sessions?select=${rich}${ff}`)) || [];
@@ -4497,7 +4502,7 @@ async function renderDashLiveAgents() {
   if (!live) return;
   const ff = (typeof getFirmFilter === 'function' ? getFirmFilter('&') : '') || '';
   const quick = { timeoutMs: 4000 };
-  const cols = 'agent_id,agent_name,status,break_code,campaign_id,queue_id,firm_id,current_contact_id,current_contact_name,current_contact_phone,call_started_at,call_start,updated_at,last_seen';
+  const cols = 'agent_id,agent_name,status,break_code,break_start,login_at,campaign_id,queue_id,firm_id,current_contact_id,current_contact_name,current_contact_phone,call_started_at,call_start,updated_at,last_seen';
   const [sessionsRaw, camps, queues] = await Promise.all([
     sb(`agent_sessions?select=${cols}&order=agent_name.asc${ff}`, quick).catch(() => null),
     sb(`campaigns?select=id,name${ff}`, quick).catch(() => null),
@@ -4505,7 +4510,7 @@ async function renderDashLiveAgents() {
   ]);
   const sessions = Array.isArray(sessionsRaw)
     ? sessionsRaw
-    : await sb(`agent_sessions?select=agent_id,agent_name,status,campaign_id,current_contact_name,call_started_at,updated_at,last_seen&order=agent_name.asc${ff}`, quick).catch(() => null);
+    : await sb(`agent_sessions?select=agent_id,agent_name,status,break_start,campaign_id,current_contact_name,call_started_at,updated_at,last_seen&order=agent_name.asc${ff}`, quick).catch(() => null);
   if (!Array.isArray(sessions)) return;
   if (Array.isArray(camps)) {
     _dashLiveCamps = {};

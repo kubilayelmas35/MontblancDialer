@@ -1609,7 +1609,7 @@ async function opsTickLive() {
   }
   const ff = (typeof getFirmFilter === 'function' ? getFirmFilter('&') : '') || '';
   try {
-    const rows = await sb(`agent_sessions?select=agent_id,agent_name,status,campaign_id,current_contact_name,call_started_at,call_start,updated_at,last_seen${ff}`) || [];
+    const rows = await sb(`agent_sessions?select=agent_id,agent_name,status,break_start,campaign_id,current_contact_name,call_started_at,call_start,updated_at,last_seen${ff}`) || [];
     opsPaintLive(rows);
   } catch (e) {}
 }
