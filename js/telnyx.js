@@ -513,6 +513,7 @@ if (typeof applySavedMicToTelnyx === 'function') applySavedMicToTelnyx();
 const mine = () => _telnyxClient === client;
 client.on('telnyx.ready', () => {
 if (!mine()) return;
+if (window._telnyxDownWait) { clearTimeout(window._telnyxDownWait); window._telnyxDownWait = null; }
 telnyxReady = true;
 updateConnectionStatus('connected');
 toast(typeof t === 'function' ? t('dial.health.push.line') : 'Hat bağlantısı hazır', 'ok');
@@ -522,9 +523,13 @@ if (!mine()) return;
 toast('❌ Hat bağlantı hatası: ' + (err?.message||'bağlantı hatası'), 'err');
 });
 client.on('telnyx.socket.close', () => {
-if (!mine()) return;
-telnyxReady = false;
-updateConnectionStatus('disconnected');
+if (!mine() || window._telnyxDownWait || !telnyxReady) return;
+window._telnyxDownWait = setTimeout(() => {
+  window._telnyxDownWait = null;
+  if (!mine()) return;
+  telnyxReady = false;
+  updateConnectionStatus('disconnected');
+}, 6000);
 });
 client.on('telnyx.notification', (n) => {
 if (!mine()) return;

@@ -347,12 +347,38 @@ function renderAgents() {
 
 async function agentFetchCounts(ff) {
   const day = typeof mbBusinessToday === 'function' ? mbBusinessToday() : new Date().toISOString().slice(0, 10);
-  const pack = typeof mbFetchDashCallPack === 'function'
-    ? await mbFetchDashCallPack(day, day, ff, '', 'today', false, { detail: true })
-    : null;
+  if (typeof sb !== 'function' || typeof mbUnpackCallPack !== 'function') return null;
+  const gte = typeof mbInstantGte === 'function' ? mbInstantGte(day) : `${day}T00:00:00`;
+  const lte = typeof mbInstantLte === 'function' ? mbInstantLte(day) : `${day}T23:59:59`;
+  let firm = typeof getActiveFirmId === 'function' ? getActiveFirmId() : '';
+  if (!firm) {
+    const hit = String(ff || '').match(/firm_id=eq\.([0-9a-f-]{36})/i);
+    if (hit) firm = hit[1];
+  }
+  let pack = null;
+  try {
+    const raw = await sb('rpc/mb_dash_call_pack', {
+      method: 'POST',
+      timeoutMs: 4000,
+      body: JSON.stringify({
+        p_from: gte,
+        p_to: lte,
+        p_firm: firm || null,
+        p_agent: null,
+        p_grain: 'hour',
+        p_termin_only: false,
+        p_ai: false,
+        p_detail: true,
+      }),
+    });
+    pack = mbUnpackCallPack(raw);
+  } catch (_) {
+    return null;
+  }
+  if (!pack) return null;
   const calls = {};
   const appts = {};
-  (pack?.agents || []).forEach((row) => {
+  (pack.agents || []).forEach((row) => {
     const id = String(row?.id || '');
     if (!id) return;
     calls[id] = Number(row.n) || 0;
@@ -376,7 +402,7 @@ async function agentsRefreshLive() {
   const ff = typeof getFirmFilter === 'function' ? getFirmFilter('&') : '';
   try {
     const [sessions, counts] = await Promise.all([
-      sb(`agent_sessions?select=agent_id,status,campaign_id,last_seen,updated_at${ff}`).catch(() => null),
+      sb(`agent_sessions?select=agent_id,status,campaign_id,last_seen,updated_at${ff}`, { timeoutMs: 4000 }).catch(() => null),
       agentFetchCounts(ff),
     ]);
     if (gen !== _agentsLoadGen) return;
@@ -403,16 +429,16 @@ async function loadAgents() {
   try {
     const ff = getFirmFilter('&');
     const fid = typeof getActiveFirmId === 'function' ? getActiveFirmId() : '';
-    const [users, camps, sessions, counts, scopeFirms, scopeCustomers, sipRows] = await Promise.all([
-      sb(`users?select=id,name,email,role,is_active,firm_id,payroll_category_id,payroll_category_months${ff}&role=in.(agent,qc,firm_admin,field_agent,super_admin)&order=name.asc`),
-      sb(`campaigns?select=id,name,firm_id,settings${ff}&order=name.asc`),
-      sb(`agent_sessions?select=agent_id,status,campaign_id,last_seen,updated_at${ff}`),
-      agentFetchCounts(ff),
-      sb(fid ? `firms?id=eq.${fid}&select=id,settings:settings_public` : 'firms?select=id,settings:settings_public').catch(() => []),
+    const quick = { timeoutMs: 4000 };
+    const [users, camps, sessions, scopeFirms, scopeCustomers, sipRows] = await Promise.all([
+      sb(`users?select=id,name,email,role,is_active,firm_id,payroll_category_id${ff}&role=in.(agent,qc,firm_admin,field_agent,super_admin)&order=name.asc`, quick),
+      sb(`campaigns?select=id,name,firm_id,personnel_off:settings->personnel_off${ff}&order=name.asc`, quick),
+      sb(`agent_sessions?select=agent_id,status,campaign_id,last_seen,updated_at${ff}`, quick),
+      sb(fid ? `firms?id=eq.${fid}&select=id,settings:settings_public` : 'firms?select=id,settings:settings_public', quick).catch(() => []),
       sb(fid
         ? `customers?firm_id=eq.${fid}&is_active=eq.true&select=id,name,code,firm_id&order=name.asc`
-        : 'customers?is_active=eq.true&select=id,name,code,firm_id&order=name.asc&limit=400').catch(() => []),
-      sb(`user_sip?select=user_id,extension${ff}`).catch(() => []),
+        : 'customers?is_active=eq.true&select=id,name,code,firm_id&order=name.asc&limit=400', quick).catch(() => []),
+      sb(`user_sip?select=user_id,extension${ff}`, quick).catch(() => []),
     ]);
     if (gen !== _agentsLoadGen) return;
     window._agentCustomers = scopeCustomers || [];
@@ -437,18 +463,29 @@ async function loadAgents() {
     const extById = {};
     (sipRows || []).forEach((row) => { if (row?.user_id) extById[row.user_id] = row.extension || ''; });
     _agentUsers = (users || []).map((user) => ({ ...user, sip_extension: extById[user.id] || '' }));
-    _agentCamps = (camps || []).slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'tr'));
+    _agentCamps = (camps || []).map((camp) => ({
+      ...camp,
+      settings: { personnel_off: camp.personnel_off || camp.settings?.personnel_off || [] },
+    })).sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'tr'));
     agentStoreSessions(sessions || []);
-    _agentCallMap = counts.calls;
-    _agentApptMap = counts.appts;
     const search = document.getElementById('agents-search');
     if (search && search.value !== _agentSearch) search.value = _agentSearch;
     paintAgentFacets();
     renderAgents();
     if (document.getElementById('page-agents')?.classList.contains('active')) agentsStartPoll();
+    const counts = await agentFetchCounts(ff);
+    if (gen !== _agentsLoadGen || !counts) return;
+    _agentCallMap = counts.calls;
+    _agentApptMap = counts.appts;
+    renderAgents();
   } catch (e) {
     console.error(e);
     if (gen !== _agentsLoadGen || !grid) return;
+    if (_agentUsers.length) {
+      if (typeof toast === 'function') toast(e?.message || 'Temsilci listesi yenilenemedi', 'err');
+      renderAgents();
+      return;
+    }
     grid.innerHTML = `<div style="color:var(--red);padding:24px;">Hata: ${agentEsc(e?.message || 'Bilinmeyen hata')}</div>`;
   }
 }

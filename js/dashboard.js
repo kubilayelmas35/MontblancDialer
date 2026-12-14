@@ -123,32 +123,40 @@ function mbStartFloorWatch() {
 
 function mbStartPresenceBeat() {
   if (window._mbPresenceBeat) return;
+  let presenceBusy = false;
   const beat = async () => {
-    if (!currentUser?.id || typeof sb !== 'function') return;
+    if (presenceBusy || !currentUser?.id || typeof sb !== 'function') return;
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-    const st = typeof dialerStatus === 'string' ? dialerStatus : '';
-    const rows = await sb(`agent_sessions?agent_id=eq.${currentUser.id}&select=status,last_seen&limit=1`).catch(() => []);
-    const prev = rows?.[0] || {};
-    const seenMs = new Date(prev.last_seen || 0).getTime();
-    const stale = !Number.isFinite(seenMs) || Date.now() - seenMs > mbLiveSeenMs();
-    const now = new Date().toISOString();
-    const remote = String(prev.status || '');
-    if (typeof mbNoteRemoteFloor === 'function' && mbNoteRemoteFloor(remote)) return;
-    const held = window._mbFloorHold === 'offline' || window._mbFloorHold === 'break';
-    const body = { last_seen: now };
-    const dialerLive = ['ready', 'calling', 'on_call', 'wrapping', 'break'].includes(st);
-    const want = held ? window._mbFloorHold : (dialerLive ? st : 'online');
-    if (stale || String(prev.status || '') !== want) {
-      body.status = want;
-      body.updated_at = now;
-      window._mbSelfStatus = want;
-      window._mbSelfStatusAt = Date.now();
+    presenceBusy = true;
+    try {
+      const st = typeof dialerStatus === 'string' ? dialerStatus : '';
+      const rows = await sb(`agent_sessions?agent_id=eq.${currentUser.id}&select=status,last_seen&limit=1`, { timeoutMs: 4000 }).catch(() => null);
+      const prev = Array.isArray(rows) ? (rows[0] || {}) : null;
+      const now = new Date().toISOString();
+      if (prev && typeof mbNoteRemoteFloor === 'function' && mbNoteRemoteFloor(String(prev.status || ''))) return;
+      const body = { last_seen: now };
+      if (prev) {
+        const seenMs = new Date(prev.last_seen || 0).getTime();
+        const stale = !Number.isFinite(seenMs) || Date.now() - seenMs > mbLiveSeenMs();
+        const held = window._mbFloorHold === 'offline' || window._mbFloorHold === 'break';
+        const dialerLive = ['ready', 'calling', 'on_call', 'wrapping', 'break'].includes(st);
+        const want = held ? window._mbFloorHold : (dialerLive ? st : 'online');
+        if (stale || String(prev.status || '') !== want) {
+          body.status = want;
+          body.updated_at = now;
+          window._mbSelfStatus = want;
+          window._mbSelfStatusAt = Date.now();
+        }
+      }
+      await sb(`agent_sessions?agent_id=eq.${currentUser.id}`, {
+        method: 'PATCH',
+        prefer: 'return=minimal',
+        timeoutMs: 4000,
+        body: JSON.stringify(body),
+      });
+    } catch (_) {} finally {
+      presenceBusy = false;
     }
-    sb(`agent_sessions?agent_id=eq.${currentUser.id}`, {
-      method: 'PATCH',
-      prefer: 'return=minimal',
-      body: JSON.stringify(body),
-    }).catch(() => {});
   };
   beat();
   window._mbPresenceBeat = setInterval(beat, 20000);

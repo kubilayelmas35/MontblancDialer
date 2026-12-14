@@ -291,29 +291,9 @@ function mbSipConnect(attempt) {
     _sipUa = ua;
 
     const mine = () => _sipUa === ua;
-
-    ua.on('connected', () => {
-      if (!mine()) return;
-      if (!cfg.register) {
-        _sipConnecting = false;
-        telnyxReady = true;
-        if (typeof updateConnectionStatus === 'function') updateConnectionStatus('connected');
-        if (typeof toast === 'function') {
-          toast(typeof t === 'function' ? t('dial.health.push.line') : 'Hat bağlantısı hazır', 'ok');
-        }
-      }
-    });
-
-    ua.on('disconnected', () => {
-      if (!mine()) return;
-      _sipConnecting = false;
-      telnyxReady = false;
-      if (typeof updateConnectionStatus === 'function') updateConnectionStatus('disconnected');
-      if (typeof mbNotePoolLine === 'function') mbNotePoolLine(false);
-    });
-
-    ua.on('registered', () => {
-      if (!mine()) return;
+    let downWait = null;
+    const lineBack = () => {
+      if (downWait) { clearTimeout(downWait); downWait = null; }
       _sipConnecting = false;
       telnyxReady = true;
       if (typeof updateConnectionStatus === 'function') updateConnectionStatus('connected');
@@ -321,24 +301,46 @@ function mbSipConnect(attempt) {
         toast(typeof t === 'function' ? t('dial.health.push.line') : 'Hat bağlantısı hazır', 'ok');
       }
       if (typeof mbNotePoolLine === 'function') mbNotePoolLine(true);
+    };
+    const lineDownSoon = (toastMsg) => {
+      if (!mine() || downWait || !telnyxReady) return;
+      downWait = setTimeout(() => {
+        downWait = null;
+        if (!mine()) return;
+        telnyxReady = false;
+        if (typeof updateConnectionStatus === 'function') updateConnectionStatus('disconnected');
+        if (typeof mbNotePoolLine === 'function') mbNotePoolLine(false);
+        if (toastMsg && typeof toast === 'function') toast(toastMsg, 'err');
+      }, 6000);
+    };
+
+    ua.on('connected', () => {
+      if (!mine()) return;
+      if (!cfg.register) lineBack();
+    });
+
+    ua.on('disconnected', () => {
+      if (!mine()) return;
+      _sipConnecting = false;
+      lineDownSoon('');
+    });
+
+    ua.on('registered', () => {
+      if (!mine()) return;
+      lineBack();
     });
 
     ua.on('unregistered', () => {
       if (!mine() || !cfg.register) return;
-      telnyxReady = false;
-      if (typeof updateConnectionStatus === 'function') updateConnectionStatus('disconnected');
-      if (typeof mbNotePoolLine === 'function') mbNotePoolLine(false);
+      lineDownSoon('');
     });
 
     ua.on('registrationFailed', (e) => {
       if (!mine()) return;
       _sipConnecting = false;
-      telnyxReady = false;
-      if (typeof updateConnectionStatus === 'function') updateConnectionStatus('disconnected');
-      if (typeof mbNotePoolLine === 'function') mbNotePoolLine(false);
-      if (typeof toast === 'function') {
-        toast('❌ SIP kayıt hatası: ' + (e?.cause || e?.response?.reason_phrase || 'failed'), 'err');
-      }
+      const msg = '❌ SIP kayıt hatası: ' + (e?.cause || e?.response?.reason_phrase || 'failed');
+      if (telnyxReady) lineDownSoon(msg);
+      else if (typeof toast === 'function') toast(msg, 'err');
     });
 
     ua.on('newRTCSession', (data) => {
