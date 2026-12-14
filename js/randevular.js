@@ -338,15 +338,10 @@ async function _rdFetchRows(from, to) {
   const cols =
     'id,contact_id,slot_id,termin_tarih,kayit_tarihi,durum,nachname,telefonnummer,telefon2,strasse,plz,ortschaft,hausart,baujahr,qm,heizung,alter_der_heizung,verbrauch_pro_jahr,personen,interesse_an_pv,agent_id,campaign_id,customer_id,firm_id,agent_notu,qc_notu,form_ek';
   const bounds = _rdBounds(from, to);
-  let q = `appointments?select=${cols},users(name),campaigns(name),customers(name,code)${ff}`;
-  q += `&termin_tarih=gte.${bounds.gte}&termin_tarih=lte.${bounds.lte}&order=termin_tarih.desc,id.desc`;
-  let rows = [];
-  try {
-    rows = typeof mbFetchAll === 'function' ? await mbFetchAll(q) : (await sb(q).catch(() => [])) || [];
-  } catch (_) {
-    q = `appointments?select=${cols}${ff}&termin_tarih=gte.${bounds.gte}&termin_tarih=lte.${bounds.lte}&order=termin_tarih.desc,id.desc`;
-    rows = typeof mbFetchAll === 'function' ? await mbFetchAll(q).catch(() => []) : (await sb(q).catch(() => [])) || [];
-    if (rows?.length) {
+  const q = `appointments?select=${cols}${ff}&termin_tarih=gte.${bounds.gte}&termin_tarih=lte.${bounds.lte}&order=termin_tarih.desc,id.desc`;
+  let rows = typeof mbFetchAll === 'function' ? await mbFetchAll(q).catch(() => []) : (await sb(q).catch(() => [])) || [];
+  rows = Array.isArray(rows) ? rows : [];
+  if (rows.length) {
       const aIds = [...new Set(rows.map((r) => r.agent_id).filter(Boolean))];
       const cIds = [...new Set(rows.map((r) => r.campaign_id).filter(Boolean))];
       const uIds = [...new Set(rows.map((r) => r.customer_id).filter(Boolean))];
@@ -369,7 +364,6 @@ async function _rdFetchRows(from, to) {
         campaigns: r.campaign_id && campMap[r.campaign_id] ? { name: campMap[r.campaign_id].name } : null,
         customers: r.customer_id && custMap[r.customer_id] ? custMap[r.customer_id] : null,
       }));
-    }
   }
   rows = Array.isArray(rows) ? rows : [];
 

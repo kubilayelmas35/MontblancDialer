@@ -361,24 +361,44 @@ function geoPost(target, msg) {
   try { target.postMessage(msg, window.location.origin); } catch (_) {}
 }
 
-async function mbGeoconMbCounts(target) {
-  const firmQuery = geoMbFirmQuery();
-  if (firmQuery == null) {
-    geoPost(target, { type: 'GEO_MB_COUNTS', counts: {} });
-    return;
+let _geoPlzCache = null;
+let _geoPlzFlight = null;
+
+function mbGeoconPack(campaignId) {
+  const view = typeof geoViewFirmIds === 'function' ? geoViewFirmIds() : { superAdmin: false, ids: [] };
+  if (!view.superAdmin && !view.ids.length) return Promise.resolve(null);
+  const firm = view.ids.length === 1 ? view.ids[0] : null;
+  const firms = view.ids.length > 1 ? view.ids : null;
+  const camp = geoCampId(campaignId) || null;
+  const key = `${firm || (firms ? firms.join(',') : '*')}|${camp || ''}`;
+  if (_geoPlzCache && _geoPlzCache.key === key && Date.now() - _geoPlzCache.at < 20000) {
+    return Promise.resolve(_geoPlzCache.data);
   }
-  let rows = [];
-  try {
-    const got = await mbFetchAll(`appointments?select=plz${firmQuery}&order=id.asc`);
-    rows = Array.isArray(got) ? got : [];
-  } catch (_) { rows = []; }
-  const counts = {};
-  rows.forEach((row) => {
-    const code = geoPlzCode(row.plz);
-    if (!code) return;
-    counts[code] = (counts[code] || 0) + 1;
+  if (_geoPlzFlight && _geoPlzFlight.key === key) return _geoPlzFlight.promise;
+  const promise = (async () => {
+    const raw = await sb('rpc/mb_geocon_plz', {
+      method: 'POST',
+      body: JSON.stringify({ p_firm: firm, p_firms: firms, p_campaign: camp }),
+    });
+    const data = raw && (raw.counts || raw.top || raw.upcoming) ? raw : (Array.isArray(raw) ? raw[0] : null);
+    const pack = {
+      counts: (data && data.counts) || {},
+      top: (data && data.top) || [],
+      upcoming: (data && data.upcoming) || [],
+    };
+    _geoPlzCache = { key, at: Date.now(), data: pack };
+    return pack;
+  })().catch(() => null);
+  _geoPlzFlight = { key, promise };
+  promise.finally(() => {
+    if (_geoPlzFlight && _geoPlzFlight.promise === promise) _geoPlzFlight = null;
   });
-  geoPost(target, { type: 'GEO_MB_COUNTS', counts });
+  return promise;
+}
+
+async function mbGeoconMbCounts(target) {
+  const pack = await mbGeoconPack('');
+  geoPost(target, { type: 'GEO_MB_COUNTS', counts: (pack && pack.counts) || {} });
 }
 
 async function mbGeoconMbLeads(target, plz, requestId) {
@@ -390,12 +410,12 @@ async function mbGeoconMbLeads(target, plz, requestId) {
   }
   const bare = String(Number(code));
   const plzFilter = bare && bare !== code ? `&or=(plz.eq.${code},plz.eq.${bare})` : `&plz=eq.${code}`;
-  const rich = `appointments?select=id,termin_tarih,durum,nachname,telefonnummer,strasse,ortschaft,plz,campaigns(name),firms(name)${firmQuery}${plzFilter}&order=termin_tarih.desc,id.desc`;
-  const plain = `appointments?select=id,termin_tarih,durum,nachname,telefonnummer,strasse,ortschaft,plz${firmQuery}${plzFilter}&order=termin_tarih.desc,id.desc`;
+  const rich = `appointments?select=id,termin_tarih,durum,nachname,telefonnummer,strasse,ortschaft,plz,campaigns(name),firms(name)${firmQuery}${plzFilter}&order=termin_tarih.desc,id.desc&limit=400`;
+  const plain = `appointments?select=id,termin_tarih,durum,nachname,telefonnummer,strasse,ortschaft,plz${firmQuery}${plzFilter}&order=termin_tarih.desc,id.desc&limit=400`;
   let rows = null;
-  try { rows = await mbFetchAll(rich); } catch (_) { rows = null; }
+  try { rows = await sb(rich); } catch (_) { rows = null; }
   if (!Array.isArray(rows)) {
-    try { rows = await mbFetchAll(plain); } catch (_) { rows = []; }
+    try { rows = await sb(plain); } catch (_) { rows = []; }
   }
   const items = (rows || []).map((row) => {
     const camp = row.campaigns && row.campaigns.name ? row.campaigns.name : '';
@@ -459,12 +479,12 @@ async function mbGeoconMbBulk(target, plzList, requestId) {
     if (bare && bare !== code) forms.add(bare);
   });
   const filter = `&plz=in.(${[...forms].join(',')})`;
-  const rich = `appointments?select=id,termin_tarih,durum,nachname,telefonnummer,strasse,ortschaft,plz,campaigns(name),firms(name)${firmQuery}${filter}&order=termin_tarih.desc,id.desc`;
-  const plain = `appointments?select=id,termin_tarih,durum,nachname,telefonnummer,strasse,ortschaft,plz${firmQuery}${filter}&order=termin_tarih.desc,id.desc`;
+  const rich = `appointments?select=id,termin_tarih,durum,nachname,telefonnummer,strasse,ortschaft,plz,campaigns(name),firms(name)${firmQuery}${filter}&order=termin_tarih.desc,id.desc&limit=800`;
+  const plain = `appointments?select=id,termin_tarih,durum,nachname,telefonnummer,strasse,ortschaft,plz${firmQuery}${filter}&order=termin_tarih.desc,id.desc&limit=800`;
   let rows = null;
-  try { rows = await mbFetchAll(rich); } catch (_) { rows = null; }
+  try { rows = await sb(rich); } catch (_) { rows = null; }
   if (!Array.isArray(rows)) {
-    try { rows = await mbFetchAll(plain); } catch (_) { rows = []; }
+    try { rows = await sb(plain); } catch (_) { rows = []; }
   }
   geoPost(target, { type: 'GEO_MB_BULK', requestId, items: geoApptItems(rows), ok: true });
 }
@@ -512,31 +532,8 @@ function geoCampId(value) {
 async function mbGeoconUpcoming(target, campaignId) {
   if (!target || target === window || typeof sb !== 'function') return;
   const day = geoBerlinDay(1);
-  let query = `appointments?select=id,plz,ortschaft,durum&termin_tarih=gte.${day}T00:00:00&termin_tarih=lte.${day}T23:59:59&durum=not.in.(iptal,basarisiz)&order=termin_tarih.asc,id.asc`;
-  const camp = geoCampId(campaignId);
-  if (camp) query += `&campaign_id=eq.${camp}`;
-  const firmQuery = geoMbFirmQuery();
-  if (firmQuery == null) {
-    try { target.postMessage({ type: 'GEO_UPCOMING_PLZ', items: [], detail: [], dayLabel: day }, window.location.origin); } catch (_) {}
-    return;
-  }
-  query += firmQuery;
-  let rows = [];
-  try {
-    const got = await mbFetchAll(query);
-    rows = Array.isArray(got) ? got : [];
-  } catch (_) { rows = []; }
-  const grouped = new Map();
-  rows.forEach((row) => {
-    const plz = String(row.plz || '').replace(/\D/g, '');
-    if (plz.length < 4) return;
-    const code = plz.padStart(5, '0').slice(-5);
-    const cur = grouped.get(code) || { plz: code, count: 0, city: row.ortschaft || '' };
-    cur.count += 1;
-    if (!cur.city && row.ortschaft) cur.city = row.ortschaft;
-    grouped.set(code, cur);
-  });
-  const items = [...grouped.values()].sort((a, b) => b.count - a.count || a.plz.localeCompare(b.plz));
+  const pack = await mbGeoconPack(campaignId);
+  const items = (pack && pack.upcoming) || [];
   try {
     target.postMessage({ type: 'GEO_UPCOMING_PLZ', items, detail: items, dayLabel: day }, window.location.origin);
   } catch (_) {}
@@ -544,32 +541,8 @@ async function mbGeoconUpcoming(target, campaignId) {
 
 async function mbGeoconTop(target, campaignId) {
   if (!target || target === window || typeof sb !== 'function') return;
-  const from = geoBerlinDay(-180);
-  let query = `appointments?select=id,plz,ortschaft&termin_tarih=gte.${from}T00:00:00&durum=not.in.(iptal,basarisiz)&order=termin_tarih.asc,id.asc`;
-  const camp = geoCampId(campaignId);
-  if (camp) query += `&campaign_id=eq.${camp}`;
-  const firmQuery = geoMbFirmQuery();
-  if (firmQuery == null) {
-    try { target.postMessage({ type: 'GEO_TOP_PLZ', items: [] }, window.location.origin); } catch (_) {}
-    return;
-  }
-  query += firmQuery;
-  let rows = [];
-  try {
-    const got = await mbFetchAll(query);
-    rows = Array.isArray(got) ? got : [];
-  } catch (_) { rows = []; }
-  const grouped = new Map();
-  rows.forEach((row) => {
-    const plz = String(row.plz || '').replace(/\D/g, '');
-    if (plz.length < 4) return;
-    const code = plz.padStart(5, '0').slice(-5);
-    const cur = grouped.get(code) || { plz: code, count: 0, city: row.ortschaft || '' };
-    cur.count += 1;
-    if (!cur.city && row.ortschaft) cur.city = row.ortschaft;
-    grouped.set(code, cur);
-  });
-  const items = [...grouped.values()].sort((a, b) => b.count - a.count || a.plz.localeCompare(b.plz)).slice(0, 20);
+  const pack = await mbGeoconPack(campaignId);
+  const items = (pack && pack.top) || [];
   try { target.postMessage({ type: 'GEO_TOP_PLZ', items }, window.location.origin); } catch (_) {}
 }
 
