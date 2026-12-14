@@ -53,7 +53,7 @@ function mbStartLiveWatch() {
 function mbPresenceLeave() {
   if (!currentUser?.id || typeof sb !== 'function' || typeof SB_URL !== 'string') return;
   const st = typeof dialerStatus === 'string' ? dialerStatus : '';
-  if (st === 'on_call' || st === 'calling') return;
+  if (st === 'on_call' || st === 'calling' || st === 'wrapping') return;
   const now = new Date().toISOString();
   fetch(`${SB_URL}/rest/v1/agent_sessions?agent_id=eq.${currentUser.id}`, {
     method: 'PATCH',
@@ -68,6 +68,8 @@ function mbApplyRemoteFloor(status) {
   if (!next || typeof setDialerStatus !== 'function') return false;
   const local = typeof dialerStatus === 'string' ? dialerStatus : '';
   if (next === 'ready' && (local === 'calling' || local === 'on_call' || local === 'wrapping')) return false;
+  const busy = local === 'calling' || local === 'on_call' || local === 'wrapping';
+  if (busy && next !== 'ready') return false;
   window._mbSelfStatus = next;
   window._mbSelfStatusAt = Date.now();
   window._mbFloorHold = next === 'ready' ? '' : next;
@@ -78,11 +80,6 @@ function mbApplyRemoteFloor(status) {
   } else {
     window._mbBreakHeld = false;
     window._mbManualHome = '';
-  }
-  const busy = local === 'calling' || local === 'on_call' || local === 'wrapping';
-  if (busy && next !== 'ready') {
-    if (typeof mbCancelHopper === 'function') mbCancelHopper({ refill: false });
-    if (local !== 'wrapping' && typeof hangup === 'function') hangup();
   }
   setDialerStatus(next);
   if (typeof updateSessionInDB === 'function') updateSessionInDB(next);

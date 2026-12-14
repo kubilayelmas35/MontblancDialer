@@ -380,6 +380,7 @@ function mbSipConnect(attempt) {
 }
 
 let _mbAmdPoll = null;
+let _mbAmdPollBusy = false;
 
 async function mbAmdEdge(action, payload, timeoutMs) {
   const headers = typeof mbAuthHeaders === 'function' ? mbAuthHeaders() : { 'Content-Type': 'application/json' };
@@ -423,8 +424,11 @@ function mbFinishServerAmd(row, status) {
 }
 
 async function mbPollServerAmd() {
+  if (_mbAmdPollBusy) return;
   const rows = (typeof _hopper !== 'undefined' ? _hopper : []).filter((r) => r.server);
   if (!rows.length) return;
+  _mbAmdPollBusy = true;
+  try {
   let body;
   try { body = await mbAmdEdge('poll', {}); } catch { return; }
   const legs = new Map((body.legs || []).map((leg) => [String(leg.id), leg]));
@@ -466,6 +470,9 @@ async function mbPollServerAmd() {
       if (/channel|no such|not found/i.test(msg)) mbFinishServerAmd(next, 'stuck');
       else next.serverBridgeSent = false;
     });
+  }
+  } finally {
+    _mbAmdPollBusy = false;
   }
 }
 

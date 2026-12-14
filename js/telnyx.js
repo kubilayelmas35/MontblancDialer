@@ -1681,27 +1681,39 @@ async function mbSweepOwnCalling(fallbackStatus) {
   if (currentContact?.id && (dialerStatus === 'on_call' || dialerStatus === 'wrapping')) {
     mine.add(String(currentContact.id));
   }
-  const rows = await sb(
-    `contacts?status=eq.calling&locked_by=eq.${uid}&select=id,attempt_count,campaign_id,last_called_at&limit=80`
-  ).catch(() => []);
+  let rows;
+  try {
+    rows = await sb(
+      `contacts?status=eq.calling&locked_by=eq.${uid}&select=id,attempt_count,campaign_id,last_called_at&limit=80`
+    );
+  } catch (_) {
+    return;
+  }
   const st = fallbackStatus || 'no_answer';
   const now = Date.now();
   let released = 0;
   let keptTalk = 0;
   let skippedYoung = 0;
-  await Promise.all((rows || []).map(async (row) => {
+  await Promise.all((Array.isArray(rows) ? rows : []).map(async (row) => {
     if (!row?.id || mine.has(String(row.id))) return;
-    const age = row.last_called_at ? now - Date.parse(row.last_called_at) : 999999;
-    // Yeni claim / çalma yarışı — hemen silme (sonuçlandırınca liste boşalmasın)
-    if (age < 90000) {
+    const calledAt = Date.parse(row.last_called_at || '');
+    const age = Number.isFinite(calledAt) ? now - calledAt : null;
+    // Tarihi yoksa veya yeni claim ise bu turda bırak
+    if (age == null || age < 90000) {
       skippedYoung++;
       return;
     }
-    // Konuşulmuş sonuç bekleyenleri ASLA otomatik no_answer yapma
-    const logs = await sb(
-      `call_logs?contact_id=eq.${row.id}&agent_id=eq.${uid}&select=id,duration_sec,outcome&order=started_at.desc&limit=1`
-    ).catch(() => []);
-    const log = Array.isArray(logs) ? logs[0] : null;
+    // Konuşulmuş sonuç bekleyenleri ASLA otomatik no_answer yapma. Okuma düşerse kilidi açma.
+    let logs;
+    try {
+      logs = await sb(
+        `call_logs?contact_id=eq.${row.id}&agent_id=eq.${uid}&select=id,duration_sec,outcome&order=started_at.desc&limit=1`
+      );
+    } catch (_) {
+      return;
+    }
+    if (!Array.isArray(logs)) return;
+    const log = logs[0] || null;
     if (log && !log.outcome && Number(log.duration_sec) >= 3) {
       keptTalk++;
       return;

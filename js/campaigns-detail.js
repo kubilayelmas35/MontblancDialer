@@ -1737,28 +1737,55 @@ async function openQueueOps(queueId) {
 
 let _mbStaleSweepAt = 0;
 
+function mbSweepStaleCampIds() {
+  const fid = typeof getActiveFirmId === 'function' ? getActiveFirmId() : (currentUser?.firm_id || '');
+  const list = typeof campaigns !== 'undefined' && Array.isArray(campaigns) ? campaigns : [];
+  return list
+    .filter((camp) => camp?.id && camp.status === 'active' && (!fid || String(camp.firm_id || '') === String(fid)))
+    .map((camp) => String(camp.id))
+    .filter((id) => /^[0-9a-f-]{36}$/i.test(id))
+    .slice(0, 40);
+}
+
 async function mbSweepStaleCalling(queueId) {
   if (typeof sb !== 'function') return 0;
   const scoped = /^[0-9a-f-]{36}$/i.test(String(queueId || ''));
   const now = Date.now();
   if (!scoped && now - _mbStaleSweepAt < 20000) return 0;
+  let scope = '';
+  if (scoped) scope = `&queue_id=eq.${queueId}`;
+  else {
+    const camps = mbSweepStaleCampIds();
+    if (!camps.length) return 0;
+    scope = `&campaign_id=in.(${camps.join(',')})`;
+  }
   _mbStaleSweepAt = now;
   const cutoff = new Date(now - 120000).toISOString();
-  const queue = scoped ? `&queue_id=eq.${queueId}` : '';
-  const rows = await sb(
-    `contacts?status=eq.calling&or=(last_called_at.is.null,last_called_at.lt.${encodeURIComponent(cutoff)})${queue}&select=id,locked_by&limit=80`
-  ).catch(() => []);
+  let rows;
+  try {
+    rows = await sb(
+      `contacts?status=eq.calling&or=(last_called_at.is.null,last_called_at.lt.${encodeURIComponent(cutoff)})${scope}&select=id,locked_by&limit=80`
+    );
+  } catch (_) {
+    return 0;
+  }
   const list = Array.isArray(rows) ? rows : [];
   if (!list.length) return 0;
   const owners = [...new Set(list.map((row) => String(row.locked_by || '')).filter((id) => /^[0-9a-f-]{36}$/i.test(id)))];
   const live = new Set();
   if (owners.length) {
     const seen = new Date(now - 90000).toISOString();
-    const sessions = await sb(
-      `agent_sessions?agent_id=in.(${owners.join(',')})&status=in.(calling,on_call)&last_seen=gte.${encodeURIComponent(seen)}&select=agent_id,current_contact_id&limit=80`
-    ).catch(() => []);
+    let sessions;
+    try {
+      sessions = await sb(
+        `agent_sessions?agent_id=in.(${owners.join(',')})&status=in.(calling,on_call)&last_seen=gte.${encodeURIComponent(seen)}&select=agent_id,current_contact_id&limit=80`
+      );
+    } catch (_) {
+      return 0;
+    }
+    if (!Array.isArray(sessions)) return 0;
     const blind = new Set();
-    (Array.isArray(sessions) ? sessions : []).forEach((session) => {
+    sessions.forEach((session) => {
       const contactId = String(session?.current_contact_id || '');
       if (/^[0-9a-f-]{36}$/i.test(contactId)) live.add(contactId);
       else if (session?.agent_id) blind.add(String(session.agent_id));

@@ -1777,7 +1777,6 @@ function mbNotePoolLine(up) {
       _mbPoolLineToastAt = now;
       toast(typeof t === 'function' ? t('dial.pool_line_down') : 'Hat düştü', 'warn', 2800);
     }
-    return mbServerPoolBeat('offline', []);
   }
   return mbServerPoolBeat(st, mbPoolCampaignIds());
 }
@@ -1788,8 +1787,9 @@ async function mbServerPoolBeat(status, campaigns) {
   if (typeof mbAmdEdge !== 'function') return;
   if (typeof _mbSessionToken === 'function' && !_mbSessionToken()) return;
   const raw = mbPoolSeatStatus(status);
-  const lineDown = typeof telnyxReady !== 'undefined' && !telnyxReady;
-  const st = lineDown && (raw === 'ready' || raw === 'calling') ? 'offline' : raw;
+  const lineDown = typeof telnyxReady !== 'undefined' && !telnyxReady && !_testMode && !window.__mbPoolSimulate;
+  // Kısa kesinti koltuğu çevrimdışı yapmasın. Hazır koltuk yeni arama açar; hat yokken calling kalır, kampanyalar durur.
+  const st = lineDown && raw === 'ready' ? 'calling' : raw;
   const ids = (Array.isArray(campaigns) ? campaigns : (typeof getAutoDialCampaignIds === 'function' ? getAutoDialCampaignIds() : []))
     .map((id) => String(id || ''))
     .filter((id) => /^[0-9a-f-]{36}$/i.test(id));
