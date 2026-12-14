@@ -3200,7 +3200,7 @@ function statsColumns(extras) {
     pair('calls', 'Aramalar', 'Anrufe', 'num'),
     pair('appointment', 'Randevu', 'Termin', 'num'),
     pair('negative', 'Olumsuz', 'Negativ', 'num'),
-    pair('callback', 'Geri Ara', 'Rückruf', 'num'),
+    pair('callback', 'Geri Ara', 'Wiedervorlage', 'num'),
     pair('no_answer', 'Cevap Yok', 'Kein Anspr.', 'num'),
     pair('voicemail', 'Telesekreter', 'Mailbox', 'num'),
     pair('dnc', 'Kara liste', 'Sperrliste', 'num'),
@@ -3611,7 +3611,7 @@ function chWhen(iso) {
 function chStdOutcome(key) {
   const de = typeof currentLang !== 'undefined' && currentLang === 'de';
   const tr = { appointment: 'Randevu', negative: 'Olumsuz', callback: 'Geri Ara', voicemail: 'Telesekreter', no_answer: 'Cevap Yok', dnc: 'Kara Liste' };
-  const deMap = { appointment: 'Termin', negative: 'Negativ', callback: 'Rückruf', voicemail: 'Mailbox', no_answer: 'Keine Antwort', dnc: 'Sperrliste' };
+  const deMap = { appointment: 'Termin', negative: 'Negativ', callback: 'Wiedervorlage', voicemail: 'Mailbox', no_answer: 'Keine Antwort', dnc: 'Sperrliste' };
   return (de ? deMap : tr)[statsOutcomeKey(key)] || '';
 }
 
@@ -3830,7 +3830,7 @@ function chFillOutcomeSelect(labelMap, logs, campId) {
   const std = [
     ['appointment', 'Randevu', 'Termin'],
     ['negative', 'Olumsuz', 'Negativ'],
-    ['callback', 'Geri Ara', 'Rückruf'],
+    ['callback', 'Geri Ara', 'Wiedervorlage'],
     ['no_answer', 'Cevap Yok', 'Keine Antwort'],
     ['voicemail', 'Telesekreter', 'Mailbox'],
     ['dnc', 'Kara Liste', 'Sperrliste'],

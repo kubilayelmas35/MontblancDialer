@@ -1946,7 +1946,8 @@ async function opsTickFloor() {
       const when = opsWhenFromSlot(s.tarih, s.baslangic_saat);
       const camp = opsCampName(s.campaign_id);
       if (old.durum === 'bos' && s.durum === 'kilitli') {
-        const named = typeof mbShowLockName === 'function' && mbShowLockName(s.campaign_id);
+        const named = (typeof mbIsFirmAdmin === 'function' && mbIsFirmAdmin())
+          || (typeof mbShowLockName === 'function' && mbShowLockName(s.campaign_id));
         events.push({ sound: 'pick', title: 'pick', kind: 'pick', named, actor: named ? opsPerson(s.kilitli_agent_id) : '', camp, when });
       } else if ((old.durum === 'kilitli' || old.durum === 'admin-kilitli') && s.durum === 'bos') {
         events.push({ sound: 'drop', title: 'drop', kind: 'drop', actor: opsPerson(old.kilitli_agent_id), camp, when });

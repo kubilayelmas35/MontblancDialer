@@ -1053,7 +1053,7 @@ el?.parentElement?.remove();
 const OUTCOME_I18N = {
   appointment: { tr: 'Randevu', de: 'Termin' },
   negative: { tr: 'Olumsuz', de: 'Kein Interesse' },
-  callback: { tr: 'Geri Ara', de: 'Rückruf' },
+  callback: { tr: 'Geri Ara', de: 'Wiedervorlage' },
   no_answer: { tr: 'Cevap Yok', de: 'Keine Antwort' },
   dnc: { tr: 'Kara Liste', de: 'Blacklist' },
   voicemail: { tr: 'Telesekreter', de: 'Anrufbeantworter' },

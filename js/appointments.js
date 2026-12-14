@@ -1482,7 +1482,11 @@ function makeTakvimSlotEl(slot, appt, isAdmin, colCount) {
     };
   } else if (slot.durum==='kilitli') {
     const lockedWord = typeof t === 'function' ? t('cal.filter.locked') : 'Kilitli';
-    el.innerHTML = `<div style="font-weight:650;">${lockedWord} ${slot.baslangic_saat.slice(0,5)}</div>`;
+    const showName = !!isAdmin || (typeof mbShowLockName === 'function' && mbShowLockName(slot.campaign_id));
+    const who = showName ? String(window._takvimAgentNameById?.[slot.kilitli_agent_id] || '').trim() : '';
+    const escH = typeof escapeHtml === 'function' ? escapeHtml : (v) => String(v ?? '');
+    const nameLine = who ? `<div style="font-weight:800;font-size:${fzSm}px;">${escH(who)}</div>` : '';
+    el.innerHTML = `<div style="font-weight:650;">${lockedWord} ${slot.baslangic_saat.slice(0,5)}</div>${nameLine}`;
     el.style.color = '#1e40af';
     el.onclick = (ev) => ev.stopPropagation();
   } else if (appt) {

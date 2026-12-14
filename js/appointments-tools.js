@@ -27,10 +27,8 @@ function showSlotContextMenu(e, slot, appt) {
   if (slot.durum === 'kilitli') {
     // Admin can see who locked and unlock
     if (isAdmin) {
-      if (typeof mbShowLockName === 'function' && mbShowLockName(slot.campaign_id)) {
-        const agentName = typeof mbLockerName === 'function' ? mbLockerName(slot.kilitli_agent_id) : '';
-        if (agentName) items.push({ icon:'', label:`${say('cal.detail.locker')}: ${agentName}`, onClick: null });
-      }
+      const agentName = typeof mbLockerName === 'function' ? mbLockerName(slot.kilitli_agent_id) : '';
+      if (agentName) items.push({ icon:'', label:`${say('cal.detail.locker')}: ${agentName}`, onClick: null });
       items.push({ icon:'', label: say('cal.detail.unlock'), onClick: () => unlockSlot(slot.id), yellow:true });
     }
     if (isMySlot) {

@@ -110,7 +110,7 @@ function mbDashOutcomeHtml(logs) {
     ['appointment', mbDashTr('Randevu', 'Termin'), '#34d399'],
     ['negative', mbDashTr('Olumsuz', 'Negativ'), '#f87171'],
     ['no_answer', mbDashTr('Cevap yok', 'Keine Antwort'), '#94a3b8'],
-    ['callback', mbDashTr('Geri ara', 'Rückruf'), '#38bdf8'],
+    ['callback', mbDashTr('Geri ara', 'Wiedervorlage'), '#38bdf8'],
   ];
   if (mbDashRole() !== 'agent') keys.push(['machine', mbDashTr('Telesekreter', 'Mailbox'), '#fbbf24']);
   const pack = window._dashCallPack;

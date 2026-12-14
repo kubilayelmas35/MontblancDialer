@@ -411,7 +411,7 @@ async function openTakvimSlotDetail(slot, appt) {
   const footer = document.getElementById('takvim-detail-footer');
   if (!appt) {
     const whenLoc = typeof mbLocale === 'function' ? mbLocale() : 'tr-TR';
-    const showLocker = slot.durum === 'kilitli' && isAdmin && typeof mbShowLockName === 'function' && mbShowLockName(slot.campaign_id);
+    const showLocker = slot.durum === 'kilitli' && isAdmin;
     const lockerName = showLocker ? ((typeof mbLockerName === 'function' ? mbLockerName(slot.kilitli_agent_id) : '') || '—') : '';
     const lockInfo = slot.durum==='kilitli' && isAdmin ?
       `<div style="margin-top:8px;padding:6px 10px;background:rgba(37,99,235,.08);border:1px solid rgba(37,99,235,.3);border-radius:5px;font-size:11px;">${showLocker ? `<b>${say('cal.detail.locker')}:</b> ${lockerName}<br>` : ''}<b>${say('cal.detail.locked_at')}:</b> ${slot.kilitli_at?new Date(slot.kilitli_at).toLocaleString(whenLoc):'—'}</div>` : '';
@@ -1353,7 +1353,7 @@ ${[
 </div>
 <label style="display:flex;align-items:flex-start;gap:8px;font-size:12px;cursor:pointer;">
 <input type="checkbox" id="ts-lock-name" ${cfg.show_lock_name ? 'checked' : ''}>
-<span>${escTs(tSay('cal.lockname', 'Kilitleyenin adı görünsün'))}<br><span style="color:var(--text-3);font-weight:500;">${escTs(tSay('cal.lockname.help', 'Açıksa bildirimde ve takvimde slotu kilitleyenin adı yazar. Kapalıysa kampanya, tarih ve saat yeter.'))}</span></span>
+<span>${escTs(tSay('cal.lockname', 'Kilitleyenin adı görünsün'))}<br><span style="color:var(--text-3);font-weight:500;">${escTs(tSay('cal.lockname.help', 'Açıksa bildirimde ve takvimde slotu kilitleyenin adı yazar. Kapalıysa temsilci yalnız kampanya, tarih ve saat görür. Yönetici adı yine görür.'))}</span></span>
 </label>
 </div>
 

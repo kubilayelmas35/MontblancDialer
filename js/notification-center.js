@@ -551,7 +551,9 @@ async function loadNotificationCenter() {
       const since = new Date(Date.now() - 36 * 3600 * 1000).toISOString();
       const locks = await sb(`takvim_slots?firm_id=eq.${fid}&durum=eq.kilitli&kilitli_at=gte.${since}&select=id,campaign_id,tarih,baslangic_saat,kilitli_agent_id,kilitli_at&order=kilitli_at.desc&limit=12`).catch(() => []);
       const rows = (locks || []).filter((slot) => slot?.id && String(slot.kilitli_agent_id || '') !== String(currentUser.id || ''));
-      const needNames = rows.filter((slot) => typeof mbShowLockName === 'function' && mbShowLockName(slot.campaign_id)).map((slot) => slot.kilitli_agent_id).filter(Boolean);
+      const adminSeesLock = typeof mbIsFirmAdmin === 'function' && mbIsFirmAdmin();
+      const lockNamed = (slot) => adminSeesLock || (typeof mbShowLockName === 'function' && mbShowLockName(slot.campaign_id));
+      const needNames = rows.filter(lockNamed).map((slot) => slot.kilitli_agent_id).filter(Boolean);
       if (needNames.length && typeof opsNames === 'function') await opsNames(needNames);
       else if (needNames.length) {
         window._takvimAgentNameById = window._takvimAgentNameById || {};
@@ -565,7 +567,7 @@ async function loadNotificationCenter() {
       rows.forEach((slot) => {
         const camp = (typeof opsCampName === 'function' && opsCampName(slot.campaign_id)) || notifSay('notif.slot.camp', 'Kampanya');
         const when = notifSlotWhen(slot.tarih, slot.baslangic_saat);
-        const named = typeof mbShowLockName === 'function' && mbShowLockName(slot.campaign_id);
+        const named = lockNamed(slot);
         const person = named ? ((typeof opsPerson === 'function' && opsPerson(slot.kilitli_agent_id)) || (typeof mbLockerName === 'function' ? mbLockerName(slot.kilitli_agent_id) : '')) : '';
         const body = person
           ? (typeof tReplace === 'function' ? tReplace('notif.slot.lock_name', { name: person, camp, when }) : `${person}, ${camp} kampanyasında ${when} slotunu kilitledi`)
