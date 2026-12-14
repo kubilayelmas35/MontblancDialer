@@ -710,20 +710,30 @@ return;
 }
 const impSaved = localStorage.getItem('mb_impersonation');
 _impersonation = impSaved ? JSON.parse(impSaved) : null;
+mbPaintSessionShell();
 if (document.readyState === 'loading') {
-document.addEventListener('DOMContentLoaded', () => {
-document.getElementById('page-login').style.display = 'none';
-document.getElementById('app').style.display = 'flex';
-bootApp();
-});
-} else {
-document.getElementById('page-login').style.display = 'none';
-document.getElementById('app').style.display = 'flex';
-bootApp();
-}
+document.addEventListener('DOMContentLoaded', mbStartBoot);
+setTimeout(mbStartBoot, 4000);
+} else mbStartBoot();
 }
 } catch(e) { _clearSessionStorageSafe(); }
 })();
+
+function mbPaintSessionShell() {
+  const login = document.getElementById('page-login');
+  const app = document.getElementById('app');
+  if (!login || !app || !currentUser) return false;
+  login.style.display = 'none';
+  app.style.display = 'flex';
+  return true;
+}
+
+let _mbBootStarted = false;
+function mbStartBoot() {
+  if (_mbBootStarted || !currentUser) return;
+  _mbBootStarted = true;
+  bootApp();
+}
 
 function mbLoginInk(el) {
   if (!el || el.dataset.inked === '1') return;
@@ -781,7 +791,10 @@ function mbPlayLoginIntro() {
   const classic = page.classList.contains('login-classic');
   const hidden = page.style.display === 'none';
   const hasSession = !!localStorage.getItem('mb_session');
-  const revealAll = () => page.classList.add('is-login-shown', 'is-login-box', 'is-login-fill', 'is-login-write');
+  const revealAll = () => {
+    page.classList.remove('is-login-playing');
+    page.classList.add('is-login-shown', 'is-login-box', 'is-login-fill', 'is-login-write');
+  };
   if (reduce || classic || hidden || hasSession) {
     revealAll();
     morph.style.opacity = '';
@@ -795,6 +808,7 @@ function mbPlayLoginIntro() {
     revealAll();
     return;
   }
+  page.classList.add('is-login-playing');
   page.classList.remove('is-login-shown', 'is-login-box', 'is-login-fill', 'is-login-write');
   morph.style.transition = 'none';
   morph.style.opacity = '1';
@@ -1003,10 +1017,11 @@ async function mbSaveLoginTheme() {
 (function bootLoginRemember() {
   const run = async () => {
     try { fillLoginRemember(); } catch (_) {}
-    try { await mbPrimeLoginTheme(); } catch (_) {}
     try { mbPlayLoginIntro(); } catch (_) {}
+    try { await mbPrimeLoginTheme(); } catch (_) {}
   };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);
+  if (document.getElementById('page-login')) run();
+  else if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);
   else run();
 })();
 
