@@ -1786,6 +1786,25 @@ async function tourCount(path) {
   return Array.isArray(rows) ? rows.length : 0;
 }
 
+const TOUR_TOP_TTL = 60 * 60 * 1000;
+let _tourTop = { firmId: '', at: 0, rows: [] };
+
+async function tourTopPlz(firmId) {
+  const fresh = _tourTop.firmId === firmId
+    && Date.now() - _tourTop.at < TOUR_TOP_TTL
+    && !(window._mbApptAddAt > _tourTop.at);
+  if (fresh) return _tourTop.rows;
+  try {
+    const rows = await sb('rpc/mb_tour_top_plz', {
+      method: 'POST',
+      body: JSON.stringify({ p_firm: firmId }),
+      timeoutMs: 6000,
+    });
+    if (Array.isArray(rows)) _tourTop = { firmId, at: Date.now(), rows };
+  } catch (_) {}
+  return _tourTop.firmId === firmId ? _tourTop.rows : [];
+}
+
 async function tourBuild() {
   const firmId = tourFirmId();
   const clock = tourClock();
@@ -1801,13 +1820,12 @@ async function tourBuild() {
     if (pref.hedefTarih < start) start = pref.hedefTarih;
     if (pref.hedefTarih > end) end = pref.hedefTarih;
   }
-  const fromTop = tourAddDays(clock.ymd, -180);
   const load = () => Promise.all([
     sb(`firms?id=eq.${firmId}&select=settings:settings_public`),
     sb(`campaigns?firm_id=eq.${firmId}&select=id,name,active_for_agents&order=name.asc&limit=200`),
     mbFetchAll(`takvim_slots?firm_id=eq.${firmId}&tarih=gte.${start}&tarih=lte.${end}&gun_kapali=eq.false&select=id,campaign_id,tarih,baslangic_saat,durum,appointment_id&order=tarih.asc,id.asc`),
     mbFetchAll(`appointments?firm_id=eq.${firmId}&termin_tarih=gte.${start}T00:00:00&termin_tarih=lte.${end}T23:59:59&durum=not.in.(iptal,basarisiz)&select=id,campaign_id,plz,termin_tarih&order=termin_tarih.asc,id.asc`),
-    mbFetchAll(`appointments?firm_id=eq.${firmId}&termin_tarih=gte.${fromTop}T00:00:00&durum=not.in.(iptal,basarisiz)&select=id,campaign_id,plz&order=termin_tarih.asc,id.asc`),
+    tourTopPlz(firmId),
   ]);
   let firmRows; let camps; let slots; let appts; let history;
   const tries = pref.selfHeal ? Math.max(1, Math.min(5, Number(pref.selfHealDeneme) || 1)) : 1;
@@ -1858,19 +1876,12 @@ async function tourBuild() {
     if (plz) row.plzs.add(plz);
     row.appts.push({ plz, mins });
   });
-  const topCount = new Map();
-  (Array.isArray(history) ? history : []).forEach((appt) => {
-    const plz = tourPlz(appt.plz);
-    if (!appt.campaign_id || !plz) return;
-    const key = `${appt.campaign_id}|${plz}`;
-    topCount.set(key, (topCount.get(key) || 0) + 1);
-  });
-  topCount.forEach((count, key) => {
-    const [id, plz] = key.split('|');
-    const row = byCamp.get(id);
-    if (!row || count <= (row.topCount || 0)) return;
+  (Array.isArray(history) ? history : []).forEach((item) => {
+    const row = byCamp.get(item.campaign_id);
+    const plz = tourPlz(item.plz);
+    if (!row || !plz) return;
     row.top = plz;
-    row.topCount = count;
+    row.topCount = Number(item.n) || 0;
   });
   const campRows = Array.isArray(camps) ? camps : [];
   const marked = campRows.find((camp) => camp.active_for_agents);

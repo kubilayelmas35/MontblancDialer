@@ -264,6 +264,7 @@ const method = String(opts?.method || 'GET').toUpperCase();
 const read = method === 'GET' || method === 'HEAD';
 const shareKey = read ? mbShareKey(path) : '';
 if (!read) mbShareDrop(_mbPathRoot(path));
+if (method === 'POST' && _mbPathRoot(path) === 'appointments') window._mbApptAddAt = Date.now();
 if (shareKey) {
   const hit = _mbShare.get(shareKey);
   if (hit && Date.now() - hit.at < MB_SHARE_TTL) {
