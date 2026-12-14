@@ -1764,9 +1764,14 @@ async function submitOutcome(goBreak) {
       // Fake/test ID'lerinde UUID hatası önle
       const contactId = isValidUUID(currentContact.id) ? currentContact.id : null;
       if (contactId) {
+        const prevSt = String(currentContact.status || '');
+        if (currentContact._mbCountPending == null) {
+          currentContact._mbCountPending = prevSt === 'pending' || prevSt === 'calling' || prevSt === 'removed';
+        }
         await sbRetry(`contacts?id=eq.${contactId}`,{method:'PATCH',prefer:'return=minimal',
           body:JSON.stringify(contactPatch)
         });
+        currentContact.status = contactPatch.status;
       }
       if (isDnc) await addToDnc(currentContact.phone, contactId);
       const skipAutoLog = _voicemailAutoLogged && finalOutcome === 'voicemail';
@@ -1853,14 +1858,16 @@ async function submitOutcome(goBreak) {
       }
       if (typeof mbResetCallMeta === 'function') mbResetCallMeta();
       }
-      if (contactId && currentContact.queue_id) {
-        // dialed_count'u contacts tablosundan dinamik hesapla
-        (typeof mbHeadCount === 'function'
-          ? mbHeadCount(`contacts?queue_id=eq.${currentContact.queue_id}&status=not.in.(pending,calling,removed)&select=id`)
-          : mbFetchAll(`contacts?queue_id=eq.${currentContact.queue_id}&status=not.in.(pending,calling,removed)&select=id&order=id.asc`).then((rows) => (rows || []).length))
-          .then(n => sb(`queues?id=eq.${currentContact.queue_id}`,{method:'PATCH',prefer:'return=minimal',
-            body:JSON.stringify({dialed_count:Number(n) || 0})
-          })).catch(()=>{});
+      if (contactId && currentContact.queue_id && currentContact._mbCountPending) {
+        currentContact._mbCountPending = false;
+        const qid = currentContact.queue_id;
+        sb('rpc/mb_queue_dialed_bump', {
+          method: 'POST',
+          body: JSON.stringify({ p_queue: qid }),
+        }).then(() => {
+          const found = typeof findQueue === 'function' ? findQueue(qid) : null;
+          if (found?.queue) found.queue.dialed_count = Number(found.queue.dialed_count || 0) + 1;
+        }).catch(() => {});
       }
     }
     outcomeSaved = true;

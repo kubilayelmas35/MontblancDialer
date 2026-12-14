@@ -917,8 +917,6 @@ function setTakvimView(v) {
   takvimClearMovePickMode();
   takvimView = v;
   syncTakvimViewButtonStyles();
-  takvimSlots=[]; takvimAppts=[];
-  renderTakvimGrid();
   if (takvimCampId) loadTakvimSlots();
 }
 
@@ -928,8 +926,6 @@ function takvimPrev() {
   if (takvimView==='day') takvimDate.setDate(takvimDate.getDate()-1);
   else if (takvimView==='week') takvimDate.setDate(takvimDate.getDate()-7);
   else takvimDate.setMonth(takvimDate.getMonth()-1);
-  takvimSlots=[]; takvimAppts=[];
-  renderTakvimGrid();
   if (takvimCampId) loadTakvimSlots();
 }
 
@@ -939,8 +935,6 @@ function takvimNext() {
   if (takvimView==='day') takvimDate.setDate(takvimDate.getDate()+1);
   else if (takvimView==='week') takvimDate.setDate(takvimDate.getDate()+7);
   else takvimDate.setMonth(takvimDate.getMonth()+1);
-  takvimSlots=[]; takvimAppts=[];
-  renderTakvimGrid();
   if (takvimCampId) loadTakvimSlots();
 }
 
@@ -948,12 +942,41 @@ function takvimGoToday() {
   _takvimHoldWeek = false;
   takvimClearMovePickMode();
   takvimDate = takvimDateForOpenWeek(takvimBerlinDate());
-  takvimSlots=[]; takvimAppts=[];
-  renderTakvimGrid();
   if (takvimCampId) loadTakvimSlots();
 }
 
+let _takvimLoadBusy = null;
+let _takvimLoadAgain = false;
+const _takvimClearAt = {};
+
+async function takvimReadRange(path) {
+  const first = await sb(`${path}&limit=1000`);
+  if (!Array.isArray(first)) throw new Error('slots');
+  if (first.length < 1000) return first;
+  const rest = await sb(`${path}&limit=1000&offset=1000`);
+  if (!Array.isArray(rest)) return first;
+  return first.concat(rest);
+}
+
 async function loadTakvimSlots() {
+  if (_takvimLoadBusy) {
+    _takvimLoadAgain = true;
+    try { await _takvimLoadBusy; } catch (_) {}
+    if (_takvimLoadAgain && !_takvimLoadBusy) return loadTakvimSlots();
+    return;
+  }
+  let finish = () => {};
+  _takvimLoadAgain = false;
+  _takvimLoadBusy = new Promise((resolve) => { finish = resolve; });
+  try {
+    await loadTakvimSlotsNow();
+  } finally {
+    _takvimLoadBusy = null;
+    finish();
+  }
+}
+
+async function loadTakvimSlotsNow() {
   if (!takvimCampId) return;
   let startD, endD;
   if (takvimView==='day') {
@@ -976,11 +999,15 @@ async function loadTakvimSlots() {
   try {
     const all = takvimAllView();
     if (!all && typeof SB_URL !== 'undefined' && typeof mbAuthHeaders === 'function') {
-      await fetch(`${SB_URL}/rest/v1/rpc/mb_clear_empty_slots`, {
-        method: 'POST',
-        headers: mbAuthHeaders(),
-        body: JSON.stringify({ p_campaign: takvimCampId }),
-      }).catch(() => {});
+      const now = Date.now();
+      if (now - (_takvimClearAt[takvimCampId] || 0) > 600000) {
+        _takvimClearAt[takvimCampId] = now;
+        fetch(`${SB_URL}/rest/v1/rpc/mb_clear_empty_slots`, {
+          method: 'POST',
+          headers: mbAuthHeaders(),
+          body: JSON.stringify({ p_campaign: takvimCampId }),
+        }).catch(() => {});
+      }
     }
     if (!all && typeof mbSweepSlotHolds === 'function') await mbSweepSlotHolds();
     const campRow = !all && typeof campaigns !== 'undefined' && campaigns ? campaigns.find((x) => x.id === takvimCampId) : null;
@@ -992,24 +1019,24 @@ async function loadTakvimSlots() {
       const pack = firmId ? await takvimCampChoices(firmId) : { active: [], paused: [] };
       const allow = new Set([...(pack.active || []), ...(window._takvimShowPaused ? (pack.paused || []) : [])].map((c) => c.id));
       const rows = firmId
-        ? await mbFetchAll(`takvim_slots?firm_id=eq.${firmId}&tarih=gte.${startD}&tarih=lte.${endD}&appointment_id=not.is.null&order=tarih.asc,baslangic_saat.asc,id.asc`)
+        ? await takvimReadRange(`takvim_slots?firm_id=eq.${firmId}&tarih=gte.${startD}&tarih=lte.${endD}&appointment_id=not.is.null&order=tarih.asc,baslangic_saat.asc,id.asc`)
         : [];
       slots = (rows || []).filter((s) => allow.has(s.campaign_id));
     } else {
-      slots = await mbFetchAll(`takvim_slots?campaign_id=eq.${takvimCampId}&tarih=gte.${startD}&tarih=lte.${endD}&order=tarih.asc,baslangic_saat.asc,id.asc`);
+      slots = await takvimReadRange(`takvim_slots?campaign_id=eq.${takvimCampId}&tarih=gte.${startD}&tarih=lte.${endD}&order=tarih.asc,baslangic_saat.asc,id.asc`);
     }
-    takvimSlots = slots||[];
-    const ids = takvimSlots.filter(s=>s.appointment_id).map(s=>s.appointment_id);
-    takvimAppts = [];
+    if (_takvimLoadAgain) return;
+    const ids = (slots || []).filter(s=>s.appointment_id).map(s=>s.appointment_id);
+    const appts = [];
     for (let i = 0; i < ids.length; i += 80) {
       const chunk = ids.slice(i, i + 80);
-      let part = null;
-      try { part = await sb(`appointments?id=in.(${chunk.join(',')})`); } catch (_) { part = null; }
-      if (!Array.isArray(part)) {
-        try { part = await sb(`appointments?id=in.(${chunk.join(',')})`); } catch (_) { part = []; }
-      }
-      takvimAppts.push(...(part || []));
+      const part = await sb(`appointments?id=in.(${chunk.join(',')})`);
+      if (!Array.isArray(part)) throw new Error('appointments');
+      appts.push(...part);
     }
+    if (_takvimLoadAgain) return;
+    takvimSlots = slots || [];
+    takvimAppts = appts;
     if (typeof mbIsFirmAdmin === 'function' && mbIsFirmAdmin()) await takvimLoadCustomerNames(takvimAppts);
     const agentIds = [...new Set(takvimAppts.map((a) => a.agent_id).concat(takvimSlots.map((s) => s.kilitli_agent_id)).filter(Boolean))];
     window._takvimAgentNameById = window._takvimAgentNameById || {};
