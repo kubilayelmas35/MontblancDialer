@@ -277,10 +277,11 @@ function _supUpdateSummary() {
 async function _supLoadRows(firmQ) {
   const full = `agent_sessions?select=agent_id,agent_name,status,campaign_id,queue_id,firm_id,current_contact_id,current_contact_name,current_contact_phone,telnyx_call_control_id,call_started_at,call_start,break_start,updated_at,last_seen&order=agent_name.asc${firmQ}`;
   const plain = `agent_sessions?select=agent_id,agent_name,status,campaign_id,firm_id,current_contact_name,current_contact_phone,call_started_at,updated_at,last_seen&order=agent_name.asc${firmQ}`;
+  const quick = { timeoutMs: 4000 };
   try {
-    return (await sb(full)) || [];
+    return (await sb(full, quick)) || [];
   } catch (_) {
-    return (await sb(plain)) || [];
+    return (await sb(plain, quick)) || [];
   }
 }
 
@@ -295,6 +296,7 @@ async function _supFetchSessions() {
   try {
     rows = await _supLoadRows(firmQ);
   } catch (e) {
+    if (_supSessions.length) return;
     if (grid) grid.innerHTML = `<div class="sup-empty">${escapeHtml(e?.message || 'Yüklenemedi')}</div>`;
     return;
   }

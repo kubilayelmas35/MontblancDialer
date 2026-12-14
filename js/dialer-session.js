@@ -1698,6 +1698,7 @@ let _mbOwnSweepAt = 0;
 let _mbPoolBeatAt = 0;
 let _mbPoolBeatKey = '';
 let _mbPoolBeatFlight = null;
+let _mbPoolBeatN = 0;
 let _mbPoolErrAt = 0;
 let _mbPoolFailStreak = 0;
 let _mbPoolRetry = null;
@@ -1794,14 +1795,14 @@ async function mbServerPoolBeat(status, campaigns) {
     .filter((id) => /^[0-9a-f-]{36}$/i.test(id));
   const key = st + '|' + ids.join(',');
   const now = Date.now();
-  if (_mbPoolBeatFlight) {
-    if (key === _mbPoolBeatKey) return _mbPoolBeatFlight;
-    return _mbPoolBeatFlight.then(() => mbServerPoolBeat(status, campaigns));
-  }
+  // Yavaş bir plan koltuğu 12 sn'de düşürüyordu. İkincisi kilidi almadan nabzı tazeler.
+  if (_mbPoolBeatN >= 2) return _mbPoolBeatFlight;
+  if (_mbPoolBeatN && now - _mbPoolBeatAt < 4000) return _mbPoolBeatFlight;
   if (key === _mbPoolBeatKey && now - _mbPoolBeatAt < 1800) return;
   _mbPoolBeatKey = key;
   _mbPoolBeatAt = now;
-  _mbPoolBeatFlight = (async () => {
+  _mbPoolBeatN += 1;
+  const flight = (async () => {
     try {
       const body = await mbAmdEdge('pool', { status: st, campaigns: ids }, 25000);
       _mbPoolFailStreak = 0;
@@ -1833,13 +1834,15 @@ async function mbServerPoolBeat(status, campaigns) {
         toast(mbPoolFaultText(msg), 'err', 3200);
       }
     } finally {
-      _mbPoolBeatFlight = null;
+      _mbPoolBeatN = Math.max(0, _mbPoolBeatN - 1);
+      if (_mbPoolBeatFlight === flight) _mbPoolBeatFlight = null;
       const again = _mbPoolRetry;
       _mbPoolRetry = null;
       if (again) void mbServerPoolBeat(status, again);
     }
   })();
-  return _mbPoolBeatFlight;
+  _mbPoolBeatFlight = flight;
+  return flight;
 }
 
 async function mbSyncPool() {
