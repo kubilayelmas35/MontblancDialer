@@ -298,7 +298,6 @@ async function bootApp() {
 if (typeof mbApplyChartTheme === 'function') mbApplyChartTheme();
 if (!(await mbEnsureSession({ force: true }))) return;
 if (!currentUser) return;
-if (typeof mbReclaimSlotHold === 'function') await mbReclaimSlotHold();
 if (!currentUser.initials) currentUser.initials = (currentUser.name||'?').charAt(0).toUpperCase();
 document.getElementById('tb-av').textContent = currentUser.initials.charAt(0);
 document.getElementById('tb-uname').textContent = currentUser.name;
@@ -306,6 +305,14 @@ const isAdmin = mbIsFirmAdmin();
 if (typeof mbApplyNavAccess === 'function') mbApplyNavAccess();
 if (typeof mbRestoreFirmPick === 'function') mbRestoreFirmPick();
 mbPaintTopFirm();
+navigate(typeof mbBootPage === 'function' ? mbBootPage() : (typeof mbHomePage === 'function' ? mbHomePage(currentUser.role) : 'dialer'));
+void mbFinishBoot(isAdmin);
+}
+
+async function mbFinishBoot(isAdmin) {
+try {
+if (typeof mbReclaimSlotHold === 'function') await mbReclaimSlotHold();
+} catch (_) {}
 if (mbIsSuperAdmin()) { loadAllFirms(); }
 loadFirmCallHours(); // arama kısıtlamalarını yükle
 if (typeof loadFirmAppointmentGoals === 'function') void loadFirmAppointmentGoals();
@@ -319,10 +326,9 @@ setInterval(updateTopbarStats, 30000);
 if (typeof mbStartLinePing === 'function') mbStartLinePing();
 loadWvBadge();
 if (typeof refreshUserPagePerms === 'function') refreshUserPagePerms().catch(() => {});
-if (typeof mbLoadUiPrefs === 'function') await mbLoadUiPrefs();
-if (typeof mbLogoBootRemote === 'function') await mbLogoBootRemote();
-if (typeof mbMascotDefaultBoot === 'function') await mbMascotDefaultBoot();
-navigate(typeof mbBootPage === 'function' ? mbBootPage() : (typeof mbHomePage === 'function' ? mbHomePage(currentUser.role) : 'dialer'));
+if (typeof mbLoadUiPrefs === 'function') mbLoadUiPrefs().catch(() => {});
+if (typeof mbLogoBootRemote === 'function') mbLogoBootRemote().catch(() => {});
+if (typeof mbMascotDefaultBoot === 'function') mbMascotDefaultBoot().catch(() => {});
 if (typeof initChat === 'function') initChat();
 if (typeof initNotificationCenter === 'function') initNotificationCenter();
 initRTCListener();

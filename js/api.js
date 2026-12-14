@@ -206,12 +206,50 @@ async function mbFetchAll(path, opts) {
   return job;
 }
 
+const _sbLane = { n: 0, q: [] };
+const SB_LANE_MAX = 3;
+
+function sbRelease() {
+  _sbLane.n = Math.max(0, _sbLane.n - 1);
+  const item = _sbLane.q.shift();
+  if (item) item.go();
+}
+
+function sbAcquire(waitMs) {
+  if (_sbLane.n < SB_LANE_MAX) {
+    _sbLane.n += 1;
+    return Promise.resolve();
+  }
+  return new Promise((resolve, reject) => {
+    const item = {
+      go() {
+        clearTimeout(item.timer);
+        _sbLane.n += 1;
+        resolve();
+      },
+    };
+    item.timer = setTimeout(() => {
+      _sbLane.q = _sbLane.q.filter((row) => row !== item);
+      reject(new Error('busy'));
+    }, waitMs);
+    _sbLane.q.push(item);
+  });
+}
+
 async function sb(path, opts={}) {
+const method = String(opts?.method || 'GET').toUpperCase();
+const read = method === 'GET' || method === 'HEAD';
+const timeoutMs = Number(opts.timeoutMs || (read ? 6000 : 20000));
+let held = false;
+try {
+  await sbAcquire(read ? 6000 : 12000);
+  held = true;
+} catch (_) {
+  throw new Error(`İstek zaman aşımı (${timeoutMs}ms): ${path}`);
+}
 const ctrl = new AbortController();
-const timeoutMs = Number(opts.timeoutMs || 20000);
 const t = setTimeout(() => ctrl.abort(), timeoutMs);
 let r;
-const method = String(opts?.method || 'GET').toUpperCase();
 const scopedUser = _mbScopedUserForRequest(path, method);
 try {
   r = await fetch(`${SB_URL}/rest/v1/${path}`, {
@@ -231,6 +269,7 @@ try {
   throw e;
 } finally {
   clearTimeout(t);
+  if (held) sbRelease();
 }
 if (!r.ok) {
   let detail = '';
