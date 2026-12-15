@@ -450,9 +450,14 @@ function refreshStatusElapsed() {
   if (!el) return;
   if (dialerStatus === 'on_call') {
     el.style.display = '';
-    el.textContent = _formatElapsed(callSeconds);
+    const wait = Number(window._mbAgentAnswerSec);
+    const waitBit = Number.isFinite(wait) && wait >= 0
+      ? ` · ${typeof tReplace === 'function' ? tReplace('dial.answer_wait', { n: wait }) : `açılış ${wait}s`}`
+      : '';
+    el.textContent = `${_formatElapsed(callSeconds)}${waitBit}`;
     return;
   }
+  if (dialerStatus !== 'on_call') window._mbAgentAnswerSec = null;
   if (dialerStatus === 'break' && _breakStartedAt) {
     const sec = Math.max(0, Math.floor((Date.now() - _breakStartedAt) / 1000));
     el.style.display = '';

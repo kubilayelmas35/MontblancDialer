@@ -604,16 +604,10 @@ function mbPingGrade(ms) {
   return 'slow';
 }
 
-function mbPingThird(ms) {
-  const n = Number(ms);
-  if (!Number.isFinite(n)) return NaN;
-  return Math.max(0, Math.round(n / 3));
-}
-
 function mbPingShown(ms) {
-  const n = mbPingThird(ms);
+  const n = Number(ms);
   if (!Number.isFinite(n)) return String(ms ?? '--');
-  return String(n);
+  return String(Math.max(0, Math.round(n)));
 }
 
 function mbPaintPing(ms) {
@@ -627,7 +621,7 @@ function mbPaintPing(ms) {
   }
   if (btn) {
     btn.classList.remove('is-mid', 'is-slow');
-    const grade = mbPingGrade(mbPingThird(ms));
+    const grade = mbPingGrade(n);
     if (grade === 'mid') btn.classList.add('is-mid');
     if (grade === 'slow' || grade === 'fail') btn.classList.add('is-slow');
   }
@@ -652,14 +646,13 @@ function mbFillPingPop(pop, state) {
   if (!pop) return;
   const raw = document.getElementById('pill-ping')?.dataset.ms || '--';
   const now = Number(raw);
-  const trip = mbPingThird(now);
-  const grade = mbPingGrade(trip);
+  const grade = mbPingGrade(now);
   const label = mbPingSay(`tb.ping.${grade}`, grade === 'fail' ? 'Ölçülemedi' : 'İyi');
   const samples = (window._tbPingSamples || []).filter((n) => Number.isFinite(n));
   const min = samples.length ? Math.min(...samples) : null;
   const max = samples.length ? Math.max(...samples) : null;
   const avg = samples.length ? Math.round(samples.reduce((sum, n) => sum + n, 0) / samples.length) : null;
-  const meter = Number.isFinite(trip) ? Math.max(8, Math.min(100, Math.round(100 - trip / 4))) : 8;
+  const meter = Number.isFinite(now) ? Math.max(8, Math.min(100, Math.round(100 - now / 4))) : 8;
   const tone = grade === 'slow' || grade === 'fail' ? 'is-slow' : grade === 'mid' ? 'is-mid' : '';
   const busy = !!(state && state.busy);
   const face = (n) => (n == null ? '—' : mbPingShown(n));
@@ -668,7 +661,7 @@ function mbFillPingPop(pop, state) {
 <div class="tb-ping-hd"><b>${mbPingSay('tb.ping.title', 'Bağlantı')}</b><span class="${tone}">${label}</span></div>
 <div class="tb-ping-now">${shown}${Number.isFinite(now) ? '<small>ms</small>' : ''}</div>
 <div class="tb-ping-meter"><i class="${tone}" style="width:${meter}%"></i></div>
-<div class="tb-ping-hint">${mbPingSay('tb.ping.hint', 'Sunucuya gidiş-dönüş. Test beş ölçüm alır.')}</div>
+<div class="tb-ping-hint">${mbPingSay('tb.ping.hint', 'Sunucuya gidiş-dönüş süresi. Test on ölçüm alır.')}</div>
 <div class="tb-ping-stats">
 <div><small>${mbPingSay('tb.ping.min', 'En düşük')}</small><b>${face(min)}</b></div>
 <div><small>${mbPingSay('tb.ping.avg', 'Ortalama')}</small><b>${face(avg)}</b></div>
@@ -723,13 +716,19 @@ function mbScheduleHidePing() {
 }
 
 async function mbPingSample() {
-  const url = typeof MB_LINE_PING_URL === 'string' ? MB_LINE_PING_URL : '';
-  if (!url) throw new Error('ping');
+  const base = typeof SB_URL === 'string' ? SB_URL : '';
+  const key = typeof SB_KEY === 'string' ? SB_KEY : '';
+  if (!base || !key) throw new Error('ping');
   const t0 = performance.now();
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 4000);
   try {
-    await fetch(url, { mode: 'no-cors', cache: 'no-store', signal: ctrl.signal });
+    await fetch(`${base}/auth/v1/health`, {
+      method: 'GET',
+      cache: 'no-store',
+      signal: ctrl.signal,
+      headers: { apikey: key, Authorization: `Bearer ${key}` },
+    });
     return Math.max(1, Math.round(performance.now() - t0));
   } finally {
     clearTimeout(timer);
@@ -742,7 +741,7 @@ function mbStartLinePing() {
     mbPingSample().then((ms) => mbPaintPing(ms)).catch(() => mbPaintPing('!'));
   };
   tick();
-  window._mbLinePingTimer = setInterval(tick, 30000);
+  window._mbLinePingTimer = setInterval(tick, 10000);
 }
 
 async function mbRunPingTest(ev) {
@@ -753,11 +752,11 @@ async function mbRunPingTest(ev) {
   const pop = document.getElementById('tb-ping-pop');
   mbFillPingPop(pop, { busy: true });
   const samples = [];
-  for (let i = 0; i < 5; i += 1) {
+  for (let i = 0; i < 10; i += 1) {
     if (run !== window._tbPingRun) return;
     try { samples.push(await mbPingSample()); } catch (e) { samples.push(null); }
     window._tbPingSamples = samples.filter((n) => Number.isFinite(n));
-    if (pop && !pop.hidden) mbFillPingPop(pop, { busy: i < 4 });
+    if (pop && !pop.hidden) mbFillPingPop(pop, { busy: i < 9 });
   }
   window._tbPingBusy = false;
   const ok = samples.filter((n) => Number.isFinite(n));

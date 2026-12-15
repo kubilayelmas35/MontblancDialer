@@ -544,6 +544,7 @@ function mbShowPoolOffer(offer) {
   row.pool = true;
   row.serverToken = token;
   row.serverId = offer.id || '';
+  row.humanAt = offer.humanAt || offer.human_at || '';
   row.phase = 'hold';
   row.serverBridgeSent = true;
   row.answeredAt = Date.now();
@@ -605,25 +606,44 @@ function mbSipAnswerNow(session, token) {
   }
 }
 
+function mbPoolInviteAllowed() {
+  const st = typeof dialerStatus === 'string' ? dialerStatus : '';
+  if (st === 'ready') return true;
+  if (st === 'calling' && !(typeof _liveCallId !== 'undefined' && _liveCallId) && !(typeof mbHopperStillUp === 'function' && mbHopperStillUp())) return true;
+  return false;
+}
+
 function mbTakeServerAmdCall(session, leg) {
   const token = String(leg || '').trim();
   const t0 = Date.now();
-  mbPoolNote('invite', token, `st=${typeof dialerStatus !== 'undefined' ? dialerStatus : ''}`);
+  const st = typeof dialerStatus !== 'undefined' ? dialerStatus : '';
+  mbPoolNote('invite', token, `st=${st}`);
+  if (!mbPoolInviteAllowed()) {
+    mbPoolNote('invite_busy', token, `st=${st}`);
+    try { session.terminate(); } catch (e) {}
+    return;
+  }
   mbFastIce(session, token);
   const known = (typeof _hopper !== 'undefined' ? _hopper : []).find((r) => r.server && r.serverToken === token);
   let legId = known?.serverId || '';
   let closed = false;
   let talked = false;
+  let humanAt = known?.humanAt || '';
   // Açılmadan düşen çağrıyı sunucu "takıldı" yazar; "done" yazılırsa kişi "aranıyor"da kalır.
   const close = () => {
     if (closed || !legId || !talked) return;
     closed = true;
     void mbAmdEdge('ack', { id: legId }).catch(() => {});
   };
-  session.on('accepted', () => {
+  const markAnswered = () => {
     talked = true;
-    mbPoolNote('accepted', token, `${Date.now() - t0}ms`);
-  });
+    const waitMs = humanAt ? Date.now() - new Date(humanAt).getTime() : (Date.now() - t0);
+    const waitSec = Number.isFinite(waitMs) && waitMs >= 0 ? Math.round(waitMs / 1000) : null;
+    window._mbAgentAnswerSec = waitSec;
+    mbPoolNote('accepted', token, `${Date.now() - t0}ms wait=${waitSec == null ? '-' : waitSec}s`);
+    if (typeof refreshStatusElapsed === 'function') refreshStatusElapsed();
+  };
+  session.on('accepted', markAnswered);
   session.on('failed', (e) => {
     mbPoolNote('failed', token, `${e?.originator || ''} ${e?.cause || ''} ${Date.now() - t0}ms`);
   });
@@ -643,17 +663,24 @@ function mbTakeServerAmdCall(session, leg) {
       try { session.terminate(); } catch (e) {}
       return;
     }
+    if (!mbPoolInviteAllowed()) {
+      mbPoolNote('claim_busy', token, `st=${typeof dialerStatus !== 'undefined' ? dialerStatus : ''}`);
+      try { session.terminate(); } catch (e) {}
+      return;
+    }
     const handoff = String(body.handoff || '').trim();
     if (handoff && typeof toast === 'function') toast(handoff, 'info', 7000);
     legId = String(body.id || '');
+    humanAt = body.human_at || body.bridged_at || humanAt || '';
     if (session.isEnded?.()) close();
-    mbShowPoolOffer({ token, id: body.id, dest: body.dest, contact: body.contact });
+    mbShowPoolOffer({ token, id: body.id, dest: body.dest, contact: body.contact, humanAt });
     const row = (typeof _hopper !== 'undefined' ? _hopper : []).find((r) => r.serverToken === token);
     if (!row) {
       mbPoolNote('no_row', token, '');
       try { session.terminate(); } catch (e) {}
       return;
     }
+    row.humanAt = humanAt;
     mbAnswerPoolLeg(session, row, token);
   }).catch((e) => {
     mbPoolNote('claim_err', token, String(e?.message || e));

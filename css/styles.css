@@ -5546,3 +5546,15 @@ background:var(--bg-3); border:1px solid var(--border);
 .firmdesk-table th { font-size: 11px; color: var(--text-3); font-weight: 800; }
 .firmdesk-note { font-size: 12px; color: var(--text-2); }
 @media (max-width: 900px) { .firmdesk-grid { grid-template-columns: 1fr 1fr; } }
+
+/* Sorun tespit */
+.diag-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px; }
+.diag-card .card-title { margin-bottom:10px; }
+.diag-row { display:flex; justify-content:space-between; gap:12px; align-items:baseline; padding:7px 0; border-bottom:1px solid var(--border); font-size:13px; }
+.diag-row:last-child { border-bottom:0; }
+.diag-row span { color:var(--text-2); }
+.diag-row b { font-variant-numeric:tabular-nums; font-weight:800; }
+.diag-ok { color:#166534; }
+.diag-bad { color:#b91c1c; }
+.diag-hint { margin-top:14px; font-size:12px; color:var(--text-3); line-height:1.45; }
+.diag-loading { padding:24px; color:var(--text-3); font-size:13px; }

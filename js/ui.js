@@ -286,6 +286,7 @@ const _NAVIGATE_LOADERS = {
   toplanti: () => { _mbPageFn('loadMeetPage')?.(); },
   competition: () => { _mbPageFn('loadCompetitionPage')?.(); },
   geocon: () => { _mbPageFn('loadGeoconPage')?.(); },
+  diagnose: () => { _mbPageFn('loadDiagnosePage')?.(); },
   tour: () => {
     _mbPageFn('tourRefresh')?.();
     _mbPageFn('mbLoadAiStaff')?.();

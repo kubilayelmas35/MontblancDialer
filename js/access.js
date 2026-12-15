@@ -20,6 +20,7 @@ const MB_PAGES = [
   { key: 'firms', label: 'Firmalar', roles: ['super_admin'] },
   { key: 'spend', label: 'Giderler', roles: ['super_admin'] },
   { key: 'firmdesk', label: 'Yönetim', roles: ['super_admin', 'admin', 'firm_admin'], inPerms: false },
+  { key: 'diagnose', label: 'Sorun tespit', roles: ['super_admin', 'admin', 'firm_admin', 'agent', 'qc', 'field_agent'] },
   { key: 'settings', label: 'Ayarlar', roles: ['super_admin', 'admin', 'firm_admin', 'agent', 'qc', 'field_agent'] },
   { key: 'takvim', label: 'Takvim', roles: ['super_admin', 'admin', 'firm_admin', 'agent'] },
   { key: 'toplanti', label: 'Toplantı', roles: ['super_admin', 'admin', 'firm_admin', 'agent', 'qc', 'field_agent'] },

@@ -1567,7 +1567,7 @@ Deno.serve(async (req) => {
   if (action === 'claim') {
     const legToken = clean(body.token, 80);
     if (!/^[a-f0-9]{24,64}$/i.test(legToken)) return json({ ok: false });
-    const { data: leg } = await admin.from('amd_legs').select('id,token,dest,campaign_id,status,agent_id,contact_id,pool').eq('token', legToken).maybeSingle();
+    const { data: leg } = await admin.from('amd_legs').select('id,token,dest,campaign_id,status,agent_id,contact_id,pool,human_at,bridged_at').eq('token', legToken).maybeSingle();
     if (!leg?.pool || String(leg.agent_id) !== String(user.id)) return json({ ok: false });
     if (!['human', 'bridged'].includes(String(leg.status))) return json({ ok: false });
     const { data: contact } = leg.contact_id
@@ -1576,7 +1576,17 @@ Deno.serve(async (req) => {
     const card = contact || { phone: leg.dest, campaign_id: leg.campaign_id, last_name: String(leg.dest || '') };
     const { data: appt } = await admin.from('appointments').select('form_ek').eq('firm_id', firmId).filter('form_ek->>callin_leg', 'eq', leg.token).maybeSingle();
     const handoff = clean(appt?.form_ek?.callin_handoff, 180);
-    return json({ ok: true, id: leg.id, token: leg.token, dest: leg.dest, campaign_id: leg.campaign_id, contact: card, handoff });
+    return json({
+      ok: true,
+      id: leg.id,
+      token: leg.token,
+      dest: leg.dest,
+      campaign_id: leg.campaign_id,
+      contact: card,
+      handoff,
+      human_at: leg.human_at || null,
+      bridged_at: leg.bridged_at || null,
+    });
   }
 
   if (action === 'pool') {
