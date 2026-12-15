@@ -353,6 +353,14 @@ async function mbDashOpsSlow(ops) {
   ops.pool = remain.ok
     ? ops.ids.reduce((sum, id) => sum + (remain.map[id] || 0), 0)
     : null;
+  const day = mbDashAlertDay();
+  const from = encodeURIComponent(typeof mbInstantGte === 'function' ? mbInstantGte(day) : `${day}T00:00:00`);
+  const to = encodeURIComponent(typeof mbInstantLte === 'function' ? mbInstantLte(day) : `${day}T23:59:59`);
+  const firmQ = ops.ff || '';
+  // Müşteri açtı, personele bağlanamadı (veya erken stuck yazıldı). Düzeltmeden sonra sayı gerçek terkleri gösterir.
+  ops.abandon = await mbDashCount(
+    `call_logs?select=id&outcome=eq.stuck&started_at=gte.${from}&started_at=lte.${to}${firmQ}`,
+  );
   return ops;
 }
 
@@ -381,6 +389,7 @@ function mbDashPaintPills(ops) {
     pill('target', mbDashTr('Hedef hat', 'Zielleitung'), ops.target),
     pill('wait', mbDashTr('Hatta', 'In der Leitung'), ops.onCall),
     pill('pool', mbDashTr('Kuyrukta bekleyen', 'In der Warteschlange'), ops.pool),
+    pill('abandon', mbDashTr('Bağlanamadan kapanan', 'Ohne Verbindung'), ops.abandon),
   ].join('');
 }
 

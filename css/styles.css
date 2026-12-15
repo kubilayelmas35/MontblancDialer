@@ -4302,6 +4302,7 @@ div.dash-alert-go { cursor:default; }
 .dash-live-pill--target { --pill:#dc2626; }
 .dash-live-pill--wait { --pill:#f97316; }
 .dash-live-pill--pool { --pill:#0891b2; }
+.dash-live-pill--abandon { --pill:#7c3aed; }
 .stat-blue .stat-val   { color: var(--accent); }
 .stat-green .stat-val  { color: var(--green); }
 .stat-yellow .stat-val { color: var(--yellow); }

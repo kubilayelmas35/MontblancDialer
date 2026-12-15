@@ -863,17 +863,22 @@ Deno.serve(async (req) => {
     }
     // Müşteri kanalı personelle konuştuktan sonra kapandı; sonucu personel yazar.
     if (incoming === 'ended') {
-      if (current !== 'human' && current !== 'bridged') return json({ ok: true, status: current });
-      await admin.from('amd_legs').update({ status: 'done' }).eq('id', row.id).in('status', ['human', 'bridged']);
+      if (current === 'done') return json({ ok: true, status: 'done' });
+      // Erken "gone/stuck" yarışı konuşmayı ezmesin; temsilci açtıysa done yaz.
+      if (!['human', 'bridged', 'stuck'].includes(current)) return json({ ok: true, status: current });
+      await admin.from('amd_legs').update({ status: 'done' }).eq('id', row.id).in('status', ['human', 'bridged', 'stuck']);
       return json({ ok: true, status: 'done' });
     }
+    // Bekleme müziğinde "gone" yönlendirme yarışında geliyor; stuck yazma.
+    // Gerçek terk: mb-cust-end stuck veya 90 sn / 4 dk süpürücü.
+    if (incoming === 'gone') return json({ ok: true, status: current });
     const humanWins = incoming === 'human' && ['queued', 'ringing', 'no_answer', 'unused'].includes(current);
     const leftBeforeTalk = incoming === 'stuck' && current === 'bridged';
     if ((current === 'bridged' || current === 'done') && !humanWins && !leftBeforeTalk) return json({ ok: true, status: current });
     const terminal = new Set(['voicemail', 'phone_off', 'busy', 'no_answer', 'unused', 'stuck', 'gone', 'done']);
     if (terminal.has(current) && incoming !== 'gone' && !humanWins) return json({ ok: true, status: current });
     let next = incoming;
-    if (current === 'human' && (incoming === 'gone' || incoming === 'no_answer')) next = 'stuck';
+    if (current === 'human' && incoming === 'no_answer') next = 'stuck';
     const patch: Record<string, string | boolean | null> = { status: next };
     const channel = (clean(body.channel, 160) || q('channel', 160)).split('~').join('/');
     if (channel && (next === 'human' || current === 'ringing')) patch.asterisk_channel = channel;
@@ -1509,12 +1514,16 @@ Deno.serve(async (req) => {
   if (action === 'bridge' || action === 'drop' || action === 'ack') {
     const id = String(body.id || '');
     if (!uuidRe.test(id)) return json({ error: 'id' }, 400);
-    const { data: leg } = await admin.from('amd_legs').select('id,status,asterisk_channel,agent_id,pool').eq('id', id).maybeSingle();
-    if (!leg || String(leg.agent_id) !== String(user.id)) return json({ error: 'leg' }, 404);
+    const { data: leg } = await admin.from('amd_legs').select('id,status,asterisk_channel,agent_id,pool,contact_id,logged').eq('id', id).maybeSingle();
+    if (!leg || (leg.agent_id && String(leg.agent_id) !== String(user.id))) return json({ error: 'leg' }, 404);
     if (action === 'ack') {
-      // Havuzda kaçan çağrı kampanyaya yazılmış olur; "done" bu kaydı ezmemeli.
-      if (leg.pool && !['human', 'bridged'].includes(String(leg.status))) return json({ ok: true });
-      await admin.from('amd_legs').update({ status: 'done' }).eq('id', id);
+      const st = String(leg.status || '');
+      // Temsilci açtıktan sonra gelen yanlış stuck, done'a çekilir.
+      if (leg.pool && !['human', 'bridged', 'stuck'].includes(st)) return json({ ok: true });
+      await admin.from('amd_legs').update({ status: 'done', agent_id: user.id }).eq('id', id);
+      if (st === 'stuck' && leg.contact_id) {
+        await admin.from('contacts').update({ status: 'calling', locked_by: user.id, locked_at: new Date().toISOString() }).eq('id', leg.contact_id).eq('status', 'stuck');
+      }
       return json({ ok: true });
     }
     const channel = clean(leg.asterisk_channel, 160);

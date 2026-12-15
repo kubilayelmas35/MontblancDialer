@@ -1440,6 +1440,9 @@ async function mbOpenRec(ev, el) {
     else if (kind.includes('wav')) name = name.replace(/\.\w+$/, '') + '.wav';
     else if (kind.includes('mpeg') || kind.includes('mp3')) name = name.replace(/\.\w+$/, '') + '.mp3';
     mbSaveBlob(blob, name);
+    if (typeof logAuditEvent === 'function') {
+      void logAuditEvent('recording_download', 'call_log', box.logId || null, { file: name, sides });
+    }
   };
   const saveSolo = async (blob) => {
     const solo = sides.caller !== sides.answer;
