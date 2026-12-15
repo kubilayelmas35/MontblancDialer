@@ -374,10 +374,11 @@ function takvimPaint(color, colorFrom) {
 }
 
 function getSlotGradientAndText(slot, appt) {
-  if (slot.durum === 'kilitli') {
+  if (slot.durum === 'kilitli' && !appt) {
     return { background: '#dbeafe', color: '#1e40af' };
   }
-  if (slot.durum === 'bos') {
+  // appointment_id varken durum yanlışlıkla bos kaldıysa boş boyama.
+  if (slot.durum === 'bos' && !appt) {
     const tk = getCampaignTakvimSettings();
     return takvimPaint(tk.bos_color, tk.bos_color_from);
   }
@@ -1455,12 +1456,14 @@ function makeTakvimSlotEl(slot, appt, isAdmin, colCount) {
   const pr = 30;
   const pl = dense ? 4 : 6;
   const pt = dense ? 4 : 6;
-  const custChip = slot.durum === 'dolu' && appt && isAdmin ? takvimSlotCustomerMarkup(appt) : '';
-  const callBtn = slot.durum === 'dolu' && appt && (isAdmin || appt.agent_id === currentUser?.id) ? takvimSlotCallMarkup(slot, appt) : '';
+  const filled = !!(appt || (slot.appointment_id && slot.durum !== 'bos' && slot.durum !== 'kilitli'));
+  const empty = !filled && slot.durum === 'bos';
+  const custChip = filled && appt && isAdmin ? takvimSlotCustomerMarkup(appt) : '';
+  const callBtn = filled && appt && (isAdmin || appt.agent_id === currentUser?.id) ? takvimSlotCallMarkup(slot, appt) : '';
   const pb =
     custChip ? 18 : canShift ? 6 : dense ? 4 : 6;
   el.style.cssText = `border-radius:4px;padding:${pt}px ${pr}px ${pb}px ${pl}px;font-size:${fzBase}px;cursor:pointer;overflow:hidden;box-shadow:none;background:${vis.background};color:${vis.color};text-align:left;`;
-  if (slot.durum==='bos') {
+  if (empty) {
     const emptyWord = typeof t === 'function' ? t('cal.filter.empty') : 'Boş';
     el.innerHTML = `${canShift ? takvimSlotMoveMarkup(slot.id, false) : ''}<div style="font-weight:700;opacity:.95;font-size:${fzSm}px;text-align:left;">${emptyWord} ${slot.baslangic_saat.slice(0,5)}</div>${canQuickAdd ? `<div class="tak-slot-add-wrap" onmousedown="event.stopPropagation()">${takvimSlotQuickAddMarkup(slot.id)}</div>` : ''}`;
     el.onclick = async (ev) => {
@@ -1490,7 +1493,7 @@ function makeTakvimSlotEl(slot, appt, isAdmin, colCount) {
       if (isAdmin) openTakvimSlotDetail(slot, null);
       else lockAndBookSlot(slot);
     };
-  } else if (slot.durum==='kilitli') {
+  } else if (slot.durum==='kilitli' && !appt) {
     const lockedWord = typeof t === 'function' ? t('cal.filter.locked') : 'Kilitli';
     const showName = !!isAdmin || (typeof mbShowLockName === 'function' && mbShowLockName(slot.campaign_id));
     const who = showName ? String(window._takvimAgentNameById?.[slot.kilitli_agent_id] || '').trim() : '';
@@ -1589,9 +1592,9 @@ function takvimApptOf(slot) {
 }
 
 function takvimSlotStatusKey(slot, appt) {
+  if (appt) return (typeof _normResultKey === 'function' ? _normResultKey(appt.durum) : String(appt.durum || '')) || 'dolu';
   if (slot?.durum === 'bos') return 'bos';
   if (slot?.durum === 'kilitli') return 'kilitli';
-  if (appt) return (typeof _normResultKey === 'function' ? _normResultKey(appt.durum) : String(appt.durum || '')) || 'dolu';
   return 'dolu';
 }
 

@@ -749,7 +749,8 @@ async function takvimQcUpdate(apptId, status, customerId, note, noteSet, qcNote,
 async function unlockSlot(slotId) {
   if (!(await mbConfirm('Slot kilidi kaldırılsın mı?', 'Slot Kilidi'))) return;
   try {
-    await sb(`takvim_slots?id=eq.${slotId}`,{method:'PATCH',prefer:'return=minimal',body:JSON.stringify({durum:'bos',kilitli_agent_id:null,kilitli_at:null})});
+    // Dolu randevuyu boşaltma; yalnız kilitli boş slotlar.
+    await sb(`takvim_slots?id=eq.${slotId}&appointment_id=is.null`,{method:'PATCH',prefer:'return=minimal',body:JSON.stringify({durum:'bos',kilitli_agent_id:null,kilitli_at:null})});
     if (mbReadSlotHold() === String(slotId || '')) mbForgetSlotHold();
     await loadTakvimSlots();
     toast('Kilit kaldırıldı ✓','ok');
@@ -1150,7 +1151,7 @@ async function saveTerminFromSection() {
 }
 
 async function cancelTakvimBook(slotId) {
-  await sb(`takvim_slots?id=eq.${slotId}`,{method:'PATCH',prefer:'return=minimal',body:JSON.stringify({durum:'bos',kilitli_agent_id:null,kilitli_at:null})}).catch(()=>{});
+  await sb(`takvim_slots?id=eq.${slotId}&appointment_id=is.null`,{method:'PATCH',prefer:'return=minimal',body:JSON.stringify({durum:'bos',kilitli_agent_id:null,kilitli_at:null})}).catch(()=>{});
   if (!slotId || mbReadSlotHold() === String(slotId)) mbForgetSlotHold();
   _bookingSlot = null;
   closeModal('m-takvim-detail');

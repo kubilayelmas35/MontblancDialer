@@ -46,7 +46,11 @@ begin
     where firm_id = p_firm
       and (
         coalesce(p_offline, false)
-        or status in ('on_call', 'calling', 'ready', 'wrapping', 'break', 'online')
+        or (
+          status in ('on_call', 'calling', 'ready', 'wrapping', 'break', 'online')
+          -- Zombie oturumları (günlerce on_call) canlıya sokma; nabız gecikmesine 20dk pay.
+          and coalesce(last_seen, updated_at) >= now() - interval '20 minutes'
+        )
       )
   ) s;
 

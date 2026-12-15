@@ -28,10 +28,15 @@ function mbLiveEffectiveStatus(sess) {
   if (!sess) return 'offline';
   const at = new Date(sess.last_seen || sess.updated_at || 0).getTime();
   const st = String(sess.status || '');
-  // Görüşme/çalma: last_seen gecikse bile düşürme (yükte presence yazılamayabiliyor).
-  if (st === 'on_call' || st === 'calling' || st === 'wrapping') return st;
-  const fresh = Number.isFinite(at) && mbNow() - at <= mbLiveSeenMs();
-  if (!fresh) return 'offline';
+  const age = Number.isFinite(at) ? mbNow() - at : Infinity;
+  const soft = typeof mbLiveSeenMs === 'function' ? mbLiveSeenMs() : 90000;
+  // Yükte nabız gecikebilir; görüşmeyi hemen düşürme. Ama günlerce kalan zombie'yi gösterme.
+  const hard = Math.max(soft * 10, 15 * 60 * 1000);
+  if (st === 'on_call' || st === 'calling' || st === 'wrapping') {
+    if (age > hard) return 'offline';
+    return st;
+  }
+  if (age > soft) return 'offline';
   if (st === 'ready' || st === 'break' || st === 'online' || st === 'offline') return st;
   return 'offline';
 }

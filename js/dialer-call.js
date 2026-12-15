@@ -1389,7 +1389,8 @@ function mbReleaseBookingSlot() {
   const slotId = (_bookingSlot || window._selectedBookingSlot)?.id;
   if (typeof mbForgetSlotHold === 'function') mbForgetSlotHold();
   if (slotId && typeof isValidUUID === 'function' && isValidUUID(slotId)) {
-    sb(`takvim_slots?id=eq.${slotId}`, {
+    // Randevusu yazılmış slotu boşaltma — yalnız kilitli + appointment_id boş olanlar.
+    sb(`takvim_slots?id=eq.${slotId}&appointment_id=is.null`, {
       method: 'PATCH', prefer: 'return=minimal',
       body: JSON.stringify({ durum: 'bos', kilitli_agent_id: null, kilitli_at: null }),
     }).catch(() => {});
@@ -1889,7 +1890,7 @@ async function submitOutcome(goBreak) {
   const submitCat = typeof mbOutcomeCategory === 'function' ? mbOutcomeCategory(typeof mbFindOutcome === 'function' ? mbFindOutcome(selectedOutcome) : { key: selectedOutcome }) : '';
   if (lockedSlotId && submitCat !== 'appointment') {
     if (typeof mbForgetSlotHold === 'function') mbForgetSlotHold();
-    sb(`takvim_slots?id=eq.${lockedSlotId}`,{method:'PATCH',prefer:'return=minimal',
+    sb(`takvim_slots?id=eq.${lockedSlotId}&appointment_id=is.null`,{method:'PATCH',prefer:'return=minimal',
       body:JSON.stringify({durum:'bos',kilitli_agent_id:null,kilitli_at:null})
     }).catch(()=>{});
     _bookingSlot = null; window._selectedBookingSlot = null;
