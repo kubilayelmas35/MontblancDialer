@@ -250,10 +250,6 @@ if (ownAgent) {
   if (window._tbChip) mbFillChipPop();
   return;
 }
-try {
-await mbTouchOwnPresence();
-const sessions = mbWithLiveStatus(await mbLoadLiveRows(ffLive));
-window._tbLiveRows = sessions;
 const setPill = (id, n) => {
   const el = document.getElementById(id);
   if (!el) return;
@@ -261,27 +257,57 @@ const setPill = (id, n) => {
   if (num) num.textContent = String(n);
   else el.textContent = String(n);
 };
-const countSt = (st) => sessions.filter(s => s.status === st).length;
-setPill('pill-call', countSt('on_call'));
-setPill('pill-ready', countSt('ready'));
-setPill('pill-wrap', countSt('wrapping'));
-setPill('pill-break', countSt('break'));
-setPill('pill-off', countSt('offline'));
-setPill('pill-total', sessions.length);
+const paintLivePills = (sessions) => {
+  const countSt = (st) => sessions.filter((s) => s.status === st).length;
+  const off = Number(window._tbOfflineN) || 0;
+  setPill('pill-call', countSt('on_call'));
+  setPill('pill-ready', countSt('ready') + countSt('calling'));
+  setPill('pill-wrap', countSt('wrapping'));
+  setPill('pill-break', countSt('break'));
+  setPill('pill-off', off);
+  setPill('pill-total', sessions.filter((s) => s.status !== 'offline').length + off);
+};
+try {
+await mbTouchOwnPresence();
+// Sıkışıksa yeni istek atma — eldeki canlıyı boya.
+if (typeof mbSbCongested === 'function' && mbSbCongested() && Array.isArray(window._tbLiveRows) && window._tbLiveRows.length) {
+  paintLivePills(window._tbLiveRows);
+  if (window._tbChip) mbFillChipPop();
+  return;
+}
+const sessions = mbWithLiveStatus(await mbLoadLiveRows(ffLive, false));
+window._tbLiveRows = sessions;
+// Çevrimdışı sayısı seyrek (ağır listeyi her 30 sn çekme).
+if (!window._tbOfflineAt || Date.now() - window._tbOfflineAt > 120000) {
+  try {
+    const offRows = await sb(`agent_sessions?select=agent_id&status=eq.offline${ffLive}&limit=500`, { timeoutMs: 6000, optional: true }).catch(() => null);
+    if (Array.isArray(offRows) && !(typeof mbIsBusyEmpty === 'function' && mbIsBusyEmpty(offRows))) {
+      window._tbOfflineN = offRows.length;
+      window._tbOfflineAt = Date.now();
+    }
+  } catch (_) {}
+}
+paintLivePills(sessions);
 } catch(e){}
 try {
-const cs = await sb(`campaigns?select=id,name,status&status=eq.active${ffLive}`);
-window._tbCampNames = {};
-(cs || []).forEach((camp) => {
-  window._tbCampNames[camp.id] = camp.name || '';
-  if (typeof _opsCampNames !== 'undefined' && camp.id) _opsCampNames[camp.id] = camp.name || '';
-});
-if (typeof opsPaintCampPill === 'function') opsPaintCampPill();
-document.getElementById('sb-badge-camp').textContent = cs.length;
+if (!(typeof mbSbCongested === 'function' && mbSbCongested())) {
+  const cs = await sb(`campaigns?select=id,name,status&status=eq.active${ffLive}`, { timeoutMs: 8000, optional: true });
+  if (Array.isArray(cs) && !(typeof mbIsBusyEmpty === 'function' && mbIsBusyEmpty(cs))) {
+    window._tbCampNames = {};
+    cs.forEach((camp) => {
+      window._tbCampNames[camp.id] = camp.name || '';
+      if (typeof _opsCampNames !== 'undefined' && camp.id) _opsCampNames[camp.id] = camp.name || '';
+    });
+    if (typeof opsPaintCampPill === 'function') opsPaintCampPill();
+    const badge = document.getElementById('sb-badge-camp');
+    if (badge) badge.textContent = String(cs.length);
+  }
+}
 } catch(e){}
 try { await mbPaintTodayResults(); } catch (e) {}
 if (window._tbChip) mbFillChipPop();
 try {
+if (typeof mbSbCongested === 'function' && mbSbCongested()) return;
 if (typeof mbIsSuperAdmin === 'function' && mbIsSuperAdmin()) {
   await mbLoadProviderBal();
   const pop = document.getElementById('tb-bal-pop');
@@ -1127,18 +1153,34 @@ function mbChipWhen(iso) {
   return match ? `${match[3]}.${match[2]} ${match[4]}` : '';
 }
 
-async function mbLoadLiveRows(ff) {
+async function mbLoadLiveRows(ff, wantOffline) {
+  // Özet canlı paket taze ise tekrar REST çekme.
+  const pack = window._mbLiveFloorPack;
+  if (!wantOffline && pack?.sessions && window._mbLiveFloorAt && Date.now() - window._mbLiveFloorAt < 25000) {
+    return Array.isArray(pack.sessions) ? pack.sessions : [];
+  }
+  if (!wantOffline && Array.isArray(window._dashLiveCache) && window._dashLiveCache.length
+    && window._mbLiveFloorAt && Date.now() - window._mbLiveFloorAt < 25000) {
+    return window._dashLiveCache;
+  }
   const rich = 'agent_id,agent_name,status,break_code,break_start,login_at,campaign_id,current_contact_name,call_started_at,call_start,updated_at,last_seen';
   const mid = 'agent_id,agent_name,status,break_code,break_start,campaign_id,current_contact_name,call_started_at,updated_at,last_seen';
   const plain = 'agent_id,agent_name,status,campaign_id,current_contact_name,call_started_at,updated_at,last_seen';
+  // Varsayılan: çevrimdışı çekme (21 ölü satır her 30 sn dialer’ı boğuyordu).
+  const scope = wantOffline ? '' : '&status=in.(on_call,calling,ready,wrapping,break,online)';
   try {
-    return (await sb(`agent_sessions?select=${rich}${ff}`)) || [];
-  } catch (e) {
-    try {
-      return (await sb(`agent_sessions?select=${mid}${ff}`)) || [];
-    } catch (err) {
-      return (await sb(`agent_sessions?select=${plain}${ff}`)) || [];
-    }
+    const rows = await sb(`agent_sessions?select=${rich}${scope}${ff}`, { timeoutMs: 8000, optional: true });
+    if (Array.isArray(rows) && !(typeof mbIsBusyEmpty === 'function' && mbIsBusyEmpty(rows))) return rows;
+  } catch (e) {}
+  try {
+    const rows = await sb(`agent_sessions?select=${mid}${scope}${ff}`, { timeoutMs: 8000, optional: true });
+    if (Array.isArray(rows) && !(typeof mbIsBusyEmpty === 'function' && mbIsBusyEmpty(rows))) return rows;
+  } catch (err) {}
+  try {
+    const rows = await sb(`agent_sessions?select=${plain}${scope}${ff}`, { timeoutMs: 8000, optional: true });
+    return Array.isArray(rows) && !(typeof mbIsBusyEmpty === 'function' && mbIsBusyEmpty(rows)) ? rows : [];
+  } catch (_) {
+    return window._tbLiveRows || [];
   }
 }
 
@@ -1302,8 +1344,15 @@ function mbLiveDot(status) {
 }
 
 function mbFillLivePop(pop, status) {
-  const all = window._tbLiveRows || [];
+  const all = (window._tbLiveRows || []).filter((row) => row.status !== 'offline');
   const key = status || 'all';
+  // Çevrimdışı listeyi popup’ta gösterme — sayı pill’de durur, satır çizmek yük.
+  if (key === 'offline') {
+    const de = (typeof currentLang !== 'undefined' && currentLang === 'de');
+    const n = Number(window._tbOfflineN) || 0;
+    pop.innerHTML = `<div class="tb-chip-head"><strong>${mbChipEsc(mbChipSay('tb.live.off', 'Çevrimdışı'))}</strong><span>${n}</span></div><div class="tb-chip-empty">${mbChipEsc(de ? 'Offline-Liste ist ausgeblendet (Leistung).' : 'Çevrimdışı listesi performans için gizli.')}</div>`;
+    return;
+  }
   const rows = all.filter((row) => key === 'all' || row.status === key);
   rows.sort((a, b) => {
     const ra = _DASH_LIVE_ORDER[a.status] ?? 9;
@@ -1313,7 +1362,8 @@ function mbFillLivePop(pop, status) {
   });
   const names = window._tbCampNames || {};
   const order = ['on_call', 'ready', 'wrapping', 'break', 'online', 'offline', 'all'];
-  const count = (st) => (st === 'all' ? all.length : all.filter((row) => row.status === st).length);
+  const offN = Number(window._tbOfflineN) || 0;
+  const count = (st) => (st === 'all' ? all.length + offN : st === 'offline' ? offN : all.filter((row) => row.status === st).length);
   const tiles = order.map((st) => {
     const meta = mbLiveMeta(st);
     const on = st === key ? ' is-on' : '';

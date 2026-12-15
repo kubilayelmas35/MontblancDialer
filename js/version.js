@@ -1,2 +1,2 @@
 // Auto-synced with version.json (see scripts/build-index.mjs)
-window.MB_APP_VERSION = '17.91';
+window.MB_APP_VERSION = '17.92';

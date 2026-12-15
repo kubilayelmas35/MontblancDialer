@@ -321,7 +321,8 @@ if (typeof loadIncomingCallsSettingsPage === 'function') void loadIncomingCallsS
 if (typeof applyFeatureFlagsOnBoot === 'function') applyFeatureFlagsOnBoot().catch(() => {});
 if (isAdmin || currentUser.role === 'agent') {
 updateTopbarStats();
-setInterval(updateTopbarStats, 30000);
+// 45 sn: üst bar canlısı dialer ile daha az yarışır.
+setInterval(updateTopbarStats, 45000);
 }
 if (typeof mbStartLinePing === 'function') mbStartLinePing();
 loadWvBadge();
