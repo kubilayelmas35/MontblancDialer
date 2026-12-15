@@ -4611,10 +4611,12 @@ function liveFloorStatuses() {
 
 function liveFloorFilter() {
   if (!window._liveFloorOn) {
-    window._liveFloorOn = { on_call: true, calling: true, ready: true, wrapping: true, break: true, online: true, offline: true };
+    // Çevrimdışı varsayılan kapalı: 20+ kart boyamak özette gürültü + gereksiz iş.
+    window._liveFloorOn = { on_call: true, calling: true, ready: true, wrapping: true, break: true, online: true, offline: false };
   }
   if (window._liveFloorOn.calling == null) window._liveFloorOn.calling = true;
   if (window._liveFloorOn.online == null) window._liveFloorOn.online = true;
+  if (window._liveFloorOn.offline == null) window._liveFloorOn.offline = false;
   return window._liveFloorOn;
 }
 
