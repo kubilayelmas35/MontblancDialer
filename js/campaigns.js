@@ -160,26 +160,53 @@ function campPersonLabel(person) {
   return campT('camp.agent.unnamed', 'Temsilci');
 }
 
-async function loadCampaigns() {
+let _campListAt = 0;
+let _campListKey = '';
+
+async function loadCampaigns(opts) {
 if (typeof mbEnsureSession === 'function') {
   const ok = await mbEnsureSession();
   if (!ok) return;
 }
-renderFirmSelector('camp-firm-selector', loadCampaigns);
+renderFirmSelector('camp-firm-selector', () => loadCampaigns({ force: true }));
 try {
 const ff = getFirmFilter('&');
-// select=* + queues(*)/agent_campaigns(*) yük altında 8 sn timeout yiyordu.
-const campSelect = [
-  'id,name,status,dial_speed,firm_id,field_config,settings,description',
-  'active_for_agents,telnyx_did,created_at,updated_at,notif_ts,notif_message',
-  'queues(id,name,status,total_contacts,dialed_count,campaign_id,firm_id)',
-  'agent_campaigns(id,agent_id,campaign_id,firm_id,assigned_at)',
-].join(',');
-campaigns = await sb(`campaigns?select=${campSelect}&order=name.asc${ff}`, { timeoutMs: 20000 });
-campaigns = campaigns || [];
+const force = !!(opts && opts.force);
+// 45 sn cache: çöküş anında kampanya sayfası tekrar tam çekmesin.
+if (!force && Array.isArray(campaigns) && campaigns.length && _campListKey === ff && Date.now() - _campListAt < 45000) {
+  renderCampGrid();
+  return;
+}
+const campSelect = 'id,name,status,dial_speed,firm_id,field_config,settings,description,active_for_agents,telnyx_did,created_at,updated_at,notif_ts,notif_message';
+const rows = await sb(`campaigns?select=${campSelect}&order=name.asc${ff}`, { timeoutMs: 15000 });
+campaigns = Array.isArray(rows) ? rows : [];
+const ids = campaigns.map((c) => c.id).filter(Boolean);
+if (ids.length) {
+  const inList = ids.join(',');
+  const [queues, agents] = await Promise.all([
+    sb(`queues?campaign_id=in.(${inList})&select=id,name,status,total_contacts,dialed_count,campaign_id,firm_id&order=name.asc`, { timeoutMs: 12000 }).catch(() => []),
+    sb(`agent_campaigns?campaign_id=in.(${inList})&select=id,agent_id,campaign_id,firm_id,assigned_at`, { timeoutMs: 12000 }).catch(() => []),
+  ]);
+  const qBy = {};
+  const aBy = {};
+  (Array.isArray(queues) ? queues : []).forEach((q) => {
+    if (!q?.campaign_id) return;
+    (qBy[q.campaign_id] || (qBy[q.campaign_id] = [])).push(q);
+  });
+  (Array.isArray(agents) ? agents : []).forEach((a) => {
+    if (!a?.campaign_id) return;
+    (aBy[a.campaign_id] || (aBy[a.campaign_id] = [])).push(a);
+  });
+  campaigns.forEach((c) => {
+    c.queues = qBy[c.id] || [];
+    c.agent_campaigns = aBy[c.id] || [];
+  });
+}
 await attachCampaignPeople();
 await reconcileQueueTotals(campaigns);
 await attachCampaignDialCounts();
+_campListAt = Date.now();
+_campListKey = ff;
 renderCampGrid();
 const detailOpen = document.getElementById('camp-detail')?.style.display === 'block';
 if (detailOpen && currentCampId && campaigns.some((c) => c.id === currentCampId)) {
@@ -1134,7 +1161,7 @@ firm_id: targetFirmId, status:'paused'
 const row = Array.isArray(created) ? created[0] : created;
 closeModal('m-new-camp');
 toast(campT('camp.created.paused','Kampanya duraklatılmış olarak açıldı'),'ok');
-await loadCampaigns();
+await loadCampaigns({ force: true });
 if (row?.id) openCampDetail(row.id);
 } catch(e){ toast(e.message || campT('api.err.generic','İşlem tamamlanamadı. Tekrar deneyin.'),'err'); console.error(e); }
 }
@@ -1148,7 +1175,7 @@ if (camp && typeof jmIsGuestCampaign === 'function' && jmIsGuestCampaign(camp)) 
 const ns = status==='active'?'paused':'active';
 try {
 await sb(`campaigns?id=eq.${id}`,{method:'PATCH',body:JSON.stringify({status:ns})});
-loadCampaigns();
+loadCampaigns({ force: true });
 } catch(e){ toast(typeof t === 'function' ? t('camp.err') : 'Hata','err'); }
 }
 
@@ -1164,7 +1191,7 @@ if (!(await mbConfirm(
 ))) return;
 try {
 await sb(`campaigns?id=eq.${id}`,{method:'DELETE',prefer:'return=minimal'});
-toast(typeof t === 'function' ? t('camp.deleted') : 'Silindi','ok'); closeCampDetail(); loadCampaigns();
+toast(typeof t === 'function' ? t('camp.deleted') : 'Silindi','ok'); closeCampDetail(); loadCampaigns({ force: true });
 } catch(e){ toast(typeof t === 'function' ? t('camp.err') : 'Hata','err'); }
 }
 
@@ -1718,7 +1745,7 @@ async function saveCampIdentity() {
     camp.telnyx_did = telnyx_did;
     camp.settings = settings;
     toast(campT('camp.identity.saved','Kampanya kaydedildi'), 'ok');
-    await loadCampaigns();
+    await loadCampaigns({ force: true });
   } catch (e) {
     toast(e.message, 'err');
   }

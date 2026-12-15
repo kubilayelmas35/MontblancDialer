@@ -1096,7 +1096,7 @@ async function uploadQueue() {
       if (typeof renderCampGrid === 'function') renderCampGrid();
       if (typeof renderCampQueues === 'function') renderCampQueues(campMem);
     }
-    if (typeof loadCampaigns === 'function') await loadCampaigns();
+    if (typeof loadCampaigns === 'function') await loadCampaigns({ force: true });
     if (document.getElementById('page-queues')?.classList.contains('active') && typeof paintQueuesPage === 'function') {
       paintQueuesPage();
       if (typeof fillQueuesPageCounts === 'function') void fillQueuesPageCounts();

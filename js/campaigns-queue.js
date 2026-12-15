@@ -117,7 +117,7 @@ async function doRequeue(queueId) {
     if (typeof mbTouchCampLeft === 'function') mbTouchCampLeft(queueId, moved);
     document.getElementById('m-requeue')?.remove();
     toast(campT('camp.ops.done','{n} kişi kuyruğa alındı').replace('{n}', String(moved)), 'ok');
-    if (currentCampId) await loadCampaigns();
+    if (currentCampId) await loadCampaigns({ force: true });
   } catch(e) { toast(e.message, 'err'); }
 }
 

@@ -293,7 +293,7 @@ body: JSON.stringify({ field_config: fc })
 });
 document.getElementById('m-field-settings')?.remove();
 toast(campT('camp.fields.saved','Alan ayarları kaydedildi'),'ok');
-loadCampaigns();
+loadCampaigns({ force: true });
 } catch(e) { toast('Hata: '+e.message,'err'); }
 }
 

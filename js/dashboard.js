@@ -36,6 +36,16 @@ function mbLiveEffectiveStatus(sess) {
   return 'offline';
 }
 
+function mbLivePullEverySec() {
+  // Dialer’da temsilci varken admin özet daha seyrek çeksin.
+  if (typeof mbSbCongested === 'function' && mbSbCongested()) return 15;
+  const rows = Array.isArray(_dashLiveCache) ? _dashLiveCache : [];
+  const hot = rows.filter((s) => ['on_call', 'calling', 'ready'].includes(String(s?.status || ''))).length;
+  if (hot >= 2) return 12;
+  if (hot >= 1) return 8;
+  return 5;
+}
+
 function mbStartLiveWatch() {
   if (window._mbLiveWatch) return;
   let _livePullN = 0;
@@ -43,10 +53,11 @@ function mbStartLiveWatch() {
     const dash = !!document.getElementById('page-dashboard')?.classList.contains('active');
     const sup = !!document.getElementById('page-supervisor')?.classList.contains('active');
     if (!dash && !sup) return;
-    // Saat her sn yaş boyar; ağ çekimi 5 sn'de bir.
+    // Saat her sn yaş boyar; ağ aralığı yüke göre 5–15 sn.
     _livePullN += 1;
     if (typeof _dashLiveTick === 'function') _dashLiveTick();
-    if (_livePullN % 5 !== 1) return;
+    const every = mbLivePullEverySec();
+    if (_livePullN % every !== 1) return;
     if (typeof mbSbCongested === 'function' && mbSbCongested()) return;
     if (window._mbLiveWatchBusy) return;
     window._mbLiveWatchBusy = true;

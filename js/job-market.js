@@ -2325,7 +2325,7 @@ async function jmPaintJobRecordings(post) {
 async function jmOpenJobCampaign(campaignId) {
   document.getElementById('jm-detail-modal')?.remove();
   if (typeof navigate === 'function') navigate('campaigns');
-  if (typeof loadCampaigns === 'function') await loadCampaigns();
+  if (typeof loadCampaigns === 'function') await loadCampaigns({ force: true });
   else await jmAttachJobCampaigns();
   if (typeof openCampDetail === 'function') openCampDetail(campaignId);
 }

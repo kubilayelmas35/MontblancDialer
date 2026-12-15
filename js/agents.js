@@ -831,7 +831,7 @@ async function assignAgent() {
     });
     closeModal('m-assign');
     toast(t('agent.assign.added'),'ok');
-    await loadCampaigns();
+    await loadCampaigns({ force: true });
     openCampDetail(currentCampId, { keepTab: true });
   } catch(e) { toast('Hata: '+e.message,'err'); }
 }
@@ -840,7 +840,7 @@ async function removeAgent(agentId, campId) {
   try {
     await sb(`agent_campaigns?agent_id=eq.${agentId}&campaign_id=eq.${campId}`,{method:'DELETE',prefer:'return=minimal'});
     toast(t('agent.assign.removed'),'ok');
-    await loadCampaigns();
+    await loadCampaigns({ force: true });
     openCampDetail(campId, { keepTab: true });
   } catch(e) {}
 }

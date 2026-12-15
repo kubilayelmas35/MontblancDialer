@@ -218,7 +218,7 @@ async function loadQueuesPage() {
   const cols = queuesColDefs().length;
   if (body) body.innerHTML = `<tr><td colspan="${cols}" class="mb-empty-hint">${typeof escapeHtml === 'function' ? escapeHtml(queuesSay('queues.loading', 'Yükleniyor…')) : '…'}</td></tr>`;
   paintQueuesHead();
-  if (typeof loadCampaigns === 'function') await loadCampaigns();
+  if (typeof loadCampaigns === 'function') await loadCampaigns({ force: true });
   if (gen !== _queuesPaint) return;
   paintQueuesHead();
   paintQueuesPage();
