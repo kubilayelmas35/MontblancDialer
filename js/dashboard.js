@@ -661,7 +661,7 @@ function mbFillPingPop(pop, state) {
 <div class="tb-ping-hd"><b>${mbPingSay('tb.ping.title', 'Bağlantı')}</b><span class="${tone}">${label}</span></div>
 <div class="tb-ping-now">${shown}${Number.isFinite(now) ? '<small>ms</small>' : ''}</div>
 <div class="tb-ping-meter"><i class="${tone}" style="width:${meter}%"></i></div>
-<div class="tb-ping-hint">${mbPingSay('tb.ping.hint', 'Sunucuya gidiş-dönüş süresi. Test on ölçüm alır.')}</div>
+<div class="tb-ping-hint">${mbPingSay('tb.ping.hint', 'Santrale (hat sunucusu) gidiş-dönüş. Test on ölçüm alır.')}</div>
 <div class="tb-ping-stats">
 <div><small>${mbPingSay('tb.ping.min', 'En düşük')}</small><b>${face(min)}</b></div>
 <div><small>${mbPingSay('tb.ping.avg', 'Ortalama')}</small><b>${face(avg)}</b></div>
@@ -715,24 +715,71 @@ function mbScheduleHidePing() {
   }, 180);
 }
 
-async function mbPingSample() {
-  const base = typeof SB_URL === 'string' ? SB_URL : '';
-  const key = typeof SB_KEY === 'string' ? SB_KEY : '';
-  if (!base || !key) throw new Error('ping');
+function mbLinePingWsUrl() {
+  const raw = String(window.__mbSipWss || '').trim();
+  if (raw) {
+    if (/^wss:\/\//i.test(raw)) return raw;
+    if (/^https:\/\//i.test(raw)) return raw.replace(/^https:/i, 'wss:');
+    if (/^http:\/\//i.test(raw)) return raw.replace(/^http:/i, 'ws:');
+    return `wss://${raw.replace(/^\/+/, '')}`;
+  }
+  const http = typeof MB_LINE_PING_URL === 'string' ? MB_LINE_PING_URL.trim() : '';
+  if (!http) return '';
+  return http.replace(/^https:/i, 'wss:').replace(/^http:/i, 'ws:').replace(/\/?$/, '/');
+}
+
+function mbLinePingHttpUrl() {
+  const wss = mbLinePingWsUrl();
+  if (wss) return wss.replace(/^wss:/i, 'https:').replace(/^ws:/i, 'http:');
+  return typeof MB_LINE_PING_URL === 'string' ? MB_LINE_PING_URL : '';
+}
+
+// OnDialer gibi santral (SIP/WSS) gecikmesi; Supabase değil.
+function mbPingWsSample(url) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const t0 = performance.now();
+    let ws;
+    const done = (ok, val) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try { if (ws) ws.close(); } catch (e) {}
+      if (ok) resolve(val);
+      else reject(val || new Error('ping'));
+    };
+    const timer = setTimeout(() => done(false, new Error('ping')), 4000);
+    try {
+      ws = new WebSocket(url);
+    } catch (e) {
+      done(false, e);
+      return;
+    }
+    ws.onopen = () => done(true, Math.max(1, Math.round(performance.now() - t0)));
+    ws.onerror = () => done(false, new Error('ping'));
+  });
+}
+
+async function mbPingHttpSample(url) {
   const t0 = performance.now();
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 4000);
   try {
-    await fetch(`${base}/auth/v1/health`, {
-      method: 'GET',
-      cache: 'no-store',
-      signal: ctrl.signal,
-      headers: { apikey: key, Authorization: `Bearer ${key}` },
-    });
+    await fetch(url, { mode: 'no-cors', cache: 'no-store', signal: ctrl.signal });
     return Math.max(1, Math.round(performance.now() - t0));
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function mbPingSample() {
+  const wss = mbLinePingWsUrl();
+  if (wss) {
+    try { return await mbPingWsSample(wss); } catch (e) { /* HTTP yedek */ }
+  }
+  const http = mbLinePingHttpUrl();
+  if (!http) throw new Error('ping');
+  return mbPingHttpSample(http);
 }
 
 function mbStartLinePing() {
