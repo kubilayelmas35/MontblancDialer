@@ -4838,8 +4838,9 @@ async function renderDashLiveAgents() {
   if (window._dashBriefSnap?.ops && pack) {
     const ops = window._dashBriefSnap.ops;
     if (pack.ringing != null) ops.ringing = Number(pack.ringing) || 0;
-    if (Array.isArray(pack.pool)) {
-      ops.pool = pack.pool.map((row) => `${row.name || String(row.id || '').slice(0, 8)}: ${Number(row.left) || 0}`).join('  ') || '0';
+    if (Array.isArray(pack.pool) && pack.pool.length && typeof mbDashPoolText === 'function') {
+      const text = mbDashPoolText(pack.pool, ops);
+      if (text != null) ops.pool = text;
     }
     ops.liveSeats = _dashLiveCache;
     ops.ready = _dashLiveCache.filter((row) => row.status === 'ready').length;

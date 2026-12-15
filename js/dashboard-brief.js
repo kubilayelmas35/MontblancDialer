@@ -288,22 +288,14 @@ async function mbDashRefreshLines() {
     const ringing = await mbDashLinesOut(ops.ids);
     if (ringing != null) ops.ringing = ringing;
   }
-  // Pool live floor'da yok (ağır); cache'li mb_camp_counts.
+  // Pool live floor'da yok (ağır); cache'li mb_camp_counts — yalnız açık kampanyalar, ad ile.
   if (typeof mbCampCounts === 'function' && !(typeof mbSbCongested === 'function' && mbSbCongested())) {
     try {
       const counts = await mbCampCounts(ops.firmId || (typeof getActiveFirmId === 'function' ? getActiveFirmId() : '') || currentUser?.firm_id);
-      const camps = Array.isArray(counts?.camps) ? counts.camps : [];
-      const nameById = {};
-      (ops.paceCamps || ops.camps || []).forEach((camp) => {
-        if (camp?.id) nameById[camp.id] = String(camp.name || '').trim();
-      });
-      const bits = [];
-      camps.forEach((row) => {
-        const n = Number(row?.left) || 0;
-        if (n <= 0 || !row?.id) return;
-        bits.push(`${nameById[row.id] || row.name || String(row.id).slice(0, 8)}: ${n}`);
-      });
-      if (bits.length || camps.length) ops.pool = bits.length ? bits.join('  ') : '0';
+      const text = typeof mbDashPoolText === 'function'
+        ? mbDashPoolText(counts?.camps, ops)
+        : null;
+      if (text != null) ops.pool = text;
     } catch (_) {}
   }
   mbDashPaintPills(ops);
@@ -368,6 +360,50 @@ async function mbDashOps(ff) {
   };
 }
 
+function mbDashCampNameMap(ops) {
+  const nameById = {};
+  const add = (camp) => {
+    if (!camp?.id) return;
+    const nm = String(camp.name || '').trim();
+    if (nm) nameById[camp.id] = nm;
+  };
+  (ops?.paceCamps || []).forEach(add);
+  (ops?.camps || []).forEach(add);
+  if (typeof campaigns !== 'undefined' && Array.isArray(campaigns)) campaigns.forEach(add);
+  if (window._dashLiveCamps && typeof window._dashLiveCamps === 'object') {
+    Object.keys(window._dashLiveCamps).forEach((id) => {
+      const nm = String(window._dashLiveCamps[id] || '').trim();
+      if (nm && !nameById[id]) nameById[id] = nm;
+    });
+  }
+  return nameById;
+}
+
+/** Açık kampanya kalanları: "56: 120  68: 40" — UUID/paused yok. */
+function mbDashPoolText(countRows, ops) {
+  const nameById = mbDashCampNameMap(ops);
+  const allow = new Set((ops?.ids || []).map((id) => String(id)));
+  const byLeft = {};
+  (Array.isArray(countRows) ? countRows : []).forEach((row) => {
+    if (!row?.id) return;
+    byLeft[String(row.id)] = Number(row.left) || 0;
+  });
+  const ids = allow.size
+    ? [...allow]
+    : Object.keys(byLeft);
+  const bits = [];
+  ids.forEach((id) => {
+    const n = Number(byLeft[id]) || 0;
+    if (n <= 0) return;
+    const label = nameById[id] || nameById[String(id)] || '';
+    if (!label || /^[0-9a-f]{8}$/i.test(label)) return;
+    bits.push({ label, n });
+  });
+  bits.sort((a, b) => a.label.localeCompare(b.label, 'tr', { numeric: true }));
+  if (!bits.length) return allow.size ? '0' : null;
+  return bits.map((row) => `${row.label}: ${row.n}`).join('  ');
+}
+
 async function mbDashOpsSlow(ops) {
   if (!ops?.ids?.length) return ops;
   const remain = await mbDashRemainMap(ops.ids);
@@ -375,18 +411,9 @@ async function mbDashOpsSlow(ops) {
   if (!remain.ok) {
     ops.pool = null;
   } else {
-    const nameById = {};
-    (ops.paceCamps || ops.camps || []).forEach((camp) => {
-      if (camp?.id) nameById[camp.id] = String(camp.name || '').trim();
-    });
-    const bits = [];
-    ops.ids.forEach((id) => {
-      const n = Number(remain.map[id]) || 0;
-      if (n <= 0) return;
-      bits.push(`${nameById[id] || String(id).slice(0, 8)}: ${n}`);
-    });
-    // Örn. "68: 548  76: 1043"
-    ops.pool = bits.length ? bits.join('  ') : '0';
+    // Örn. "56: 548  68: 1043" — yalnız açık kampanyalar
+    const rows = (ops.ids || []).map((id) => ({ id, left: remain.map[id] }));
+    ops.pool = mbDashPoolText(rows, ops) || '0';
   }
   const day = mbDashAlertDay();
   const from = encodeURIComponent(typeof mbInstantGte === 'function' ? mbInstantGte(day) : `${day}T00:00:00`);
