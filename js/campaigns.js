@@ -168,7 +168,14 @@ if (typeof mbEnsureSession === 'function') {
 renderFirmSelector('camp-firm-selector', loadCampaigns);
 try {
 const ff = getFirmFilter('&');
-campaigns = await sb(`campaigns?select=*,queues(*),agent_campaigns(*)&order=name.asc${ff}`);
+// select=* + queues(*)/agent_campaigns(*) yük altında 8 sn timeout yiyordu.
+const campSelect = [
+  'id,name,status,dial_speed,firm_id,field_config,settings,description',
+  'active_for_agents,telnyx_did,created_at,updated_at,notif_ts,notif_message',
+  'queues(id,name,status,total_contacts,dialed_count,campaign_id,firm_id)',
+  'agent_campaigns(id,agent_id,campaign_id,firm_id,assigned_at)',
+].join(',');
+campaigns = await sb(`campaigns?select=${campSelect}&order=name.asc${ff}`, { timeoutMs: 20000 });
 campaigns = campaigns || [];
 await attachCampaignPeople();
 await reconcileQueueTotals(campaigns);

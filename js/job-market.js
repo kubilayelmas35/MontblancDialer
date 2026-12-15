@@ -2337,7 +2337,8 @@ async function jmAttachJobCampaigns() {
   const posts = (apps || []).map((row) => row.job_posts).filter((post) => post?.campaign_id && ['published', 'in_progress', 'pending_qc'].includes(post.status));
   if (!posts.length) return;
   const ids = [...new Set(posts.map((post) => post.campaign_id))];
-  const rows = await sb(`campaigns?id=in.(${ids.join(',')})&select=*,queues(*),agent_campaigns(*)`).catch(() => []);
+  const campSelect = 'id,name,status,dial_speed,firm_id,settings,description,queues(id,name,status,total_contacts,dialed_count),agent_campaigns(id,agent_id,campaign_id)';
+  const rows = await sb(`campaigns?id=in.(${ids.join(',')})&select=${campSelect}`, { timeoutMs: 15000 }).catch(() => []);
   window._jmLocalSpeed = window._jmLocalSpeed || {};
   window._jmPausedQueues = window._jmPausedQueues || {};
   const prefs = await sb(`job_campaign_prefs?firm_id=eq.${fid}&campaign_id=in.(${ids.join(',')})&select=campaign_id,dial_speed,paused_queue_ids`).catch(() => []);

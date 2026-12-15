@@ -20,19 +20,19 @@ function mbLiveSeenMs() {
 function mbLiveSessionScope() {
   const wantOff = typeof liveFloorFilter === 'function' && liveFloorFilter().offline === true;
   if (wantOff) return '';
-  const ms = mbLiveSeenMs();
-  const since = new Date((typeof mbNow === 'function' ? mbNow() : Date.now()) - ms).toISOString();
-  return `&status=in.(on_call,calling,ready,wrapping,break,online)&last_seen=gte.${encodeURIComponent(since)}`;
+  // last_seen şartı yok: nabız gecikince on_call kişiler listeden düşmesin.
+  return '&status=in.(on_call,calling,ready,wrapping,break,online)';
 }
 
 function mbLiveEffectiveStatus(sess) {
   if (!sess) return 'offline';
   const at = new Date(sess.last_seen || sess.updated_at || 0).getTime();
   const st = String(sess.status || '');
+  // Görüşme/çalma: last_seen gecikse bile düşürme (yükte presence yazılamayabiliyor).
+  if (st === 'on_call' || st === 'calling' || st === 'wrapping') return st;
   const fresh = Number.isFinite(at) && mbNow() - at <= mbLiveSeenMs();
   if (!fresh) return 'offline';
-  if (st === 'calling') return 'calling';
-  if (st === 'on_call' || st === 'ready' || st === 'wrapping' || st === 'break' || st === 'online' || st === 'offline') return st;
+  if (st === 'ready' || st === 'break' || st === 'online' || st === 'offline') return st;
   return 'offline';
 }
 
@@ -4766,8 +4766,11 @@ async function renderDashLiveAgents() {
     ? sessionsRaw
     : await sb(`agent_sessions?select=agent_id,agent_name,status,break_start,campaign_id,current_contact_name,call_started_at,updated_at,last_seen${scope}&order=agent_name.asc${ff}`, quick).catch(() => null);
   if (!Array.isArray(sessions)) {
-    _dashLiveCache = [];
-    window._dashLiveCache = _dashLiveCache;
+    // Timeout’ta listeyi silme — eski cache kalsın (yoksa “görüşmede” + boş liste olur).
+    if (_dashLiveCache.length) {
+      _paintDashLive();
+      return;
+    }
     live.innerHTML = `<div class="mb-empty-hint" style="font-size:13px;">${typeof t === 'function' ? t('ui.no_active_agents') : 'Aktif temsilci yok'}</div>`;
     return;
   }

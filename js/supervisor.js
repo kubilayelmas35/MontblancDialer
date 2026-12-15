@@ -297,7 +297,10 @@ async function _supFetchSessions() {
   try {
     rows = await _supLoadRows(firmQ);
   } catch (e) {
-    if (_supSessions.length) return;
+    if (_supSessions.length) {
+      try { _supRenderCards(); _supUpdateSummary(); } catch (_) {}
+      return;
+    }
     if (grid) grid.innerHTML = `<div class="sup-empty">${escapeHtml(e?.message || 'Yüklenemedi')}</div>`;
     return;
   }
