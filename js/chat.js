@@ -325,9 +325,9 @@ function toggleTeamChat(open) {
 async function ensureFirmWideGroup(firmId) {
   const existing = await sb(`chat_groups?firm_id=eq.${firmId}&slug=eq.firm_wide&select=id`).catch(() => []);
   if (existing?.length) return existing[0].id;
-  let row = await sb('chat_groups', {
+  let row = await sb('chat_groups?on_conflict=firm_id,slug', {
     method: 'POST',
-    prefer: 'return=representation',
+    prefer: 'resolution=ignore-duplicates,return=representation',
     body: JSON.stringify({
       firm_id: firmId,
       name: 'Tüm ekip',
@@ -353,8 +353,9 @@ async function syncFirmWideMembers(firmId, groupId) {
   const have = new Set((mems || []).map((m) => m.user_id));
   for (const uid of ids) {
     if (!have.has(uid)) {
-      await sb('chat_group_members', {
+      await sb('chat_group_members?on_conflict=group_id,user_id', {
         method: 'POST',
+        prefer: 'resolution=ignore-duplicates,return=minimal',
         body: JSON.stringify({ group_id: groupId, user_id: uid })
       }).catch(() => {});
     }
@@ -588,19 +589,11 @@ async function markTeamChatRead() {
   const iso = new Date().toISOString();
   const uid = currentUser.id;
   const gid = _chatActiveGroupId;
-  const ex = await sb(`chat_user_read_state?user_id=eq.${uid}&group_id=eq.${gid}&select=user_id`).catch(() => []);
-  if (ex?.length) {
-    await sb(`chat_user_read_state?user_id=eq.${uid}&group_id=eq.${gid}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ last_read_at: iso })
-    }).catch(() => {});
-  } else {
-    await sb('chat_user_read_state', {
-      method: 'POST',
-      prefer: 'return=minimal',
-      body: JSON.stringify({ user_id: uid, group_id: gid, last_read_at: iso })
-    }).catch(() => {});
-  }
+  await sb('chat_user_read_state?on_conflict=user_id,group_id', {
+    method: 'POST',
+    prefer: 'resolution=merge-duplicates,return=minimal',
+    body: JSON.stringify({ user_id: uid, group_id: gid, last_read_at: iso })
+  }).catch(() => {});
   updateTeamChatBadge();
 }
 
@@ -1005,9 +998,9 @@ async function ensureOrOpenDirectChat(targetUserId) {
   if (!gid) {
     const users = await sb(`users?id=eq.${targetUserId}&select=name`).catch(() => []);
     const otherName = users?.[0]?.name || 'Sohbet';
-    const row = await sb('chat_groups', {
+    const row = await sb('chat_groups?on_conflict=firm_id,slug', {
       method: 'POST',
-      prefer: 'return=representation',
+      prefer: 'resolution=ignore-duplicates,return=representation',
       body: JSON.stringify({
         firm_id: fid,
         name: otherName,
@@ -1017,12 +1010,17 @@ async function ensureOrOpenDirectChat(targetUserId) {
     }).catch(() => null);
     gid = row?.[0]?.id;
     if (!gid) {
+      const again = await sb(`chat_groups?firm_id=eq.${fid}&slug=eq.${slug}&select=id`).catch(() => []);
+      gid = again?.[0]?.id;
+    }
+    if (!gid) {
       toast('Sohbet açılamadı', 'err');
       return;
     }
     for (const uid of pair) {
-      await sb('chat_group_members', {
+      await sb('chat_group_members?on_conflict=group_id,user_id', {
         method: 'POST',
+        prefer: 'resolution=ignore-duplicates,return=minimal',
         body: JSON.stringify({ group_id: gid, user_id: uid })
       }).catch(() => {});
     }
@@ -1101,8 +1099,9 @@ async function openGroupMembersModal(groupId) {
           const sel = document.getElementById('team-chat-add-user');
           const uid = sel?.value;
           if (!uid) return;
-          await sb('chat_group_members', {
+          await sb('chat_group_members?on_conflict=group_id,user_id', {
             method: 'POST',
+            prefer: 'resolution=ignore-duplicates,return=minimal',
             body: JSON.stringify({ group_id: groupId, user_id: uid })
           }).catch(() => toast('Eklenemedi', 'err'));
           toast('Üye eklendi', 'ok');
@@ -1157,8 +1156,9 @@ async function saveNewGroup() {
     memSel.querySelectorAll('input[type="checkbox"]:checked').forEach((c) => ids.push(c.value));
   }
   for (const uid of ids) {
-    await sb('chat_group_members', {
+    await sb('chat_group_members?on_conflict=group_id,user_id', {
       method: 'POST',
+      prefer: 'resolution=ignore-duplicates,return=minimal',
       body: JSON.stringify({ group_id: gid, user_id: uid })
     }).catch(() => {});
   }

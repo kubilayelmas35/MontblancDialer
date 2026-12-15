@@ -4430,11 +4430,11 @@ const outcome  = document.getElementById('mh-outcome')?.value||'';
 const gteQ = encodeURIComponent(mhGte);
 const lteQ = encodeURIComponent(mhLte);
 // +01:00 encode edilmezse PostgREST 400 → “İşlem tamamlanamadı”
-let query = `call_logs?select=id,phone,started_at,ended_at,duration_sec,outcome,direction,agent_id,campaign_id,contact_id,recording_url,notes,contacts(first_name,last_name,phone),campaigns(name)&agent_id=eq.${currentUser.id}`;
+let query = `call_logs?select=id,phone,started_at,ended_at,duration_sec,outcome,agent_id,campaign_id,contact_id,recording_url,notes,contacts(first_name,last_name,phone),campaigns(name)&agent_id=eq.${currentUser.id}`;
 query += `&started_at=gte.${gteQ}&started_at=lte.${lteQ}`;
 if (outcome) query += outcome === 'appointment' ? `&outcome=in.(appointment,appointment_done)` : `&outcome=eq.${encodeURIComponent(outcome)}`;
 query += '&order=started_at.desc&limit=200';
-const plain = `call_logs?select=id,phone,started_at,ended_at,duration_sec,outcome,direction,agent_id,campaign_id,contact_id,recording_url,notes&agent_id=eq.${currentUser.id}&started_at=gte.${gteQ}&started_at=lte.${lteQ}${outcome ? (outcome === 'appointment' ? `&outcome=in.(appointment,appointment_done)` : `&outcome=eq.${encodeURIComponent(outcome)}`) : ''}&order=started_at.desc&limit=200`;
+const plain = `call_logs?select=id,phone,started_at,ended_at,duration_sec,outcome,agent_id,campaign_id,contact_id,recording_url,notes&agent_id=eq.${currentUser.id}&started_at=gte.${gteQ}&started_at=lte.${lteQ}${outcome ? (outcome === 'appointment' ? `&outcome=in.(appointment,appointment_done)` : `&outcome=eq.${encodeURIComponent(outcome)}`) : ''}&order=started_at.desc&limit=200`;
 let logs = await sb(query, { timeoutMs: 12000 }).catch(() => null);
 if (typeof mbIsBusyEmpty === 'function' && mbIsBusyEmpty(logs)) logs = null;
 if (!Array.isArray(logs)) {

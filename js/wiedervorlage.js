@@ -240,7 +240,7 @@ async function loadWvNear(forcedId) {
   const appts = [];
   for (let i = 0; i < ids.length; i += 80) {
     const chunk = ids.slice(i, i + 80);
-    const part = (await sb(`appointments?id=in.(${chunk.join(',')})&select=id,vorname,nachname,telefonnummer,telefon2,plz,ortschaft,strasse,contact_id,campaign_id,agent_id,durum`).catch(() => [])) || [];
+    const part = (await sb(`appointments?id=in.(${chunk.join(',')})&select=id,nachname,telefonnummer,telefon2,plz,ortschaft,strasse,contact_id,campaign_id,agent_id,durum`).catch(() => [])) || [];
     appts.push(...part);
   }
   if (token !== _wvNearToken || wvTab !== 'near') return;
@@ -263,7 +263,7 @@ async function loadWvNear(forcedId) {
     if (seen.has(key)) return;
     seen.add(key);
     const stamp = wvNearStamp(slot.tarih, slot.baslangic_saat);
-    const name = `${appt.vorname || ''} ${appt.nachname || ''}`.trim();
+    const name = String(appt.nachname || '').trim();
     rows.push({
       id: appt.id,
       contact_id: appt.contact_id || '',

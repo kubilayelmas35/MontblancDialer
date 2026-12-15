@@ -508,6 +508,7 @@ async function mbAiSyncLiveSession(staff, meta) {
     campaign_id: camp,
     call_started_at: open ? new Date(meta.at || Date.now()).toISOString() : null,
   };
+  if (!payload.firm_id) return;
   await upsertAgentSession(payload).catch(() => null);
 }
 
