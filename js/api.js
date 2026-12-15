@@ -272,7 +272,14 @@ function sbIsUrgent(path, method, opts) {
   if (opts && opts.urgent) return true;
   const root = _mbPathRoot(path);
   const m = String(method || 'GET').toUpperCase();
-  if (root === 'agent_sessions') return true;
+  // Toplu session GET (admin canlı/ops) dialer nabzını boğmasın.
+  // Acil: yazma + kendi agent satırı.
+  if (root === 'agent_sessions') {
+    if (m !== 'GET' && m !== 'HEAD') return true;
+    const uid = (typeof currentUser !== 'undefined' && currentUser?.id) ? String(currentUser.id) : '';
+    if (uid && String(path || '').includes(`agent_id=eq.${uid}`)) return true;
+    return false;
+  }
   if (root === 'pending_transfers') return true;
   if (root === 'contacts' && m !== 'GET' && m !== 'HEAD') return true;
   if (root === 'call_logs' && (m === 'POST' || m === 'PATCH')) return true;

@@ -336,6 +336,7 @@ async function _supFetchSessions() {
   }
 }
 
+let _supRtDebounce = null;
 async function _supStartRealtime() {
   if (_supRealtimeSub) return;
   const client = typeof getSupabaseClient === 'function' ? await getSupabaseClient() : null;
@@ -343,12 +344,22 @@ async function _supStartRealtime() {
   _supRealtimeSub = client
     .channel('supervisor-sessions')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'agent_sessions' }, () => {
-      _supFetchSessions();
+      // last_seen nabızları fırtına yapmasın — 2.5 sn birleştir.
+      if (typeof mbSbCongested === 'function' && mbSbCongested()) return;
+      if (_supRtDebounce) return;
+      _supRtDebounce = setTimeout(() => {
+        _supRtDebounce = null;
+        _supFetchSessions();
+      }, 2500);
     })
     .subscribe();
 }
 
 async function _supStopRealtime() {
+  if (_supRtDebounce) {
+    clearTimeout(_supRtDebounce);
+    _supRtDebounce = null;
+  }
   if (_supRealtimeSub) {
     try {
       const client = typeof getSupabaseClient === 'function' ? await getSupabaseClient() : null;

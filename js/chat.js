@@ -286,10 +286,12 @@ async function initChat() {
   if (_chatPollTimer) clearInterval(_chatPollTimer);
   _chatPollTimer = setInterval(() => {
     if (!currentUser) return;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    if (typeof mbSbCongested === 'function' && mbSbCongested()) return;
     updateTeamChatBadge();
     if (_chatOpen && _chatSuperSeesAll() && _chatMode === 'global') loadGlobalFeed(true);
     else if (_chatOpen && _chatActiveGroupId && _chatMode === 'firm') loadTeamChatMessages(true);
-  }, 12000);
+  }, 20000);
 }
 
 function toggleTeamChat(open) {

@@ -599,7 +599,9 @@ function initNotificationCenter() {
   if (_notifTimer) clearInterval(_notifTimer);
   _notifTimer = setInterval(() => {
     if (!currentUser) return;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    if (typeof mbSbCongested === 'function' && mbSbCongested()) return;
     loadNotificationCenter();
-  }, 20000);
+  }, 45000);
   loadNotificationCenter();
 }

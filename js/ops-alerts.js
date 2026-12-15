@@ -1608,10 +1608,25 @@ async function opsTickLive() {
     return;
   }
   if (typeof mbSbCongested === 'function' && mbSbCongested()) return;
-  const ff = (typeof getFirmFilter === 'function' ? getFirmFilter('&') : '') || '';
   try {
-    const rows = await sb(`agent_sessions?select=agent_id,agent_name,status,break_start,campaign_id,current_contact_name,call_started_at,call_start,updated_at,last_seen${ff}`, { timeoutMs: 4000 }) || [];
-    opsPaintLive(rows);
+    // Özet/canlı paketi varsa tekrar REST çekme; sadece on_call/calling lazım.
+    let rows = null;
+    const pack = window._mbLiveFloorPack;
+    if (pack?.sessions && window._mbLiveFloorAt && Date.now() - window._mbLiveFloorAt < 25000) {
+      rows = pack.sessions;
+    } else if (Array.isArray(window._dashLiveCache) && window._dashLiveCache.length
+      && window._mbLiveFloorAt && Date.now() - window._mbLiveFloorAt < 25000) {
+      rows = window._dashLiveCache;
+    } else if (Array.isArray(window._tbLiveRows) && window._tbLiveRows.length) {
+      rows = window._tbLiveRows;
+    }
+    if (!rows) {
+      const ff = (typeof getFirmFilter === 'function' ? getFirmFilter('&') : '') || '';
+      const cols = 'agent_id,agent_name,status,break_start,campaign_id,current_contact_name,call_started_at,call_start,updated_at,last_seen';
+      rows = await sb(`agent_sessions?select=${cols}&status=in.(on_call,calling)${ff}`, { timeoutMs: 4000, optional: true }) || [];
+    }
+    if (typeof mbIsBusyEmpty === 'function' && mbIsBusyEmpty(rows)) return;
+    opsPaintLive(Array.isArray(rows) ? rows : []);
   } catch (e) {}
 }
 
@@ -2905,18 +2920,21 @@ function opsBoot() {
     opsPaintMesaiBar();
   }, 1000);
   if (_opsCampWatch) clearInterval(_opsCampWatch);
+  // 5 sn firm settings = gereksiz şerit yükü; 30 sn yeter.
   _opsCampWatch = setInterval(() => {
     if (!currentUser) return;
+    if (typeof mbSbCongested === 'function' && mbSbCongested()) return;
     opsLoadDirective();
-  }, 5000);
+  }, 30000);
   _opsDirectiveTimer = setInterval(() => {
     if (!currentUser) return;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
     opsTickLive();
     opsTickFloor();
     opsTickData();
     opsLoadMesai();
     opsTickShift();
-  }, 15000);
+  }, 20000);
   if (currentUser) {
     opsLoadDirective();
     opsTickLive();

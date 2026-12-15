@@ -398,15 +398,19 @@ async function agentsRefreshLive() {
     agentsStopPoll();
     return;
   }
+  if (typeof mbSbCongested === 'function' && mbSbCongested()) return;
   const gen = _agentsLoadGen;
   const ff = typeof getFirmFilter === 'function' ? getFirmFilter('&') : '';
   try {
+    const soft = { timeoutMs: 4000, optional: true };
     const [sessions, counts] = await Promise.all([
-      sb(`agent_sessions?select=agent_id,status,campaign_id,last_seen,updated_at${ff}`, { timeoutMs: 4000 }).catch(() => null),
+      sb(`agent_sessions?select=agent_id,status,campaign_id,last_seen,updated_at${ff}`, soft).catch(() => null),
       agentFetchCounts(ff),
     ]);
     if (gen !== _agentsLoadGen) return;
-    if (Array.isArray(sessions)) agentStoreSessions(sessions);
+    if (Array.isArray(sessions) && !(typeof mbIsBusyEmpty === 'function' && mbIsBusyEmpty(sessions))) {
+      agentStoreSessions(sessions);
+    }
     if (counts) {
       _agentCallMap = counts.calls;
       _agentApptMap = counts.appts;
