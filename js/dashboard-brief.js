@@ -214,7 +214,7 @@ async function mbCampCounts(firmId) {
   const fid = firmId || selected || currentUser?.firm_id || '';
   if (!fid) return null;
   const now = Date.now();
-  if (_mbCampCount && _mbCampCountFirm === String(fid) && now - _mbCampCountAt < 30000) return _mbCampCount;
+  if (_mbCampCount && _mbCampCountFirm === String(fid) && now - _mbCampCountAt < 90000) return _mbCampCount;
   if (_mbCampCountFlight && _mbCampCountFirm === String(fid)) return _mbCampCountFlight;
   _mbCampCountFirm = String(fid);
   _mbCampCountFlight = (async () => {

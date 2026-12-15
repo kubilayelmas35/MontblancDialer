@@ -237,23 +237,35 @@ const MB_CONTACT_CARD_SELECT = 'id,firm_id,campaign_id,queue_id,phone,phone2,cc,
 const MB_CONTACT_CARD_SELECT_Q = `${MB_CONTACT_CARD_SELECT},queues(name,status)`;
 
 const _sbLane = { n: 0, q: [], urgent: [] };
-const SB_LANE_MAX = 6;
+// 6 paralel DB’yi şişiriyordu; dialer + admin aynı anda 4 yeter.
+const SB_LANE_MAX = 4;
 let _sbBusyStrike = 0;
 let _sbBusyUntil = 0;
 
-// Sadece gerçek tıkanmada true. Şerit dolu ≠ çöküş (özet yükü normalde 4–5 paralel açar).
+// Sadece gerçek tıkanmada true. Şerit dolu ≠ çöküş.
 function mbSbCongested() {
   return Date.now() < _sbBusyUntil;
 }
 
 function sbMarkBusy() {
   _sbBusyStrike += 1;
-  if (_sbBusyStrike >= 6) _sbBusyUntil = Date.now() + 4000;
+  // Daha erken “sıkışık” say: admin ağır işleri dursun, dialer devam etsin.
+  if (_sbBusyStrike >= 3) _sbBusyUntil = Date.now() + 8000;
 }
 
 function sbMarkOk() {
   _sbBusyStrike = 0;
   if (Date.now() > _sbBusyUntil) _sbBusyUntil = 0;
+}
+
+function mbBusyEmpty() {
+  const rows = [];
+  Object.defineProperty(rows, '_mbBusy', { value: true });
+  return rows;
+}
+
+function mbIsBusyEmpty(rows) {
+  return Array.isArray(rows) && rows._mbBusy === true;
 }
 
 function sbIsUrgent(path, method, opts) {
@@ -262,11 +274,10 @@ function sbIsUrgent(path, method, opts) {
   const m = String(method || 'GET').toUpperCase();
   if (root === 'agent_sessions') return true;
   if (root === 'pending_transfers') return true;
-  // Kampanya listesi soft [] ile boş boyanmasın (sayfa yenilemede beyaz ekran).
-  if (root === 'campaigns' && (m === 'GET' || m === 'HEAD')) return true;
   if (root === 'contacts' && m !== 'GET' && m !== 'HEAD') return true;
   if (root === 'call_logs' && (m === 'POST' || m === 'PATCH')) return true;
-  if (root === 'rpc' && /mb_pool|mb_claim|mb_amd|sip|mb_live_floor|mb_camp_counts/i.test(String(path || ''))) return true;
+  // mb_camp_counts / live_floor acil değil — dialer pool/claim öncelikli.
+  if (root === 'rpc' && /mb_pool|mb_claim|mb_amd|sip/i.test(String(path || ''))) return true;
   if (root === 'contacts' && typeof dialerStatus === 'string'
     && ['ready', 'calling', 'on_call', 'wrapping'].includes(dialerStatus)) return true;
   return false;
@@ -365,14 +376,18 @@ function mbServerTimeBody(path, body) {
 async function sbRead(path, opts, method, read, timeoutMs, urgent) {
 const shareKey = read ? mbShareKey(path) : '';
 let held = false;
-const waitMs = urgent ? (read ? 10000 : 20000) : (read ? 6000 : 12000);
+// Önceliksiz okuma daha uzun kuyrukta beklesin; sahte [] sayfa silmesin.
+const waitMs = urgent ? (read ? 12000 : 20000) : (read ? 10000 : 15000);
 try {
   await sbAcquire(waitMs, !!urgent);
   held = true;
 } catch (_) {
   sbMarkBusy();
-  // Önceliksiz okuma: throw etme — her sayfa aynı anda “patladı” toast’ına düşmesin.
-  if (!urgent && read && opts.strict !== true) return [];
+  // optional: pill/istatistik. Diğerleri tagged busy — caller eski veriyi korusun.
+  if (!urgent && read && opts.strict !== true) {
+    if (opts.optional === true) return mbBusyEmpty();
+    return mbBusyEmpty();
+  }
   throw new Error(`İstek sırası dolu: ${path}`);
 }
 const ctrl = new AbortController();

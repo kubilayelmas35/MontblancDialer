@@ -1035,12 +1035,20 @@ async function loadTakvimSlotsNow() {
       slots = await takvimReadRange(`takvim_slots?campaign_id=eq.${takvimCampId}&tarih=gte.${startD}&tarih=lte.${endD}&order=tarih.asc,baslangic_saat.asc,id.asc`);
     }
     if (_takvimLoadAgain) return;
+    if (typeof mbIsBusyEmpty === 'function' && mbIsBusyEmpty(slots)) {
+      if (typeof renderTakvimGrid === 'function' && takvimSlots.length) renderTakvimGrid();
+      return;
+    }
     const ids = (slots || []).filter(s=>s.appointment_id).map(s=>s.appointment_id);
     const appts = [];
     const apptOpts = { timeoutMs: 12000 };
     for (let i = 0; i < ids.length; i += 80) {
       const chunk = ids.slice(i, i + 80);
       const part = await sb(`appointments?id=in.(${chunk.join(',')})&select=${TAKVIM_APPT_SELECT}`, apptOpts);
+      if (typeof mbIsBusyEmpty === 'function' && mbIsBusyEmpty(part)) {
+        if (typeof renderTakvimGrid === 'function' && takvimSlots.length) renderTakvimGrid();
+        return;
+      }
       if (!Array.isArray(part)) throw new Error('appointments');
       appts.push(...part);
     }

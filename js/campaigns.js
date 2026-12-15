@@ -180,11 +180,11 @@ if (!force && Array.isArray(campaigns) && campaigns.length && _campListKey === f
 const campSelect = 'id,name,status,dial_speed,firm_id,field_config,settings,description,active_for_agents,telnyx_did,created_at,updated_at,notif_ts,notif_message';
 // urgent: tıkanmada soft [] ile listeyi silme. Önce listeyi boya, zenginleştirmeyi arkaya al.
 let rows = await sb(`campaigns?select=${campSelect}&order=name.asc${ff}`, { timeoutMs: 15000, urgent: true }).catch((e) => e);
-if (!Array.isArray(rows)) {
+if (!Array.isArray(rows) || (typeof mbIsBusyEmpty === 'function' && mbIsBusyEmpty(rows))) {
   await new Promise((r) => setTimeout(r, 700));
-  rows = await sb(`campaigns?select=${campSelect}&order=name.asc${ff}`, { timeoutMs: 20000, urgent: true });
+  rows = await sb(`campaigns?select=${campSelect}&order=name.asc${ff}`, { timeoutMs: 20000, urgent: true }).catch((e) => e);
 }
-if (!Array.isArray(rows)) {
+if (!Array.isArray(rows) || (typeof mbIsBusyEmpty === 'function' && mbIsBusyEmpty(rows))) {
   toast(campT('camp.load.err', 'Kampanyalar yüklenemedi'), 'err');
   if (campaigns.length) renderCampGrid();
   return;

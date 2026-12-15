@@ -42,13 +42,14 @@ function mbLiveEffectiveStatus(sess) {
 }
 
 function mbLivePullEverySec() {
-  // Dialer’da temsilci varken admin özet daha seyrek çeksin.
-  if (typeof mbSbCongested === 'function' && mbSbCongested()) return 20;
+  // Admin canlı nabız dialer ile yarışmasın — 5 kişi varken bile seyrek.
+  if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return 60;
+  if (typeof mbSbCongested === 'function' && mbSbCongested()) return 45;
   const rows = Array.isArray(_dashLiveCache) ? _dashLiveCache : [];
   const hot = rows.filter((s) => ['on_call', 'calling', 'ready'].includes(String(s?.status || ''))).length;
-  if (hot >= 2) return 15;
-  if (hot >= 1) return 10;
-  return 8;
+  if (hot >= 3) return 30;
+  if (hot >= 1) return 20;
+  return 15;
 }
 
 function mbStartLiveWatch() {
@@ -58,7 +59,7 @@ function mbStartLiveWatch() {
     const dash = !!document.getElementById('page-dashboard')?.classList.contains('active');
     const sup = !!document.getElementById('page-supervisor')?.classList.contains('active');
     if (!dash && !sup) return;
-    // Saat her sn yaş boyar; ağ aralığı yüke göre 5–15 sn.
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
     _livePullN += 1;
     if (typeof _dashLiveTick === 'function') _dashLiveTick();
     const every = mbLivePullEverySec();
@@ -76,8 +77,10 @@ function mbStartLiveWatch() {
     pull();
     const dashOn = !!document.getElementById('page-dashboard')?.classList.contains('active');
     if (!dashOn) return;
+    if (typeof mbSbCongested === 'function' && mbSbCongested()) return;
     window._mbLineRefresh = (window._mbLineRefresh || 0) + 1;
-    if (window._mbLineRefresh % 15 === 0 && typeof mbDashRefreshLines === 'function') void mbDashRefreshLines();
+    // Pill yenileme 30 sn (camp_counts ağır).
+    if (window._mbLineRefresh % 30 === 0 && typeof mbDashRefreshLines === 'function') void mbDashRefreshLines();
   }, 1000);
 }
 
@@ -149,7 +152,7 @@ function mbStartFloorWatch() {
     mbNoteRemoteFloor(rows[0]?.status);
   };
   beat();
-  window._mbFloorWatch = setInterval(beat, 3000);
+  window._mbFloorWatch = setInterval(beat, 8000);
 }
 
 function mbStartPresenceBeat() {
@@ -4768,17 +4771,20 @@ async function mbFetchLiveFloor(firmId, includeOffline) {
     || currentUser?.firm_id
     || '';
   if (!fid || typeof sb !== 'function') return null;
+  // Canlı zemin dialer claim ile yarışmasın.
+  if (typeof mbSbCongested === 'function' && mbSbCongested()) return window._mbLiveFloorPack || null;
   try {
     const raw = await sb('rpc/mb_live_floor', {
       method: 'POST',
       body: JSON.stringify({ p_firm: fid, p_offline: !!includeOffline }),
       timeoutMs: 10000,
-      urgent: true,
+      optional: true,
     });
+    if (typeof mbIsBusyEmpty === 'function' && mbIsBusyEmpty(raw)) return window._mbLiveFloorPack || null;
     const pack = raw && raw.sessions ? raw : (Array.isArray(raw) ? raw[0] : null);
     return pack && typeof pack === 'object' ? pack : null;
   } catch (_) {
-    return null;
+    return window._mbLiveFloorPack || null;
   }
 }
 
