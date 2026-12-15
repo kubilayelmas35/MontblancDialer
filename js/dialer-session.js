@@ -2,6 +2,29 @@
 // ── Çağrı Aktarma (Transfer) ──────────────────
 
 let _xferRealtimeSub = null;
+let _xferPoll = null;
+const _xferSeen = new Set();
+
+function mbStartTransferWatch() {
+  _startTransferSubscription().catch(() => {});
+  if (_xferPoll) return;
+  void mbPollIncomingTransfers();
+  _xferPoll = setInterval(() => { void mbPollIncomingTransfers(); }, 4000);
+}
+
+async function mbPollIncomingTransfers() {
+  if (typeof dialerStatus === 'undefined' || dialerStatus !== 'ready') return;
+  if (!currentUser?.id || typeof sb !== 'function') return;
+  if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+  if (typeof mbSbCongested === 'function' && mbSbCongested()) return;
+  const since = new Date(Date.now() - 180000).toISOString();
+  const rows = await sb(
+    `pending_transfers?to_agent_id=eq.${currentUser.id}&status=eq.pending&created_at=gte.${encodeURIComponent(since)}&select=id,contact_phone,contact_name,from_agent_name,created_at&order=created_at.asc&limit=5`,
+    { timeoutMs: 4000, optional: true }
+  ).catch(() => []);
+  if (!Array.isArray(rows) || (typeof mbIsBusyEmpty === 'function' && mbIsBusyEmpty(rows))) return;
+  rows.forEach((row) => { if (row) _consumeIncomingTransfer(row); });
+}
 
 async function _startTransferSubscription() {
   if (_xferRealtimeSub || !currentUser?.id) return;
@@ -29,6 +52,15 @@ async function _stopTransferSubscription() {
 function _consumeIncomingTransfer(row) {
   if (dialerStatus !== 'ready' || _fakeCallActive || _inboundTestRingOpen) return;
   if (Date.now() - new Date(row.created_at).getTime() > 180000) return;
+  const seenId = String(row?.id || '');
+  if (seenId) {
+    if (_xferSeen.has(seenId)) return;
+    _xferSeen.add(seenId);
+    if (_xferSeen.size > 40) {
+      const first = _xferSeen.values().next().value;
+      if (first) _xferSeen.delete(first);
+    }
+  }
 
   const phone = row.contact_phone || '';
   const contactName = row.contact_name || phone;
@@ -831,7 +863,7 @@ function setDialerStatus(s) {
     _readyEnteredAt = Date.now();
     window._mbWaitSince = _readyEnteredAt;
     _custEmptyIdleSince = null;
-    _startTransferSubscription().catch(() => {});
+    mbStartTransferWatch();
     mbStartCampSpeedWatch().catch(() => {});
   } else if (s !== 'ready') {
     _readyEnteredAt = null;
