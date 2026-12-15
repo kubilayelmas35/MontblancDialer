@@ -311,13 +311,19 @@ async function _supFetchSessions() {
         }
       }
     }
-    if (!rows.length) rows = await _supLoadRows(firmQ);
+    if (!rows.length && !_supSessions.length && !(typeof mbSbCongested === 'function' && mbSbCongested())) {
+      rows = await _supLoadRows(firmQ);
+    }
   } catch (e) {
     if (_supSessions.length) {
       try { _supRenderCards(); _supUpdateSummary(); } catch (_) {}
       return;
     }
     if (grid) grid.innerHTML = `<div class="sup-empty">${escapeHtml(e?.message || 'Yüklenemedi')}</div>`;
+    return;
+  }
+  if (!rows.length && _supSessions.length) {
+    try { _supRenderCards(); _supUpdateSummary(); } catch (_) {}
     return;
   }
   _supSessions = typeof mbWithLiveStatus === 'function' ? mbWithLiveStatus(rows) : (Array.isArray(rows) ? rows : []);

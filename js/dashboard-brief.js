@@ -284,12 +284,27 @@ async function mbDashRefreshLines() {
   const fresh = window._mbLiveFloorAt && Date.now() - window._mbLiveFloorAt < 20000;
   if (fresh && pack && pack.ringing != null) {
     ops.ringing = Number(pack.ringing) || 0;
-    if (Array.isArray(pack.pool)) {
-      ops.pool = pack.pool.map((row) => `${row.name || String(row.id || '').slice(0, 8)}: ${Number(row.left) || 0}`).join('  ') || '0';
-    }
-  } else if (ops.ids?.length) {
+  } else if (ops.ids?.length && !(typeof mbSbCongested === 'function' && mbSbCongested())) {
     const ringing = await mbDashLinesOut(ops.ids);
     if (ringing != null) ops.ringing = ringing;
+  }
+  // Pool live floor'da yok (ağır); cache'li mb_camp_counts.
+  if (typeof mbCampCounts === 'function' && !(typeof mbSbCongested === 'function' && mbSbCongested())) {
+    try {
+      const counts = await mbCampCounts(ops.firmId || (typeof getActiveFirmId === 'function' ? getActiveFirmId() : '') || currentUser?.firm_id);
+      const camps = Array.isArray(counts?.camps) ? counts.camps : [];
+      const nameById = {};
+      (ops.paceCamps || ops.camps || []).forEach((camp) => {
+        if (camp?.id) nameById[camp.id] = String(camp.name || '').trim();
+      });
+      const bits = [];
+      camps.forEach((row) => {
+        const n = Number(row?.left) || 0;
+        if (n <= 0 || !row?.id) return;
+        bits.push(`${nameById[row.id] || row.name || String(row.id).slice(0, 8)}: ${n}`);
+      });
+      if (bits.length || camps.length) ops.pool = bits.length ? bits.join('  ') : '0';
+    } catch (_) {}
   }
   mbDashPaintPills(ops);
 }

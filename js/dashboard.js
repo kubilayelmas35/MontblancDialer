@@ -43,12 +43,12 @@ function mbLiveEffectiveStatus(sess) {
 
 function mbLivePullEverySec() {
   // Dialer’da temsilci varken admin özet daha seyrek çeksin.
-  if (typeof mbSbCongested === 'function' && mbSbCongested()) return 15;
+  if (typeof mbSbCongested === 'function' && mbSbCongested()) return 20;
   const rows = Array.isArray(_dashLiveCache) ? _dashLiveCache : [];
   const hot = rows.filter((s) => ['on_call', 'calling', 'ready'].includes(String(s?.status || ''))).length;
-  if (hot >= 2) return 12;
-  if (hot >= 1) return 8;
-  return 5;
+  if (hot >= 2) return 15;
+  if (hot >= 1) return 10;
+  return 8;
 }
 
 function mbStartLiveWatch() {
@@ -4772,7 +4772,8 @@ async function mbFetchLiveFloor(firmId, includeOffline) {
     const raw = await sb('rpc/mb_live_floor', {
       method: 'POST',
       body: JSON.stringify({ p_firm: fid, p_offline: !!includeOffline }),
-      timeoutMs: 8000,
+      timeoutMs: 10000,
+      urgent: true,
     });
     const pack = raw && raw.sessions ? raw : (Array.isArray(raw) ? raw[0] : null);
     return pack && typeof pack === 'object' ? pack : null;
@@ -4816,10 +4817,10 @@ async function renderDashLiveAgents() {
   let sessions = null;
   const pack = await mbFetchLiveFloor(firmId, wantOff);
   if (pack) sessions = mbApplyLiveFloorPack(pack);
-  // RPC yoksa / başarısızsa eski çoklu REST (geri düşüş).
-  if (!Array.isArray(sessions)) {
+  // Tıkanmada RPC fail → REST yedek ateşleme (çift yük). Cache varsa onu boya.
+  if (!Array.isArray(sessions) && !_dashLiveCache.length && !(typeof mbSbCongested === 'function' && mbSbCongested())) {
     const ff = (typeof getFirmFilter === 'function' ? getFirmFilter('&') : '') || '';
-    const quick = { timeoutMs: 8000 };
+    const quick = { timeoutMs: 6000 };
     const cols = 'agent_id,agent_name,status,break_code,break_start,login_at,campaign_id,queue_id,firm_id,current_contact_id,current_contact_name,current_contact_phone,call_started_at,call_start,updated_at,last_seen';
     const scope = typeof mbLiveSessionScope === 'function' ? mbLiveSessionScope() : '';
     sessions = await sb(`agent_sessions?select=${cols}${scope}&order=agent_name.asc${ff}`, quick).catch(() => null);

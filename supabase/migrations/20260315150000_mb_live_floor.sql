@@ -1,4 +1,5 @@
--- Canlı zemin: admin özet / canlı ekran için tek paket (N REST yerine 1 RPC).
+-- Canlı zemin: admin özet / canlı ekran için hafif paket (N REST yerine 1 RPC).
+-- Pool (mb_camp_counts) bilerek yok: ağır; pill'ler ayrı cache'li yoldan gelir.
 create or replace function public.mb_live_floor(
   p_firm uuid,
   p_offline boolean default false
@@ -14,8 +15,6 @@ declare
   v_camps jsonb := '[]'::jsonb;
   v_queues jsonb := '[]'::jsonb;
   v_ringing integer := 0;
-  v_counts jsonb;
-  v_pool jsonb := '[]'::jsonb;
 begin
   if p_firm is null or not public.mb_same_firm(p_firm) then
     return null;
@@ -48,38 +47,52 @@ begin
         coalesce(p_offline, false)
         or (
           status in ('on_call', 'calling', 'ready', 'wrapping', 'break', 'online')
-          -- Zombie oturumları (günlerce on_call) canlıya sokma; nabız gecikmesine 20dk pay.
           and coalesce(last_seen, updated_at) >= now() - interval '20 minutes'
         )
       )
   ) s;
 
+  -- Yalnız canlı oturumların kampanya adları (+ aktifler azsa hepsi değil, oturumdakiler yeter).
   select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'name', c.name) order by c.name asc), '[]'::jsonb)
     into v_camps
   from public.campaigns c
   where c.firm_id = p_firm
-    and (
-      c.status = 'active'
-      or c.id in (
-        select distinct x.campaign_id
-        from public.agent_sessions x
-        where x.firm_id = p_firm and x.campaign_id is not null
-      )
+    and c.id in (
+      select distinct x.campaign_id
+      from public.agent_sessions x
+      where x.firm_id = p_firm
+        and x.campaign_id is not null
+        and (
+          coalesce(p_offline, false)
+          or (
+            x.status in ('on_call', 'calling', 'ready', 'wrapping', 'break', 'online')
+            and coalesce(x.last_seen, x.updated_at) >= now() - interval '20 minutes'
+          )
+        )
     );
 
+  -- Tüm kuyruk listesi değil: yalnız oturumda görünen queue_id'ler.
   select coalesce(jsonb_agg(jsonb_build_object(
       'id', q.id,
       'name', q.name,
       'campaign_id', q.campaign_id
     ) order by q.name asc), '[]'::jsonb)
     into v_queues
-  from (
-    select id, name, campaign_id
-    from public.queues
-    where firm_id = p_firm
-    order by name asc
-    limit 2000
-  ) q;
+  from public.queues q
+  where q.firm_id = p_firm
+    and q.id in (
+      select distinct x.queue_id
+      from public.agent_sessions x
+      where x.firm_id = p_firm
+        and x.queue_id is not null
+        and (
+          coalesce(p_offline, false)
+          or (
+            x.status in ('on_call', 'calling', 'ready', 'wrapping', 'break', 'online')
+            and coalesce(x.last_seen, x.updated_at) >= now() - interval '20 minutes'
+          )
+        )
+    );
 
   select count(*)::integer
     into v_ringing
@@ -89,28 +102,12 @@ begin
     and c.last_called_at is not null
     and c.last_called_at >= now() - interval '3 minutes';
 
-  v_counts := public.mb_camp_counts(p_firm);
-  if v_counts is not null and jsonb_typeof(v_counts->'camps') = 'array' then
-    select coalesce(jsonb_agg(jsonb_build_object(
-        'id', c.id,
-        'name', c.name,
-        'left', coalesce((x.elem->>'left')::integer, 0)
-      ) order by c.name asc), '[]'::jsonb)
-      into v_pool
-    from public.campaigns c
-    join lateral jsonb_array_elements(v_counts->'camps') x(elem)
-      on (x.elem->>'id')::uuid = c.id
-    where c.firm_id = p_firm
-      and c.status = 'active'
-      and coalesce((x.elem->>'left')::integer, 0) > 0;
-  end if;
-
   return jsonb_build_object(
     'sessions', v_sessions,
     'camps', v_camps,
     'queues', v_queues,
     'ringing', v_ringing,
-    'pool', coalesce(v_pool, '[]'::jsonb),
+    'pool', '[]'::jsonb,
     'at', to_jsonb(now())
   );
 end;
