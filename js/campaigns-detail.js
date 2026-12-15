@@ -1535,25 +1535,17 @@ async function reconcileQueueTotals(list) {
   if (!pack?.queues) return;
   const totals = {};
   pack.queues.forEach((row) => { if (row?.id) totals[row.id] = Number(row.n) || 0; });
-  const jobs = [];
   (list || []).forEach((camp) => {
     (camp.queues || []).forEach((queue) => {
-      if (!queue?.id) return;
-      jobs.push((async () => {
-        const total = Object.prototype.hasOwnProperty.call(totals, queue.id) ? totals[queue.id] : 0;
-        if (total === Number(queue.total_contacts || 0)) return;
-        queue.total_contacts = total;
-        (campaigns || []).forEach((c) => {
-          (c.queues || []).forEach((q) => { if (q.id === queue.id) q.total_contacts = total; });
-        });
-        await sb(`queues?id=eq.${queue.id}`, {
-          method: 'PATCH', prefer: 'return=minimal',
-          body: JSON.stringify({ total_contacts: total }),
-        }).catch(() => {});
-      })());
+      if (!queue?.id || !Object.prototype.hasOwnProperty.call(totals, queue.id)) return;
+      const total = totals[queue.id];
+      if (total === Number(queue.total_contacts || 0)) return;
+      queue.total_contacts = total;
+      (campaigns || []).forEach((c) => {
+        (c.queues || []).forEach((q) => { if (q.id === queue.id) q.total_contacts = total; });
+      });
     });
   });
-  if (jobs.length) await Promise.all(jobs);
 }
 
 async function mbHeadCount(path) {
@@ -1819,23 +1811,33 @@ async function refreshQueueOps() {
   if (!body || !queueId) return;
   if (!opsDatesOk()) return;
   await mbSweepStaleCalling(queueId);
-  const range = opsRangeQuery();
-  const [nums, people] = await Promise.all([
-    Promise.all(QUEUE_OPS_ROWS.map((row) => mbHeadCount(`contacts?queue_id=eq.${queueId}&status=eq.${row.key}&select=id${range}`))),
-    (typeof mbFetchAll === 'function'
-      ? mbFetchAll(`contacts?queue_id=eq.${queueId}&select=status,extra${range}&order=id.asc`)
-      : Promise.resolve([])
-    ).catch(() => []),
-  ]);
+  const from = opsEl('ops-from')?.value || '';
+  const to = opsEl('ops-to')?.value || '';
+  let pack = null;
+  try {
+    const raw = await sb('rpc/mb_queue_ops', {
+      method: 'POST',
+      timeoutMs: 8000,
+      body: JSON.stringify({
+        p_queue: queueId,
+        p_from: /^\d{4}-\d{2}-\d{2}$/.test(from) ? from : null,
+        p_to: /^\d{4}-\d{2}-\d{2}$/.test(to) ? to : null,
+      }),
+    });
+    pack = raw && raw.counts ? raw : (Array.isArray(raw) ? raw[0] : null);
+  } catch (_) {
+    pack = null;
+  }
+  if (!pack?.counts) {
+    toast(campT('camp.load.err', 'Kuyruk okunamadı'), 'err');
+    return;
+  }
   const renew = new Map();
-  (Array.isArray(people) ? people : []).forEach((person) => {
-    const extra = typeof mbAddrExtra === 'function' ? mbAddrExtra(person) : (person?.extra || {});
-    const times = Number(extra.revert_n) || 0;
-    if (times <= 0) return;
-    const key = String(person.status || '');
-    if (!renew.has(key)) renew.set(key, new Set());
-    renew.get(key).add(times);
+  Object.entries(pack.renew || {}).forEach(([key, levels]) => {
+    const set = new Set((Array.isArray(levels) ? levels : []).map((n) => Number(n)).filter((n) => n > 0));
+    if (set.size) renew.set(key, set);
   });
+  const nums = QUEUE_OPS_ROWS.map((row) => Number(pack.counts[row.key]) || 0);
   const total = nums.reduce((s, n) => s + n, 0);
   body.innerHTML = QUEUE_OPS_ROWS.map((row, i) => {
     const n = nums[i];

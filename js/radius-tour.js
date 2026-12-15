@@ -1907,11 +1907,12 @@ async function tourBuild() {
     const kim = tourGeriKim();
     const kere = tourGeriKere();
     if (row.pending >= pref.veriEsik || !row.plzs.size || !kim.length) return;
+    if (typeof mbSbCongested === 'function' && mbSbCongested()) return;
     const attempt = `or(attempt_count.lt.${kere},attempt_count.is.null)`;
     const who = manualIds.length
       ? `&and=(${attempt},or(queue_id.is.null,queue_id.not.in.(${manualIds.join(',')})))`
       : `&${attempt.replace('or(', 'or=(')}`;
-    const got = await mbFetchAll(`contacts?firm_id=eq.${firmId}&campaign_id=eq.${row.id}&status=in.(${kim.join(',')})${who}&select=id,plz,queue_id&order=id.asc`).catch(() => []);
+    const got = await sb(`contacts?firm_id=eq.${firmId}&campaign_id=eq.${row.id}&status=in.(${kim.join(',')})${who}&select=id,plz,queue_id&order=id.asc&limit=400`).catch(() => []);
     const blocked = new Set(manualIds);
     row.revertIds = (Array.isArray(got) ? got : [])
       .filter((c) => !blocked.has(c.queue_id) && row.plzs.has(tourPlz(c.plz)))
