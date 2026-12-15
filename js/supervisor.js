@@ -293,9 +293,25 @@ async function _supFetchSessions() {
     return;
   }
   const firmQ = (typeof getFirmFilter === 'function' ? getFirmFilter('&') : '') || '';
+  const firmId = (typeof getActiveFirmId === 'function' ? getActiveFirmId() : '') || currentUser?.firm_id || '';
+  const wantOff = typeof liveFloorFilter === 'function' && liveFloorFilter().offline === true;
   let rows = [];
   try {
-    rows = await _supLoadRows(firmQ);
+    if (typeof mbFetchLiveFloor === 'function') {
+      const pack = await mbFetchLiveFloor(firmId, wantOff);
+      if (pack && typeof mbApplyLiveFloorPack === 'function') {
+        const sessions = mbApplyLiveFloorPack(pack);
+        if (Array.isArray(sessions)) {
+          rows = sessions;
+          _supCampaigns = {};
+          (Array.isArray(pack.camps) ? pack.camps : []).forEach((c) => {
+            if (c?.id) _supCampaigns[c.id] = c.name || c.id;
+          });
+          window._supMetaAt = Date.now();
+        }
+      }
+    }
+    if (!rows.length) rows = await _supLoadRows(firmQ);
   } catch (e) {
     if (_supSessions.length) {
       try { _supRenderCards(); _supUpdateSummary(); } catch (_) {}
@@ -312,21 +328,6 @@ async function _supFetchSessions() {
     if (grid) grid.innerHTML = `<div class="sup-empty">${escapeHtml(e?.message || 'Yüklenemedi')}</div>`;
     return;
   }
-  const stale = !window._supMetaAt || Date.now() - window._supMetaAt > 30000;
-  if (!stale) return;
-  window._supMetaAt = Date.now();
-  Promise.all([
-    sb(`campaigns?select=id,name${firmQ}`).catch(() => []),
-    sb('queues?select=id,name&limit=2000').catch(() => []),
-  ]).then(([camps, queues]) => {
-    _supCampaigns = {};
-    window._mbQueueNames = window._mbQueueNames || {};
-    (Array.isArray(camps) ? camps : []).forEach((c) => { if (c?.id) _supCampaigns[c.id] = c.name || c.id; });
-    (Array.isArray(queues) ? queues : []).forEach((q) => { if (q?.id) window._mbQueueNames[q.id] = q.name || ''; });
-    if (document.getElementById('page-supervisor')?.classList.contains('active')) {
-      try { _supRenderCards(); } catch (_) {}
-    }
-  }).catch(() => {});
 }
 
 async function _supStartRealtime() {

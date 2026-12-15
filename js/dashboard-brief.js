@@ -280,7 +280,14 @@ async function mbDashRefreshLines() {
   ops.liveSeats = live;
   ops.ready = live.filter((row) => row.status === 'ready').length;
   ops.onCall = live.filter((row) => row.status === 'on_call').length;
-  if (ops.ids?.length) {
+  const pack = window._mbLiveFloorPack;
+  const fresh = window._mbLiveFloorAt && Date.now() - window._mbLiveFloorAt < 20000;
+  if (fresh && pack && pack.ringing != null) {
+    ops.ringing = Number(pack.ringing) || 0;
+    if (Array.isArray(pack.pool)) {
+      ops.pool = pack.pool.map((row) => `${row.name || String(row.id || '').slice(0, 8)}: ${Number(row.left) || 0}`).join('  ') || '0';
+    }
+  } else if (ops.ids?.length) {
     const ringing = await mbDashLinesOut(ops.ids);
     if (ringing != null) ops.ringing = ringing;
   }

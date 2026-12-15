@@ -264,7 +264,7 @@ function sbIsUrgent(path, method, opts) {
   if (root === 'pending_transfers') return true;
   if (root === 'contacts' && m !== 'GET' && m !== 'HEAD') return true;
   if (root === 'call_logs' && (m === 'POST' || m === 'PATCH')) return true;
-  if (root === 'rpc' && /mb_pool|mb_claim|mb_amd|sip/i.test(String(path || ''))) return true;
+  if (root === 'rpc' && /mb_pool|mb_claim|mb_amd|sip|mb_live_floor|mb_camp_counts/i.test(String(path || ''))) return true;
   if (root === 'contacts' && typeof dialerStatus === 'string'
     && ['ready', 'calling', 'on_call', 'wrapping'].includes(dialerStatus)) return true;
   return false;

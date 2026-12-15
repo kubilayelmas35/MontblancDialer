@@ -4757,27 +4757,69 @@ function toggleLiveFloorStatus(st) {
 let _dashLiveCache = [];
 let _dashLiveCamps = {};
 
+async function mbFetchLiveFloor(firmId, includeOffline) {
+  const fid = firmId
+    || (typeof getActiveFirmId === 'function' ? getActiveFirmId() : '')
+    || currentUser?.firm_id
+    || '';
+  if (!fid || typeof sb !== 'function') return null;
+  try {
+    const raw = await sb('rpc/mb_live_floor', {
+      method: 'POST',
+      body: JSON.stringify({ p_firm: fid, p_offline: !!includeOffline }),
+      timeoutMs: 8000,
+    });
+    const pack = raw && raw.sessions ? raw : (Array.isArray(raw) ? raw[0] : null);
+    return pack && typeof pack === 'object' ? pack : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function mbApplyLiveFloorPack(pack) {
+  if (!pack || typeof pack !== 'object') return null;
+  window._mbLiveFloorPack = pack;
+  window._mbLiveFloorAt = Date.now();
+  const camps = Array.isArray(pack.camps) ? pack.camps : [];
+  const queues = Array.isArray(pack.queues) ? pack.queues : [];
+  if (camps.length) {
+    _dashLiveCamps = {};
+    camps.forEach((c) => { if (c?.id) _dashLiveCamps[c.id] = c.name || ''; });
+    window._dashCampsAt = Date.now();
+  }
+  if (queues.length) {
+    window._mbQueueNames = window._mbQueueNames || {};
+    window._mbQueueByCamp = {};
+    queues.forEach((q) => {
+      if (!q?.id) return;
+      window._mbQueueNames[q.id] = q.name || '';
+      if (!q.campaign_id) return;
+      if (!window._mbQueueByCamp[q.campaign_id]) window._mbQueueByCamp[q.campaign_id] = [];
+      if (q.name) window._mbQueueByCamp[q.campaign_id].push(q.name);
+    });
+    window._dashQueuesAt = Date.now();
+  }
+  const sessions = Array.isArray(pack.sessions) ? pack.sessions : [];
+  return sessions;
+}
+
 async function renderDashLiveAgents() {
   const live = document.getElementById('live-agents');
   if (!live) return;
-  const ff = (typeof getFirmFilter === 'function' ? getFirmFilter('&') : '') || '';
-  const quick = { timeoutMs: 8000 };
-  const cols = 'agent_id,agent_name,status,break_code,break_start,login_at,campaign_id,queue_id,firm_id,current_contact_id,current_contact_name,current_contact_phone,call_started_at,call_start,updated_at,last_seen';
-  const scope = typeof mbLiveSessionScope === 'function' ? mbLiveSessionScope() : '';
-  const queuesDue = !window._dashQueuesAt || Date.now() - window._dashQueuesAt > 60000;
-  const campsDue = !window._dashCampsAt || Date.now() - window._dashCampsAt > 60000;
-  const [sessionsRaw, camps, queues] = await Promise.all([
-    sb(`agent_sessions?select=${cols}${scope}&order=agent_name.asc${ff}`, quick).catch(() => null),
-    campsDue ? sb(`campaigns?select=id,name${ff}`, quick).catch(() => null) : Promise.resolve(null),
-    queuesDue ? sb(`queues?select=id,name,campaign_id&limit=2000`, quick).catch(() => null) : Promise.resolve(null),
-  ]);
-  if (Array.isArray(queues)) window._dashQueuesAt = Date.now();
-  if (Array.isArray(camps)) window._dashCampsAt = Date.now();
-  const sessions = Array.isArray(sessionsRaw)
-    ? sessionsRaw
-    : await sb(`agent_sessions?select=agent_id,agent_name,status,break_start,campaign_id,current_contact_name,call_started_at,updated_at,last_seen${scope}&order=agent_name.asc${ff}`, quick).catch(() => null);
+  const wantOff = typeof liveFloorFilter === 'function' && liveFloorFilter().offline === true;
+  const firmId = (typeof getActiveFirmId === 'function' ? getActiveFirmId() : '') || currentUser?.firm_id || '';
+  let sessions = null;
+  const pack = await mbFetchLiveFloor(firmId, wantOff);
+  if (pack) sessions = mbApplyLiveFloorPack(pack);
+  // RPC yoksa / başarısızsa eski çoklu REST (geri düşüş).
   if (!Array.isArray(sessions)) {
-    // Timeout’ta listeyi silme — eski cache kalsın (yoksa “görüşmede” + boş liste olur).
+    const ff = (typeof getFirmFilter === 'function' ? getFirmFilter('&') : '') || '';
+    const quick = { timeoutMs: 8000 };
+    const cols = 'agent_id,agent_name,status,break_code,break_start,login_at,campaign_id,queue_id,firm_id,current_contact_id,current_contact_name,current_contact_phone,call_started_at,call_start,updated_at,last_seen';
+    const scope = typeof mbLiveSessionScope === 'function' ? mbLiveSessionScope() : '';
+    sessions = await sb(`agent_sessions?select=${cols}${scope}&order=agent_name.asc${ff}`, quick).catch(() => null);
+  }
+  if (!Array.isArray(sessions)) {
     if (_dashLiveCache.length) {
       _paintDashLive();
       return;
@@ -4785,23 +4827,19 @@ async function renderDashLiveAgents() {
     live.innerHTML = `<div class="mb-empty-hint" style="font-size:13px;">${typeof t === 'function' ? t('ui.no_active_agents') : 'Aktif temsilci yok'}</div>`;
     return;
   }
-  if (Array.isArray(camps)) {
-    _dashLiveCamps = {};
-    camps.forEach((c) => { if (c?.id) _dashLiveCamps[c.id] = c.name || ''; });
-  }
-  if (Array.isArray(queues)) {
-  window._mbQueueNames = window._mbQueueNames || {};
-  window._mbQueueByCamp = {};
-  queues.forEach((q) => {
-    if (!q?.id) return;
-    window._mbQueueNames[q.id] = q.name || '';
-    if (!q.campaign_id) return;
-    if (!window._mbQueueByCamp[q.campaign_id]) window._mbQueueByCamp[q.campaign_id] = [];
-    if (q.name) window._mbQueueByCamp[q.campaign_id].push(q.name);
-  });
-  }
   _dashLiveCache = mbWithLiveStatus(sessions).slice().sort(compareLiveAgents);
   window._dashLiveCache = _dashLiveCache;
+  if (window._dashBriefSnap?.ops && pack) {
+    const ops = window._dashBriefSnap.ops;
+    if (pack.ringing != null) ops.ringing = Number(pack.ringing) || 0;
+    if (Array.isArray(pack.pool)) {
+      ops.pool = pack.pool.map((row) => `${row.name || String(row.id || '').slice(0, 8)}: ${Number(row.left) || 0}`).join('  ') || '0';
+    }
+    ops.liveSeats = _dashLiveCache;
+    ops.ready = _dashLiveCache.filter((row) => row.status === 'ready').length;
+    ops.onCall = _dashLiveCache.filter((row) => row.status === 'on_call').length;
+    if (typeof mbDashPaintPills === 'function') mbDashPaintPills(ops);
+  }
   _paintDashLive();
 }
 
