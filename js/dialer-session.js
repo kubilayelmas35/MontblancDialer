@@ -1804,11 +1804,12 @@ async function mbServerPoolBeat(status, campaigns) {
     .filter((id) => /^[0-9a-f-]{36}$/i.test(id));
   const key = st + '|' + ids.join(',');
   const now = Date.now();
-  // Yavaş bir plan koltuğu 12 sn'de düşürüyordu. İkincisi kilidi almadan nabzı tazeler.
+  // Yavaş planda koltuk tazeliği 60 sn; yine de nabzı sık tut (teslimat + dial).
   if (_mbPoolBeatN >= 2) return _mbPoolBeatFlight;
-  if (_mbPoolBeatN && now - _mbPoolBeatAt < 5000) return _mbPoolBeatFlight;
-  // Aynı koltuk/kampanya için ~3 sn'de bir (10 firma × 15 ready edge dostu)
-  if (key === _mbPoolBeatKey && now - _mbPoolBeatAt < 3000) return;
+  if (_mbPoolBeatN && now - _mbPoolBeatAt < 4000) return _mbPoolBeatFlight;
+  // Aynı koltuk/kampanya: başarıda ~2.5 sn; fail streak varsa hemen tekrar dene.
+  const beatGap = _mbPoolFailStreak > 0 ? 1200 : 2500;
+  if (key === _mbPoolBeatKey && now - _mbPoolBeatAt < beatGap) return;
   _mbPoolBeatKey = key;
   _mbPoolBeatAt = now;
   _mbPoolBeatN += 1;
