@@ -61,7 +61,7 @@ function mbStartLiveWatch() {
     const dashOn = !!document.getElementById('page-dashboard')?.classList.contains('active');
     if (!dashOn) return;
     window._mbLineRefresh = (window._mbLineRefresh || 0) + 1;
-    if (window._mbLineRefresh % 8 === 0 && typeof mbDashRefreshLines === 'function') void mbDashRefreshLines();
+    if (window._mbLineRefresh % 15 === 0 && typeof mbDashRefreshLines === 'function') void mbDashRefreshLines();
   }, 1000);
 }
 
