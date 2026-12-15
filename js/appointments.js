@@ -950,7 +950,7 @@ let _takvimLoadAgain = false;
 const _takvimClearAt = {};
 
 const TAKVIM_SLOT_SELECT = 'id,firm_id,campaign_id,tarih,baslangic_saat,bitis_saat,durum,appointment_id,gun_kapali,alta_tasindi,kilitli_agent_id,kilitli_at,wix_id,job_offer';
-const TAKVIM_APPT_SELECT = 'id,firm_id,campaign_id,agent_id,customer_id,contact_id,slot_id,durum,nachname,vorname,telefonnummer,telefon2,strasse,plz,ortschaft,hausart,baujahr,qm,heizung,alter_der_heizung,verbrauch_pro_jahr,personen,interesse_an_pv,termin_tarih,agent_notu,qc_notu,form_ek,kunde,wix_id';
+const TAKVIM_APPT_SELECT = 'id,firm_id,campaign_id,agent_id,customer_id,contact_id,slot_id,durum,nachname,telefonnummer,telefon2,strasse,plz,ortschaft,hausart,baujahr,qm,heizung,alter_der_heizung,verbrauch_pro_jahr,personen,interesse_an_pv,termin_tarih,agent_notu,qc_notu,form_ek,kunde,wix_id';
 
 async function takvimReadRange(path) {
   const opts = { timeoutMs: 15000 };
