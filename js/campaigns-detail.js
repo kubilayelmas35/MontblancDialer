@@ -1448,7 +1448,12 @@ function getVal(id) { return document.getElementById(id)?.value||''; }
 
 async function setActiveCampaign(campId,msg='') {
 if(!campId)return;
-await sb(`campaigns?id=eq.${campId}`,{method:'PATCH',prefer:'return=minimal',body:JSON.stringify({active_for_agents:true,notif_ts:Date.now(),notif_message:msg})});
+await sb(`campaigns?id=eq.${campId}`,{
+  method:'PATCH',
+  prefer:'return=minimal',
+  timeoutMs: 8000,
+  body:JSON.stringify({active_for_agents:true,notif_ts:Date.now(),notif_message:msg}),
+});
 toast((typeof t === 'function' ? t('camp.activated') : 'Kampanya aktifleştirildi') + ' ✓','ok');
 }
 

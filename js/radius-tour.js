@@ -2031,39 +2031,44 @@ function tourArm() {
 
 async function tourNotify(plan, row) {
   const firmId = plan.firmId;
+  const writeOpts = { method: 'PATCH', prefer: 'return=minimal', timeoutMs: 8000 };
   await sb(`campaigns?firm_id=eq.${firmId}&id=neq.${row.id}&active_for_agents=eq.true`, {
-    method: 'PATCH',
-    prefer: 'return=minimal',
+    ...writeOpts,
     body: JSON.stringify({ active_for_agents: false }),
   }).catch(() => {});
   const msg = tourSay('tour.notifmsg', '{day} · {n} boş slot', { day: plan.day, n: row.bos });
-  if (typeof setActiveCampaign === 'function') await setActiveCampaign(row.id, msg);
-  else {
-    await sb(`campaigns?id=eq.${row.id}`, {
-      method: 'PATCH',
-      prefer: 'return=minimal',
-      body: JSON.stringify({ active_for_agents: true, notif_ts: Date.now(), notif_message: msg }),
-    });
-  }
-  const firms = await sb(`firms?id=eq.${firmId}&select=settings:settings_public`).catch(() => []);
-  const existing = firms?.[0]?.settings || {};
+  try {
+    if (typeof setActiveCampaign === 'function') await setActiveCampaign(row.id, msg);
+    else {
+      await sb(`campaigns?id=eq.${row.id}`, {
+        ...writeOpts,
+        body: JSON.stringify({ active_for_agents: true, notif_ts: Date.now(), notif_message: msg }),
+      });
+    }
+  } catch (_) {}
   const work_directive = {
     ids: [String(row.id)],
     at: new Date().toISOString(),
     by: ariaName() || (typeof currentUser !== 'undefined' ? (currentUser?.name || '') : ''),
   };
-  await sb(`firms?id=eq.${firmId}`, {
-    method: 'PATCH',
-    prefer: 'return=minimal',
-    body: JSON.stringify({ settings: { ...existing, work_directive } }),
-  });
   if (typeof _opsDirective !== 'undefined') _opsDirective = work_directive;
   if (row?.name && typeof _opsCampNames !== 'undefined') _opsCampNames[row.id] = row.name;
-  if (typeof opsEnsureCampNames === 'function') await opsEnsureCampNames(work_directive.ids);
   if (typeof opsPaintCampWarn === 'function') opsPaintCampWarn();
-  if (typeof logAuditEvent === 'function') {
-    void logAuditEvent('radius_tour_notify', 'campaign', row.id, { day: plan.day, bos: row.bos, kind: plan.pick.kind });
-  }
+  // Firma settings yazımı ağır; canlı şeridi bekletmesin.
+  void (async () => {
+    const firms = await sb(`firms?id=eq.${firmId}&select=settings:settings_public`, { timeoutMs: 6000 }).catch(() => []);
+    const existing = firms?.[0]?.settings || {};
+    await sb(`firms?id=eq.${firmId}`, {
+      method: 'PATCH',
+      prefer: 'return=minimal',
+      timeoutMs: 8000,
+      body: JSON.stringify({ settings: { ...existing, work_directive } }),
+    }).catch(() => {});
+    if (typeof opsEnsureCampNames === 'function') await opsEnsureCampNames(work_directive.ids).catch(() => {});
+    if (typeof logAuditEvent === 'function') {
+      void logAuditEvent('radius_tour_notify', 'campaign', row.id, { day: plan.day, bos: row.bos, kind: plan.pick.kind });
+    }
+  })();
 }
 
 function tourAskRows(row, limit) {
