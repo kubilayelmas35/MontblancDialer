@@ -284,12 +284,13 @@ async function mbDashRefreshLines() {
   const fresh = window._mbLiveFloorAt && Date.now() - window._mbLiveFloorAt < 20000;
   if (fresh && pack && pack.ringing != null) {
     ops.ringing = Number(pack.ringing) || 0;
-  } else if (ops.ids?.length && !(typeof mbSbCongested === 'function' && mbSbCongested())) {
+  } else if (ops.ids?.length) {
     const ringing = await mbDashLinesOut(ops.ids);
     if (ringing != null) ops.ringing = ringing;
   }
-  // Pool live floor'da yok (ağır); cache'li mb_camp_counts — yalnız açık kampanyalar, ad ile.
-  if (typeof mbCampCounts === 'function' && !(typeof mbSbCongested === 'function' && mbSbCongested())) {
+  // Pool: cache varsa kullan; yoksa bir kez çek (sıkışık olsa bile pill boş kalmasın).
+  const needPool = ops.pool == null || ops.pool === '';
+  if (typeof mbCampCounts === 'function' && (needPool || !(typeof mbSbCongested === 'function' && mbSbCongested()))) {
     try {
       const counts = await mbCampCounts(ops.firmId || (typeof getActiveFirmId === 'function' ? getActiveFirmId() : '') || currentUser?.firm_id);
       const text = typeof mbDashPoolText === 'function'
@@ -323,14 +324,35 @@ async function mbDashLinesOut(ids) {
   return Math.max(calling || 0, recent || 0);
 }
 
+function mbDashActiveCampsFallback(ff) {
+  const firm = String(ff || '').match(/firm_id=eq\.([0-9a-f-]{36})/i)?.[1] || '';
+  const mem = (typeof campaigns !== 'undefined' && Array.isArray(campaigns)) ? campaigns : [];
+  return mem
+    .filter((c) => c && c.status === 'active' && (!firm || String(c.firm_id) === firm))
+    .map((c) => ({ id: c.id, name: c.name, dial_speed: c.dial_speed, firm_id: c.firm_id }))
+    .filter((c) => c.id);
+}
+
 async function mbDashOps(ff) {
-  const [camps, seatRows, firms] = await Promise.all([
-    sb(`campaigns?select=id,name,dial_speed,firm_id&status=eq.active${ff}&order=name.asc&limit=40`).catch(() => []),
-    sb(`agent_sessions?select=agent_id,firm_id,status,campaign_id,last_seen,updated_at&status=in.(ready,calling,on_call)${ff}&limit=300`).catch(() => []),
-    sb(`firms?select=id,name&limit=100`).catch(() => []),
+  const campQ = `campaigns?select=id,name,dial_speed,firm_id&status=eq.active${ff}&order=name.asc&limit=40`;
+  let camps = await sb(campQ, { timeoutMs: 10000, urgent: true }).catch(() => null);
+  if (!Array.isArray(camps) || (typeof mbIsBusyEmpty === 'function' && mbIsBusyEmpty(camps)) || !camps.length) {
+    await new Promise((r) => setTimeout(r, 400));
+    camps = await sb(campQ, { timeoutMs: 12000, urgent: true }).catch(() => null);
+  }
+  if (!Array.isArray(camps) || (typeof mbIsBusyEmpty === 'function' && mbIsBusyEmpty(camps)) || !camps.length) {
+    camps = mbDashActiveCampsFallback(ff);
+  }
+  const [seatRows, firms] = await Promise.all([
+    sb(`agent_sessions?select=agent_id,firm_id,status,campaign_id,last_seen,updated_at&status=in.(ready,calling,on_call)${ff}&limit=300`, { timeoutMs: 8000 }).catch(() => []),
+    sb(`firms?select=id,name&limit=100`, { timeoutMs: 8000, optional: true }).catch(() => []),
   ]);
-  const list = camps || [];
-  const liveSeats = (typeof mbWithLiveStatus === 'function' ? mbWithLiveStatus(seatRows) : (seatRows || []));
+  const seats = (typeof mbIsBusyEmpty === 'function' && mbIsBusyEmpty(seatRows)) ? [] : (seatRows || []);
+  const list = Array.isArray(camps) ? camps : [];
+  const liveCache = (typeof mbWithLiveStatus === 'function' ? mbWithLiveStatus(window._dashLiveCache || []) : (window._dashLiveCache || []));
+  const liveSeats = seats.length
+    ? (typeof mbWithLiveStatus === 'function' ? mbWithLiveStatus(seats) : seats)
+    : liveCache.filter((row) => ['ready', 'calling', 'on_call'].includes(String(row?.status || '')));
   const readyLive = liveSeats.filter((row) => row.status === 'ready');
   const seatsByFirm = {};
   liveSeats.filter((row) => row.status === 'ready' || row.status === 'calling').forEach((row) => {
@@ -339,10 +361,12 @@ async function mbDashOps(ff) {
   });
   const onCall = liveSeats.filter((row) => row.status === 'on_call').length;
   const ids = list.map((camp) => camp.id).filter(Boolean);
-  const ringing = await mbDashLinesOut(ids);
+  const ringing = ids.length ? await mbDashLinesOut(ids) : 0;
   const shown = list.slice(0, 8);
   const firmName = {};
-  (firms || []).forEach((firm) => { firmName[firm.id] = firm.name || ''; });
+  (Array.isArray(firms) && !(typeof mbIsBusyEmpty === 'function' && mbIsBusyEmpty(firms)) ? firms : []).forEach((firm) => {
+    firmName[firm.id] = firm.name || '';
+  });
   return {
     camps: shown.map((camp) => ({ ...camp, left: null })),
     ids,
@@ -353,10 +377,12 @@ async function mbDashOps(ff) {
     onCall,
     liveSeats,
     target: mbDashPaceTarget(list, liveSeats),
-    ringing: ringing == null ? null : ringing,
+    ringing: ringing == null ? 0 : ringing,
     pool: null,
+    abandon: null,
     firmName,
     ff,
+    firmId: (typeof getActiveFirmId === 'function' ? getActiveFirmId() : '') || currentUser?.firm_id || '',
   };
 }
 
@@ -405,13 +431,18 @@ function mbDashPoolText(countRows, ops) {
 }
 
 async function mbDashOpsSlow(ops) {
-  if (!ops?.ids?.length) return ops;
+  if (!ops) return ops;
+  if (!ops.ids?.length) {
+    ops.pool = ops.pool || '0';
+    ops.abandon = ops.abandon == null ? 0 : ops.abandon;
+    return ops;
+  }
   const remain = await mbDashRemainMap(ops.ids);
-  ops.camps.forEach((camp) => { camp.left = remain.map[camp.id] == null ? null : remain.map[camp.id]; });
+  (ops.camps || []).forEach((camp) => { camp.left = remain.map[camp.id] == null ? null : remain.map[camp.id]; });
   if (!remain.ok) {
-    ops.pool = null;
+    // Eski pool varsa koru; yoksa 0 yaz ki "—" kalmasın.
+    if (ops.pool == null || ops.pool === '') ops.pool = '0';
   } else {
-    // Örn. "56: 548  68: 1043" — yalnız açık kampanyalar
     const rows = (ops.ids || []).map((id) => ({ id, left: remain.map[id] }));
     ops.pool = mbDashPoolText(rows, ops) || '0';
   }
@@ -419,10 +450,10 @@ async function mbDashOpsSlow(ops) {
   const from = encodeURIComponent(typeof mbInstantGte === 'function' ? mbInstantGte(day) : `${day}T00:00:00`);
   const to = encodeURIComponent(typeof mbInstantLte === 'function' ? mbInstantLte(day) : `${day}T23:59:59`);
   const firmQ = ops.ff || '';
-  // Müşteri açtı, personele bağlanamadı (veya erken stuck yazıldı). Düzeltmeden sonra sayı gerçek terkleri gösterir.
-  ops.abandon = await mbDashCount(
+  const abandon = await mbDashCount(
     `call_logs?select=id&outcome=eq.stuck&started_at=gte.${from}&started_at=lte.${to}${firmQ}`,
   );
+  ops.abandon = abandon == null ? (ops.abandon == null ? 0 : ops.abandon) : abandon;
   return ops;
 }
 
@@ -1031,8 +1062,9 @@ async function loadDashBrief(ctx) {
     role === 'qc' ? mbDashQcBlock(ff) : Promise.resolve(''),
   ]);
   if (gen !== _dashBriefGen) return;
-  if (ops) mbDashPaintPills(ops);
-  else {
+  if (ops) {
+    mbDashPaintPills(ops);
+  } else {
     const pace = document.getElementById('dash-live-pace');
     if (pace) pace.innerHTML = '';
   }
@@ -1076,8 +1108,8 @@ async function loadDashBrief(ctx) {
   mbInitBriefDrag();
   requestAnimationFrame(() => { mbFitCampScroll(); mbFitRankScroll(); });
   if (ready) await mbDashRunDeltas(snap, liveLogs, rangeKey, from, to);
-  if (ops?.ids?.length) {
-    mbDashOpsSlow(ops).then(() => {
+  if (ops) {
+    void mbDashOpsSlow(ops).then(() => {
       if (gen !== _dashBriefGen) return;
       mbDashFillRemain(ops);
       mbDashPaintPills(ops);
