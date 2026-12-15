@@ -237,18 +237,18 @@ const MB_CONTACT_CARD_SELECT = 'id,firm_id,campaign_id,queue_id,phone,phone2,cc,
 const MB_CONTACT_CARD_SELECT_Q = `${MB_CONTACT_CARD_SELECT},queues(name,status)`;
 
 const _sbLane = { n: 0, q: [], urgent: [] };
-// REST şeridi; edge (havuz/AMD) için tarayıcıda boş bağlantı kalsın diye 4.
-const SB_LANE_MAX = 4;
+const SB_LANE_MAX = 5;
 let _sbBusyStrike = 0;
 let _sbBusyUntil = 0;
 
+// Sadece gerçek tıkanmada true. Şerit dolu ≠ çöküş (özet yükü normalde 4–5 paralel açar).
 function mbSbCongested() {
-  return Date.now() < _sbBusyUntil || _sbLane.n >= SB_LANE_MAX && (_sbLane.q.length + _sbLane.urgent.length) >= 2;
+  return Date.now() < _sbBusyUntil;
 }
 
 function sbMarkBusy() {
   _sbBusyStrike += 1;
-  if (_sbBusyStrike >= 2) _sbBusyUntil = Date.now() + 12000;
+  if (_sbBusyStrike >= 4) _sbBusyUntil = Date.now() + 6000;
 }
 
 function sbMarkOk() {
@@ -264,8 +264,7 @@ function sbIsUrgent(path, method, opts) {
   if (root === 'pending_transfers') return true;
   if (root === 'contacts' && m !== 'GET' && m !== 'HEAD') return true;
   if (root === 'call_logs' && (m === 'POST' || m === 'PATCH')) return true;
-  if (root === 'rpc') return true;
-  // Canlı dialer’da kişi okuma da şeritte öne alınsın.
+  if (root === 'rpc' && /mb_pool|mb_claim|mb_amd|sip/i.test(String(path || ''))) return true;
   if (root === 'contacts' && typeof dialerStatus === 'string'
     && ['ready', 'calling', 'on_call', 'wrapping'].includes(dialerStatus)) return true;
   return false;
@@ -281,10 +280,6 @@ function sbAcquire(waitMs, urgent) {
   if (_sbLane.n < SB_LANE_MAX) {
     _sbLane.n += 1;
     return Promise.resolve();
-  }
-  // Önceliksiz istek kuyruk uzayınca hemen düşsün; dialer beklemeye girmesin.
-  if (!urgent && _sbLane.q.length >= SB_LANE_MAX) {
-    return Promise.reject(new Error('busy'));
   }
   return new Promise((resolve, reject) => {
     const item = {
@@ -311,9 +306,6 @@ const urgent = sbIsUrgent(path, method, opts);
 const shareKey = read ? mbShareKey(path) : '';
 if (!read) mbShareDrop(_mbPathRoot(path));
 if (method === 'POST' && _mbPathRoot(path) === 'appointments') window._mbApptAddAt = Date.now();
-if (!urgent && !opts.force && read && Date.now() < _sbBusyUntil) {
-  throw new Error(`İstek sırası dolu: ${path}`);
-}
 if (shareKey) {
   const hit = _mbShare.get(shareKey);
   if (hit && Date.now() - hit.at < MB_SHARE_TTL) {
@@ -371,7 +363,7 @@ function mbServerTimeBody(path, body) {
 async function sbRead(path, opts, method, read, timeoutMs, urgent) {
 const shareKey = read ? mbShareKey(path) : '';
 let held = false;
-const waitMs = urgent ? (read ? 10000 : 20000) : (read ? 4000 : 12000);
+const waitMs = urgent ? (read ? 10000 : 20000) : (read ? 8000 : 15000);
 try {
   await sbAcquire(waitMs, !!urgent);
   held = true;

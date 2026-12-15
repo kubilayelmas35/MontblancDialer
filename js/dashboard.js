@@ -4728,7 +4728,7 @@ async function renderDashLiveAgents() {
   const live = document.getElementById('live-agents');
   if (!live) return;
   const ff = (typeof getFirmFilter === 'function' ? getFirmFilter('&') : '') || '';
-  const quick = { timeoutMs: 4000 };
+  const quick = { timeoutMs: 8000 };
   const cols = 'agent_id,agent_name,status,break_code,break_start,login_at,campaign_id,queue_id,firm_id,current_contact_id,current_contact_name,current_contact_phone,call_started_at,call_start,updated_at,last_seen';
   const queuesDue = !window._dashQueuesAt || Date.now() - window._dashQueuesAt > 60000;
   const [sessionsRaw, camps, queues] = await Promise.all([
@@ -4740,7 +4740,12 @@ async function renderDashLiveAgents() {
   const sessions = Array.isArray(sessionsRaw)
     ? sessionsRaw
     : await sb(`agent_sessions?select=agent_id,agent_name,status,break_start,campaign_id,current_contact_name,call_started_at,updated_at,last_seen&order=agent_name.asc${ff}`, quick).catch(() => null);
-  if (!Array.isArray(sessions)) return;
+  if (!Array.isArray(sessions)) {
+    _dashLiveCache = [];
+    window._dashLiveCache = _dashLiveCache;
+    live.innerHTML = `<div class="mb-empty-hint" style="font-size:13px;">${typeof t === 'function' ? t('ui.no_active_agents') : 'Aktif temsilci yok'}</div>`;
+    return;
+  }
   if (Array.isArray(camps)) {
     _dashLiveCamps = {};
     camps.forEach((c) => { if (c?.id) _dashLiveCamps[c.id] = c.name || ''; });
