@@ -2588,6 +2588,7 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 #page-qc .qc-toolbar input[type="date"].form-input{padding:0 10px;min-width:138px;}
 #page-qc .qc-toolbar #qc-search{flex:1 1 220px;min-width:180px;max-width:320px;}
 #page-qc .qc-toolbar #qc-range{flex:0 0 auto;min-width:128px;}
+#page-qc .qc-toolbar #qc-camp{flex:0 1 200px;min-width:160px;max-width:260px;}
 #page-qc .qc-dates{display:none;align-items:center;gap:6px;}
 #page-qc .qc-dates.is-on{display:inline-flex;}
 #page-qc .qc-dates-sep{color:var(--text-3);font-size:12px;line-height:1;}
@@ -2651,6 +2652,9 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 <span class="qc-dates-sep">—</span>
 <input type="date" class="form-input" id="qc-date-to" onchange="qcCustomDatesChanged()">
 </div>
+<select class="form-input" id="qc-camp" onchange="qcCampChanged()" aria-label="Kampanya">
+<option value="" data-tr="Tüm kampanyalar" data-de="Alle Kampagnen">Tüm kampanyalar</option>
+</select>
 <button type="button" class="qc-tool-btn" id="qc-near-btn" onclick="qcToggleNear()"></button>
 <input type="text" class="form-input" id="qc-search" data-tr="İsim, numara, agent, kampanya" data-de="Name, Nummer, Agent, Kampagne" placeholder="İsim, numara, agent, kampanya" oninput="filterQcTable()">
 <div class="qc-toolbar-actions">

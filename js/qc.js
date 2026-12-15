@@ -102,6 +102,49 @@ function qcCustomDatesChanged() {
   loadQcData();
 }
 
+function qcSelectedCampId() {
+  const v = String(document.getElementById('qc-camp')?.value || '').trim();
+  return /^[0-9a-f-]{36}$/i.test(v) ? v : '';
+}
+
+function qcCampChanged() {
+  window._qcEmbed = '';
+  window._qcTabCache = {};
+  window._qcCounts = {};
+  loadQcData();
+}
+
+function qcPaintCampSelect(items) {
+  const sel = document.getElementById('qc-camp');
+  if (!sel) return;
+  const keep = qcSelectedCampId();
+  const esc = typeof _uiEsc === 'function' ? _uiEsc : (v) => String(v ?? '');
+  const allLbl = typeof t === 'function' ? t('qc.camp_all') : 'Tüm kampanyalar';
+  const list = (items || []).slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'tr'));
+  sel.innerHTML = `<option value="">${esc(allLbl)}</option>` + list.map((c) => {
+    const id = String(c.id || '');
+    const name = String(c.name || id).trim() || id;
+    return `<option value="${esc(id)}"${id === keep ? ' selected' : ''}>${esc(name)}</option>`;
+  }).join('');
+  if (keep && !list.some((c) => String(c.id) === keep)) sel.value = '';
+}
+
+async function qcLoadCampsInRange(ff, dateQ, scopeQ) {
+  try {
+    const rows = await sb(`appointments?select=campaign_id,campaigns(id,name)${ff}${dateQ}${scopeQ}&campaign_id=not.is.null&limit=8000`).catch(() => []);
+    const map = new Map();
+    (rows || []).forEach((r) => {
+      const id = String(r.campaign_id || r.campaigns?.id || '');
+      if (!id) return;
+      const name = r.campaigns?.name || window._qcCampById?.[id]?.name || id;
+      if (!map.has(id)) map.set(id, { id, name });
+    });
+    return [...map.values()];
+  } catch (e) {
+    return [];
+  }
+}
+
 function qcEnsureDates() {
   const from = document.getElementById('qc-date-from');
   const to = document.getElementById('qc-date-to');
@@ -332,7 +375,9 @@ async function loadQcData() {
       scopeIds = qcRestrictedIds(firms?.[0]?.settings?.qc_customer_scope, currentUser.id);
     }
     const scopeQ = scopeIds?.length ? `&customer_id=in.(${scopeIds.join(',')})` : '';
-    const embed = `appointments?select=${cols},users(name),campaigns(name),customers(name,code),takvim_slots!slot_id(id,tarih,baslangic_saat,bitis_saat,alta_tasindi)${ff}${dateQ}${scopeQ}&order=termin_tarih.desc,id.asc`;
+    const campId = qcSelectedCampId();
+    const campQ = campId ? `&campaign_id=eq.${campId}` : '';
+    const embed = `appointments?select=${cols},users(name),campaigns(name),customers(name,code),takvim_slots!slot_id(id,tarih,baslangic_saat,bitis_saat,alta_tasindi)${ff}${dateQ}${scopeQ}${campQ}&order=termin_tarih.desc,id.asc`;
     const gen = ++_qcLoadGen;
     if (!window._qcResultMap[qcTab] && qcTab !== 'all' && qcTab !== '__moved') qcTab = 'qc_bekleniyor';
     const sameQuery = window._qcEmbed === embed && window._qcTabCache;
@@ -346,11 +391,12 @@ async function loadQcData() {
       ? sb(`customers?firm_id=eq.${fid}&is_active=eq.true&select=id,name,code&order=name.asc`).catch(() => [])
       : Promise.resolve([]);
     const campP = sb(`campaigns?select=id,name,settings,field_config${ff}&limit=500`).catch(() => []);
+    const rangeCampP = qcLoadCampsInRange(ff, dateQ, scopeQ);
     if (scopeIds && !scopeIds.length) qcList = [];
     else await qcEnsureTab(qcTab || 'qc_bekleniyor', gen);
     if (gen !== _qcLoadGen) return;
     if (!sameQuery || !window._qcCounts || window._qcCounts.all == null) {
-      await qcRefreshCounts(`appointments?select=id,durum${ff}${dateQ}${scopeQ}&order=id.asc`);
+      await qcRefreshCounts(`appointments?select=id,durum${ff}${dateQ}${scopeQ}${campQ}&order=id.asc`);
     }
     if (gen !== _qcLoadGen) return;
     const qcCapped = !!qcList.capped;
@@ -362,6 +408,14 @@ async function loadQcData() {
     window._qcCampById = {};
     const camps = await campP;
     (camps || []).forEach((c) => { window._qcCampById[c.id] = c; });
+    const rangeCamps = await rangeCampP;
+    if (gen !== _qcLoadGen) return;
+    // Tarihte randevusu olanlar + isim için kampanya listesi (aktif/pasif fark etmez)
+    const byId = new Map((camps || []).map((c) => [String(c.id), c]));
+    qcPaintCampSelect((rangeCamps || []).map((c) => ({
+      id: c.id,
+      name: byId.get(String(c.id))?.name || c.name || c.id,
+    })));
     const cap = document.getElementById('qc-cap');
     if (cap) {
       const hit = qcCapped;
@@ -638,7 +692,9 @@ function qcBySort(a, b) {
 
 function qcVisibleRows() {
   const search = qcFold(document.getElementById('qc-search')?.value || '').trim();
+  const campId = qcSelectedCampId();
   let list = (qcList || []).filter((row) => _qcInDates(row) && _qcMatchesTab(row));
+  if (campId) list = list.filter((row) => String(row.campaign_id || '') === campId);
   if (search) {
     list = list.filter((row) => {
       const f = qcFields(row);

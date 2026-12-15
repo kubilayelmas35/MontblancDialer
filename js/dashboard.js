@@ -629,17 +629,29 @@ function mbPaintPing(ms) {
   if (pop && !pop.hidden && !window._tbPingBusy) mbFillPingPop(pop);
 }
 
+function mbPingIsSuper() {
+  return typeof isSuperAdmin === 'function' && isSuperAdmin();
+}
+
 function mbPlacePingPop(pop) {
   const btn = document.getElementById('pill-ping-btn');
   if (!btn || !pop) return;
   if (pop.parentElement !== document.body) document.body.appendChild(pop);
   const rect = btn.getBoundingClientRect();
-  const width = 280;
+  const width = mbPingIsSuper() ? 340 : 300;
+  pop.style.width = `${width}px`;
   let left = rect.left;
   if (left + width > window.innerWidth - 8) left = window.innerWidth - width - 8;
   if (left < 8) left = 8;
   pop.style.top = `${Math.round(rect.bottom + 8)}px`;
   pop.style.left = `${Math.round(left)}px`;
+}
+
+function mbPingFace(ms) {
+  if (ms == null || ms === '') return '—';
+  const n = Number(ms);
+  if (!Number.isFinite(n)) return '—';
+  return `${mbPingShown(n)} ms`;
 }
 
 function mbFillPingPop(pop, state) {
@@ -648,26 +660,46 @@ function mbFillPingPop(pop, state) {
   const now = Number(raw);
   const grade = mbPingGrade(now);
   const label = mbPingSay(`tb.ping.${grade}`, grade === 'fail' ? 'Ölçülemedi' : 'İyi');
-  const samples = (window._tbPingSamples || []).filter((n) => Number.isFinite(n));
-  const min = samples.length ? Math.min(...samples) : null;
-  const max = samples.length ? Math.max(...samples) : null;
-  const avg = samples.length ? Math.round(samples.reduce((sum, n) => sum + n, 0) / samples.length) : null;
+  const report = window._tbPingReport || null;
+  const busy = !!(state && state.busy);
+  const step = String(state?.step || report?.step || '');
   const meter = Number.isFinite(now) ? Math.max(8, Math.min(100, Math.round(100 - now / 4))) : 8;
   const tone = grade === 'slow' || grade === 'fail' ? 'is-slow' : grade === 'mid' ? 'is-mid' : '';
-  const busy = !!(state && state.busy);
-  const face = (n) => (n == null ? '—' : mbPingShown(n));
   const shown = Number.isFinite(now) ? mbPingShown(now) : '—';
+  const rows = [
+    { key: 'line', label: mbPingSay('tb.ping.line', 'Hat hızı'), ms: report?.line },
+    { key: 'server', label: mbPingSay('tb.ping.server', 'Sunucu hızı'), ms: report?.server },
+    { key: 'page', label: mbPingSay('tb.ping.page', 'Sayfa hızı'), ms: report?.page },
+  ];
+  const rowHtml = rows.map((r) => {
+    const on = busy && step === r.key ? ' is-run' : '';
+    const val = busy && step === r.key
+      ? mbPingSay('tb.ping.testing', 'Ölçülüyor…')
+      : mbPingFace(r.ms);
+    return `<div class="tb-ping-row${on}"><span>${r.label}</span><b>${val}</b></div>`;
+  }).join('');
+  let extra = '';
+  if (mbPingIsSuper() && report) {
+    const bits = [
+      report.lineRaw != null ? `${mbPingSay('tb.ping.line_raw', 'Hat ham')}: ${mbPingFace(report.lineRaw)}` : '',
+      report.sipHost ? `${mbPingSay('tb.ping.host_line', 'Hat adresi')}: ${report.sipHost}` : '',
+      report.serverHost ? `${mbPingSay('tb.ping.host_server', 'Sunucu')}: ${report.serverHost}` : '',
+      report.pageHost ? `${mbPingSay('tb.ping.host_page', 'Sayfa')}: ${report.pageHost}` : '',
+      report.browser ? `${mbPingSay('tb.ping.browser', 'Tarayıcı')}: ${report.browser}` : '',
+      report.online != null ? `${mbPingSay('tb.ping.online', 'Çevrimiçi')}: ${report.online ? 'evet' : 'hayır'}` : '',
+    ].filter(Boolean);
+    if (bits.length) {
+      extra = `<div class="tb-ping-extra">${bits.map((b) => `<div>${b}</div>`).join('')}</div>`;
+    }
+  }
   pop.innerHTML = `
 <div class="tb-ping-hd"><b>${mbPingSay('tb.ping.title', 'Bağlantı')}</b><span class="${tone}">${label}</span></div>
 <div class="tb-ping-now">${shown}${Number.isFinite(now) ? '<small>ms</small>' : ''}</div>
 <div class="tb-ping-meter"><i class="${tone}" style="width:${meter}%"></i></div>
-<div class="tb-ping-hint">${mbPingSay('tb.ping.hint', 'Santral RTT (OnDialer ile aynı ölçek). Test on ölçüm alır.')}</div>
-<div class="tb-ping-stats">
-<div><small>${mbPingSay('tb.ping.min', 'En düşük')}</small><b>${face(min)}</b></div>
-<div><small>${mbPingSay('tb.ping.avg', 'Ortalama')}</small><b>${face(avg)}</b></div>
-<div><small>${mbPingSay('tb.ping.max', 'En yüksek')}</small><b>${face(max)}</b></div>
-</div>
-<button type="button" class="tb-ping-go" id="tb-ping-go" onclick="mbRunPingTest(event)" ${busy ? 'disabled' : ''}>${busy ? mbPingSay('tb.ping.testing', 'Ölçülüyor…') : (samples.length ? mbPingSay('tb.ping.again', 'Yeniden ölç') : mbPingSay('tb.ping.test', 'Hız testi'))}</button>`;
+<div class="tb-ping-hint">${mbPingSay('tb.ping.hint', 'Hat hızı üstte. Test sırayla hat, sunucu ve sayfa hızını ölçer.')}</div>
+<div class="tb-ping-rows">${rowHtml}</div>
+${extra}
+<button type="button" class="tb-ping-go" id="tb-ping-go" onclick="mbRunPingTest(event)" ${busy ? 'disabled' : ''}>${busy ? mbPingSay('tb.ping.testing', 'Ölçülüyor…') : (report ? mbPingSay('tb.ping.again', 'Yeniden ölç') : mbPingSay('tb.ping.test', 'Hız testi'))}</button>`;
 }
 
 function mbOpenPingPop() {
@@ -734,8 +766,7 @@ function mbLinePingHttpUrl() {
   return typeof MB_LINE_PING_URL === 'string' ? MB_LINE_PING_URL : '';
 }
 
-// OnDialer açık sokette RTT (≈50 ms) ölçer. Bizde santral yankı vermediği için
-// WSS açılış süresi (TLS+WS ≈ 3 RTT) ölçülür ve RTT’ye çevrilir.
+// Hat: WSS açılışı TLS içerir (~3 RTT); gösterilen değer RTT ölçeğidir.
 function mbPingWsHandshake(url) {
   return new Promise((resolve, reject) => {
     let settled = false;
@@ -761,12 +792,19 @@ function mbPingWsHandshake(url) {
   });
 }
 
-async function mbPingHttpSample(url) {
+async function mbPingHttpSample(url, opts) {
   const t0 = performance.now();
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 4000);
   try {
-    await fetch(url, { mode: 'no-cors', cache: 'no-store', signal: ctrl.signal });
+    await fetch(url, {
+      method: opts?.method || 'GET',
+      mode: opts?.mode || 'cors',
+      cache: 'no-store',
+      signal: ctrl.signal,
+      headers: opts?.headers || undefined,
+      credentials: opts?.credentials || 'omit',
+    });
     return Math.max(1, Math.round(performance.now() - t0));
   } finally {
     clearTimeout(timer);
@@ -776,20 +814,56 @@ async function mbPingHttpSample(url) {
 function mbPingToRtt(handshakeMs) {
   const n = Number(handshakeMs);
   if (!Number.isFinite(n) || n <= 0) return NaN;
-  // TLS + WS açılışı pratikte ~3 RTT; OnDialer soket RTT’si ile örtüşür.
   return Math.max(1, Math.round(n / 3));
 }
 
-async function mbPingSample() {
+function mbPingHostOf(url) {
+  try { return new URL(url).host; } catch (e) { return String(url || '').slice(0, 48); }
+}
+
+async function mbPingProbeLine() {
   const wss = mbLinePingWsUrl();
   if (wss) {
-    try {
-      return mbPingToRtt(await mbPingWsHandshake(wss));
-    } catch (e) { /* HTTP yedek */ }
+    const raw = await mbPingWsHandshake(wss);
+    return { ms: mbPingToRtt(raw), raw, host: mbPingHostOf(wss) };
   }
   const http = mbLinePingHttpUrl();
   if (!http) throw new Error('ping');
-  return mbPingToRtt(await mbPingHttpSample(http));
+  const raw = await mbPingHttpSample(http, { mode: 'no-cors' });
+  return { ms: mbPingToRtt(raw), raw, host: mbPingHostOf(http) };
+}
+
+async function mbPingProbeServer() {
+  const base = typeof SB_URL === 'string' ? SB_URL : '';
+  const key = typeof SB_KEY === 'string' ? SB_KEY : '';
+  if (!base || !key) throw new Error('ping');
+  const url = `${base}/auth/v1/health`;
+  const ms = await mbPingHttpSample(url, {
+    headers: { apikey: key, Authorization: `Bearer ${key}` },
+  });
+  return { ms, host: mbPingHostOf(base) };
+}
+
+async function mbPingProbePage() {
+  const origin = String(location.origin || '');
+  if (!origin) throw new Error('ping');
+  const url = `${origin}/?mbping=${Date.now()}`;
+  const ms = await mbPingHttpSample(url, { credentials: 'same-origin' });
+  return { ms, host: mbPingHostOf(origin) };
+}
+
+async function mbPingSample() {
+  const line = await mbPingProbeLine();
+  return line.ms;
+}
+
+function mbPingBrowserTag() {
+  const ua = navigator.userAgent || '';
+  if (/Edg\//.test(ua)) return 'Edge';
+  if (/Chrome\//.test(ua) && !/Chromium/.test(ua)) return 'Chrome';
+  if (/Firefox\//.test(ua)) return 'Firefox';
+  if (/Safari\//.test(ua) && !/Chrome\//.test(ua)) return 'Safari';
+  return '—';
 }
 
 function mbStartLinePing() {
@@ -805,20 +879,57 @@ async function mbRunPingTest(ev) {
   if (ev && ev.stopPropagation) ev.stopPropagation();
   const run = (window._tbPingRun = (window._tbPingRun || 0) + 1);
   window._tbPingBusy = true;
-  window._tbPingSamples = [];
   const pop = document.getElementById('tb-ping-pop');
-  mbFillPingPop(pop, { busy: true });
-  const samples = [];
-  for (let i = 0; i < 10; i += 1) {
+  const report = {
+    line: null,
+    server: null,
+    page: null,
+    lineRaw: null,
+    sipHost: '',
+    serverHost: '',
+    pageHost: '',
+    browser: mbPingBrowserTag(),
+    online: navigator.onLine !== false,
+    step: 'line',
+  };
+  window._tbPingReport = report;
+  const paint = (step) => {
+    report.step = step || '';
+    if (pop && !pop.hidden) mbFillPingPop(pop, { busy: true, step: report.step });
+  };
+  paint('line');
+  try {
+    const line = await mbPingProbeLine();
     if (run !== window._tbPingRun) return;
-    try { samples.push(await mbPingSample()); } catch (e) { samples.push(null); }
-    window._tbPingSamples = samples.filter((n) => Number.isFinite(n));
-    if (pop && !pop.hidden) mbFillPingPop(pop, { busy: i < 9 });
+    report.line = line.ms;
+    report.lineRaw = line.raw;
+    report.sipHost = line.host || '';
+    mbPaintPing(line.ms);
+  } catch (e) {
+    report.line = null;
   }
+  paint('server');
+  try {
+    const server = await mbPingProbeServer();
+    if (run !== window._tbPingRun) return;
+    report.server = server.ms;
+    report.serverHost = server.host || '';
+  } catch (e) {
+    report.server = null;
+  }
+  paint('page');
+  try {
+    const page = await mbPingProbePage();
+    if (run !== window._tbPingRun) return;
+    report.page = page.ms;
+    report.pageHost = page.host || '';
+  } catch (e) {
+    report.page = null;
+  }
+  report.step = '';
   window._tbPingBusy = false;
-  const ok = samples.filter((n) => Number.isFinite(n));
-  if (ok.length) mbPaintPing(Math.round(ok.reduce((sum, n) => sum + n, 0) / ok.length));
-  else if (pop && !pop.hidden) mbFillPingPop(pop);
+  if (Number.isFinite(report.line)) mbPaintPing(report.line);
+  if (pop && !pop.hidden) mbFillPingPop(pop);
 }
 
 function mbShowBalPop() {
