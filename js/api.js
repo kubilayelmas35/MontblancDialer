@@ -376,8 +376,8 @@ function mbServerTimeBody(path, body) {
 async function sbRead(path, opts, method, read, timeoutMs, urgent) {
 const shareKey = read ? mbShareKey(path) : '';
 let held = false;
-// Önceliksiz okuma daha uzun kuyrukta beklesin; sahte [] sayfa silmesin.
-const waitMs = urgent ? (read ? 12000 : 20000) : (read ? 10000 : 15000);
+// Dialer urgent kısa bekler; diğerleri orta — 15 sn “her sekme dondu” hissi olmasın.
+const waitMs = urgent ? (read ? 8000 : 15000) : (read ? 5000 : 10000);
 try {
   await sbAcquire(waitMs, !!urgent);
   held = true;

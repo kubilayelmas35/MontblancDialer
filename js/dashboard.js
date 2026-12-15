@@ -4367,6 +4367,8 @@ async function loadCallHistory() {
 
 async function loadMyHistory() {
 if (!currentUser) return;
+const tbody = document.getElementById('my-tbody');
+if (tbody) tbody.innerHTML = typeof mbLoadingRow === 'function' ? mbLoadingRow(8) : `<tr><td colspan="8" class="mb-empty-hint">${typeof t === 'function' ? t('ui.loading') : 'Yükleniyor...'}</td></tr>`;
 try {
 const today = typeof mbBusinessToday === 'function' ? mbBusinessToday() : new Date().toISOString().split('T')[0];
 const dateFrom = document.getElementById('mh-date-from')?.value || today;
@@ -4375,11 +4377,21 @@ const mhGte = typeof mbInstantGte === 'function' ? mbInstantGte(dateFrom) : `${d
 const mhLte = typeof mbInstantLte === 'function' ? mbInstantLte(dateTo) : `${dateTo}T23:59:59`;
 const search   = (document.getElementById('mh-search')?.value||'').toLowerCase();
 const outcome  = document.getElementById('mh-outcome')?.value||'';
+const gteQ = encodeURIComponent(mhGte);
+const lteQ = encodeURIComponent(mhLte);
+// +01:00 encode edilmezse PostgREST 400 → “İşlem tamamlanamadı”
 let query = `call_logs?select=id,phone,started_at,ended_at,duration_sec,outcome,direction,agent_id,campaign_id,contact_id,recording_url,notes,contacts(first_name,last_name,phone),campaigns(name)&agent_id=eq.${currentUser.id}`;
-query += `&started_at=gte.${mhGte}&started_at=lte.${mhLte}`;
-if (outcome) query += outcome === 'appointment' ? `&outcome=in.(appointment,appointment_done)` : `&outcome=eq.${outcome}`;
+query += `&started_at=gte.${gteQ}&started_at=lte.${lteQ}`;
+if (outcome) query += outcome === 'appointment' ? `&outcome=in.(appointment,appointment_done)` : `&outcome=eq.${encodeURIComponent(outcome)}`;
 query += '&order=started_at.desc&limit=200';
-const logs = await sb(query) || [];
+const plain = `call_logs?select=id,phone,started_at,ended_at,duration_sec,outcome,direction,agent_id,campaign_id,contact_id,recording_url,notes&agent_id=eq.${currentUser.id}&started_at=gte.${gteQ}&started_at=lte.${lteQ}${outcome ? (outcome === 'appointment' ? `&outcome=in.(appointment,appointment_done)` : `&outcome=eq.${encodeURIComponent(outcome)}`) : ''}&order=started_at.desc&limit=200`;
+let logs = await sb(query, { timeoutMs: 12000 }).catch(() => null);
+if (typeof mbIsBusyEmpty === 'function' && mbIsBusyEmpty(logs)) logs = null;
+if (!Array.isArray(logs)) {
+  logs = await sb(plain, { timeoutMs: 12000 }).catch(() => null);
+  if (typeof mbIsBusyEmpty === 'function' && mbIsBusyEmpty(logs)) logs = null;
+}
+if (!Array.isArray(logs)) throw new Error(typeof t === 'function' ? t('api.err.generic') : 'İşlem tamamlanamadı. Tekrar deneyin.');
 if (typeof mbWarmCampShown === 'function') await mbWarmCampShown((logs || []).map((l) => l.campaign_id));
 const contactNameById = {};
 try {
