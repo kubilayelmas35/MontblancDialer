@@ -661,7 +661,7 @@ function mbFillPingPop(pop, state) {
 <div class="tb-ping-hd"><b>${mbPingSay('tb.ping.title', 'Bağlantı')}</b><span class="${tone}">${label}</span></div>
 <div class="tb-ping-now">${shown}${Number.isFinite(now) ? '<small>ms</small>' : ''}</div>
 <div class="tb-ping-meter"><i class="${tone}" style="width:${meter}%"></i></div>
-<div class="tb-ping-hint">${mbPingSay('tb.ping.hint', 'Santrale (hat sunucusu) gidiş-dönüş. Test on ölçüm alır.')}</div>
+<div class="tb-ping-hint">${mbPingSay('tb.ping.hint', 'Santral RTT (OnDialer ile aynı ölçek). Test on ölçüm alır.')}</div>
 <div class="tb-ping-stats">
 <div><small>${mbPingSay('tb.ping.min', 'En düşük')}</small><b>${face(min)}</b></div>
 <div><small>${mbPingSay('tb.ping.avg', 'Ortalama')}</small><b>${face(avg)}</b></div>
@@ -734,8 +734,9 @@ function mbLinePingHttpUrl() {
   return typeof MB_LINE_PING_URL === 'string' ? MB_LINE_PING_URL : '';
 }
 
-// OnDialer gibi santral (SIP/WSS) gecikmesi; Supabase değil.
-function mbPingWsSample(url) {
+// OnDialer açık sokette RTT (≈50 ms) ölçer. Bizde santral yankı vermediği için
+// WSS açılış süresi (TLS+WS ≈ 3 RTT) ölçülür ve RTT’ye çevrilir.
+function mbPingWsHandshake(url) {
   return new Promise((resolve, reject) => {
     let settled = false;
     const t0 = performance.now();
@@ -772,14 +773,23 @@ async function mbPingHttpSample(url) {
   }
 }
 
+function mbPingToRtt(handshakeMs) {
+  const n = Number(handshakeMs);
+  if (!Number.isFinite(n) || n <= 0) return NaN;
+  // TLS + WS açılışı pratikte ~3 RTT; OnDialer soket RTT’si ile örtüşür.
+  return Math.max(1, Math.round(n / 3));
+}
+
 async function mbPingSample() {
   const wss = mbLinePingWsUrl();
   if (wss) {
-    try { return await mbPingWsSample(wss); } catch (e) { /* HTTP yedek */ }
+    try {
+      return mbPingToRtt(await mbPingWsHandshake(wss));
+    } catch (e) { /* HTTP yedek */ }
   }
   const http = mbLinePingHttpUrl();
   if (!http) throw new Error('ping');
-  return mbPingHttpSample(http);
+  return mbPingToRtt(await mbPingHttpSample(http));
 }
 
 function mbStartLinePing() {

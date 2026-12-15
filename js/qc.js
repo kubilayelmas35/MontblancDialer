@@ -510,7 +510,7 @@ async function setQcTab(tab) {
 }
 
 let _qcColFilters = {};
-let _qcSort = { key: 'when', dir: 'desc' };
+let _qcSort = { key: 'when', dir: 'asc' };
 
 function qcColDefs() {
   return [
