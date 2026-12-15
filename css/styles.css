@@ -772,8 +772,13 @@ button.tb-pill.pill-ping {
   padding: 7px 9px; border-radius: 8px; background: var(--bg-3); font-size: 12px;
 }
 .tb-ping-row span { color: var(--text-2); font-weight: 650; }
-.tb-ping-row b { font-variant-numeric: tabular-nums; font-weight: 800; }
-.tb-ping-row.is-run b { color: var(--accent); font-weight: 700; }
+.tb-ping-row-val { display: inline-flex; align-items: baseline; gap: 8px; }
+.tb-ping-row b { font-variant-numeric: tabular-nums; font-weight: 800; color: var(--text); }
+.tb-ping-row em { font-style: normal; font-size: 11px; font-weight: 800; }
+.tb-ping-row.is-good b, .tb-ping-row.is-good em { color: #166534; }
+.tb-ping-row.is-mid b, .tb-ping-row.is-mid em { color: #b45309; }
+.tb-ping-row.is-slow b, .tb-ping-row.is-slow em { color: #b91c1c; }
+.tb-ping-row.is-run b, .tb-ping-row.is-run em { color: var(--accent); font-weight: 700; }
 .tb-ping-extra {
   margin: -2px 0 10px; padding: 8px 9px; border-radius: 8px;
   background: var(--bg-3); border: 1px dashed var(--border);

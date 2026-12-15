@@ -654,33 +654,46 @@ function mbPingFace(ms) {
   return `${mbPingShown(n)} ms`;
 }
 
+function mbPingGradeLabel(grade) {
+  return mbPingSay(`tb.ping.${grade}`, grade === 'fail' ? 'Ölçülemedi' : 'İyi');
+}
+
+function mbPingRowHtml(r, busy, step) {
+  const running = busy && step === r.key;
+  const grade = running ? '' : mbPingGrade(r.ms);
+  const tone = grade === 'slow' || grade === 'fail' ? 'is-slow' : grade === 'mid' ? 'is-mid' : grade === 'great' || grade === 'ok' ? 'is-good' : '';
+  const on = running ? ' is-run' : (tone ? ` ${tone}` : '');
+  const val = running
+    ? mbPingSay('tb.ping.testing', 'Ölçülüyor…')
+    : (Number.isFinite(Number(r.ms))
+      ? `<b>${mbPingFace(r.ms)}</b><em>${mbPingGradeLabel(grade)}</em>`
+      : `<b>—</b><em>${mbPingGradeLabel('fail')}</em>`);
+  return `<div class="tb-ping-row${on}"><span>${r.label}</span><div class="tb-ping-row-val">${val}</div></div>`;
+}
+
 function mbFillPingPop(pop, state) {
   if (!pop) return;
   const raw = document.getElementById('pill-ping')?.dataset.ms || '--';
   const now = Number(raw);
   const grade = mbPingGrade(now);
-  const label = mbPingSay(`tb.ping.${grade}`, grade === 'fail' ? 'Ölçülemedi' : 'İyi');
+  const label = mbPingGradeLabel(grade);
   const report = window._tbPingReport || null;
   const busy = !!(state && state.busy);
   const step = String(state?.step || report?.step || '');
   const meter = Number.isFinite(now) ? Math.max(8, Math.min(100, Math.round(100 - now / 4))) : 8;
   const tone = grade === 'slow' || grade === 'fail' ? 'is-slow' : grade === 'mid' ? 'is-mid' : '';
   const shown = Number.isFinite(now) ? mbPingShown(now) : '—';
+  const sa = mbPingIsSuper();
   const rows = [
     { key: 'line', label: mbPingSay('tb.ping.line', 'Hat hızı'), ms: report?.line },
-    { key: 'server', label: mbPingSay('tb.ping.server', 'Sunucu hızı'), ms: report?.server },
     { key: 'page', label: mbPingSay('tb.ping.page', 'Sayfa hızı'), ms: report?.page },
   ];
-  const rowHtml = rows.map((r) => {
-    const on = busy && step === r.key ? ' is-run' : '';
-    const val = busy && step === r.key
-      ? mbPingSay('tb.ping.testing', 'Ölçülüyor…')
-      : mbPingFace(r.ms);
-    return `<div class="tb-ping-row${on}"><span>${r.label}</span><b>${val}</b></div>`;
-  }).join('');
+  if (sa) rows.splice(1, 0, { key: 'server', label: mbPingSay('tb.ping.server', 'Sunucu hızı'), ms: report?.server });
+  const rowHtml = rows.map((r) => mbPingRowHtml(r, busy, step)).join('');
   let extra = '';
-  if (mbPingIsSuper() && report) {
+  if (sa && report) {
     const bits = [
+      report.lineErr ? `${mbPingSay('tb.ping.line_err', 'Hat notu')}: ${report.lineErr}` : '',
       report.lineRaw != null ? `${mbPingSay('tb.ping.line_raw', 'Hat ham')}: ${mbPingFace(report.lineRaw)}` : '',
       report.sipHost ? `${mbPingSay('tb.ping.host_line', 'Hat adresi')}: ${report.sipHost}` : '',
       report.serverHost ? `${mbPingSay('tb.ping.host_server', 'Sunucu')}: ${report.serverHost}` : '',
@@ -692,11 +705,14 @@ function mbFillPingPop(pop, state) {
       extra = `<div class="tb-ping-extra">${bits.map((b) => `<div>${b}</div>`).join('')}</div>`;
     }
   }
+  const hint = sa
+    ? mbPingSay('tb.ping.hint_sa', 'Üstteki ms hat hızıdır. Test sırayla hat, sunucu ve sayfa hızını ölçer.')
+    : mbPingSay('tb.ping.hint', 'Üstteki ms hat hızıdır. Test sırayla hat ve sayfa hızını ölçer.');
   pop.innerHTML = `
 <div class="tb-ping-hd"><b>${mbPingSay('tb.ping.title', 'Bağlantı')}</b><span class="${tone}">${label}</span></div>
 <div class="tb-ping-now">${shown}${Number.isFinite(now) ? '<small>ms</small>' : ''}</div>
 <div class="tb-ping-meter"><i class="${tone}" style="width:${meter}%"></i></div>
-<div class="tb-ping-hint">${mbPingSay('tb.ping.hint', 'Hat hızı üstte. Test sırayla hat, sunucu ve sayfa hızını ölçer.')}</div>
+<div class="tb-ping-hint">${hint}</div>
 <div class="tb-ping-rows">${rowHtml}</div>
 ${extra}
 <button type="button" class="tb-ping-go" id="tb-ping-go" onclick="mbRunPingTest(event)" ${busy ? 'disabled' : ''}>${busy ? mbPingSay('tb.ping.testing', 'Ölçülüyor…') : (report ? mbPingSay('tb.ping.again', 'Yeniden ölç') : mbPingSay('tb.ping.test', 'Hız testi'))}</button>`;
@@ -747,23 +763,41 @@ function mbScheduleHidePing() {
   }, 180);
 }
 
+function mbPingNormalizeWs(url) {
+  let u = String(url || '').trim();
+  if (!u) return '';
+  if (/^https:\/\//i.test(u)) u = u.replace(/^https:/i, 'wss:');
+  else if (/^http:\/\//i.test(u)) u = u.replace(/^http:/i, 'ws:');
+  else if (!/^wss?:\/\//i.test(u)) u = `wss://${u.replace(/^\/+/, '')}`;
+  // Asterisk WSS yolu /ws; kök (/) açılmaz → "Ölçülemedi".
+  try {
+    const parsed = new URL(u);
+    if (!parsed.pathname || parsed.pathname === '/') return `${parsed.origin}/ws`;
+    return `${parsed.origin}${parsed.pathname.replace(/\/$/, '')}${parsed.search || ''}`;
+  } catch (e) {
+    if (!/\/ws\/?$/i.test(u)) u = `${u.replace(/\/?$/, '')}/ws`;
+    return u;
+  }
+}
+
 function mbLinePingWsUrl() {
   const raw = String(window.__mbSipWss || '').trim();
-  if (raw) {
-    if (/^wss:\/\//i.test(raw)) return raw;
-    if (/^https:\/\//i.test(raw)) return raw.replace(/^https:/i, 'wss:');
-    if (/^http:\/\//i.test(raw)) return raw.replace(/^http:/i, 'ws:');
-    return `wss://${raw.replace(/^\/+/, '')}`;
-  }
+  if (raw) return mbPingNormalizeWs(raw);
   const http = typeof MB_LINE_PING_URL === 'string' ? MB_LINE_PING_URL.trim() : '';
-  if (!http) return '';
-  return http.replace(/^https:/i, 'wss:').replace(/^http:/i, 'ws:').replace(/\/?$/, '/');
+  return http ? mbPingNormalizeWs(http) : '';
 }
 
 function mbLinePingHttpUrl() {
+  const fixed = typeof MB_LINE_PING_URL === 'string' ? MB_LINE_PING_URL.trim() : '';
+  if (fixed) return fixed.replace(/\/?$/, '/');
   const wss = mbLinePingWsUrl();
-  if (wss) return wss.replace(/^wss:/i, 'https:').replace(/^ws:/i, 'http:');
-  return typeof MB_LINE_PING_URL === 'string' ? MB_LINE_PING_URL : '';
+  if (!wss) return '';
+  try {
+    const u = new URL(wss.replace(/^wss:/i, 'https:').replace(/^ws:/i, 'http:'));
+    return `${u.origin}/`;
+  } catch (e) {
+    return wss.replace(/^wss:/i, 'https:').replace(/^ws:/i, 'http:').replace(/\/ws\/?$/i, '/');
+  }
 }
 
 // Hat: WSS açılışı TLS içerir (~3 RTT); gösterilen değer RTT ölçeğidir.
@@ -823,14 +857,29 @@ function mbPingHostOf(url) {
 
 async function mbPingProbeLine() {
   const wss = mbLinePingWsUrl();
-  if (wss) {
-    const raw = await mbPingWsHandshake(wss);
-    return { ms: mbPingToRtt(raw), raw, host: mbPingHostOf(wss) };
-  }
   const http = mbLinePingHttpUrl();
-  if (!http) throw new Error('ping');
-  const raw = await mbPingHttpSample(http, { mode: 'no-cors' });
-  return { ms: mbPingToRtt(raw), raw, host: mbPingHostOf(http) };
+  let lastErr = '';
+  if (wss) {
+    try {
+      const raw = await mbPingWsHandshake(wss);
+      return { ms: mbPingToRtt(raw), raw, host: mbPingHostOf(wss), via: 'ws' };
+    } catch (e) {
+      lastErr = String(e?.message || e || 'ws');
+    }
+  }
+  if (http) {
+    try {
+      // httpstatus hafif; no-cors süre ölçer (yanıt gövdesi gerekmez).
+      const probe = `${http.replace(/\/?$/, '/') }httpstatus`;
+      const raw = await mbPingHttpSample(probe, { mode: 'no-cors' });
+      return { ms: mbPingToRtt(raw), raw, host: mbPingHostOf(http), via: 'http', note: lastErr };
+    } catch (e) {
+      lastErr = [lastErr, String(e?.message || e || 'http')].filter(Boolean).join(' → ');
+    }
+  }
+  const err = new Error(lastErr || 'ping');
+  err.host = mbPingHostOf(wss || http || '');
+  throw err;
 }
 
 async function mbPingProbeServer() {
@@ -885,6 +934,7 @@ async function mbRunPingTest(ev) {
     server: null,
     page: null,
     lineRaw: null,
+    lineErr: '',
     sipHost: '',
     serverHost: '',
     pageHost: '',
@@ -904,18 +954,24 @@ async function mbRunPingTest(ev) {
     report.line = line.ms;
     report.lineRaw = line.raw;
     report.sipHost = line.host || '';
+    if (line.note) report.lineErr = line.note;
     mbPaintPing(line.ms);
   } catch (e) {
     report.line = null;
+    report.sipHost = e?.host || mbPingHostOf(mbLinePingWsUrl() || mbLinePingHttpUrl() || '');
+    report.lineErr = String(e?.message || e || 'hat ölçülemadi');
+    mbPaintPing('!');
   }
-  paint('server');
-  try {
-    const server = await mbPingProbeServer();
-    if (run !== window._tbPingRun) return;
-    report.server = server.ms;
-    report.serverHost = server.host || '';
-  } catch (e) {
-    report.server = null;
+  if (mbPingIsSuper()) {
+    paint('server');
+    try {
+      const server = await mbPingProbeServer();
+      if (run !== window._tbPingRun) return;
+      report.server = server.ms;
+      report.serverHost = server.host || '';
+    } catch (e) {
+      report.server = null;
+    }
   }
   paint('page');
   try {
