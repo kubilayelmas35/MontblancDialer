@@ -1594,6 +1594,13 @@ Deno.serve(async (req) => {
     const camps = Array.isArray(body.campaigns)
       ? body.campaigns.map((id) => String(id || '')).filter((id) => uuidRe.test(id))
       : [];
+    const touch = await admin.rpc('mb_pool_touch', {
+      p_firm: firmId,
+      p_agent: user.id,
+      p_status: status || 'offline',
+      p_campaigns: camps,
+    });
+    if (touch.error) return json({ error: 'db', detail: String(touch.error.message || '').slice(0, 180) }, 500);
     const { data: plan, error } = await admin.rpc('mb_pool_plan', {
       p_firm: firmId,
       p_agent: user.id,
