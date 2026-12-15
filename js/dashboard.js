@@ -16,6 +16,15 @@ function mbLiveSeenMs() {
   return typeof OPS_SEEN_MS === 'number' ? OPS_SEEN_MS : 90000;
 }
 
+/** Canlı zemin sorgusu: varsayılan çevrimdışı çekmez. Filtre açılınca eklenir. */
+function mbLiveSessionScope() {
+  const wantOff = typeof liveFloorFilter === 'function' && liveFloorFilter().offline === true;
+  if (wantOff) return '';
+  const ms = mbLiveSeenMs();
+  const since = new Date((typeof mbNow === 'function' ? mbNow() : Date.now()) - ms).toISOString();
+  return `&status=in.(on_call,calling,ready,wrapping,break,online)&last_seen=gte.${encodeURIComponent(since)}`;
+}
+
 function mbLiveEffectiveStatus(sess) {
   if (!sess) return 'offline';
   const at = new Date(sess.last_seen || sess.updated_at || 0).getTime();
@@ -34,10 +43,10 @@ function mbStartLiveWatch() {
     const dash = !!document.getElementById('page-dashboard')?.classList.contains('active');
     const sup = !!document.getElementById('page-supervisor')?.classList.contains('active');
     if (!dash && !sup) return;
-    // Saat her sn yaş boyar; ağ çekimi 3 sn'de bir (özet açıkken şeridi boğmasın).
+    // Saat her sn yaş boyar; ağ çekimi 5 sn'de bir.
     _livePullN += 1;
     if (typeof _dashLiveTick === 'function') _dashLiveTick();
-    if (_livePullN % 3 !== 1) return;
+    if (_livePullN % 5 !== 1) return;
     if (typeof mbSbCongested === 'function' && mbSbCongested()) return;
     if (window._mbLiveWatchBusy) return;
     window._mbLiveWatchBusy = true;
@@ -4720,6 +4729,11 @@ function toggleLiveFloorStatus(st) {
   const on = liveFloorFilter();
   if (st === '*') liveFloorStatuses().forEach((k) => { on[k] = true; });
   else if (Object.prototype.hasOwnProperty.call(on, st)) on[st] = !on[st];
+  // Çevrimdışı açılınca (veya hepsi) sunucudan tekrar çek — varsayılan sorguda offline yok.
+  if (st === 'offline' || st === '*') {
+    if (mbLivePageOn('page-dashboard') && typeof renderDashLiveAgents === 'function') void renderDashLiveAgents();
+    if (mbLivePageOn('page-supervisor') && typeof _supFetchSessions === 'function') void _supFetchSessions();
+  }
   if (mbLivePageOn('page-dashboard')) mbRunLivePaint(_paintDashLive);
   if (mbLivePageOn('page-supervisor')) {
     mbRunLivePaint(() => {
@@ -4738,10 +4752,11 @@ async function renderDashLiveAgents() {
   const ff = (typeof getFirmFilter === 'function' ? getFirmFilter('&') : '') || '';
   const quick = { timeoutMs: 6000 };
   const cols = 'agent_id,agent_name,status,break_code,break_start,login_at,campaign_id,queue_id,firm_id,current_contact_id,current_contact_name,current_contact_phone,call_started_at,call_start,updated_at,last_seen';
+  const scope = typeof mbLiveSessionScope === 'function' ? mbLiveSessionScope() : '';
   const queuesDue = !window._dashQueuesAt || Date.now() - window._dashQueuesAt > 60000;
   const campsDue = !window._dashCampsAt || Date.now() - window._dashCampsAt > 60000;
   const [sessionsRaw, camps, queues] = await Promise.all([
-    sb(`agent_sessions?select=${cols}&order=agent_name.asc${ff}`, quick).catch(() => null),
+    sb(`agent_sessions?select=${cols}${scope}&order=agent_name.asc${ff}`, quick).catch(() => null),
     campsDue ? sb(`campaigns?select=id,name${ff}`, quick).catch(() => null) : Promise.resolve(null),
     queuesDue ? sb(`queues?select=id,name,campaign_id&limit=2000`, quick).catch(() => null) : Promise.resolve(null),
   ]);
@@ -4749,7 +4764,7 @@ async function renderDashLiveAgents() {
   if (Array.isArray(camps)) window._dashCampsAt = Date.now();
   const sessions = Array.isArray(sessionsRaw)
     ? sessionsRaw
-    : await sb(`agent_sessions?select=agent_id,agent_name,status,break_start,campaign_id,current_contact_name,call_started_at,updated_at,last_seen&order=agent_name.asc${ff}`, quick).catch(() => null);
+    : await sb(`agent_sessions?select=agent_id,agent_name,status,break_start,campaign_id,current_contact_name,call_started_at,updated_at,last_seen${scope}&order=agent_name.asc${ff}`, quick).catch(() => null);
   if (!Array.isArray(sessions)) {
     _dashLiveCache = [];
     window._dashLiveCache = _dashLiveCache;
