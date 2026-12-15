@@ -237,7 +237,7 @@ const MB_CONTACT_CARD_SELECT = 'id,firm_id,campaign_id,queue_id,phone,phone2,cc,
 const MB_CONTACT_CARD_SELECT_Q = `${MB_CONTACT_CARD_SELECT},queues(name,status)`;
 
 const _sbLane = { n: 0, q: [], urgent: [] };
-const SB_LANE_MAX = 5;
+const SB_LANE_MAX = 6;
 let _sbBusyStrike = 0;
 let _sbBusyUntil = 0;
 
@@ -248,7 +248,7 @@ function mbSbCongested() {
 
 function sbMarkBusy() {
   _sbBusyStrike += 1;
-  if (_sbBusyStrike >= 4) _sbBusyUntil = Date.now() + 6000;
+  if (_sbBusyStrike >= 6) _sbBusyUntil = Date.now() + 4000;
 }
 
 function sbMarkOk() {
@@ -363,12 +363,14 @@ function mbServerTimeBody(path, body) {
 async function sbRead(path, opts, method, read, timeoutMs, urgent) {
 const shareKey = read ? mbShareKey(path) : '';
 let held = false;
-const waitMs = urgent ? (read ? 10000 : 20000) : (read ? 8000 : 15000);
+const waitMs = urgent ? (read ? 10000 : 20000) : (read ? 6000 : 12000);
 try {
   await sbAcquire(waitMs, !!urgent);
   held = true;
 } catch (_) {
   sbMarkBusy();
+  // Önceliksiz okuma: throw etme — her sayfa aynı anda “patladı” toast’ına düşmesin.
+  if (!urgent && read && opts.strict !== true) return [];
   throw new Error(`İstek sırası dolu: ${path}`);
 }
 const ctrl = new AbortController();

@@ -1090,11 +1090,17 @@ function mbClearToasts() {
 function toast(msg, type='ok', durationMs) {
   const host = document.getElementById('toast');
   if (!host) return;
+  const raw = String(msg || '');
+  // Şerit dolunca her sayfa aynı anda toast basıp “her yer çöktü” hissi veriyordu.
+  if ((type === 'err' || type === 'warn') && /İstek sırası dolu|zaman aşımı \(\d+ms\)/i.test(raw)) {
+    try { console.warn('[sb-soft]', raw.slice(0, 220)); } catch (_) {}
+    return;
+  }
   const kind = type === 'err' || type === 'warn' ? type : 'ok';
   const mark = kind === 'ok' ? '✓ ' : kind === 'err' ? '✕ ' : '';
   const item = document.createElement('div');
   item.className = `toast-item ${kind}`;
-  const shown = typeof mbDe === 'function' ? mbDe(msg) : String(msg || '');
+  const shown = typeof mbDe === 'function' ? mbDe(msg) : raw;
   item.textContent = mark + shown;
   host.appendChild(item);
   while (host.children.length > 6) {

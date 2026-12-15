@@ -4750,7 +4750,7 @@ async function renderDashLiveAgents() {
   const live = document.getElementById('live-agents');
   if (!live) return;
   const ff = (typeof getFirmFilter === 'function' ? getFirmFilter('&') : '') || '';
-  const quick = { timeoutMs: 6000 };
+  const quick = { timeoutMs: 8000 };
   const cols = 'agent_id,agent_name,status,break_code,break_start,login_at,campaign_id,queue_id,firm_id,current_contact_id,current_contact_name,current_contact_phone,call_started_at,call_start,updated_at,last_seen';
   const scope = typeof mbLiveSessionScope === 'function' ? mbLiveSessionScope() : '';
   const queuesDue = !window._dashQueuesAt || Date.now() - window._dashQueuesAt > 60000;
