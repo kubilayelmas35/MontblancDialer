@@ -42,19 +42,77 @@ function qcYmd(date) {
   return `${y}-${m}-${d}`;
 }
 
+function qcShiftDay(base, delta) {
+  const d = new Date(base.getFullYear(), base.getMonth(), base.getDate());
+  d.setDate(d.getDate() + delta);
+  return d;
+}
+
+function qcPaintCustomRange() {
+  const range = document.getElementById('qc-range')?.value || 'tomorrow';
+  const box = document.getElementById('qc-custom-range');
+  if (box) box.classList.toggle('is-on', range === 'custom');
+}
+
+function qcApplyRange(range, { force } = {}) {
+  const from = document.getElementById('qc-date-from');
+  const to = document.getElementById('qc-date-to');
+  const sel = document.getElementById('qc-range');
+  if (!from || !to) return;
+  const key = String(range || sel?.value || 'tomorrow');
+  if (sel && sel.value !== key) sel.value = key;
+  const today = new Date();
+  if (key === 'yesterday') {
+    const y = qcShiftDay(today, -1);
+    from.value = qcYmd(y);
+    to.value = qcYmd(y);
+  } else if (key === 'today') {
+    from.value = qcYmd(today);
+    to.value = qcYmd(today);
+  } else if (key === 'week') {
+    from.value = qcYmd(qcShiftDay(today, -7));
+    to.value = qcYmd(qcShiftDay(today, 7));
+  } else if (key === 'custom') {
+    if (force || !from.value || !to.value) {
+      const tmr = qcShiftDay(today, 1);
+      if (!from.value) from.value = qcYmd(tmr);
+      if (!to.value) to.value = qcYmd(tmr);
+    }
+  } else {
+    // tomorrow (default)
+    const tmr = qcShiftDay(today, 1);
+    from.value = qcYmd(tmr);
+    to.value = qcYmd(tmr);
+    if (sel) sel.value = 'tomorrow';
+  }
+  from.dataset.ready = '1';
+  qcPaintCustomRange();
+}
+
+function qcRangeChanged() {
+  const key = document.getElementById('qc-range')?.value || 'tomorrow';
+  qcApplyRange(key, { force: true });
+  loadQcData();
+}
+
+function qcCustomDatesChanged() {
+  const sel = document.getElementById('qc-range');
+  if (sel) sel.value = 'custom';
+  qcPaintCustomRange();
+  loadQcData();
+}
+
 function qcEnsureDates() {
   const from = document.getElementById('qc-date-from');
   const to = document.getElementById('qc-date-to');
-  if (!from || !to || from.dataset.ready === '1') return;
-  from.dataset.ready = '1';
-  if (from.value || to.value) return;
-  const now = new Date();
-  const back = new Date(now);
-  const ahead = new Date(now);
-  back.setDate(back.getDate() - 7);
-  ahead.setDate(ahead.getDate() + 7);
-  from.value = qcYmd(back);
-  to.value = qcYmd(ahead);
+  if (!from || !to) return;
+  if (from.dataset.ready === '1') {
+    qcPaintCustomRange();
+    return;
+  }
+  const sel = document.getElementById('qc-range');
+  if (sel && !sel.value) sel.value = 'tomorrow';
+  qcApplyRange(sel?.value || 'tomorrow', { force: !(from.value || to.value) });
 }
 
 function _qcInDates(row) {
@@ -601,10 +659,10 @@ function qcPaintNearBtn() {
   if (!btn) return;
   const early = _qcSort.key === 'when' && _qcSort.dir === 'asc';
   btn.textContent = early ? t('qc.when_early') : t('qc.when_late');
+  btn.classList.toggle('is-on', early);
   btn.classList.toggle('active', early);
   btn.title = t('qc.when_hint');
-  const lbl = document.getElementById('qc-near-lbl');
-  if (lbl) lbl.textContent = t('qc.when_label');
+  btn.setAttribute('aria-label', t('qc.when_label'));
 }
 
 function qcPaintHead() {

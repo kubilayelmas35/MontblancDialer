@@ -2572,17 +2572,47 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 </div>
 <div class="page" id="page-qc">
 <style>
-#page-qc .qc-dates{display:flex;gap:8px;align-items:flex-end;}
-#page-qc .qc-date-field{display:flex;flex-direction:column;gap:4px;}
-#page-qc .qc-date-field .form-label{display:block;margin:0;}
+#page-qc .qc-toolbar{
+  display:flex;flex-wrap:wrap;align-items:center;gap:8px;
+  padding:10px 12px;margin-bottom:12px;
+  border:1px solid var(--border);border-radius:12px;background:var(--bg-2);
+}
+#page-qc .qc-toolbar .form-input,
+#page-qc .qc-toolbar .btn,
+#page-qc .qc-toolbar .qc-tool-btn,
+#page-qc .qc-toolbar select.form-input{
+  height:36px;min-height:36px;box-sizing:border-box;
+  font-size:12px;line-height:1.2;padding:0 12px;margin:0;
+  border-radius:8px;
+}
+#page-qc .qc-toolbar input[type="date"].form-input{padding:0 10px;min-width:138px;}
+#page-qc .qc-toolbar #qc-search{flex:1 1 220px;min-width:180px;max-width:320px;}
+#page-qc .qc-toolbar #qc-range{flex:0 0 auto;min-width:128px;}
+#page-qc .qc-dates{display:none;align-items:center;gap:6px;}
+#page-qc .qc-dates.is-on{display:inline-flex;}
+#page-qc .qc-dates-sep{color:var(--text-3);font-size:12px;line-height:1;}
+#page-qc .qc-tool-btn{
+  appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  border:1px solid var(--border);background:var(--bg-3);color:var(--text-2);
+  cursor:pointer;font-weight:700;white-space:nowrap;
+}
+#page-qc .qc-tool-btn:hover{border-color:var(--accent);color:var(--text);}
+#page-qc .qc-tool-btn.is-on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);}
+#page-qc .qc-tool-btn.icon-only{width:36px;padding:0;flex:0 0 36px;}
+#page-qc .qc-toolbar-actions{display:inline-flex;align-items:center;gap:6px;margin-left:auto;}
+#page-qc #qc-firm-selector .form-input{height:36px;min-height:36px;padding:0 10px;font-size:12px;border-radius:8px;}
 #page-qc .qc-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;}
-#page-qc .qc-tab{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);background:var(--bg-2);color:var(--text-2);border-radius:999px;padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer;}
+#page-qc .qc-tab{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);background:var(--bg-2);color:var(--text-2);border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;height:32px;box-sizing:border-box;}
 #page-qc .qc-tab.is-on{background:var(--accent);color:#fff;border-color:var(--accent);}
-#page-qc .qc-tab-n{font-size:10px;background:var(--border);color:var(--text);border-radius:8px;padding:0 5px;}
+#page-qc .qc-tab-n{font-size:10px;background:var(--border);color:var(--text);border-radius:8px;padding:1px 6px;font-variant-numeric:tabular-nums;}
 #page-qc .qc-tab.is-on .qc-tab-n{background:rgba(255,255,255,.25);color:#fff;}
 #page-qc .qc-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
 #page-qc .qc-camp{display:inline-block;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom;}
 #page-qc .qc-down{display:inline-flex;align-items:center;margin-left:6px;padding:1px 7px;border-radius:999px;background:#b91c1c;color:#fff;font-size:10px;font-weight:800;white-space:nowrap;}
+#page-qc .qc-table-card{padding:0;overflow:hidden;}
+#page-qc .qc-table-card .tbl-wrap{border:0;border-radius:0;}
+#page-qc #qc-cap{font-size:11px;color:var(--text-3);margin:-4px 0 10px;}
+#page-qc #qc-job-queue-card{margin-top:12px;}
 .qc-callin-btn{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:7px 12px;font-weight:800;font-size:12px;color:#fff;cursor:pointer;background:linear-gradient(120deg,#7c3aed,#2563eb 46%,#06b6d4);box-shadow:0 6px 16px rgba(37,99,235,.35);animation:qc-callin-pulse 1.8s ease-out infinite;}
 .qc-callin-btn i{font-size:15px;}
 @keyframes qc-callin-pulse{0%{box-shadow:0 0 0 0 rgba(37,99,235,.45)}70%{box-shadow:0 0 0 8px rgba(37,99,235,0)}100%{box-shadow:0 0 0 0 rgba(37,99,235,0)}}
@@ -2606,25 +2636,33 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 <div class="page-title" data-tr="Kalite kontrol" data-de="Qualitätskontrolle">Kalite kontrol</div>
 <div class="page-sub" data-tr="Randevu sonucunu buradan verin" data-de="Terminergebnis hier vergeben">Randevu sonucunu buradan verin</div>
 </div>
-<div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;">
+</div>
+<div class="qc-toolbar" id="qc-toolbar">
 <div id="qc-firm-selector"></div>
-<div class="qc-dates">
-<div class="qc-date-field"><label class="form-label" style="font-size:10px;" data-tr="Başlangıç" data-de="Beginn">Başlangıç</label><input type="date" class="form-input" id="qc-date-from" onchange="loadQcData()"></div>
-<div class="qc-date-field"><label class="form-label" style="font-size:10px;" data-tr="Bitiş" data-de="Ende">Bitiş</label><input type="date" class="form-input" id="qc-date-to" onchange="loadQcData()"></div>
-<div class="qc-date-field"><label class="form-label" id="qc-near-lbl" style="font-size:10px;">Tarih sırası</label><button type="button" class="dash-range-btn" id="qc-near-btn" onclick="qcToggleNear()"></button></div>
+<select class="form-input" id="qc-range" onchange="qcRangeChanged()">
+<option value="yesterday" data-tr="Dün" data-de="Gestern">Dün</option>
+<option value="today" data-tr="Bugün" data-de="Heute">Bugün</option>
+<option value="tomorrow" selected data-tr="Yarın" data-de="Morgen">Yarın</option>
+<option value="week" data-tr="±7 gün" data-de="±7 Tage">±7 gün</option>
+<option value="custom" data-tr="Özel aralık" data-de="Zeitraum">Özel aralık</option>
+</select>
+<div class="qc-dates" id="qc-custom-range">
+<input type="date" class="form-input" id="qc-date-from" onchange="qcCustomDatesChanged()">
+<span class="qc-dates-sep">—</span>
+<input type="date" class="form-input" id="qc-date-to" onchange="qcCustomDatesChanged()">
 </div>
-<input type="text" class="form-input" id="qc-search" data-tr="İsim, numara, agent, kampanya" data-de="Name, Nummer, Agent, Kampagne" placeholder="İsim, numara, agent, kampanya" style="width:220px;padding:6px 10px;font-size:12px;" oninput="filterQcTable()">
-<button type="button" class="btn btn-ghost btn-sm" id="qc-settings-btn" style="display:none;" onclick="openQcSettings()">
+<button type="button" class="qc-tool-btn" id="qc-near-btn" onclick="qcToggleNear()"></button>
+<input type="text" class="form-input" id="qc-search" data-tr="İsim, numara, agent, kampanya" data-de="Name, Nummer, Agent, Kampagne" placeholder="İsim, numara, agent, kampanya" oninput="filterQcTable()">
+<div class="qc-toolbar-actions">
+<button type="button" class="qc-tool-btn icon-only" id="qc-settings-btn" style="display:none;" onclick="openQcSettings()" title="Ayarlar" data-tr-title="Ayarlar" data-de-title="Einstellungen" aria-label="Ayarlar">
 <i class="ph ph-sliders-horizontal"></i>
-<span data-tr="Ayarlar" data-de="Einstellungen">Ayarlar</span>
 </button>
-<button class="btn btn-ghost btn-sm" onclick="loadQcData()">
-<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23,4 23,10 17,10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-<span data-tr="Yenile" data-de="Aktualisieren">Yenile</span>
+<button type="button" class="qc-tool-btn icon-only" onclick="loadQcData()" title="Yenile" data-tr-title="Yenile" data-de-title="Aktualisieren" aria-label="Yenile">
+<i class="ph ph-arrow-clockwise"></i>
 </button>
 </div>
 </div>
-<div id="qc-cap" style="display:none;font-size:11px;color:var(--text-3);margin-bottom:8px;"></div>
+<div id="qc-cap" style="display:none;"></div>
 <div id="qc-tabs" class="qc-tabs"></div>
 <div class="card qc-table-card">
 <div class="tbl-wrap" id="qc-scroll">
@@ -2647,7 +2685,7 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 </table>
 </div>
 </div>
-<div class="card" id="qc-job-queue-card" style="margin-top:10px;">
+<div class="card" id="qc-job-queue-card">
 <div class="card-title" style="margin-bottom:8px;" data-tr="İş platformu kalite kontrol kuyruğu" data-de="Auftragsplattform QC-Warteschlange">İş platformu kalite kontrol kuyruğu</div>
 <div id="qc-job-market-queue" style="display:flex;flex-direction:column;gap:8px;">
 <div style="font-size:12px;color:var(--text-3);padding:8px;">Yükleniyor...</div>
