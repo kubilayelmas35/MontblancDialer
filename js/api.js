@@ -262,6 +262,8 @@ function sbIsUrgent(path, method, opts) {
   const m = String(method || 'GET').toUpperCase();
   if (root === 'agent_sessions') return true;
   if (root === 'pending_transfers') return true;
+  // Kampanya listesi soft [] ile boş boyanmasın (sayfa yenilemede beyaz ekran).
+  if (root === 'campaigns' && (m === 'GET' || m === 'HEAD')) return true;
   if (root === 'contacts' && m !== 'GET' && m !== 'HEAD') return true;
   if (root === 'call_logs' && (m === 'POST' || m === 'PATCH')) return true;
   if (root === 'rpc' && /mb_pool|mb_claim|mb_amd|sip|mb_live_floor|mb_camp_counts/i.test(String(path || ''))) return true;

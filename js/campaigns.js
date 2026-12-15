@@ -178,13 +178,23 @@ if (!force && Array.isArray(campaigns) && campaigns.length && _campListKey === f
   return;
 }
 const campSelect = 'id,name,status,dial_speed,firm_id,field_config,settings,description,active_for_agents,telnyx_did,created_at,updated_at,notif_ts,notif_message';
-const rows = await sb(`campaigns?select=${campSelect}&order=name.asc${ff}`, { timeoutMs: 15000 });
-campaigns = Array.isArray(rows) ? rows : [];
+// urgent: tıkanmada soft [] ile listeyi silme. Önce listeyi boya, zenginleştirmeyi arkaya al.
+let rows = await sb(`campaigns?select=${campSelect}&order=name.asc${ff}`, { timeoutMs: 15000, urgent: true }).catch((e) => e);
+if (!Array.isArray(rows)) {
+  await new Promise((r) => setTimeout(r, 700));
+  rows = await sb(`campaigns?select=${campSelect}&order=name.asc${ff}`, { timeoutMs: 20000, urgent: true });
+}
+if (!Array.isArray(rows)) {
+  toast(campT('camp.load.err', 'Kampanyalar yüklenemedi'), 'err');
+  if (campaigns.length) renderCampGrid();
+  return;
+}
+campaigns = rows;
 const ids = campaigns.map((c) => c.id).filter(Boolean);
 if (ids.length) {
   const inList = ids.join(',');
   const [queues, agents] = await Promise.all([
-    sb(`queues?campaign_id=in.(${inList})&select=id,name,status,total_contacts,dialed_count,campaign_id,firm_id&order=name.asc`, { timeoutMs: 12000 }).catch(() => []),
+    sb(`queues?campaign_id=in.(${inList})&select=id,name,status,total_contacts,dialed_count,campaign_id,firm_id&order=name.asc`, { timeoutMs: 12000, urgent: true }).catch(() => []),
     sb(`agent_campaigns?campaign_id=in.(${inList})&select=id,agent_id,campaign_id,firm_id,assigned_at`, { timeoutMs: 12000 }).catch(() => []),
   ]);
   const qBy = {};
@@ -202,12 +212,10 @@ if (ids.length) {
     c.agent_campaigns = aBy[c.id] || [];
   });
 }
-await attachCampaignPeople();
-await reconcileQueueTotals(campaigns);
-await attachCampaignDialCounts();
 _campListAt = Date.now();
 _campListKey = ff;
 renderCampGrid();
+if (typeof updateTopbarStats === 'function') updateTopbarStats();
 const detailOpen = document.getElementById('camp-detail')?.style.display === 'block';
 if (detailOpen && currentCampId && campaigns.some((c) => c.id === currentCampId)) {
   openCampDetail(currentCampId, { keepTab: true, silent: true });
@@ -216,9 +224,17 @@ if (window._mbOpenCampId && campaigns.some((c) => c.id === window._mbOpenCampId)
   openCampDetail(window._mbOpenCampId);
   window._mbOpenCampId = '';
 }
-if (typeof updateTopbarStats === 'function') updateTopbarStats();
-if (typeof jmAttachJobCampaigns === 'function') await jmAttachJobCampaigns();
-} catch(e){ toast(campT('camp.load.err','Kampanyalar yüklenemedi: ')+e.message,'err'); console.error(e); }
+// Ağır zenginleştirme ekranı kilitlemesin
+void (async () => {
+  try {
+    await attachCampaignPeople();
+    if (typeof reconcileQueueTotals === 'function') await reconcileQueueTotals(campaigns);
+    await attachCampaignDialCounts();
+    if (typeof jmAttachJobCampaigns === 'function') await jmAttachJobCampaigns();
+    if (document.getElementById('page-campaigns')?.classList.contains('active')) renderCampGrid();
+  } catch (e) { console.warn('camp enrich', e); }
+})();
+} catch(e){ toast(campT('camp.load.err','Kampanyalar yüklenemedi: ')+e.message,'err'); console.error(e); if (campaigns.length) renderCampGrid(); }
 }
 
 function campViewMode() {
