@@ -90,7 +90,7 @@ async function initDialer() {
     }
 
     let myCamps = [];
-    const allCamps = await sb(`campaigns?select=*,queues(*)&status=eq.active&firm_id=eq.${firmScopeId}&order=created_at.desc`) || [];
+    const allCamps = await sb(`campaigns?select=id,name,status,firm_id,settings,field_config,dial_speed,queues(id,name,status,campaign_id)&status=eq.active&firm_id=eq.${firmScopeId}&order=created_at.desc`) || [];
     myCamps = allCamps
       .filter((c) => typeof mbUserSeesCampaign !== 'function' || mbUserSeesCampaign(c, currentUser.id))
       .map((c) => ({ campaign_id: c.id, campaigns: c, agent_id: currentUser.id }));

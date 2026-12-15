@@ -140,7 +140,7 @@ async function getNextContact(campaignIds = null) {
     if (typeof _testMode !== 'undefined' && _testMode) {
       try {
         const rows =
-          (await sb(`contacts?order=last_called_at.asc.nullsfirst&limit=120&select=*`).catch(() => [])) || [];
+          (await sb(`contacts?order=last_called_at.asc.nullsfirst&limit=120&select=${typeof MB_CONTACT_CARD_SELECT === 'string' ? MB_CONTACT_CARD_SELECT : '*'}`).catch(() => [])) || [];
         const pick = rows.find((c) => {
           if (!c) return false;
           if (!String(c.phone || '').trim()) return false;
@@ -204,8 +204,9 @@ async function getNextContact(campaignIds = null) {
         const dialOrder = mbDialOrderParam(spec);
         const wide = (spec.order === 'mix' || spec.dir === 'mix') ? Math.max(limit, 200) : limit;
         const filled = mbDialFilledQuery(spec);
-        let rows = await pull(`${base}${extraFilters}${filled}&order=${dialOrder}&limit=${wide}&select=*`);
-        if (!rows.length && filled) rows = await pull(`${base}${extraFilters}&order=${dialOrder}&limit=${wide}&select=*`);
+        const cols = typeof MB_CONTACT_CARD_SELECT === 'string' ? MB_CONTACT_CARD_SELECT : '*';
+        let rows = await pull(`${base}${extraFilters}${filled}&order=${dialOrder}&limit=${wide}&select=${cols}`);
+        if (!rows.length && filled) rows = await pull(`${base}${extraFilters}&order=${dialOrder}&limit=${wide}&select=${cols}`);
         return rows;
       };
       for (let i = 0; i < idList.length; i++) {
@@ -274,8 +275,9 @@ async function getNextContact(campaignIds = null) {
           if (!camp || !qids.length) continue;
           const recycleOrder = mbDialOrderParam(mbDialSpec(idList[i]));
           for (let q = 0; q < qids.length; q++) {
+            const cols = typeof MB_CONTACT_CARD_SELECT === 'string' ? MB_CONTACT_CARD_SELECT : '*';
             const rows = (await sb(
-              `contacts?queue_id=eq.${qids[q]}&status=in.(${extraSt.join(',')})&order=${recycleOrder}&limit=40&select=*`
+              `contacts?queue_id=eq.${qids[q]}&status=in.(${extraSt.join(',')})&order=${recycleOrder}&limit=40&select=${cols}`
             ).catch(() => [])) || [];
             if (rows.length) contacts = contacts.concat(rows);
           }
@@ -297,10 +299,11 @@ async function getNextContact(campaignIds = null) {
         // Hala bulunamadıysa firmadaki herhangi bir gerçek kişiyle test et.
         const fid = typeof currentUser !== 'undefined' ? currentUser?.firm_id : null;
         if (fid) {
+          const cols = typeof MB_CONTACT_CARD_SELECT === 'string' ? MB_CONTACT_CARD_SELECT : '*';
           const firmWide = await sb(
             `contacts?firm_id=eq.${fid}` +
             `&order=last_called_at.asc.nullsfirst` +
-            `&limit=30&select=*`
+            `&limit=30&select=${cols}`
           ).catch(() => []);
           if (firmWide?.length) {
             const byCamp = firmWide.find((x) => ids.includes(x?.campaign_id) && isUsableRealContact(x));
@@ -310,9 +313,10 @@ async function getNextContact(campaignIds = null) {
           }
         }
         // Son çare: filtreyi tamamen bırak, erişebildiğimiz gerçek kaydı kullan.
+        const cols = typeof MB_CONTACT_CARD_SELECT === 'string' ? MB_CONTACT_CARD_SELECT : '*';
         const absoluteFallback =
           (await sb(
-            `contacts?order=last_called_at.asc.nullsfirst&limit=120&select=*`
+            `contacts?order=last_called_at.asc.nullsfirst&limit=120&select=${cols}`
           ).catch(() => [])) || [];
         const anyAbsolute = absoluteFallback.find((x) => isUsableRealContact(x));
         if (anyAbsolute) return anyAbsolute;

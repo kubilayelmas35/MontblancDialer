@@ -146,7 +146,7 @@ async function refreshDialerCampaignCacheIfEmpty() {
   if (adminLike && mbIsSuperAdmin(role) && !firmScopeId) return;
   let myCamps = [];
   if (firmScopeId) {
-    const allCamps = (await sb(`campaigns?select=*,queues(*)&status=eq.active&firm_id=eq.${firmScopeId}&order=created_at.desc`)) || [];
+    const allCamps = (await sb(`campaigns?select=id,name,status,firm_id,settings,field_config,dial_speed,queues(id,name,status,campaign_id)&status=eq.active&firm_id=eq.${firmScopeId}&order=created_at.desc`)) || [];
     myCamps = allCamps
       .filter((c) => typeof mbUserSeesCampaign !== 'function' || mbUserSeesCampaign(c, currentUser.id))
       .map((c) => ({ campaign_id: c.id, campaigns: c, agent_id: currentUser.id }));
@@ -287,7 +287,8 @@ async function _manualDialFetchRows(variants, campIds) {
   const merged = new Map();
   for (const v of variants) {
     const enc = encodeURIComponent(v);
-    const path = `contacts?campaign_id=in.(${campIds.join(',')})&or=(phone.eq.${enc},phone2.eq.${enc})&select=*,queues(name,status)&limit=25`;
+    const cols = typeof MB_CONTACT_CARD_SELECT_Q === 'string' ? MB_CONTACT_CARD_SELECT_Q : '*,queues(name,status)';
+    const path = `contacts?campaign_id=in.(${campIds.join(',')})&or=(phone.eq.${enc},phone2.eq.${enc})&select=${cols}&limit=25`;
     try {
       const rows = await sb(path);
       (rows || []).forEach((r) => merged.set(r.id, r));
@@ -298,7 +299,7 @@ async function _manualDialFetchRows(variants, campIds) {
     const core = d.slice(-9);
     if (core.length >= 6) {
       const pat = encodeURIComponent(`*${core}*`);
-      const path2 = `contacts?campaign_id=in.(${campIds.join(',')})&or=(phone.like.${pat},phone2.like.${pat})&select=*,queues(name,status)&limit=25`;
+      const path2 = `contacts?campaign_id=in.(${campIds.join(',')})&or=(phone.like.${pat},phone2.like.${pat})&select=${cols}&limit=25`;
       try {
         const rows2 = await sb(path2);
         (rows2 || []).forEach((r) => merged.set(r.id, r));

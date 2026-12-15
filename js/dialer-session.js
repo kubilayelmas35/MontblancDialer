@@ -241,7 +241,8 @@ async function openUnfinalizedCall(contactId) {
   }
   if (!contactId) return;
   try {
-    const rows = await sb(`contacts?id=eq.${contactId}&select=*,queues(name,status)&limit=1`);
+    const cols = typeof MB_CONTACT_CARD_SELECT_Q === 'string' ? MB_CONTACT_CARD_SELECT_Q : '*,queues(name,status)';
+    const rows = await sb(`contacts?id=eq.${contactId}&select=${cols}&limit=1`);
     const c = rows?.[0];
     if (!c) return;
     const owner = String(c.locked_by || '');
@@ -323,12 +324,14 @@ async function openUpcomingCallback(wvId) {
     if (!row) return;
     let contact = null;
     if (row.contact_id) {
-      const found = await sb(`contacts?id=eq.${row.contact_id}&select=*,queues(name,status)&limit=1`).catch(() => []);
+      const cols = typeof MB_CONTACT_CARD_SELECT_Q === 'string' ? MB_CONTACT_CARD_SELECT_Q : '*,queues(name,status)';
+      const found = await sb(`contacts?id=eq.${row.contact_id}&select=${cols}&limit=1`).catch(() => []);
       contact = found?.[0] || null;
     }
     if (!contact && row.telefon && currentUser?.firm_id) {
       const phone = encodeURIComponent(String(row.telefon).trim());
-      const found = await sb(`contacts?firm_id=eq.${currentUser.firm_id}&phone=eq.${phone}&select=*,queues(name,status)&limit=1`).catch(() => []);
+      const cols = typeof MB_CONTACT_CARD_SELECT_Q === 'string' ? MB_CONTACT_CARD_SELECT_Q : '*,queues(name,status)';
+      const found = await sb(`contacts?firm_id=eq.${currentUser.firm_id}&phone=eq.${phone}&select=${cols}&limit=1`).catch(() => []);
       contact = found?.[0] || null;
     }
     const card = mbWvCard(row, contact);
@@ -1418,7 +1421,8 @@ async function mbRemoteRingingByCampaign(campIds) {
 async function mbTakeQueuedContact() {
   const id = String(window._mbQueuedContactId || '');
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
-  const rows = await sb(`contacts?id=eq.${id}&select=*&limit=1`).catch(() => []);
+  const cols = typeof MB_CONTACT_CARD_SELECT === 'string' ? MB_CONTACT_CARD_SELECT : '*';
+  const rows = await sb(`contacts?id=eq.${id}&select=${cols}&limit=1`).catch(() => []);
   const contact = Array.isArray(rows) ? rows[0] : null;
   window._mbQueuedContactId = '';
   window._mbQueuedMeta = null;
@@ -1689,7 +1693,7 @@ function mbEnsurePoolTimer() {
       return;
     }
     mbSyncPool();
-  }, 2000);
+  }, 3000);
 }
 
 function mbHopperBlocksNewDial() {
@@ -1802,8 +1806,9 @@ async function mbServerPoolBeat(status, campaigns) {
   const now = Date.now();
   // Yavaş bir plan koltuğu 12 sn'de düşürüyordu. İkincisi kilidi almadan nabzı tazeler.
   if (_mbPoolBeatN >= 2) return _mbPoolBeatFlight;
-  if (_mbPoolBeatN && now - _mbPoolBeatAt < 4000) return _mbPoolBeatFlight;
-  if (key === _mbPoolBeatKey && now - _mbPoolBeatAt < 1800) return;
+  if (_mbPoolBeatN && now - _mbPoolBeatAt < 5000) return _mbPoolBeatFlight;
+  // Aynı koltuk/kampanya için ~3 sn'de bir (10 firma × 15 ready edge dostu)
+  if (key === _mbPoolBeatKey && now - _mbPoolBeatAt < 3000) return;
   _mbPoolBeatKey = key;
   _mbPoolBeatAt = now;
   _mbPoolBeatN += 1;

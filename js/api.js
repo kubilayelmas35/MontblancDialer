@@ -174,9 +174,9 @@ async function mbGetPage(base, offset, size) {
   throw err;
 }
 
-async function mbFetchAllNow(base) {
+async function mbFetchAllNow(base, maxRows) {
   const size = 1000;
-  const max = 50000;
+  const max = Math.max(size, Number(maxRows) > 0 ? Number(maxRows) : 8000);
   const wave = 3;
   const bag = new Map();
   const first = await mbGetPage(base, 0, size);
@@ -205,16 +205,17 @@ async function mbFetchAll(path, opts) {
   const base = mbFetchAllBase(path);
   const root = _mbPathRoot(base);
   const fresh = !!(opts && opts.fresh);
+  const maxRows = Number(opts && opts.max) > 0 ? Number(opts.max) : 8000;
   if (!fresh) {
     const hit = _mbAllCache.get(base);
-    if (hit && Date.now() - hit.at < MB_ALL_TTL) return hit.rows;
+    if (hit && Date.now() - hit.at < MB_ALL_TTL && hit.max === maxRows) return hit.rows;
     const flight = _mbAllFlight.get(base);
     if (flight) return flight;
   }
   const epoch = _mbFetchEpoch.get(root) || 0;
-  const job = mbFetchAllNow(base).then((rows) => {
+  const job = mbFetchAllNow(base, maxRows).then((rows) => {
     if ((_mbFetchEpoch.get(root) || 0) === epoch) {
-      _mbAllCache.set(base, { at: Date.now(), rows });
+      _mbAllCache.set(base, { at: Date.now(), rows, max: maxRows });
       if (_mbAllCache.size > 40) {
         const oldest = _mbAllCache.keys().next().value;
         if (oldest) _mbAllCache.delete(oldest);
@@ -228,6 +229,10 @@ async function mbFetchAll(path, opts) {
   });
   return job;
 }
+
+// Dialer / kart için yeterli kolon — select=* yerine
+const MB_CONTACT_CARD_SELECT = 'id,firm_id,campaign_id,queue_id,phone,phone2,cc,vorwahl,first_name,last_name,plz,city,address,house_no,notes,status,attempt_count,last_called_at,locked_by,is_adhoc,extra';
+const MB_CONTACT_CARD_SELECT_Q = `${MB_CONTACT_CARD_SELECT},queues(name,status)`;
 
 const _sbLane = { n: 0, q: [] };
 const SB_LANE_MAX = 3;

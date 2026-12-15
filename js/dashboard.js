@@ -4341,7 +4341,7 @@ const mhGte = typeof mbInstantGte === 'function' ? mbInstantGte(dateFrom) : `${d
 const mhLte = typeof mbInstantLte === 'function' ? mbInstantLte(dateTo) : `${dateTo}T23:59:59`;
 const search   = (document.getElementById('mh-search')?.value||'').toLowerCase();
 const outcome  = document.getElementById('mh-outcome')?.value||'';
-let query = `call_logs?select=*,contacts(first_name,last_name,phone),campaigns(name)&agent_id=eq.${currentUser.id}`;
+let query = `call_logs?select=id,phone,started_at,ended_at,duration_sec,outcome,direction,agent_id,campaign_id,contact_id,recording_url,notes,contacts(first_name,last_name,phone),campaigns(name)&agent_id=eq.${currentUser.id}`;
 query += `&started_at=gte.${mhGte}&started_at=lte.${mhLte}`;
 if (outcome) query += outcome === 'appointment' ? `&outcome=in.(appointment,appointment_done)` : `&outcome=eq.${outcome}`;
 query += '&order=started_at.desc&limit=200';

@@ -2,7 +2,7 @@
 // KK PANELİ — randevu kalite kontrolü
 // ─────────────────────────────────────────────
 
-const QC_CAP = 50000;
+const QC_CAP = 8000;
 
 function _qcSlot(row) {
   const slot = row?.takvim_slots;
@@ -131,13 +131,28 @@ function qcPaintCampSelect(items) {
 
 async function qcLoadCampsInRange(ff, dateQ, scopeQ) {
   try {
-    const rows = await sb(`appointments?select=campaign_id,campaigns(id,name)${ff}${dateQ}${scopeQ}&campaign_id=not.is.null&limit=8000`).catch(() => []);
+    const firmId = (typeof getActiveFirmId === 'function' ? getActiveFirmId() : null) || currentUser?.firm_id || null;
+    const from = document.getElementById('qc-date-from')?.value || '';
+    const to = document.getElementById('qc-date-to')?.value || '';
+    const fromIso = from && typeof mbInstantGte === 'function' ? mbInstantGte(from) : null;
+    const toIso = to && typeof mbInstantLte === 'function' ? mbInstantLte(to) : null;
+    // Müşteri kapsamı yoksa distinct RPC (hafif)
+    if (firmId && !scopeQ) {
+      const rows = await sb('rpc/mb_qc_camps_in_range', {
+        method: 'POST',
+        body: JSON.stringify({ p_firm: firmId, p_from: fromIso, p_to: toIso }),
+      }).catch(() => null);
+      if (Array.isArray(rows)) {
+        return rows.map((r) => ({ id: r.id, name: r.name || r.id })).filter((r) => r.id);
+      }
+    }
+    // Yedek / kapsamlı: yalnız campaign_id
+    const rows = await sb(`appointments?select=campaign_id${ff}${dateQ}${scopeQ}&campaign_id=not.is.null&limit=1500`).catch(() => []);
     const map = new Map();
     (rows || []).forEach((r) => {
-      const id = String(r.campaign_id || r.campaigns?.id || '');
-      if (!id) return;
-      const name = r.campaigns?.name || window._qcCampById?.[id]?.name || id;
-      if (!map.has(id)) map.set(id, { id, name });
+      const id = String(r.campaign_id || '');
+      if (!id || map.has(id)) return;
+      map.set(id, { id, name: window._qcCampById?.[id]?.name || id });
     });
     return [...map.values()];
   } catch (e) {
@@ -516,7 +531,7 @@ async function _qcAttachRec(rows) {
 }
 
 async function qcRefreshCounts(path) {
-  const rows = await mbFetchAll(path).catch(() => []);
+  const rows = await mbFetchAll(path, { max: QC_CAP }).catch(() => []);
   const counts = { all: Array.isArray(rows) ? rows.length : 0 };
   (rows || []).forEach((row) => {
     const key = typeof _qcDurumKey === 'function' ? _qcDurumKey(row) : String(row?.durum || '');
@@ -543,7 +558,7 @@ async function qcEnsureTab(tabKey, gen) {
     return [];
   }
   const q = key === 'all' ? embed : `${embed}&durum=eq.${encodeURIComponent(key)}`;
-  const all = await mbFetchAll(q).catch(() => []);
+  const all = await mbFetchAll(q, { max: QC_CAP }).catch(() => []);
   cache[key] = Array.isArray(all) ? all : [];
   if ((gen == null || gen === _qcLoadGen) && qcTab === key) {
     qcList = cache[key];
@@ -1231,7 +1246,7 @@ function qcShiftRow(row, resultKey) {
 async function qcRefreshMovedTab(resultKey) {
   const embed = window._qcEmbed || '';
   if (!embed || !resultKey || resultKey === '__moved') return;
-  const all = await mbFetchAll(`${embed}&durum=eq.${encodeURIComponent(resultKey)}`).catch(() => null);
+  const all = await mbFetchAll(`${embed}&durum=eq.${encodeURIComponent(resultKey)}`, { max: QC_CAP }).catch(() => null);
   if (!Array.isArray(all) || qcTab !== resultKey) return;
   window._qcTabCache = window._qcTabCache || {};
   window._qcTabCache[resultKey] = all;
