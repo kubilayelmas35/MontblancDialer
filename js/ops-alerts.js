@@ -1607,9 +1607,10 @@ async function opsTickLive() {
     opsPaintLive([]);
     return;
   }
+  if (typeof mbSbCongested === 'function' && mbSbCongested()) return;
   const ff = (typeof getFirmFilter === 'function' ? getFirmFilter('&') : '') || '';
   try {
-    const rows = await sb(`agent_sessions?select=agent_id,agent_name,status,break_start,campaign_id,current_contact_name,call_started_at,call_start,updated_at,last_seen${ff}`) || [];
+    const rows = await sb(`agent_sessions?select=agent_id,agent_name,status,break_start,campaign_id,current_contact_name,call_started_at,call_start,updated_at,last_seen${ff}`, { timeoutMs: 4000 }) || [];
     opsPaintLive(rows);
   } catch (e) {}
 }
@@ -1898,9 +1899,13 @@ async function opsQcActor(contactId) {
 
 const _opsFloor = { slots: null, appts: null };
 let _opsFloorBusy = false;
+let _opsFloorAt = 0;
 async function opsTickFloor() {
   if (_opsFloorBusy || !currentUser || typeof sb !== 'function' || !opsRoleSeesWarn()) return;
   if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+  if (typeof mbSbCongested === 'function' && mbSbCongested()) return;
+  // Takvim tarama dialer’ı boğmasın: en erken 30 sn.
+  if (Date.now() - _opsFloorAt < 30000) return;
   const keys = ['pick', 'drop', 'clear', 'move', 'slot'];
   const savedResults = _opsAlerts.sounds?.results || {};
   const resultOn = !Object.keys(savedResults).length || Object.values(savedResults).some((row) => row?.on !== false);
@@ -1908,12 +1913,14 @@ async function opsTickFloor() {
   const fid = opsFirmId();
   if (!fid) return;
   _opsFloorBusy = true;
+  _opsFloorAt = Date.now();
   try {
     const from = opsBerlinDay(-1);
-    const to = opsBerlinDay(14);
+    const to = opsBerlinDay(7);
+    const soft = { timeoutMs: 5000 };
     const [slots, appts] = await Promise.all([
-      sb(`takvim_slots?firm_id=eq.${fid}&gun_kapali=eq.false&tarih=gte.${from}&tarih=lte.${to}&select=id,durum,kilitli_agent_id,appointment_id,campaign_id,tarih,baslangic_saat&order=tarih.asc,id.asc&limit=1000`),
-      sb(`appointments?firm_id=eq.${fid}&termin_tarih=gte.${from}T00:00:00&termin_tarih=lte.${to}T23:59:59&select=id,nachname,durum,agent_id,campaign_id,termin_tarih,slot_id,contact_id&order=termin_tarih.asc,id.asc&limit=1000`),
+      sb(`takvim_slots?firm_id=eq.${fid}&gun_kapali=eq.false&tarih=gte.${from}&tarih=lte.${to}&select=id,durum,kilitli_agent_id,appointment_id,campaign_id,tarih,baslangic_saat&order=tarih.asc,id.asc&limit=1000`, soft),
+      sb(`appointments?firm_id=eq.${fid}&termin_tarih=gte.${from}T00:00:00&termin_tarih=lte.${to}T23:59:59&select=id,nachname,durum,agent_id,campaign_id,termin_tarih,slot_id,contact_id&order=termin_tarih.asc,id.asc&limit=1000`, soft),
     ]);
     if (!Array.isArray(slots) || !Array.isArray(appts)) return;
     const slotMap = {};
@@ -2010,6 +2017,7 @@ async function opsTickData() {
   if (window.__opsHoldData) return;
   if (Date.now() - _opsBootAt < 20000) return;
   if (Date.now() - _opsDataAt < 60000) return;
+  if (typeof mbSbCongested === 'function' && mbSbCongested()) return;
   if (!opsRoleSeesData() || !opsSoundOn('data') || typeof sb !== 'function' || typeof mbHeadCountExact !== 'function') return;
   const fid = opsFirmId();
   if (!fid) return;

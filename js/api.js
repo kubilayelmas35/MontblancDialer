@@ -177,13 +177,15 @@ async function mbGetPage(base, offset, size) {
 async function mbFetchAllNow(base, maxRows) {
   const size = 1000;
   const max = Math.max(size, Number(maxRows) > 0 ? Number(maxRows) : 8000);
-  const wave = 3;
+  // 3 paralel sayfa şeridi doldurup dialer’ı boğuyordu.
+  const wave = 2;
   const bag = new Map();
   const first = await mbGetPage(base, 0, size);
   bag.set(0, first);
   if (first.length < size) return mbCollectPages(bag, size, max);
   let next = size;
   while (next < max) {
+    if (typeof mbSbCongested === 'function' && mbSbCongested()) break;
     const offsets = [];
     for (let i = 0; i < wave && next < max; i += 1) {
       offsets.push(next);
@@ -234,20 +236,55 @@ async function mbFetchAll(path, opts) {
 const MB_CONTACT_CARD_SELECT = 'id,firm_id,campaign_id,queue_id,phone,phone2,cc,vorwahl,first_name,last_name,plz,city,address,house_no,notes,status,attempt_count,last_called_at,locked_by,is_adhoc,extra';
 const MB_CONTACT_CARD_SELECT_Q = `${MB_CONTACT_CARD_SELECT},queues(name,status)`;
 
-const _sbLane = { n: 0, q: [] };
-// 3 iken takvim + panel + dialer aynı anda dolunca sıra kuyruğu “zaman aşımı” gibi patlıyordu.
-const SB_LANE_MAX = 5;
+const _sbLane = { n: 0, q: [], urgent: [] };
+// REST şeridi; edge (havuz/AMD) için tarayıcıda boş bağlantı kalsın diye 4.
+const SB_LANE_MAX = 4;
+let _sbBusyStrike = 0;
+let _sbBusyUntil = 0;
+
+function mbSbCongested() {
+  return Date.now() < _sbBusyUntil || _sbLane.n >= SB_LANE_MAX && (_sbLane.q.length + _sbLane.urgent.length) >= 2;
+}
+
+function sbMarkBusy() {
+  _sbBusyStrike += 1;
+  if (_sbBusyStrike >= 2) _sbBusyUntil = Date.now() + 12000;
+}
+
+function sbMarkOk() {
+  _sbBusyStrike = 0;
+  if (Date.now() > _sbBusyUntil) _sbBusyUntil = 0;
+}
+
+function sbIsUrgent(path, method, opts) {
+  if (opts && opts.urgent) return true;
+  const root = _mbPathRoot(path);
+  const m = String(method || 'GET').toUpperCase();
+  if (root === 'agent_sessions') return true;
+  if (root === 'pending_transfers') return true;
+  if (root === 'contacts' && m !== 'GET' && m !== 'HEAD') return true;
+  if (root === 'call_logs' && (m === 'POST' || m === 'PATCH')) return true;
+  if (root === 'rpc') return true;
+  // Canlı dialer’da kişi okuma da şeritte öne alınsın.
+  if (root === 'contacts' && typeof dialerStatus === 'string'
+    && ['ready', 'calling', 'on_call', 'wrapping'].includes(dialerStatus)) return true;
+  return false;
+}
 
 function sbRelease() {
   _sbLane.n = Math.max(0, _sbLane.n - 1);
-  const item = _sbLane.q.shift();
+  const item = _sbLane.urgent.shift() || _sbLane.q.shift();
   if (item) item.go();
 }
 
-function sbAcquire(waitMs) {
+function sbAcquire(waitMs, urgent) {
   if (_sbLane.n < SB_LANE_MAX) {
     _sbLane.n += 1;
     return Promise.resolve();
+  }
+  // Önceliksiz istek kuyruk uzayınca hemen düşsün; dialer beklemeye girmesin.
+  if (!urgent && _sbLane.q.length >= SB_LANE_MAX) {
+    return Promise.reject(new Error('busy'));
   }
   return new Promise((resolve, reject) => {
     const item = {
@@ -259,18 +296,24 @@ function sbAcquire(waitMs) {
     };
     item.timer = setTimeout(() => {
       _sbLane.q = _sbLane.q.filter((row) => row !== item);
+      _sbLane.urgent = _sbLane.urgent.filter((row) => row !== item);
       reject(new Error('busy'));
     }, waitMs);
-    _sbLane.q.push(item);
+    if (urgent) _sbLane.urgent.push(item);
+    else _sbLane.q.push(item);
   });
 }
 
 async function sb(path, opts={}) {
 const method = String(opts?.method || 'GET').toUpperCase();
 const read = method === 'GET' || method === 'HEAD';
+const urgent = sbIsUrgent(path, method, opts);
 const shareKey = read ? mbShareKey(path) : '';
 if (!read) mbShareDrop(_mbPathRoot(path));
 if (method === 'POST' && _mbPathRoot(path) === 'appointments') window._mbApptAddAt = Date.now();
+if (!urgent && !opts.force && read && Date.now() < _sbBusyUntil) {
+  throw new Error(`İstek sırası dolu: ${path}`);
+}
 if (shareKey) {
   const hit = _mbShare.get(shareKey);
   if (hit && Date.now() - hit.at < MB_SHARE_TTL) {
@@ -279,16 +322,16 @@ if (shareKey) {
   const flight = _mbShareFlight.get(shareKey);
   if (flight) return flight;
 }
-const timeoutMs = Number(opts.timeoutMs || (read ? 8000 : 20000));
+const timeoutMs = Number(opts.timeoutMs || (read ? (urgent ? 6000 : 8000) : 20000));
 if (shareKey) {
-  const job = sbRead(path, opts, method, read, timeoutMs);
+  const job = sbRead(path, opts, method, read, timeoutMs, urgent);
   _mbShareFlight.set(shareKey, job);
   job.finally(() => {
     if (_mbShareFlight.get(shareKey) === job) _mbShareFlight.delete(shareKey);
   });
   return job;
 }
-return sbRead(path, opts, method, read, timeoutMs);
+return sbRead(path, opts, method, read, timeoutMs, urgent);
 }
 
 const _mbClockSamples = [];
@@ -325,13 +368,15 @@ function mbServerTimeBody(path, body) {
   return JSON.stringify(data);
 }
 
-async function sbRead(path, opts, method, read, timeoutMs) {
+async function sbRead(path, opts, method, read, timeoutMs, urgent) {
 const shareKey = read ? mbShareKey(path) : '';
 let held = false;
+const waitMs = urgent ? (read ? 10000 : 20000) : (read ? 4000 : 12000);
 try {
-  await sbAcquire(read ? 8000 : 15000);
+  await sbAcquire(waitMs, !!urgent);
   held = true;
 } catch (_) {
+  sbMarkBusy();
   throw new Error(`İstek sırası dolu: ${path}`);
 }
 const ctrl = new AbortController();
@@ -354,12 +399,16 @@ try {
     }
   });
 } catch (e) {
-  if (e?.name === 'AbortError') throw new Error(`İstek zaman aşımı (${timeoutMs}ms): ${path}`);
+  if (e?.name === 'AbortError') {
+    sbMarkBusy();
+    throw new Error(`İstek zaman aşımı (${timeoutMs}ms): ${path}`);
+  }
   throw e;
 } finally {
   clearTimeout(t);
   if (held) sbRelease();
 }
+sbMarkOk();
 mbNoteServerClock(r, sentAt);
 if (!r.ok) {
   let detail = '';

@@ -2251,7 +2251,8 @@ async function tourApply(plan, force) {
     return;
   }
   if (!inCooldown) await tourSave({ lastTickAt: now });
-  const fillQueue = !inCooldown && pref.kuyrukYenile !== false;
+  const fillQueue = !inCooldown && pref.kuyrukYenile !== false
+    && !(typeof mbSbCongested === 'function' && mbSbCongested());
   let told = false;
   if (changeCamp && (work.id !== pref.lastCampId || plan.day !== pref.lastDay || pillBehind)) {
     await tourNotify(plan, work);
