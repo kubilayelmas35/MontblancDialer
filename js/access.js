@@ -262,6 +262,9 @@ function mbApplyNavAccess() {
     if (!mbFlagAllows(rule.flag)) el.style.display = 'none';
   });
 
+  const stallBtn = document.getElementById('nav-stall-btn');
+  if (stallBtn && !(typeof mbIsSuperAdmin === 'function' && mbIsSuperAdmin(role))) stallBtn.style.display = 'none';
+
   const dialerBtn = document.getElementById('nav-dialer-btn');
   if (dialerBtn && dialerBtn.style.display !== 'none') {
     const dialerFlag = mbIsFirmAdmin(role) ? 'admin_dialer_enabled' : (role === 'qc' ? 'qc_dialer_enabled' : '');

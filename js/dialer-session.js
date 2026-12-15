@@ -1748,6 +1748,7 @@ let _mbPoolFailStreak = 0;
 let _mbPoolRetry = null;
 let _mbPoolRetryStatus = '';
 let _mbPoolLineToastAt = 0;
+let _mbStallGapAt = 0;
 let _mbPoolJitterDone = false;
 let _mbPoolHoldUntil = 0;
 
@@ -1891,12 +1892,23 @@ async function mbServerPoolBeat(status, campaigns) {
     _mbPoolRetryStatus = '';
   }
   if (stopping) _mbPoolHoldUntil = 0;
+  if (!stopping && _mbPoolBeatAt > 0) {
+    const gap = now - _mbPoolBeatAt;
+    const visible = typeof document === 'undefined' || document.visibilityState !== 'hidden';
+    if (visible && gap >= 8000 && now - (_mbStallGapAt || 0) > 60000 && typeof mbPoolNote === 'function') {
+      _mbStallGapAt = now;
+      mbPoolNote('page_gap', '', `${gap}ms st=${st}`, gap);
+    }
+  }
   _mbPoolBeatKey = key;
   _mbPoolBeatAt = now;
   _mbPoolBeatN += 1;
   const flight = (async () => {
+    const beatT0 = Date.now();
     try {
       const body = await mbAmdEdge('pool', { status: st, campaigns: ids }, 25000);
+      const took = Date.now() - beatT0;
+      if (took >= 1000 && typeof mbPoolNote === 'function') mbPoolNote('pool_slow', '', `${took}ms st=${st}`, took);
       _mbPoolFailStreak = 0;
       const faultSub = document.querySelector('#cust-empty .cust-empty-sub');
       if (faultSub) delete faultSub.dataset.poolFault;
@@ -1905,6 +1917,8 @@ async function mbServerPoolBeat(status, campaigns) {
       else if (typeof mbClearStalePoolOffer === 'function') mbClearStalePoolOffer('');
     } catch (e) {
       const msg = String(e?.message || '');
+      const took = Date.now() - beatT0;
+      if (msg !== 'auth' && typeof mbPoolNote === 'function') mbPoolNote('pool_fail', '', `${took}ms ${msg.slice(0, 80)}`, took);
       if (msg === 'auth') {
         if (typeof mbDropDeadSession === 'function') mbDropDeadSession();
         return;

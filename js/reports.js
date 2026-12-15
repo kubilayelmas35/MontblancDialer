@@ -1,4 +1,8 @@
 function openStatsReport(view) {
+  if ((view || 'overview') === 'stall' && !(typeof mbIsSuperAdmin === 'function' && mbIsSuperAdmin())) {
+    if (typeof toast === 'function') toast(typeof t === 'function' ? t('nav.no_perm') : 'Bu sayfa için yetkiniz yok', 'warn');
+    return;
+  }
   window._statsReport = view || 'overview';
   try {
     localStorage.setItem('mb_last_page', 'stats');
@@ -26,6 +30,7 @@ const REP_TITLE = {
   group: 'nav.rep_group',
   rank: 'nav.rep_rank',
   live: 'nav.rep_live',
+  stall: 'nav.rep_stall',
 };
 
 let _repLiveTimer = null;
@@ -69,8 +74,8 @@ function mbSyncStatsChrome() {
   if (exp) exp.style.display = view === 'overview' ? '' : 'none';
   const dateSel = document.getElementById('stats-date-f');
   const custom = document.getElementById('stats-custom-range');
-  if (dateSel) dateSel.style.display = view === 'live' ? 'none' : '';
-  if (view === 'live') {
+  if (dateSel) dateSel.style.display = (view === 'live' || view === 'stall') ? 'none' : '';
+  if (view === 'live' || view === 'stall') {
     if (custom) custom.style.display = 'none';
   } else if (typeof toggleCustomDateRange === 'function') {
     toggleCustomDateRange();
@@ -383,6 +388,14 @@ async function loadStatsReport() {
     try {
       await repPaintLive();
       repArmLive();
+    } catch (e) {
+      host.innerHTML = `<div class="card"><div class="firm-none">${statsEsc(t('ui.error_prefix') + (e?.message || ''))}</div></div>`;
+    }
+    return;
+  }
+  if (view === 'stall') {
+    try {
+      await repPaintStalls();
     } catch (e) {
       host.innerHTML = `<div class="card"><div class="firm-none">${statsEsc(t('ui.error_prefix') + (e?.message || ''))}</div></div>`;
     }
@@ -1219,6 +1232,61 @@ function repLiveCard(row, camp) {
 <div>${name}</div>
 <div style="display:flex;justify-content:space-between;gap:8px;"><span>${campName}</span><span>${dur}</span></div>
 </article>`;
+}
+
+function repStallWhen(iso) {
+  const dt = new Date(iso);
+  if (!Number.isFinite(dt.getTime())) return '';
+  try {
+    return dt.toLocaleString('tr-TR', {
+      timeZone: 'Europe/Istanbul',
+      day: '2-digit',
+      month: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+  } catch (e) {
+    return dt.toISOString().slice(0, 16);
+  }
+}
+
+function repStallKind(kind) {
+  const key = `rep.stall.kind.${kind}`;
+  const label = typeof t === 'function' ? t(key) : key;
+  return label === key ? String(kind || '') : label;
+}
+
+async function repPaintStalls() {
+  const host = document.getElementById('stats-extra');
+  if (!host || window._statsReport !== 'stall') return;
+  if (!(typeof mbIsSuperAdmin === 'function' && mbIsSuperAdmin())) {
+    host.innerHTML = `<div class="card"><div class="firm-none">${statsEsc(t('nav.no_perm'))}</div></div>`;
+    return;
+  }
+  const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+  const rows = (await sb(`ops_stalls?select=id,firm_id,agent_id,kind,ms,detail,created_at&created_at=gte.${encodeURIComponent(since)}&order=created_at.desc&limit=200`).catch(() => [])) || [];
+  const ids = [...new Set(rows.map((row) => row.agent_id).filter(Boolean))];
+  const firms = [...new Set(rows.map((row) => row.firm_id).filter(Boolean))];
+  const [people, firmRows] = await Promise.all([
+    ids.length ? sb(`users?select=id,name&id=in.(${ids.join(',')})`).catch(() => []) : [],
+    firms.length ? sb(`firms?select=id,name&id=in.(${firms.join(',')})`).catch(() => []) : [],
+  ]);
+  const names = {};
+  (people || []).forEach((u) => { if (u?.id) names[u.id] = u.name || ''; });
+  const firmNames = {};
+  (firmRows || []).forEach((f) => { if (f?.id) firmNames[f.id] = f.name || ''; });
+  const head = `<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;margin-bottom:10px;"><div class="card-title" style="margin:0;">${statsEsc(t('nav.rep_stall'))}</div><div style="font-size:12px;color:var(--text-3);">${statsEsc(t('rep.stall.hint'))}</div></div>`;
+  const tableHead = `<tr><th>${statsEsc(t('rep.stall.when'))}</th><th>${statsEsc(t('rep.stall.who'))}</th><th>${statsEsc(t('rep.stall.kind'))}</th><th>${statsEsc(t('rep.stall.ms'))}</th><th>${statsEsc(t('rep.stall.detail'))}</th></tr>`;
+  const body = rows.length
+    ? rows.map((row) => {
+      const who = names[row.agent_id] || '—';
+      const firm = firmNames[row.firm_id] ? ` · ${firmNames[row.firm_id]}` : '';
+      const ms = Number.isFinite(Number(row.ms)) ? `${row.ms} ms` : '—';
+      return `<tr><td>${statsEsc(repStallWhen(row.created_at))}</td><td>${statsEsc(who + firm)}</td><td>${statsEsc(repStallKind(row.kind))}</td><td>${statsEsc(ms)}</td><td>${statsEsc(row.detail || '')}</td></tr>`;
+    }).join('')
+    : `<tr><td colspan="5">${statsEsc(t('rep.stall.empty'))}</td></tr>`;
+  host.innerHTML = `<div class="card">${head}<div class="tbl-wrap"><table><thead>${tableHead}</thead><tbody>${body}</tbody></table></div></div>`;
 }
 
 async function repPaintLive() {

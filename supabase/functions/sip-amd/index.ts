@@ -1555,12 +1555,24 @@ Deno.serve(async (req) => {
   }
 
   if (action === 'note') {
+    const ev = clean(body.ev, 40);
+    const info = clean(body.info, 200);
     console.log('[pool-note]', JSON.stringify({
       agent: String(user.id).slice(0, 8),
-      ev: clean(body.ev, 40),
+      ev,
       tok: clean(body.token, 80).slice(0, 6),
-      info: clean(body.info, 200),
+      info,
     }));
+    if (['pool_slow', 'pool_fail', 'pool_db', 'invite_busy', 'ice_timeout', 'page_gap'].includes(ev)) {
+      const ms = Number(body.ms);
+      await admin.rpc('mb_ops_stall', {
+        p_firm: firmId,
+        p_agent: user.id,
+        p_kind: ev,
+        p_ms: Number.isFinite(ms) ? Math.round(ms) : null,
+        p_detail: info,
+      }).catch(() => {});
+    }
     return json({ ok: true });
   }
 
@@ -1594,20 +1606,39 @@ Deno.serve(async (req) => {
     const camps = Array.isArray(body.campaigns)
       ? body.campaigns.map((id) => String(id || '')).filter((id) => uuidRe.test(id))
       : [];
+    const beatT0 = Date.now();
     const touch = await admin.rpc('mb_pool_touch', {
       p_firm: firmId,
       p_agent: user.id,
       p_status: status || 'offline',
       p_campaigns: camps,
     });
-    if (touch.error) return json({ error: 'db', detail: String(touch.error.message || '').slice(0, 180) }, 500);
+    if (touch.error) {
+      const detail = String(touch.error.message || '').slice(0, 180);
+      await admin.rpc('mb_ops_stall', {
+        p_firm: firmId, p_agent: user.id, p_kind: 'pool_db', p_ms: Date.now() - beatT0, p_detail: detail,
+      }).catch(() => {});
+      return json({ error: 'db', detail }, 500);
+    }
     const { data: plan, error } = await admin.rpc('mb_pool_plan', {
       p_firm: firmId,
       p_agent: user.id,
       p_status: status || 'offline',
       p_campaigns: camps,
     });
-    if (error || !plan) return json({ error: 'db', detail: String(error?.message || '').slice(0, 180) }, 500);
+    const beatMs = Date.now() - beatT0;
+    if (error || !plan) {
+      const detail = String(error?.message || '').slice(0, 180);
+      await admin.rpc('mb_ops_stall', {
+        p_firm: firmId, p_agent: user.id, p_kind: 'pool_db', p_ms: beatMs, p_detail: detail,
+      }).catch(() => {});
+      return json({ error: 'db', detail }, 500);
+    }
+    if (beatMs >= 1000) {
+      await admin.rpc('mb_ops_stall', {
+        p_firm: firmId, p_agent: user.id, p_kind: 'pool_slow', p_ms: beatMs, p_detail: 'server',
+      }).catch(() => {});
+    }
     const ready = plan as Record<string, any>;
     const reply = { ok: true, offer: ready.offer || null, waiting: ready.waiting || 0, ringing: ready.ringing || 0 };
     enqueuePoolDrive(admin, ami, trunk, firmId, ready);

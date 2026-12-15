@@ -562,10 +562,12 @@ function mbClearStalePoolOffer(token) {
   });
 }
 
-function mbPoolNote(ev, token, info) {
+function mbPoolNote(ev, token, info, ms) {
   try { console.info('[MB-POOL]', ev, String(token || '').slice(0, 6), info || ''); } catch (e) {}
   if (typeof mbDialTrace === 'function') mbDialTrace('pool.' + ev, { token: String(token || '').slice(0, 6), info: info || '' });
-  void mbAmdEdge('note', { ev, token: String(token || ''), info: String(info || '').slice(0, 200) }).catch(() => {});
+  const body = { ev, token: String(token || ''), info: String(info || '').slice(0, 200) };
+  if (Number.isFinite(ms)) body.ms = Math.round(ms);
+  void mbAmdEdge('note', body).catch(() => {});
 }
 
 // JsSIP tüm ICE adaylarını bekler; bazı ağlarda bu 5-10 sn sürer ve müşteri kapatır.
