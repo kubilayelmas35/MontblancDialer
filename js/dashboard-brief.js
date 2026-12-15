@@ -350,9 +350,22 @@ async function mbDashOpsSlow(ops) {
   if (!ops?.ids?.length) return ops;
   const remain = await mbDashRemainMap(ops.ids);
   ops.camps.forEach((camp) => { camp.left = remain.map[camp.id] == null ? null : remain.map[camp.id]; });
-  ops.pool = remain.ok
-    ? ops.ids.reduce((sum, id) => sum + (remain.map[id] || 0), 0)
-    : null;
+  if (!remain.ok) {
+    ops.pool = null;
+  } else {
+    const nameById = {};
+    (ops.paceCamps || ops.camps || []).forEach((camp) => {
+      if (camp?.id) nameById[camp.id] = String(camp.name || '').trim();
+    });
+    const bits = [];
+    ops.ids.forEach((id) => {
+      const n = Number(remain.map[id]) || 0;
+      if (n <= 0) return;
+      bits.push(`${nameById[id] || String(id).slice(0, 8)}: ${n}`);
+    });
+    // Örn. "68: 548  76: 1043"
+    ops.pool = bits.length ? bits.join('  ') : '0';
+  }
   const day = mbDashAlertDay();
   const from = encodeURIComponent(typeof mbInstantGte === 'function' ? mbInstantGte(day) : `${day}T00:00:00`);
   const to = encodeURIComponent(typeof mbInstantLte === 'function' ? mbInstantLte(day) : `${day}T23:59:59`);
