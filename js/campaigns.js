@@ -1579,23 +1579,16 @@ function queueRowsBody(camp) {
 
 async function attachQueueColumnStats(camp) {
   const queues = camp?.queues || [];
-  const count = typeof mbDashCount === 'function' ? mbDashCount : null;
-  const chunk = 4;
-  for (let i = 0; i < queues.length; i += chunk) {
-    const slice = queues.slice(i, i + chunk);
-    await Promise.all(slice.map(async (q) => {
-      if (!count || !q.id) return;
-      const leftPath = mbIsManualQueue(q)
-        ? `contacts?select=id&queue_id=eq.${q.id}&status=in.(pending,callback)`
-        : `contacts?select=id&queue_id=eq.${q.id}&status=in.(pending,no_answer,callback)`;
-      const [left, sales] = await Promise.all([
-        count(leftPath),
-        count(`contacts?select=id&queue_id=eq.${q.id}&status=eq.appointment`),
-      ]);
-      q._left = left;
-      q._sales = sales;
-    }));
-  }
+  if (!queues.length || typeof mbCampCounts !== 'function') return;
+  const pack = await mbCampCounts();
+  const byId = {};
+  (pack?.queues || []).forEach((row) => { if (row?.id) byId[row.id] = row; });
+  queues.forEach((q) => {
+    const row = byId[q.id];
+    if (!row || row.left == null) return;
+    q._left = Number(row.left) || 0;
+    q._sales = Number(row.sales) || 0;
+  });
 }
 
 function paintQueueTable(c) {

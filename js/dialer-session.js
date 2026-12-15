@@ -1712,6 +1712,8 @@ let _mbPoolErrAt = 0;
 let _mbPoolFailStreak = 0;
 let _mbPoolRetry = null;
 let _mbPoolLineToastAt = 0;
+let _mbPoolJitterDone = false;
+let _mbPoolHoldUntil = 0;
 
 function mbPoolFaultText(msg) {
   const raw = String(msg || '');
@@ -1804,6 +1806,22 @@ async function mbServerPoolBeat(status, campaigns) {
     .filter((id) => /^[0-9a-f-]{36}$/i.test(id));
   const key = st + '|' + ids.join(',');
   const now = Date.now();
+  // Sekmeler aynı milisaniyede havuza binmesin. Pay yalnız ilk vuruşta.
+  if (!_mbPoolJitterDone) {
+    _mbPoolJitterDone = true;
+    const wait = Math.floor(Math.random() * 1500);
+    if (wait > 40) {
+      _mbPoolHoldUntil = now + wait;
+      setTimeout(() => {
+        _mbPoolHoldUntil = 0;
+        const live = typeof dialerStatus !== 'undefined' ? dialerStatus : status;
+        const camps = typeof mbPoolCampaignIds === 'function' ? mbPoolCampaignIds() : campaigns;
+        void mbServerPoolBeat(live, camps);
+      }, wait);
+      return;
+    }
+  }
+  if (now < _mbPoolHoldUntil) return;
   // Yavaş planda koltuk tazeliği 60 sn; yine de nabzı sık tut (teslimat + dial).
   if (_mbPoolBeatN >= 2) return _mbPoolBeatFlight;
   if (_mbPoolBeatN && now - _mbPoolBeatAt < 4000) return _mbPoolBeatFlight;
