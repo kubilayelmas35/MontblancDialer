@@ -660,7 +660,7 @@ function repBreakTable(statusLogs, userById, sessById) {
     add(row.agent_id || '—', row.break_code || '—', sec);
   });
   sessionBreaks.forEach((row) => {
-    const sec = row.break_start ? Math.max(0, Math.round((Date.now() - new Date(row.break_start).getTime()) / 1000)) : 0;
+    const sec = row.break_start ? Math.max(0, Math.round((mbNow() - new Date(row.break_start).getTime()) / 1000)) : 0;
     add(row.agent_id || '—', row.break_code || '—', sec);
   });
   const list = Object.values(bag).sort((a, b) => a.name.localeCompare(b.name, 'tr'));
@@ -757,7 +757,7 @@ function repPersonRows(logs, appts, userById, sessById, pack, range) {
       if (logged) return;
       const person = bag[sess.agent_id];
       if (!person) return;
-      const sec = Math.max(0, Math.round((Date.now() - new Date(sess.break_start).getTime()) / 1000));
+      const sec = Math.max(0, Math.round((mbNow() - new Date(sess.break_start).getTime()) / 1000));
       if (sec > 8 * 3600) return;
       person.brk += sec;
     });

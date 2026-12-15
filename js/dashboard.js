@@ -20,7 +20,7 @@ function mbLiveEffectiveStatus(sess) {
   if (!sess) return 'offline';
   const at = new Date(sess.last_seen || sess.updated_at || 0).getTime();
   const st = String(sess.status || '');
-  const fresh = Number.isFinite(at) && Date.now() - at <= mbLiveSeenMs();
+  const fresh = Number.isFinite(at) && mbNow() - at <= mbLiveSeenMs();
   if (!fresh) return 'offline';
   if (st === 'calling') return 'calling';
   if (st === 'on_call' || st === 'ready' || st === 'wrapping' || st === 'break' || st === 'online' || st === 'offline') return st;
@@ -54,7 +54,7 @@ function mbPresenceLeave() {
   if (!currentUser?.id || typeof sb !== 'function' || typeof SB_URL !== 'string') return;
   const st = typeof dialerStatus === 'string' ? dialerStatus : '';
   if (st === 'on_call' || st === 'calling' || st === 'wrapping') return;
-  const now = new Date().toISOString();
+  const now = new Date(typeof mbNow === 'function' ? mbNow() : Date.now()).toISOString();
   fetch(`${SB_URL}/rest/v1/agent_sessions?agent_id=eq.${currentUser.id}`, {
     method: 'PATCH',
     keepalive: true,
@@ -126,7 +126,6 @@ function mbStartPresenceBeat() {
   let presenceBusy = false;
   const beat = async () => {
     if (presenceBusy || !currentUser?.id || typeof sb !== 'function') return;
-    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
     presenceBusy = true;
     try {
       const st = typeof dialerStatus === 'string' ? dialerStatus : '';
@@ -137,7 +136,7 @@ function mbStartPresenceBeat() {
       const body = { last_seen: now };
       if (prev) {
         const seenMs = new Date(prev.last_seen || 0).getTime();
-        const stale = !Number.isFinite(seenMs) || Date.now() - seenMs > mbLiveSeenMs();
+        const stale = !Number.isFinite(seenMs) || mbNow() - seenMs > mbLiveSeenMs();
         const held = window._mbFloorHold === 'offline' || window._mbFloorHold === 'break';
         const dialerLive = ['ready', 'calling', 'on_call', 'wrapping', 'break'].includes(st);
         const want = held ? window._mbFloorHold : (dialerLive ? st : 'online');
@@ -182,8 +181,9 @@ async function mbAnnouncePresence() {
   if (onDialer && typeof setDialerStatus === 'function') {
     setDialerStatus(st);
     const breakMs = new Date(rows?.[0]?.break_start || '').getTime();
-    if (st === 'break' && dialerStatus === 'break' && Number.isFinite(breakMs) && breakMs <= Date.now() && Date.now() - breakMs < 86400000) {
-      _breakStartedAt = breakMs;
+    const serverNow = mbNow();
+    if (st === 'break' && dialerStatus === 'break' && Number.isFinite(breakMs) && breakMs <= serverNow && serverNow - breakMs < 86400000) {
+      _breakStartedAt = breakMs - (Number(window._mbClockOffset) || 0);
       if (typeof refreshBreakCustEmpty === 'function') refreshBreakCustEmpty();
     }
     sb(`agent_sessions?agent_id=eq.${currentUser.id}`, {
@@ -4308,11 +4308,11 @@ function liveStateSinceIso(s) {
   else iso = s.updated_at || '';
   const seen = s.last_seen || '';
   const seenMs = new Date(seen).getTime();
-  const fresh = Number.isFinite(seenMs) && Date.now() - seenMs <= (typeof mbLiveSeenMs === 'function' ? mbLiveSeenMs() : 90000);
+  const fresh = Number.isFinite(seenMs) && mbNow() - seenMs <= (typeof mbLiveSeenMs === 'function' ? mbLiveSeenMs() : 90000);
   const isoMs = new Date(iso).getTime();
-  if (fresh && (!Number.isFinite(isoMs) || Date.now() - isoMs > 86400000)) {
+  if (fresh && (!Number.isFinite(isoMs) || mbNow() - isoMs > 86400000)) {
     const loginMs = new Date(s.login_at || '').getTime();
-    if (Number.isFinite(loginMs) && Date.now() - loginMs <= 86400000) iso = s.login_at;
+    if (Number.isFinite(loginMs) && mbNow() - loginMs <= 86400000) iso = s.login_at;
     else iso = seen;
   } else iso = iso || seen;
   if (st === 'offline') return liveHoldOfflineSince(s.agent_id, iso);
@@ -4322,7 +4322,7 @@ function liveStateSinceIso(s) {
 function liveStateAgeSec(s) {
   const iso = liveStateSinceIso(s);
   if (!iso) return 0;
-  const sec = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
+  const sec = Math.floor((mbNow() - new Date(iso).getTime()) / 1000);
   return Number.isFinite(sec) && sec > 0 ? sec : 0;
 }
 
@@ -4332,7 +4332,7 @@ function liveAgeUnit(s) {
 
 function liveClock(iso, de) {
   if (!iso) return '—';
-  const sec = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
+  const sec = Math.floor((mbNow() - new Date(iso).getTime()) / 1000);
   if (!Number.isFinite(sec) || sec < 0) return '—';
   /* Eski/stale oturumlar "201g 16sa" gibi görünmesin — canlı ekranda 24s üstü eski kabul */
   if (sec > 86400) return de ? '>24 Std' : '>24sa';

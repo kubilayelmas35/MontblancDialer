@@ -35,7 +35,7 @@ function _supIsAiAgent(agentId) {
 
 function _supFmtDuration(isoStart) {
   if (!isoStart) return '—';
-  const sec = Math.floor((Date.now() - new Date(isoStart).getTime()) / 1000);
+  const sec = Math.floor((mbNow() - new Date(isoStart).getTime()) / 1000);
   if (sec < 0) return '—';
   const m = Math.floor(sec / 60);
   const s = sec % 60;
@@ -44,7 +44,7 @@ function _supFmtDuration(isoStart) {
 
 function _supAgo(iso) {
   if (!iso) return '—';
-  const sec = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
+  const sec = Math.floor((mbNow() - new Date(iso).getTime()) / 1000);
   if (!Number.isFinite(sec) || sec < 0) return '—';
   const de = _supLang() === 'de';
   if (sec < 45) return de ? 'gerade' : 'az önce';

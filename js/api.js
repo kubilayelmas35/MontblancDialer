@@ -285,6 +285,40 @@ if (shareKey) {
 return sbRead(path, opts, method, read, timeoutMs);
 }
 
+const _mbClockSamples = [];
+window._mbClockOffset = 0;
+
+function mbNoteServerClock(res, sentAt) {
+  const serverMs = Date.parse(res?.headers?.get?.('date') || '');
+  const gotAt = Date.now();
+  if (!Number.isFinite(serverMs) || gotAt - sentAt > 3000) return;
+  _mbClockSamples.push(serverMs + 500 - (sentAt + gotAt) / 2);
+  if (_mbClockSamples.length > 7) _mbClockSamples.shift();
+  const sorted = _mbClockSamples.slice().sort((a, b) => a - b);
+  const mid = sorted[Math.floor(sorted.length / 2)];
+  window._mbClockOffset = Math.abs(mid) >= 2000 ? Math.round(mid) : 0;
+}
+
+function mbNow() {
+  return Date.now() + (Number(window._mbClockOffset) || 0);
+}
+
+const MB_SESSION_TIME_KEYS = ['last_seen', 'updated_at', 'break_start', 'call_started_at', 'call_start', 'login_at'];
+
+function mbServerTimeBody(path, body) {
+  const off = Number(window._mbClockOffset) || 0;
+  if (!off || typeof body !== 'string' || _mbPathRoot(path) !== 'agent_sessions') return body;
+  let data;
+  try { data = JSON.parse(body); } catch (_) { return body; }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return body;
+  const local = Date.now();
+  MB_SESSION_TIME_KEYS.forEach((key) => {
+    const ms = typeof data[key] === 'string' ? Date.parse(data[key]) : NaN;
+    if (Number.isFinite(ms) && Math.abs(ms - local) < 600000) data[key] = new Date(ms + off).toISOString();
+  });
+  return JSON.stringify(data);
+}
+
 async function sbRead(path, opts, method, read, timeoutMs) {
 const shareKey = read ? mbShareKey(path) : '';
 let held = false;
@@ -298,9 +332,11 @@ const ctrl = new AbortController();
 const t = setTimeout(() => ctrl.abort(), timeoutMs);
 let r;
 const scopedUser = _mbScopedUserForRequest(path, method);
+const sentAt = Date.now();
 try {
   r = await fetch(`${SB_URL}/rest/v1/${path}`, {
     ...opts,
+    ...(read ? {} : { body: mbServerTimeBody(path, opts.body) }),
     signal: opts.signal || ctrl.signal,
     headers: {
       'apikey': SB_KEY,
@@ -318,6 +354,7 @@ try {
   clearTimeout(t);
   if (held) sbRelease();
 }
+mbNoteServerClock(r, sentAt);
 if (!r.ok) {
   let detail = '';
   try { detail = await r.text(); } catch (_) {}
