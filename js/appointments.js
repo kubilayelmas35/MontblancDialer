@@ -949,11 +949,16 @@ let _takvimLoadBusy = null;
 let _takvimLoadAgain = false;
 const _takvimClearAt = {};
 
+const TAKVIM_SLOT_SELECT = 'id,firm_id,campaign_id,tarih,baslangic_saat,bitis_saat,durum,appointment_id,gun_kapali,alta_tasindi,kilitli_agent_id,kilitli_at,wix_id,job_offer';
+const TAKVIM_APPT_SELECT = 'id,firm_id,campaign_id,agent_id,customer_id,contact_id,slot_id,durum,nachname,vorname,telefonnummer,telefon2,strasse,plz,ortschaft,hausart,baujahr,qm,heizung,alter_der_heizung,verbrauch_pro_jahr,personen,interesse_an_pv,termin_tarih,agent_notu,qc_notu,form_ek,kunde,wix_id';
+
 async function takvimReadRange(path) {
-  const first = await sb(`${path}&limit=1000`);
+  const opts = { timeoutMs: 15000 };
+  const withSelect = path.includes('select=') ? path : `${path}${path.includes('?') ? '&' : '?'}select=${TAKVIM_SLOT_SELECT}`;
+  const first = await sb(`${withSelect}&limit=1000`, opts);
   if (!Array.isArray(first)) throw new Error('slots');
   if (first.length < 1000) return first;
-  const rest = await sb(`${path}&limit=1000&offset=1000`);
+  const rest = await sb(`${withSelect}&limit=1000&offset=1000`, opts);
   if (!Array.isArray(rest)) return first;
   return first.concat(rest);
 }
@@ -1009,11 +1014,14 @@ async function loadTakvimSlotsNow() {
         }).catch(() => {});
       }
     }
-    if (!all && typeof mbSweepSlotHolds === 'function') await mbSweepSlotHolds();
+    // Kilit temizliği takvim okumayı bekletmesin — arka planda.
+    if (!all && typeof mbSweepSlotHolds === 'function') void mbSweepSlotHolds();
     const campRow = !all && typeof campaigns !== 'undefined' && campaigns ? campaigns.find((x) => x.id === takvimCampId) : null;
     const firmId = campRow?.firm_id || (typeof getActiveFirmId === 'function' ? getActiveFirmId() : null) || currentUser?.firm_id;
-    await ensureFirmTakvimDefaultsLoaded(firmId);
-    if (firmId) await loadFirmAppointmentResults(firmId, false).catch(() => {});
+    await Promise.all([
+      ensureFirmTakvimDefaultsLoaded(firmId),
+      firmId ? loadFirmAppointmentResults(firmId, false).catch(() => {}) : Promise.resolve(),
+    ]);
     let slots = [];
     if (all) {
       const pack = firmId ? await takvimCampChoices(firmId) : { active: [], paused: [] };
@@ -1028,26 +1036,28 @@ async function loadTakvimSlotsNow() {
     if (_takvimLoadAgain) return;
     const ids = (slots || []).filter(s=>s.appointment_id).map(s=>s.appointment_id);
     const appts = [];
+    const apptOpts = { timeoutMs: 12000 };
     for (let i = 0; i < ids.length; i += 80) {
       const chunk = ids.slice(i, i + 80);
-      const part = await sb(`appointments?id=in.(${chunk.join(',')})`);
+      const part = await sb(`appointments?id=in.(${chunk.join(',')})&select=${TAKVIM_APPT_SELECT}`, apptOpts);
       if (!Array.isArray(part)) throw new Error('appointments');
       appts.push(...part);
     }
     if (_takvimLoadAgain) return;
     takvimSlots = slots || [];
     takvimAppts = appts;
-    if (typeof mbIsFirmAdmin === 'function' && mbIsFirmAdmin()) await takvimLoadCustomerNames(takvimAppts);
     const agentIds = [...new Set(takvimAppts.map((a) => a.agent_id).concat(takvimSlots.map((s) => s.kilitli_agent_id)).filter(Boolean))];
     window._takvimAgentNameById = window._takvimAgentNameById || {};
+    const sideJobs = [];
+    if (typeof mbIsFirmAdmin === 'function' && mbIsFirmAdmin()) sideJobs.push(takvimLoadCustomerNames(takvimAppts));
     if (agentIds.length) {
-      try {
-        const urows = await sb(`users?id=in.(${agentIds.join(',')})&select=id,name`);
+      sideJobs.push(sb(`users?id=in.(${agentIds.join(',')})&select=id,name`, { timeoutMs: 8000 }).then((urows) => {
         (urows || []).forEach((u) => {
           if (u?.id) window._takvimAgentNameById[u.id] = u.name;
         });
-      } catch (_) {}
+      }).catch(() => {}));
     }
+    if (sideJobs.length) await Promise.all(sideJobs);
     takvimClosedDays = {};
     takvimSlots.filter(s=>s.gun_kapali).forEach(s=>{ takvimClosedDays[s.tarih]=true; });
     renderTakvimGrid();

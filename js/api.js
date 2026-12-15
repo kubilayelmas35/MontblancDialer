@@ -235,7 +235,8 @@ const MB_CONTACT_CARD_SELECT = 'id,firm_id,campaign_id,queue_id,phone,phone2,cc,
 const MB_CONTACT_CARD_SELECT_Q = `${MB_CONTACT_CARD_SELECT},queues(name,status)`;
 
 const _sbLane = { n: 0, q: [] };
-const SB_LANE_MAX = 3;
+// 3 iken takvim + panel + dialer aynı anda dolunca sıra kuyruğu “zaman aşımı” gibi patlıyordu.
+const SB_LANE_MAX = 5;
 
 function sbRelease() {
   _sbLane.n = Math.max(0, _sbLane.n - 1);
@@ -278,7 +279,7 @@ if (shareKey) {
   const flight = _mbShareFlight.get(shareKey);
   if (flight) return flight;
 }
-const timeoutMs = Number(opts.timeoutMs || (read ? 6000 : 20000));
+const timeoutMs = Number(opts.timeoutMs || (read ? 8000 : 20000));
 if (shareKey) {
   const job = sbRead(path, opts, method, read, timeoutMs);
   _mbShareFlight.set(shareKey, job);
@@ -328,10 +329,10 @@ async function sbRead(path, opts, method, read, timeoutMs) {
 const shareKey = read ? mbShareKey(path) : '';
 let held = false;
 try {
-  await sbAcquire(read ? 6000 : 12000);
+  await sbAcquire(read ? 8000 : 15000);
   held = true;
 } catch (_) {
-  throw new Error(`İstek zaman aşımı (${timeoutMs}ms): ${path}`);
+  throw new Error(`İstek sırası dolu: ${path}`);
 }
 const ctrl = new AbortController();
 const t = setTimeout(() => ctrl.abort(), timeoutMs);

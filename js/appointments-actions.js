@@ -694,7 +694,11 @@ async function saveTakvimApptEdit(apptId) {
     await sb(`appointments?id=eq.${apptId}`, { method: 'PATCH', prefer: 'return=minimal', body: JSON.stringify(body) });
     await takvimSaveContactExtras(appt.contact_id, contactExtra);
     closeModal('m-takvim-detail');
-    await loadTakvimSlots();
+    const known = (typeof takvimAppts !== 'undefined' ? takvimAppts : []).find((a) => a.id === apptId);
+    if (known) Object.assign(known, body);
+    if (typeof renderTakvimGrid === 'function') renderTakvimGrid();
+    if (typeof renderTakvimFailed === 'function') renderTakvimFailed();
+    if (typeof loadTakvimSlots === 'function') void loadTakvimSlots();
     toast('Randevu güncellendi ✓', 'ok');
   } catch (e) {
     toast('Hata: ' + (e.message || ''), 'err');
@@ -720,6 +724,12 @@ async function takvimQcUpdate(apptId, status, customerId, note, noteSet, qcNote,
     }
     closeModal('m-takvim-detail');
     const known = (typeof takvimAppts !== 'undefined' ? takvimAppts : []).find((a) => a.id === apptId) || {};
+    if (known && typeof known === 'object') {
+      if (status) known.durum = status;
+      if (customerId !== undefined) known.customer_id = customerId || null;
+      if (noteSet) known.agent_notu = note || null;
+      if (qcSet) known.qc_notu = qcNote || null;
+    }
     if (status && typeof opsAnnounceQc === 'function') {
       opsAnnounceQc({
         ...known,
@@ -728,7 +738,10 @@ async function takvimQcUpdate(apptId, status, customerId, note, noteSet, qcNote,
         campaign_id: known.campaign_id || (typeof takvimCampId !== 'undefined' ? takvimCampId : ''),
       }, status);
     }
-    await loadTakvimSlots();
+    // Yerel boya + arka plan yenileme: sonuç kaydı takvim timeout’una takılmasın.
+    if (typeof renderTakvimGrid === 'function') renderTakvimGrid();
+    if (typeof renderTakvimFailed === 'function') renderTakvimFailed();
+    if (typeof loadTakvimSlots === 'function') void loadTakvimSlots();
     toast(typeof t === 'function' ? t('cal.detail.saved') : 'Randevu güncellendi ✓', 'ok');
   } catch(e) { toast('Hata: '+e.message,'err'); }
 }
