@@ -421,6 +421,7 @@ async function toggleReady() {
     window._mbBreakHeld = false;
     window._mbManualHome = '';
     window._mbFloorHold = '';
+    window._mbPoolStopped = false;
     setDialerStatus('ready');
     try {
       await upsertAgentSession({agent_id:currentUser.id,agent_name:currentUser.name,firm_id:currentUser.firm_id,status:'ready',last_seen:new Date().toISOString()});
@@ -428,7 +429,8 @@ async function toggleReady() {
     setTimeout(()=>dialNext(), 500);
   } else if (dialerStatus === 'ready' || dialerStatus === 'calling') {
     const wasCalling = dialerStatus === 'calling';
-    // Önce offline — geç SIP accepted bağlanmasın
+    // Önce durdur — geç SIP accepted bağlanmasın. Bayrak, nabız gecikse de daveti keser.
+    window._mbPoolStopped = true;
     setDialerStatus('offline');
     if (wasCalling) {
       // refill:false — aksi halde Kapat yolu yeni arama başlatır, Durdur ile çakışır
@@ -614,6 +616,7 @@ function mbCloseDialerPreview() {
       _poolTimer.stop();
       _poolTimer = null;
     }
+    window._mbPoolStopped = true;
     setDialerStatus('offline');
     if (window.__mbServerAmd && !_testMode && !window.__mbPoolSimulate && typeof mbServerPoolBeat === 'function') {
       void mbServerPoolBeat('offline', []);
@@ -1743,6 +1746,7 @@ let _mbPoolBeatN = 0;
 let _mbPoolErrAt = 0;
 let _mbPoolFailStreak = 0;
 let _mbPoolRetry = null;
+let _mbPoolRetryStatus = '';
 let _mbPoolLineToastAt = 0;
 let _mbPoolJitterDone = false;
 let _mbPoolHoldUntil = 0;
@@ -1824,6 +1828,21 @@ function mbNotePoolLine(up) {
   return mbServerPoolBeat(st, mbPoolCampaignIds());
 }
 
+function mbPoolBeatGate(st, gate) {
+  const status = String(st || '');
+  const g = gate || {};
+  const n = Number(g.n) || 0;
+  const age = Number(g.age) || 0;
+  const gap = Number(g.gap) || 2500;
+  if (status === 'offline' || status === 'break') return n >= 2 ? 'queue' : 'send';
+  if (g.held) return 'drop';
+  if (n >= 2) return 'drop';
+  if (n && age < 4000) return 'drop';
+  if (g.same && age < gap) return 'drop';
+  return 'send';
+}
+// end mbPoolBeatGate
+
 async function mbServerPoolBeat(status, campaigns) {
   if (!window.__mbServerAmd || (typeof _testMode !== 'undefined' && _testMode) || window.__mbPoolSimulate) return;
   if (window._mbDialerPreview) return;
@@ -1838,8 +1857,9 @@ async function mbServerPoolBeat(status, campaigns) {
     .filter((id) => /^[0-9a-f-]{36}$/i.test(id));
   const key = st + '|' + ids.join(',');
   const now = Date.now();
-  // Sekmeler aynı milisaniyede havuza binmesin. Pay yalnız ilk vuruşta.
-  if (!_mbPoolJitterDone) {
+  const stopping = st === 'offline' || st === 'break';
+  // Sekmeler aynı milisaniyede havuza binmesin. Pay yalnız ilk vuruşta. Durdur gecikmesin.
+  if (!_mbPoolJitterDone && !stopping) {
     _mbPoolJitterDone = true;
     const wait = Math.floor(Math.random() * 1500);
     if (wait > 40) {
@@ -1853,13 +1873,24 @@ async function mbServerPoolBeat(status, campaigns) {
       return;
     }
   }
-  if (now < _mbPoolHoldUntil) return;
-  // Yavaş planda koltuk tazeliği 60 sn; yine de nabzı sık tut (teslimat + dial).
-  if (_mbPoolBeatN >= 2) return _mbPoolBeatFlight;
-  if (_mbPoolBeatN && now - _mbPoolBeatAt < 4000) return _mbPoolBeatFlight;
-  // Aynı koltuk/kampanya: başarıda ~2.5 sn; fail streak varsa hemen tekrar dene.
+  // Hazır nabzı 4 sn içinde yenisiyle ezilmesin. Durdur / mola bu aralıkta düşmesin.
   const beatGap = _mbPoolFailStreak > 0 ? 1200 : 2500;
-  if (key === _mbPoolBeatKey && now - _mbPoolBeatAt < beatGap) return;
+  const gate = mbPoolBeatGate(st, {
+    n: _mbPoolBeatN,
+    age: now - _mbPoolBeatAt,
+    gap: beatGap,
+    held: now < _mbPoolHoldUntil,
+    same: key === _mbPoolBeatKey,
+  });
+  if (gate === 'drop') return;
+  if (gate === 'queue') {
+    _mbPoolRetry = [];
+    _mbPoolRetryStatus = st;
+    if (_mbPoolBeatFlight) return _mbPoolBeatFlight;
+    _mbPoolRetry = null;
+    _mbPoolRetryStatus = '';
+  }
+  if (stopping) _mbPoolHoldUntil = 0;
   _mbPoolBeatKey = key;
   _mbPoolBeatAt = now;
   _mbPoolBeatN += 1;
@@ -1888,7 +1919,13 @@ async function mbServerPoolBeat(status, campaigns) {
       }
       _mbPoolFailStreak += 1;
       const slow = /abort|timeout|zaman/i.test(msg);
-      if (slow && _mbPoolFailStreak < 3) return;
+      if (slow && _mbPoolFailStreak < 3) {
+        if (stopping) {
+          _mbPoolRetry = [];
+          _mbPoolRetryStatus = st;
+        }
+        return;
+      }
       mbShowPoolFault(msg);
       if (now - _mbPoolErrAt > 20000 && typeof toast === 'function') {
         _mbPoolErrAt = Date.now();
@@ -1898,8 +1935,17 @@ async function mbServerPoolBeat(status, campaigns) {
       _mbPoolBeatN = Math.max(0, _mbPoolBeatN - 1);
       if (_mbPoolBeatFlight === flight) _mbPoolBeatFlight = null;
       const again = _mbPoolRetry;
+      const againStatus = _mbPoolRetryStatus || status;
       _mbPoolRetry = null;
-      if (again) void mbServerPoolBeat(status, again);
+      _mbPoolRetryStatus = '';
+      if (again) {
+        void mbServerPoolBeat(againStatus, again);
+      } else if (st !== 'offline' && st !== 'break') {
+        const live = typeof dialerStatus !== 'undefined' ? dialerStatus : '';
+        const wantBreak = !!window._mbBreakHeld || window._mbManualHome === 'break' || live === 'break';
+        const wantStop = wantBreak || !!window._mbPoolStopped || live === 'offline';
+        if (wantStop) void mbServerPoolBeat(wantBreak ? 'break' : 'offline', []);
+      }
     }
   })();
   _mbPoolBeatFlight = flight;

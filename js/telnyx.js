@@ -1824,7 +1824,11 @@ function mbOnHopperCall(call) {
   const state = String(call.state || '');
   // Durdur / offline sonrası geç gelen accepted — kart düşmesin, açan tıkanığa yazılsın
   const waveDead = call.__mbCancelled || (call.__mbWaveId != null && Number(call.__mbWaveId) !== Number(_mbWaveId));
-  const agentGone = !call.__mbManual && !call.__mbSupervisor && (dialerStatus === 'offline' || dialerStatus === 'break');
+  const poolCall = !!(call.__mbPool || call.__mbServerHuman);
+  const stopped = !!window._mbPoolStopped || dialerStatus === 'break' || !!window._mbBreakHeld || window._mbManualHome === 'break';
+  const agentGone = !call.__mbManual && !call.__mbSupervisor && (
+    dialerStatus === 'break' || (dialerStatus === 'offline' && (!poolCall || stopped))
+  );
   if (waveDead || agentGone) {
     const answered = state === 'active' || state === 'held' || !!call.sipAnsweredAt;
     const who = call.__mbContact || null;

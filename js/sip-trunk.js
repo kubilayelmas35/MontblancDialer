@@ -606,11 +606,36 @@ function mbSipAnswerNow(session, token) {
   }
 }
 
+// Müşteri zaten hatta. Durdur / mola / canlı görüşme yoksa offline sayfa çağrıyı kesmez.
+function mbPoolSeatCanTake(st, flags) {
+  const status = typeof st === 'string' ? st : '';
+  const f = flags || {};
+  if (status === 'break' || f.breakHeld || f.manualBreak) return false;
+  if (f.stopped) return false;
+  if (status === 'ready') return true;
+  const busy = !!(f.live || f.hopperUp || status === 'on_call' || status === 'wrapping');
+  if (busy) return false;
+  return status === 'calling' || status === 'offline' || status === '';
+}
+// end mbPoolSeatCanTake
+
 function mbPoolInviteAllowed() {
   const st = typeof dialerStatus === 'string' ? dialerStatus : '';
-  if (st === 'ready') return true;
-  if (st === 'calling' && !(typeof _liveCallId !== 'undefined' && _liveCallId) && !(typeof mbHopperStillUp === 'function' && mbHopperStillUp())) return true;
-  return false;
+  return mbPoolSeatCanTake(st, {
+    stopped: !!window._mbPoolStopped,
+    breakHeld: !!window._mbBreakHeld,
+    manualBreak: window._mbManualHome === 'break',
+    live: typeof _liveCallId !== 'undefined' && !!_liveCallId,
+    hopperUp: typeof mbHopperStillUp === 'function' && mbHopperStillUp(),
+  });
+}
+
+function mbPoolWakeForInvite() {
+  if (typeof dialerStatus === 'string' && dialerStatus !== 'offline' && dialerStatus !== '') return;
+  window._mbPoolStopped = false;
+  window._mbFloorHold = '';
+  if (typeof setDialerStatus === 'function') setDialerStatus('ready');
+  if (typeof updateSessionInDB === 'function') updateSessionInDB('ready');
 }
 
 function mbTakeServerAmdCall(session, leg) {
@@ -622,6 +647,10 @@ function mbTakeServerAmdCall(session, leg) {
     mbPoolNote('invite_busy', token, `st=${st}`);
     try { session.terminate(); } catch (e) {}
     return;
+  }
+  if (st === 'offline' || st === '') {
+    mbPoolNote('invite_wake', token, `st=${st}`);
+    mbPoolWakeForInvite();
   }
   mbFastIce(session, token);
   const known = (typeof _hopper !== 'undefined' ? _hopper : []).find((r) => r.server && r.serverToken === token);

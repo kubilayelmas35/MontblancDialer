@@ -106,6 +106,7 @@ function mbApplyRemoteFloor(status) {
   if (busy && next !== 'ready') return false;
   window._mbSelfStatus = next;
   window._mbSelfStatusAt = Date.now();
+  window._mbPoolStopped = next !== 'ready';
   window._mbFloorHold = next === 'ready' ? '' : next;
   window._mbFloorHoldUntil = Date.now() + 12000;
   if (next === 'break') {
