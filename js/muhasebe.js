@@ -946,7 +946,9 @@ async function _getMonthFxRate(fid, ym, fallbackRate, rules) {
   const rate = Number(fetched?.rate || cached?.rate || fallbackRate || 1) || 1;
   const source = fetched?.source || cached?.source || 'manuel';
   _muhPaintFxBanner(rate, source, quoteDate);
-  if (fetched?.rate) {
+  const fxRole = String(typeof currentUser !== 'undefined' ? currentUser?.role : '');
+  const canWriteFx = fxRole === 'super_admin' || fxRole === 'admin' || fxRole === 'firm_admin';
+  if (fetched?.rate && canWriteFx) {
     const body = {
       firm_id: fid,
       period_ym: ym,
@@ -956,20 +958,11 @@ async function _getMonthFxRate(fid, ym, fallbackRate, rules) {
       rate: fetched.rate,
       source: fetched.source,
     };
-    try {
-      const patched = await sb(`payroll_fx_rates?firm_id=eq.${fid}&rate_date=eq.${quoteDate}&base_currency=eq.EUR&quote_currency=eq.TRY`, {
-        method: 'PATCH',
-        prefer: 'return=representation',
-        body: JSON.stringify({ rate: fetched.rate, source: fetched.source, period_ym: ym }),
-      });
-      if (!patched?.length) {
-        await sb('payroll_fx_rates', { method: 'POST', prefer: 'return=minimal', body: JSON.stringify(body) });
-      }
-    } catch (_) {
-      try {
-        await sb('payroll_fx_rates', { method: 'POST', prefer: 'return=minimal', body: JSON.stringify(body) });
-      } catch (__) {}
-    }
+    await sb('payroll_fx_rates?on_conflict=firm_id,rate_date,base_currency,quote_currency', {
+      method: 'POST',
+      prefer: 'resolution=merge-duplicates,return=minimal',
+      body: JSON.stringify(body),
+    }).catch(() => {});
   }
   return rate;
 }

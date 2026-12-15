@@ -233,7 +233,7 @@ async function mbFetchAll(path, opts) {
 }
 
 // Dialer / kart için yeterli kolon — select=* yerine
-const MB_CONTACT_CARD_SELECT = 'id,firm_id,campaign_id,queue_id,phone,phone2,cc,vorwahl,first_name,last_name,plz,city,address,house_no,notes,status,attempt_count,last_called_at,locked_by,is_adhoc,extra';
+const MB_CONTACT_CARD_SELECT = 'id,firm_id,campaign_id,queue_id,phone,phone2,first_name,last_name,plz,city,address,notes,status,attempt_count,last_called_at,locked_by,extra';
 const MB_CONTACT_CARD_SELECT_Q = `${MB_CONTACT_CARD_SELECT},queues(name,status)`;
 
 const _sbLane = { n: 0, q: [], urgent: [] };
@@ -569,8 +569,11 @@ await sb(`agent_sessions?agent_id=eq.${data.agent_id}`, {
 method:'PATCH', prefer:'return=minimal', body:JSON.stringify(data)
 });
 } else {
-await sb('agent_sessions', {
-method:'POST', prefer:'return=minimal', body:JSON.stringify(data)
+if (!data.firm_id && data.agent_id && typeof currentUser !== 'undefined' && currentUser?.id === data.agent_id && currentUser.firm_id) {
+  data.firm_id = currentUser.firm_id;
+}
+await sb('agent_sessions?on_conflict=agent_id', {
+method:'POST', prefer:'resolution=merge-duplicates,return=minimal', body:JSON.stringify(data)
 });
 }
 mbLogStatusChange(data, prev).catch(() => {});
