@@ -862,6 +862,7 @@ async function mbPingProbeLine() {
   if (wss) {
     try {
       const raw = await mbPingWsHandshake(wss);
+      // WSS açılışı TLS+el sıkışması ≈ 3 RTT
       return { ms: mbPingToRtt(raw), raw, host: mbPingHostOf(wss), via: 'ws' };
     } catch (e) {
       lastErr = String(e?.message || e || 'ws');
@@ -869,10 +870,13 @@ async function mbPingProbeLine() {
   }
   if (http) {
     try {
-      // httpstatus hafif; no-cors süre ölçer (yanıt gövdesi gerekmez).
+      // HTTP süresi zaten gidiş-dönüş; /3 uygulanmaz (yoksa 60→20 gibi şişer).
       const probe = `${http.replace(/\/?$/, '/') }httpstatus`;
       const raw = await mbPingHttpSample(probe, { mode: 'no-cors' });
-      return { ms: mbPingToRtt(raw), raw, host: mbPingHostOf(http), via: 'http', note: lastErr };
+      const note = lastErr
+        ? (typeof t === 'function' ? t('tb.ping.line_http_fallback') : 'WSS yok, HTTP ile ölçüldü')
+        : '';
+      return { ms: Math.max(1, Math.round(raw)), raw, host: mbPingHostOf(http), via: 'http', note };
     } catch (e) {
       lastErr = [lastErr, String(e?.message || e || 'http')].filter(Boolean).join(' → ');
     }
