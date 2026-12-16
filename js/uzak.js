@@ -290,13 +290,18 @@ function uzakPaint(data) {
     </div>`);
   }
   const sub = document.querySelector('#page-uzak .page-sub');
-  if (sub) sub.textContent = t(data.super ? 'uzak.sub_super' : 'uzak.sub');
-  parts.push(`<div class="card-sub" style="margin:0 0 10px">${escapeHtml(t('uzak.open_hint'))}</div>`);
+  if (sub) {
+    const subKey = !data.can_ask ? 'uzak.sub_agent' : (data.super ? 'uzak.sub_super' : 'uzak.sub');
+    sub.textContent = t(subKey);
+  }
   if (!data.can_ask) {
-    parts.push(`<div class="card" style="padding:16px">${escapeHtml(t('uzak.wait_here'))}</div>`);
-  } else if (!rows.length) {
-    parts.push(`<div class="card" style="padding:16px">${escapeHtml(t('uzak.empty'))}</div>`);
+    parts.push(`<div class="card" style="padding:16px">${escapeHtml(t('uzak.about_agent'))}</div>`);
   } else {
+    parts.push(`<div class="card" style="padding:14px 16px;margin-bottom:12px">${escapeHtml(t(data.super ? 'uzak.about_super' : 'uzak.about_admin'))}</div>`);
+  }
+  if (data.can_ask && !rows.length) {
+    parts.push(`<div class="card" style="padding:16px">${escapeHtml(t('uzak.empty'))}</div>`);
+  } else if (data.can_ask) {
     const showFirm = !!data.super;
     const body = rows.map((row) => `<div class="link-row">
       <div class="link-name">${escapeHtml(row.name || '')}</div>
