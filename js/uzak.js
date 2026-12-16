@@ -4,6 +4,39 @@ function uzakLit(value) {
   return String(value || '').replace(/[^A-Za-z0-9+/=.:_-]/g, '');
 }
 
+function uzakB64(text) {
+  const bytes = new TextEncoder().encode(text);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 1) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
+function uzakInstaller(pack) {
+  const b64 = uzakB64(uzakScript(pack).replace(/^\uFEFF/, ''));
+  const chunks = b64.match(/.{1,1500}/g) || [];
+  const sets = chunks.map((chunk, index) => (
+    index === 0 ? `set "CALLINK_B64=${chunk}"` : `set "CALLINK_B64=%CALLINK_B64%${chunk}"`
+  ));
+  return [
+    '@echo off',
+    'rem Callink. Cift tikla. Windows sorarsa Evet.',
+    'setlocal',
+    'net session >nul 2>&1',
+    'if errorlevel 1 (',
+    '  powershell -NoProfile -ExecutionPolicy Bypass -Command "Start-Process \'%~f0\' -Verb RunAs"',
+    '  exit /b',
+    ')',
+    ...sets,
+    'powershell -NoProfile -ExecutionPolicy Bypass -Command "$p=Join-Path $env:TEMP \'callink-setup.ps1\'; [IO.File]::WriteAllText($p, [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:CALLINK_B64))); & $p; exit $LASTEXITCODE"',
+    'if errorlevel 1 (',
+    '  echo.',
+    '  echo Kurulum olmadi.',
+    '  pause',
+    ')',
+    '',
+  ].join('\r\n');
+}
+
 function uzakSaveFile(name, text) {
   const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
   const link = document.createElement('a');
@@ -199,7 +232,7 @@ async function uzakDownload() {
       toast(pack?.error === 'key' ? t('uzak.need_key') : t('uzak.fail'), 'err');
       return;
     }
-    uzakSaveFile('Callink.ps1', uzakScript(pack));
+    uzakSaveFile('Callink.cmd', uzakInstaller(pack));
     toast(t('uzak.down_hint'), 'ok', 6000);
   } catch (_) {
     toast(t('uzak.fail'), 'err');
