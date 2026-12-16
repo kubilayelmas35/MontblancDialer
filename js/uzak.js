@@ -243,11 +243,7 @@ function uzakLaunch(row) {
     params.unshift(`key=${encodeURIComponent(key)}`);
   }
   href += `?${params.join('&')}`;
-  const link = document.createElement('a');
-  link.href = href;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
+  window.location.href = href;
 }
 
 function uzakWhen(iso) {
@@ -499,7 +495,7 @@ async function uzakWatchOnce() {
       if (row.status !== 'approved' || window._uzakTold?.[row.id]) return;
       window._uzakTold = window._uzakTold || {};
       window._uzakTold[row.id] = true;
-      toast(`${row.name || ''} · ${t('uzak.connect')}`, 'ok', 5000);
+      if (row.id) void uzakOpen(row.id);
     });
   } catch (_) {
   } finally {
