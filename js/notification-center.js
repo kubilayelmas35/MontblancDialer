@@ -408,7 +408,7 @@ async function loadNotificationCenter() {
 
   const ownAppts = notifOwnApptsOnly();
   try {
-    if (ownAppts) throw new Error('skip');
+    if (ownAppts || window.MB_CHAT_ENABLED === false) throw new Error('skip');
     const chat = await sb(`chat_messages?${ff}order=created_at.desc&limit=5`).catch(() => []);
     const senderIds = [...new Set((chat || []).map((x) => x.sender_id).filter(Boolean))];
     let names = {};

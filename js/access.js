@@ -51,7 +51,6 @@ const MB_CHROME = [
   { id: 'tb-live-btn', roles: ['admin', 'super_admin', 'firm_admin'] },
   { id: 'sb-settings', roles: ['super_admin'] },
   { id: 'mesai-settings-card', roles: ['admin', 'super_admin', 'firm_admin'] },
-  { id: 'chat-settings-card', roles: ['admin', 'super_admin', 'firm_admin'] },
   { id: 'field-settings-card', roles: ['admin', 'super_admin', 'firm_admin'] },
   { id: 'notif-settings-card', roles: ['admin', 'super_admin', 'firm_admin', 'agent'] },
   { id: 'feature-flags-card', roles: ['super_admin'] },

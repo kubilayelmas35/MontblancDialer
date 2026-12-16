@@ -2,6 +2,8 @@
 // Ekip sohbeti — Realtime, global (süper admin), grup üyeleri, gelişmiş UI
 // ─────────────────────────────────────────────
 
+window.MB_CHAT_ENABLED = false;
+
 let _chatOpen = false;
 let _chatMode = 'firm'; // 'firm' | 'global'
 let _chatGroups = [];
@@ -215,6 +217,8 @@ function setChatMode(mode) {
 
 async function initChat() {
   const root = document.getElementById('team-chat-root');
+  if (root) root.style.display = 'none';
+  if (!window.MB_CHAT_ENABLED) return;
   const fab = document.getElementById('team-chat-fab');
   if (!root || !fab || !currentUser) return;
   fab.onclick = () => {

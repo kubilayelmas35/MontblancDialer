@@ -20,6 +20,8 @@ function defaultChatSettingsForm() {
 
 async function loadChatSettingsPage() {
   const card = document.getElementById('chat-settings-card');
+  if (card) card.style.display = 'none';
+  if (!window.MB_CHAT_ENABLED) return;
   if (!card) return;
 
   const role = currentUser?.role || '';
