@@ -217,6 +217,11 @@ if (Test-Path $icoPath) {
   } catch {
     Write-Host $_.Exception.Message
   }
+  $trayDir = Join-Path (Split-Path $rd) 'data\\flutter_assets\\assets'
+  New-Item -ItemType Directory -Force -Path $trayDir | Out-Null
+  try {
+    Invoke-WebRequest -UseBasicParsing -Uri 'https://callin.one/brand/callink-tray.png' -OutFile (Join-Path $trayDir 'icon.png')
+  } catch {}
   Start-Service -Name RustDesk -ErrorAction SilentlyContinue
 }
 Write-Host "Callink kuruldu. Masa no: $id"
