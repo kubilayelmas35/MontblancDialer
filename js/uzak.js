@@ -14,8 +14,9 @@ function uzakB64(text) {
 function uzakInstaller(pack) {
   const b64 = uzakB64(uzakScript(pack).replace(/^\uFEFF/, ''));
   const chunks = b64.match(/.{1,1500}/g) || [];
-  const sets = chunks.map((chunk, index) => (
-    index === 0 ? `set "CALLINK_B64=${chunk}"` : `set "CALLINK_B64=%CALLINK_B64%${chunk}"`
+  // cmd tek satırda 8191 karakter taşır. Tüm betiği bir değişkende birleştirmek son parçayı keser.
+  const parts = chunks.map((chunk, index) => (
+    `${index === 0 ? '>' : '>>'} "%TEMP%\\callink.b64" echo(${chunk}`
   ));
   return [
     '@echo off',
@@ -32,8 +33,8 @@ function uzakInstaller(pack) {
     '  exit /b',
     ')',
     'echo Callink kuruluyor. Bu pencereyi kapatma.',
-    ...sets,
-    'powershell -NoProfile -ExecutionPolicy Bypass -Command "try { $p=Join-Path $env:TEMP \'callink-setup.ps1\'; [IO.File]::WriteAllText($p, [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:CALLINK_B64))); & $p; if ($LASTEXITCODE) { exit $LASTEXITCODE } } catch { Write-Host $_.Exception.Message; exit 1 }"',
+    ...parts,
+    'powershell -NoProfile -ExecutionPolicy Bypass -Command "try { $f=Join-Path $env:TEMP \'callink.b64\'; $b=((Get-Content -LiteralPath $f -Raw) -replace \'\\s\',\'\'); $p=Join-Path $env:TEMP \'callink-setup.ps1\'; [IO.File]::WriteAllText($p, [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($b))); Remove-Item -LiteralPath $f -ErrorAction SilentlyContinue; & $p; if ($LASTEXITCODE) { exit $LASTEXITCODE } } catch { Write-Host $_.Exception.Message; exit 1 }"',
     'echo.',
     'if errorlevel 1 (echo Kurulum olmadi. Bu pencerenin fotografini gonderin.) else (echo Kurulum bitti.)',
     'pause',
