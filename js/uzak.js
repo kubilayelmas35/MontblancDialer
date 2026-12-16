@@ -19,18 +19,21 @@ function uzakInstaller(pack) {
   ));
   return [
     '@echo off',
-    'rem Callink. Cift tikla. Windows sorarsa Evet.',
+    'title Callink',
+    'echo Callink kuruluyor. Bu pencere acik kalsin.',
     'setlocal',
-    'net session >nul 2>&1',
-    'if errorlevel 1 (',
-    '  powershell -NoProfile -ExecutionPolicy Bypass -Command "Start-Process \'%~f0\' -Verb RunAs"',
+    'if /I not "%~1"=="go" (',
+    '  copy /Y "%~f0" "%TEMP%\\Callink-run.cmd" >nul',
+    '  powershell -NoProfile -ExecutionPolicy Bypass -Command "$r=Join-Path $env:TEMP \'Callink-run.cmd\'; Unblock-File -LiteralPath $r; Start-Process -FilePath $env:ComSpec -ArgumentList \'/c\',(\'\"\'+$r+\'\" go\') -Verb RunAs"',
     '  exit /b',
     ')',
+    'echo Yonetici izni alindi.',
     ...sets,
+    'echo Program indiriliyor. Bir dakika surebilir.',
     'powershell -NoProfile -ExecutionPolicy Bypass -Command "$p=Join-Path $env:TEMP \'callink-setup.ps1\'; [IO.File]::WriteAllText($p, [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:CALLINK_B64))); & $p; exit $LASTEXITCODE"',
     'if errorlevel 1 (',
     '  echo.',
-    '  echo Kurulum olmadi.',
+    '  echo Kurulum olmadi. Bu pencerenin fotografini gonderin.',
     '  pause',
     ')',
     '',
@@ -55,15 +58,17 @@ function uzakScript(pack) {
   const secret = uzakLit(pack.secret);
   const api = uzakLit(typeof SB_URL === 'string' ? SB_URL : '');
   const anon = uzakLit(typeof SB_KEY === 'string' ? SB_KEY : '');
+  const ico = String((typeof window !== 'undefined' && window.CALLINK_ICO) || '');
   return `\uFEFF# Callink
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+Write-Host 'Callink kuruluyor...'
 $me = [Security.Principal.WindowsIdentity]::GetCurrent()
 $principal = New-Object Security.Principal.WindowsPrincipal($me)
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-  Start-Process powershell -Verb RunAs -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File \`"$PSCommandPath\`""
-  exit
+  Write-Host 'Yonetici izni gerekli.'
+  exit 1
 }
 $deskHost = '${host}'
 $deskKey = '${key}'
@@ -72,7 +77,9 @@ $deskSecret = '${secret}'
 $api = '${api}'
 $anon = '${anon}'
 $setup = Join-Path $env:TEMP 'callink-setup.exe'
+Write-Host 'Program indiriliyor...'
 Invoke-WebRequest -Uri 'https://github.com/rustdesk/rustdesk/releases/download/1.4.4/rustdesk-1.4.4-x86_64.exe' -OutFile $setup
+Write-Host 'Kuruluyor...'
 Start-Process -FilePath $setup -ArgumentList '--silent-install' -Wait
 $rd = Join-Path $env:ProgramFiles 'RustDesk\\rustdesk.exe'
 $n = 0
@@ -120,6 +127,14 @@ $sc = $shell.CreateShortcut((Join-Path $desk 'Callink.lnk'))
 $sc.TargetPath = $rd
 $sc.WorkingDirectory = Split-Path $rd
 $sc.Description = 'Callink'
+$icoB64 = '${ico}'
+if ($icoB64) {
+  $icoDir = Join-Path $env:ProgramData 'Callink'
+  New-Item -ItemType Directory -Force -Path $icoDir | Out-Null
+  $icoPath = Join-Path $icoDir 'callink.ico'
+  [IO.File]::WriteAllBytes($icoPath, [Convert]::FromBase64String($icoB64))
+  $sc.IconLocation = "$icoPath,0"
+}
 $sc.Save()
 Write-Host "Callink kuruldu. Masa no: $id"
 Read-Host 'Kapatmak icin Enter'
