@@ -81,7 +81,7 @@ function Find-CallinkRd {
     (Join-Path $env:ProgramFiles 'RustDesk\\rustdesk.exe'),
     (Join-Path \${env:ProgramFiles(x86)} 'RustDesk\\rustdesk.exe')
   )) {
-    if ((Test-Path $p) -and ((Get-Item $p).Length -gt 1000000)) { return $p }
+    if ((Test-Path $p) -and ((Get-Item $p).Length -gt 1024)) { return $p }
   }
   return $null
 }
