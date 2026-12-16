@@ -20,22 +20,23 @@ function uzakInstaller(pack) {
   return [
     '@echo off',
     'title Callink',
-    'echo Callink kuruluyor. Bu pencere acik kalsin.',
-    'setlocal',
-    'if /I not "%~1"=="go" (',
-    '  copy /Y "%~f0" "%TEMP%\\Callink-run.cmd" >nul',
-    '  powershell -NoProfile -ExecutionPolicy Bypass -Command "$r=Join-Path $env:TEMP \'Callink-run.cmd\'; Unblock-File -LiteralPath $r; Start-Process -FilePath $env:ComSpec -ArgumentList \'/c\',(\'\"\'+$r+\'\" go\') -Verb RunAs"',
+    'setlocal EnableExtensions',
+    'for %%I in ("%~f0") do set "SELF=%%~fI"',
+    'for %%I in ("%TEMP%\\Callink-run.cmd") do set "RUN=%%~fI"',
+    'if /I not "%SELF%"=="%RUN%" (',
+    '  echo Callink yonetici izni isteyecek. Evet de.',
+    '  copy /Y "%SELF%" "%RUN%" >nul',
+    '  powershell -NoProfile -ExecutionPolicy Bypass -Command "$r=Join-Path $env:TEMP \'Callink-run.cmd\'; Unblock-File -LiteralPath $r; Start-Process -FilePath $r -Verb RunAs"',
+    '  echo Asil pencere ayrica acilir. Bu pencere kapanabilir.',
+    '  timeout /t 4 /nobreak >nul',
     '  exit /b',
     ')',
-    'echo Yonetici izni alindi.',
+    'echo Callink kuruluyor. Bu pencereyi kapatma.',
     ...sets,
-    'echo Program indiriliyor. Bir dakika surebilir.',
-    'powershell -NoProfile -ExecutionPolicy Bypass -Command "$p=Join-Path $env:TEMP \'callink-setup.ps1\'; [IO.File]::WriteAllText($p, [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:CALLINK_B64))); & $p; exit $LASTEXITCODE"',
-    'if errorlevel 1 (',
-    '  echo.',
-    '  echo Kurulum olmadi. Bu pencerenin fotografini gonderin.',
-    '  pause',
-    ')',
+    'powershell -NoProfile -ExecutionPolicy Bypass -Command "try { $p=Join-Path $env:TEMP \'callink-setup.ps1\'; [IO.File]::WriteAllText($p, [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:CALLINK_B64))); & $p; if ($LASTEXITCODE) { exit $LASTEXITCODE } } catch { Write-Host $_.Exception.Message; exit 1 }"',
+    'echo.',
+    'if errorlevel 1 (echo Kurulum olmadi. Bu pencerenin fotografini gonderin.) else (echo Kurulum bitti.)',
+    'pause',
     '',
   ].join('\r\n');
 }
@@ -58,7 +59,6 @@ function uzakScript(pack) {
   const secret = uzakLit(pack.secret);
   const api = uzakLit(typeof SB_URL === 'string' ? SB_URL : '');
   const anon = uzakLit(typeof SB_KEY === 'string' ? SB_KEY : '');
-  const ico = String((typeof window !== 'undefined' && window.CALLINK_ICO) || '');
   return `\uFEFF# Callink
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -77,13 +77,14 @@ $deskSecret = '${secret}'
 $api = '${api}'
 $anon = '${anon}'
 $setup = Join-Path $env:TEMP 'callink-setup.exe'
-Write-Host 'Program indiriliyor...'
-Invoke-WebRequest -Uri 'https://github.com/rustdesk/rustdesk/releases/download/1.4.4/rustdesk-1.4.4-x86_64.exe' -OutFile $setup
+Write-Host 'Program indiriliyor. Bir dakika surebilir...'
+Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/rustdesk/rustdesk/releases/download/1.4.4/rustdesk-1.4.4-x86_64.exe' -OutFile $setup
 Write-Host 'Kuruluyor...'
 Start-Process -FilePath $setup -ArgumentList '--silent-install' -Wait
 $rd = Join-Path $env:ProgramFiles 'RustDesk\\rustdesk.exe'
+if (-not (Test-Path $rd)) { $rd = Join-Path \${env:ProgramFiles(x86)} 'RustDesk\\rustdesk.exe' }
 $n = 0
-while (-not (Test-Path $rd) -and $n -lt 20) {
+while (-not (Test-Path $rd) -and $n -lt 60) {
   Start-Sleep -Seconds 1
   $n++
 }
@@ -114,12 +115,19 @@ foreach ($dir in $dirs) {
 }
 Restart-Service -Name RustDesk -ErrorAction SilentlyContinue
 Start-Sleep -Seconds 2
-$raw = (& $rd --get-id | Out-String)
 $id = ''
-if ($raw -match '[0-9A-Za-z_]{6,32}') { $id = $Matches[0] }
-if (-not $id) { Write-Host 'Masa numarasi okunamadi'; exit 1 }
+$try = 0
+while (-not $id -and $try -lt 5) {
+  $raw = (& $rd --get-id | Out-String)
+  if ($raw -match '\\d{6,32}') { $id = $Matches[0] }
+  if (-not $id) { Start-Sleep -Seconds 2 }
+  $try++
+}
+if (-not $id) { Write-Host 'Masa numarasi okunamadi'; Write-Host $raw; exit 1 }
+Write-Host "Masa no: $id"
 $body = @{ p_token = $deskToken; p_desk_id = $id; p_hostname = $env:COMPUTERNAME } | ConvertTo-Json -Compress
-Invoke-RestMethod -Method Post -Uri ($api + '/rest/v1/rpc/mb_uzak_pair') -Headers @{ apikey = $anon; Authorization = "Bearer $anon" } -ContentType 'application/json' -Body $body | Out-Null
+$pair = Invoke-RestMethod -Method Post -Uri ($api + '/rest/v1/rpc/mb_uzak_pair') -Headers @{ apikey = $anon; Authorization = "Bearer $anon" } -ContentType 'application/json' -Body $body
+if ($pair.error) { Write-Host "Kayit olmadi: $($pair.error)"; exit 1 }
 $desk = Join-Path $env:Public 'Desktop'
 if (-not (Test-Path $desk)) { $desk = [Environment]::GetFolderPath('Desktop') }
 $shell = New-Object -ComObject WScript.Shell
@@ -127,17 +135,15 @@ $sc = $shell.CreateShortcut((Join-Path $desk 'Callink.lnk'))
 $sc.TargetPath = $rd
 $sc.WorkingDirectory = Split-Path $rd
 $sc.Description = 'Callink'
-$icoB64 = '${ico}'
-if ($icoB64) {
-  $icoDir = Join-Path $env:ProgramData 'Callink'
-  New-Item -ItemType Directory -Force -Path $icoDir | Out-Null
-  $icoPath = Join-Path $icoDir 'callink.ico'
-  [IO.File]::WriteAllBytes($icoPath, [Convert]::FromBase64String($icoB64))
+$icoDir = Join-Path $env:ProgramData 'Callink'
+New-Item -ItemType Directory -Force -Path $icoDir | Out-Null
+$icoPath = Join-Path $icoDir 'callink.ico'
+try {
+  Invoke-WebRequest -UseBasicParsing -Uri 'https://callin.one/brand/callink.ico' -OutFile $icoPath
   $sc.IconLocation = "$icoPath,0"
-}
+} catch {}
 $sc.Save()
 Write-Host "Callink kuruldu. Masa no: $id"
-Read-Host 'Kapatmak icin Enter'
 `;
 }
 
