@@ -927,6 +927,7 @@ const attemptBadge = document.getElementById('cust-attempt-badge');
 if (attemptBadge && typeof currentContact !== 'undefined' && currentContact && typeof uqSay === 'function') {
   attemptBadge.textContent = uqSay('dial.attempt', '{n}. arama', { n: currentContact.attempt_count || 1 });
 }
+if (typeof mbRepaintDashLang === 'function') mbRepaintDashLang();
 if (typeof mbPaintDialerStatusLabel === 'function') mbPaintDialerStatusLabel();
 const micEl = document.getElementById('mic-status');
 if (micEl && typeof updateMicStatus === 'function') updateMicStatus(micEl.classList.contains('is-on'));
@@ -1278,7 +1279,7 @@ if (typeof loadMascotSettingsForm === 'function') loadMascotSettingsForm();
 
 // ── INIT ─────────────────────────────────────
 document.getElementById('dash-date').textContent =
-new Date().toLocaleDateString('tr-TR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+new Date().toLocaleDateString(typeof mbLocale === 'function' ? mbLocale() : 'tr-TR', {weekday:'long',day:'numeric',month:'long',year:'numeric'});
 
 // Takvim overlay'dan gelen mesajları dinle
 window.addEventListener('message', (e) => {

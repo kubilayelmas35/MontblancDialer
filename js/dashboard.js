@@ -2152,6 +2152,35 @@ function _logMonthKey(log) {
   return day.length >= 7 ? day.slice(0, 7) : '';
 }
 
+function mbRepaintDashLang() {
+  const de = currentLang === 'de';
+  const range = document.querySelector('.dash-range-btn.active')?.getAttribute('data-dash-range') || 'today';
+  if (typeof _dashUpdateStatLabels === 'function') _dashUpdateStatLabels(range);
+  if (typeof _dashUpdateCardTitles === 'function') _dashUpdateCardTitles(range);
+  const date = document.getElementById('dash-date');
+  if (date && typeof mbLocale === 'function') {
+    date.textContent = new Date().toLocaleDateString(mbLocale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  }
+  const appt = document.getElementById('d-appt-m');
+  if (appt) {
+    const raw = String(appt.textContent || '');
+    const hit = raw.match(/([\d.]+)\s*%|%\s*([\d.]+)/);
+    const n = hit ? (hit[1] || hit[2]) : '0';
+    appt.textContent = de ? `${n}% Quote` : `%${n} dönüşüm`;
+  }
+  const talk = document.getElementById('d-talk');
+  if (talk) {
+    const n = (String(talk.textContent || '').match(/(\d+)/) || [])[1] || '0';
+    talk.textContent = de ? `${n} Min` : `${n}dk`;
+  }
+  const avg = document.getElementById('d-avg');
+  if (avg) {
+    const n = (String(avg.textContent || '').match(/(\d+)/) || [])[1] || '0';
+    avg.textContent = de ? `Ø ${n}s/Anruf` : `ort. ${n}sn/çağrı`;
+  }
+  if (typeof _paintDashLive === 'function') _paintDashLive();
+}
+
 function _dashUpdateStatLabels(rangeKey) {
   const isTr = currentLang === 'tr';
   const calls = document.getElementById('stat-lbl-calls');
