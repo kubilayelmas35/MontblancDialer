@@ -271,14 +271,10 @@ function uzakPaint(data) {
   if (!host) return;
   const ready = !!data.ready;
   const rows = Array.isArray(data.rows) ? data.rows : [];
-  const btn = document.getElementById('uzak-install-btn');
-  if (btn) btn.disabled = !ready;
+  uzakPaintInstall(data);
   const parts = [];
-  if (!ready) {
-    parts.push(`<div class="card" style="padding:14px 16px;margin-bottom:12px">${escapeHtml(t('uzak.need_key'))}</div>`);
-  }
-  if (data.super) {
-    const hint = ready ? t('uzak.key_have') : t('uzak.key_hint');
+  if (data.super && !ready) {
+    const hint = t('uzak.key_hint');
     parts.push(`<div class="card" style="padding:14px 16px;margin-bottom:12px">
       <div class="card-title">${escapeHtml(t('uzak.key_title'))}</div>
       <div class="card-sub" style="margin:6px 0 10px">${escapeHtml(hint)}</div>
@@ -343,8 +339,26 @@ async function uzakDownload() {
   } catch (_) {
     toast(t('uzak.fail'), 'err');
   } finally {
-    if (btn) btn.disabled = !window._uzakView?.ready;
+    uzakPaintInstall(window._uzakView || {});
   }
+}
+
+function uzakPaintInstall(data) {
+  const btn = document.getElementById('uzak-install-btn');
+  if (!btn) return;
+  if (data.installed) {
+    btn.disabled = true;
+    btn.onclick = null;
+    btn.setAttribute('data-tr', 'Kurulu');
+    btn.setAttribute('data-de', 'Installiert');
+    btn.textContent = t('uzak.installed');
+    return;
+  }
+  btn.disabled = !data.ready;
+  btn.onclick = uzakDownload;
+  btn.setAttribute('data-tr', 'Callink kur');
+  btn.setAttribute('data-de', 'Callink installieren');
+  btn.textContent = t('uzak.install');
 }
 
 async function uzakSaveKey() {
