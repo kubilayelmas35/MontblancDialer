@@ -76,19 +76,45 @@ $deskToken = '${token}'
 $deskSecret = '${secret}'
 $api = '${api}'
 $anon = '${anon}'
-$setup = Join-Path $env:TEMP 'callink-setup.exe'
-Write-Host 'Program indiriliyor. Bir dakika surebilir...'
-Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/rustdesk/rustdesk/releases/download/1.4.4/rustdesk-1.4.4-x86_64.exe' -OutFile $setup
-Write-Host 'Kuruluyor...'
-Start-Process -FilePath $setup -ArgumentList '--silent-install' -Wait
-$rd = Join-Path $env:ProgramFiles 'RustDesk\\rustdesk.exe'
-if (-not (Test-Path $rd)) { $rd = Join-Path \${env:ProgramFiles(x86)} 'RustDesk\\rustdesk.exe' }
-$n = 0
-while (-not (Test-Path $rd) -and $n -lt 60) {
-  Start-Sleep -Seconds 1
-  $n++
+function Find-CallinkRd {
+  foreach ($p in @(
+    (Join-Path $env:ProgramFiles 'RustDesk\\rustdesk.exe'),
+    (Join-Path \${env:ProgramFiles(x86)} 'RustDesk\\rustdesk.exe')
+  )) {
+    if ((Test-Path $p) -and ((Get-Item $p).Length -gt 1000000)) { return $p }
+  }
+  return $null
 }
-if (-not (Test-Path $rd)) { Write-Host 'RustDesk kurulamadi'; exit 1 }
+$rd = Find-CallinkRd
+if ($rd) {
+  Write-Host 'Program zaten var. Ayarlaniyor...'
+} else {
+  $setup = Join-Path $env:TEMP 'callink-setup.exe'
+  Write-Host 'Program indiriliyor. Bir dakika surebilir...'
+  Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/rustdesk/rustdesk/releases/download/1.4.4/rustdesk-1.4.4-x86_64.exe' -OutFile $setup
+  Unblock-File -LiteralPath $setup
+  Write-Host 'Kuruluyor. Bu adim birkac dakika surebilir...'
+  Start-Process -FilePath $setup -ArgumentList '--silent-install' | Out-Null
+  $n = 0
+  while (-not $rd -and $n -lt 90) {
+    Start-Sleep -Seconds 3
+    $n += 3
+    Write-Host "Kurulum suruyor... $n sn"
+    $rd = Find-CallinkRd
+  }
+}
+if (-not $rd) { Write-Host 'RustDesk kurulamadi'; exit 1 }
+$last = 0
+$stable = 0
+$n = 0
+while ($stable -lt 2 -and $n -lt 30) {
+  $len = (Get-Item $rd).Length
+  if ($len -eq $last -and $len -gt 1000000) { $stable++ } else { $stable = 0 }
+  $last = $len
+  Start-Sleep -Seconds 2
+  $n += 2
+}
+Get-Process -Name 'callink-setup' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 $toml = @"
 rendezvous_server = '${host}:21116'
 nat_type = 1
@@ -107,19 +133,44 @@ foreach ($dir in $dirs) {
   New-Item -ItemType Directory -Force -Path $dir | Out-Null
   Set-Content -Path (Join-Path $dir 'RustDesk2.toml') -Value $toml -Encoding UTF8
 }
+$svc = Get-Service -Name RustDesk -ErrorAction SilentlyContinue
+if (-not $svc) {
+  Write-Host 'Servis kuruluyor...'
+  Start-Process -FilePath $rd -ArgumentList '--install-service' | Out-Null
+  $n = 0
+  while (-not (Get-Service -Name RustDesk -ErrorAction SilentlyContinue) -and $n -lt 40) {
+    Start-Sleep -Seconds 2
+    $n += 2
+    Write-Host "Servis bekleniyor... $n sn"
+  }
+}
 Restart-Service -Name RustDesk -ErrorAction SilentlyContinue
 Start-Sleep -Seconds 2
-& $rd --password $deskSecret | Out-Null
+try {
+  $pw = Start-Process -FilePath $rd -ArgumentList @('--password', $deskSecret) -PassThru -WindowStyle Hidden
+  if (-not $pw.WaitForExit(20000)) { Stop-Process -Id $pw.Id -Force -ErrorAction SilentlyContinue }
+} catch {
+  Write-Host $_.Exception.Message
+}
 foreach ($dir in $dirs) {
   Set-Content -Path (Join-Path $dir 'RustDesk2.toml') -Value $toml -Encoding UTF8
 }
 Restart-Service -Name RustDesk -ErrorAction SilentlyContinue
 Start-Sleep -Seconds 2
 $id = ''
+$raw = ''
 $try = 0
 while (-not $id -and $try -lt 5) {
-  $raw = (& $rd --get-id | Out-String)
-  if ($raw -match '\\d{6,32}') { $id = $Matches[0] }
+  try {
+    $out = Join-Path $env:TEMP 'callink-id.txt'
+    Remove-Item $out -ErrorAction SilentlyContinue
+    $p = Start-Process -FilePath $rd -ArgumentList '--get-id' -PassThru -WindowStyle Hidden -RedirectStandardOutput $out
+    if (-not $p.WaitForExit(15000)) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
+    $raw = Get-Content $out -Raw -ErrorAction SilentlyContinue
+    if ($raw -match '\\d{6,32}') { $id = $Matches[0] }
+  } catch {
+    Write-Host $_.Exception.Message
+  }
   if (-not $id) { Start-Sleep -Seconds 2 }
   $try++
 }
