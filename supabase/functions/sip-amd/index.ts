@@ -300,6 +300,23 @@ async function queueQcLegs(admin: ReturnType<typeof createClient>, firmId: strin
   }
 }
 
+async function noteStall(
+  admin: ReturnType<typeof createClient>,
+  firmId: string,
+  agentId: string | null,
+  kind: string,
+  ms: number | null,
+  detail: string,
+) {
+  await admin.rpc('mb_ops_stall', {
+    p_firm: firmId,
+    p_agent: agentId,
+    p_kind: kind,
+    p_ms: ms == null ? null : Math.round(ms),
+    p_detail: detail.slice(0, 180),
+  }).catch(() => {});
+}
+
 async function drivePool(admin: ReturnType<typeof createClient>, ami: Ami, trunk: string, firmId: string, plan: Record<string, any>) {
   const dial = Array.isArray(plan.dial) ? plan.dial as Record<string, string>[] : [];
   const deliver = (Array.isArray(plan.deliver) ? plan.deliver as Record<string, string>[] : []).filter((row) => clean(row.channel, 160) && onlyDigits(String(row.extension || '')));
@@ -334,18 +351,31 @@ async function drivePool(admin: ReturnType<typeof createClient>, ami: Ami, trunk
     batches.push(['Action: Hangup', `Channel: ${clean(row.channel, 160)}`]);
   });
   let results: Record<string, string>[] = [];
+  let amiMs = 0;
   if (batches.length) {
+    const t0 = Date.now();
     try {
       results = await amiMany(ami, batches);
+      amiMs = Date.now() - t0;
     } catch (e) {
+      amiMs = Date.now() - t0;
+      await noteStall(admin, firmId, null, 'pbx_down', amiMs, String((e as Error)?.message || 'ami'));
       return { ok: false, error: String((e as Error)?.message || 'ami'), offer: plan.offer || null, waiting: plan.waiting || 0, ringing: plan.ringing || 0 };
     }
+    if (amiMs >= 1000) await noteStall(admin, firmId, null, 'pbx_slow', amiMs, `hetzner ${batches.length}`);
   }
+  let notedFail = false;
+  const noteFail = async (detail: string) => {
+    if (notedFail) return;
+    notedFail = true;
+    await noteStall(admin, firmId, null, 'pbx_down', amiMs, detail);
+  };
   for (let i = 0; i < dial.length; i++) {
     const row = dial[i];
     const res = results[i] || {};
     const failed = String(res.response || '').toLowerCase() === 'error';
     if (failed) {
+      await noteFail(String(res.message || 'originate'));
       const { data: killed } = await admin.from('amd_legs').update({ status: 'no_answer', logged: true }).eq('id', row.id).eq('status', 'queued').select('id');
       if (killed?.length) {
         await admin.rpc('mb_pool_release', {
@@ -363,14 +393,19 @@ async function drivePool(admin: ReturnType<typeof createClient>, ami: Ami, trunk
     if (res.channel) patch.asterisk_channel = clean(res.channel, 160);
     await admin.from('amd_legs').update(patch).eq('id', row.id).eq('status', 'queued');
   }
+  let deliverFail = '';
   await Promise.all(deliver.map((row, index) => {
     const res = results[dial.length + index] || {};
-    if (String(res.response || '').toLowerCase() !== 'success') return null;
+    if (String(res.response || '').toLowerCase() !== 'success') {
+      if (!deliverFail) deliverFail = String(res.message || 'redirect');
+      return null;
+    }
     return admin.from('amd_legs').update({
       status: 'bridged',
       bridged_at: new Date().toISOString(),
     }).eq('id', row.id).eq('status', 'human');
   }));
+  if (deliverFail) await noteFail(deliverFail);
   return { ok: true, offer: plan.offer || null, waiting: plan.waiting || 0, ringing: plan.ringing || 0 };
 }
 
@@ -816,7 +851,8 @@ async function handoffToHuman(admin: ReturnType<typeof createClient>, legToken: 
       `Exten: ${pick.ext}`,
       'Priority: 1',
     ]);
-  } catch {
+  } catch (e) {
+    await noteStall(admin, String(leg.firm_id), pick.id, 'pbx_down', null, String((e as Error)?.message || 'ami'));
     await admin.from('amd_legs').update({ agent_id: leg.agent_id, status: 'bridged', bridged_at: new Date().toISOString() }).eq('id', leg.id);
     return { result: 'no_agent' };
   }
@@ -1379,11 +1415,16 @@ Deno.serve(async (req) => {
   const trunk = ami.trunk;
 
   if (action === 'ping') {
+    const pingT0 = Date.now();
     try {
       await amiSend(ami, ['Action: Ping']);
+      const pingMs = Date.now() - pingT0;
+      if (pingMs >= 1000) await noteStall(admin, firmId, user.id, 'pbx_slow', pingMs, 'ping');
       return json({ ok: true });
     } catch (e) {
-      return json({ ok: false, error: String((e as Error)?.message || 'ami') }, 200);
+      const detail = String((e as Error)?.message || 'ami').slice(0, 180);
+      await noteStall(admin, firmId, user.id, 'pbx_down', Date.now() - pingT0, detail);
+      return json({ ok: false, error: detail }, 200);
     }
   }
 
@@ -1476,6 +1517,7 @@ Deno.serve(async (req) => {
     }).select('id,token').single();
     if (error || !leg?.id) return json({ error: 'db' }, 500);
     let originated: { channel?: string } = {};
+    const originateT0 = Date.now();
     try {
       originated = await amiSend(ami, [
         'Action: Originate',
@@ -1490,8 +1532,10 @@ Deno.serve(async (req) => {
         `ActionID: ${leg.id}`,
       ]);
     } catch (e) {
+      const detail = String((e as Error)?.message || 'ami').slice(0, 180);
+      await noteStall(admin, firmId, user.id, 'pbx_down', Date.now() - originateT0, detail);
       await admin.from('amd_legs').update({ status: 'no_answer' }).eq('id', leg.id);
-      return json({ error: String((e as Error)?.message || 'ami') }, 502);
+      return json({ error: detail }, 502);
     }
     const channel = clean(originated.channel, 160);
     if (channel) await admin.from('amd_legs').update({ asterisk_channel: channel }).eq('id', leg.id);
@@ -1539,6 +1583,7 @@ Deno.serve(async (req) => {
     const deliverExt = clean(ownSip?.extension, 20) || agentExt;
     if (!deliverExt) return json({ error: 'ext' }, 400);
     if (String(leg.status) !== 'human') return json({ error: 'status' }, 409);
+    const bridgeT0 = Date.now();
     try {
       await amiSend(ami, [
         'Action: Redirect',
@@ -1548,7 +1593,9 @@ Deno.serve(async (req) => {
         'Priority: 1',
       ]);
     } catch (e) {
-      return json({ error: String((e as Error)?.message || 'ami') }, 502);
+      const detail = String((e as Error)?.message || 'ami').slice(0, 180);
+      await noteStall(admin, firmId, user.id, 'pbx_down', Date.now() - bridgeT0, detail);
+      return json({ error: detail }, 502);
     }
     await admin.from('amd_legs').update({ status: 'bridged', bridged_at: new Date().toISOString() }).eq('id', id);
     return json({ ok: true });
@@ -1563,7 +1610,7 @@ Deno.serve(async (req) => {
       tok: clean(body.token, 80).slice(0, 6),
       info,
     }));
-    if (['pool_slow', 'pool_fail', 'pool_db', 'invite_busy', 'ice_timeout', 'page_gap'].includes(ev)) {
+    if (['pool_slow', 'pool_fail', 'pool_db', 'invite_busy', 'ice_timeout', 'page_gap', 'pbx_down', 'pbx_slow', 'line_down', 'line_fail'].includes(ev)) {
       const ms = Number(body.ms);
       await admin.rpc('mb_ops_stall', {
         p_firm: firmId,

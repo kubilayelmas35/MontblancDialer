@@ -309,6 +309,7 @@ function mbSipConnect(attempt) {
         if (!mine()) return;
         telnyxReady = false;
         if (typeof updateConnectionStatus === 'function') updateConnectionStatus('disconnected');
+        if (typeof mbPoolNote === 'function') mbPoolNote('line_down', '', 'wss');
         if (typeof mbNotePoolLine === 'function') mbNotePoolLine(false);
         if (toastMsg && typeof toast === 'function') toast(toastMsg, 'err');
       }, 6000);
@@ -338,7 +339,9 @@ function mbSipConnect(attempt) {
     ua.on('registrationFailed', (e) => {
       if (!mine()) return;
       _sipConnecting = false;
-      const msg = '❌ SIP kayıt hatası: ' + (e?.cause || e?.response?.reason_phrase || 'failed');
+      const cause = String(e?.cause || e?.response?.reason_phrase || 'failed').slice(0, 80);
+      if (typeof mbPoolNote === 'function') mbPoolNote('line_down', '', cause);
+      const msg = '❌ SIP kayıt hatası: ' + cause;
       if (telnyxReady) lineDownSoon(msg);
       else if (typeof toast === 'function') toast(msg, 'err');
     });
@@ -587,7 +590,7 @@ function mbFastIce(session, token) {
       timer = setTimeout(() => {
         if (done) return;
         done = true;
-        mbPoolNote('ice_timeout', token, '');
+        mbPoolNote('ice_timeout', token, 'hetzner', 1200);
         try { e.ready(); } catch (err) {}
       }, 1200);
     }
@@ -676,7 +679,13 @@ function mbTakeServerAmdCall(session, leg) {
   };
   session.on('accepted', markAnswered);
   session.on('failed', (e) => {
-    mbPoolNote('failed', token, `${e?.originator || ''} ${e?.cause || ''} ${Date.now() - t0}ms`);
+    const cause = String(e?.cause || '');
+    const code = Number(e?.message?.status_code || e?.response?.status_code || 0);
+    const ms = Date.now() - t0;
+    mbPoolNote('failed', token, `${e?.originator || ''} ${cause} ${ms}ms`);
+    const transport = /connection error|request timeout|internal error|websocket/i.test(cause);
+    const server = cause === 'SIP Failure' && [408, 500, 502, 503, 504].includes(code);
+    if (transport || server) mbPoolNote('line_fail', token, `${cause}${code ? ' ' + code : ''} ${ms}ms`, ms);
   });
   session.on('ended', (e) => {
     mbPoolNote('ended', token, `${e?.originator || ''} ${e?.cause || ''}`);
