@@ -5577,6 +5577,7 @@ background:var(--bg-3); border:1px solid var(--border);
 
 #uzak-install-btn:disabled { opacity: .45; cursor: default; }
 .link-row { display:flex; align-items:center; gap:12px; padding:12px 14px; border-bottom:1px solid var(--border); }
+.uzak-actions { display:inline-flex; gap:6px; align-items:center; flex-wrap:wrap; justify-content:flex-end; }
 .link-row:last-child { border-bottom:0; }
 .link-name { font-weight:700; min-width:0; }
 .link-meta { color:var(--text-2); font-size:12px; }

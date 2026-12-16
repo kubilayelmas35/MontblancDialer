@@ -269,7 +269,12 @@ function uzakAction(row, isSuper) {
   const request = escapeHtml(row.request_id || '');
   if (!row.has_desk) return `<span class="link-meta">${escapeHtml(t('uzak.no_desk'))}</span>`;
   if (isSuper) {
-    return `<button type="button" class="btn btn-primary btn-sm" onclick="uzakOpenUser('${id}')">${escapeHtml(t('uzak.connect'))}</button>`;
+    const ask = row.ask === 'pending'
+      ? `<span class="link-meta">${escapeHtml(t('uzak.waiting'))}</span>`
+      : row.ask === 'approved'
+        ? ''
+        : `<button type="button" class="btn btn-ghost btn-sm" onclick="uzakAsk('${id}')">${escapeHtml(t('uzak.ask_connect'))}</button>`;
+    return `<span class="uzak-actions"><button type="button" class="btn btn-primary btn-sm" onclick="uzakOpenUser('${id}')">${escapeHtml(t('uzak.connect'))}</button>${ask}</span>`;
   }
   if (row.ask === 'pending') return `<span class="link-meta">${escapeHtml(t('uzak.waiting'))}</span>`;
   if (row.ask === 'approved' && row.request_id) {
