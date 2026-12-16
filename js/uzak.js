@@ -247,10 +247,13 @@ function uzakStatusLabel(status) {
   return label === key ? status : label;
 }
 
-function uzakAction(row) {
+function uzakAction(row, isSuper) {
   const id = escapeHtml(row.user_id || '');
   const request = escapeHtml(row.request_id || '');
   if (!row.has_desk) return `<span class="link-meta">${escapeHtml(t('uzak.no_desk'))}</span>`;
+  if (isSuper) {
+    return `<button type="button" class="btn btn-primary btn-sm" onclick="uzakOpenUser('${id}')">${escapeHtml(t('uzak.connect'))}</button>`;
+  }
   if (row.ask === 'pending') return `<span class="link-meta">${escapeHtml(t('uzak.waiting'))}</span>`;
   if (row.ask === 'approved' && row.request_id) {
     return `<button type="button" class="btn btn-primary btn-sm" onclick="uzakOpen('${request}')">${escapeHtml(t('uzak.connect'))}</button>`;
@@ -281,6 +284,8 @@ function uzakPaint(data) {
       </div>
     </div>`);
   }
+  const sub = document.querySelector('#page-uzak .page-sub');
+  if (sub) sub.textContent = t(data.super ? 'uzak.sub_super' : 'uzak.sub');
   parts.push(`<div class="card-sub" style="margin:0 0 10px">${escapeHtml(t('uzak.open_hint'))}</div>`);
   if (!data.can_ask) {
     parts.push(`<div class="card" style="padding:16px">${escapeHtml(t('uzak.wait_here'))}</div>`);
@@ -291,7 +296,7 @@ function uzakPaint(data) {
     const body = rows.map((row) => `<div class="link-row">
       <div class="link-name">${escapeHtml(row.name || '')}</div>
       <div class="link-meta">${escapeHtml(showFirm && row.firm ? `${row.firm} · ` : '')}${escapeHtml(uzakStatusLabel(row.status))}</div>
-      <div style="margin-left:auto">${uzakAction(row)}</div>
+      <div style="margin-left:auto">${uzakAction(row, showFirm)}</div>
     </div>`).join('');
     parts.push(`<div class="card">${body}</div>`);
   }
@@ -359,6 +364,19 @@ async function uzakAsk(userId) {
     if (!out || out.error) { toast(t('uzak.fail'), 'err'); return; }
     toast(t('uzak.sent'));
     uzakLoad();
+  } catch (_) {
+    toast(t('uzak.fail'), 'err');
+  }
+}
+
+async function uzakOpenUser(userId) {
+  try {
+    const out = await sb('rpc/mb_uzak_direct', { method: 'POST', body: JSON.stringify({ p_user: userId }) });
+    if (out?.error === 'desk') { toast(t('uzak.need_desk'), 'warn'); return; }
+    if (out?.error === 'offline') { toast(t('uzak.offline'), 'warn'); return; }
+    if (!out?.desk_id || !out?.secret) { toast(t('uzak.fail'), 'err'); return; }
+    uzakLaunch(out);
+    toast(t('uzak.opening'), 'ok', 5000);
   } catch (_) {
     toast(t('uzak.fail'), 'err');
   }
@@ -471,6 +489,7 @@ window.uzakDownload = uzakDownload;
 window.uzakSaveKey = uzakSaveKey;
 window.uzakAsk = uzakAsk;
 window.uzakOpen = uzakOpen;
+window.uzakOpenUser = uzakOpenUser;
 window.uzakAnswer = uzakAnswer;
 window.uzakWatchStart = uzakWatchStart;
 if (typeof currentUser !== 'undefined' && currentUser?.id) uzakWatchStart();
