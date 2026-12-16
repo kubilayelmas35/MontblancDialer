@@ -232,8 +232,19 @@ Write-Host "Callink kuruldu. Masa no: $id"
 function uzakLaunch(row) {
   const desk = String(row.desk_id || '').replace(/[^0-9A-Za-z_]/g, '');
   const secret = String(row.secret || '').replace(/[^0-9A-Fa-f]/g, '');
+  const host = String(row.host || '').replace(/[^A-Za-z0-9.-]/g, '');
+  const key = String(row.key || '').replace(/[^A-Za-z0-9+/=]/g, '');
+  if (!desk || !secret) return;
+  // Dogrudan delik acilamazsa sure dolar. Ilk deneme role ve kayitli sunucu uzerinden gider.
+  let href = `rustdesk://${desk}/r`;
+  const params = [`password=${encodeURIComponent(secret)}`];
+  if (host && key) {
+    href += `@${host}`;
+    params.unshift(`key=${encodeURIComponent(key)}`);
+  }
+  href += `?${params.join('&')}`;
   const link = document.createElement('a');
-  link.href = `rustdesk://${encodeURIComponent(desk)}?password=${encodeURIComponent(secret)}`;
+  link.href = href;
   document.body.appendChild(link);
   link.click();
   link.remove();
