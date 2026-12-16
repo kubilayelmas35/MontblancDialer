@@ -611,16 +611,14 @@ function mbSipAnswerNow(session, token) {
   }
 }
 
-// Müşteri zaten hatta. Durdur / mola / canlı görüşme yoksa offline sayfa çağrıyı kesmez.
+// Müşteri zaten hatta. Başka numara çalıyor diye çağrı kesilmez; canlı görüşme ve mola keser.
 function mbPoolSeatCanTake(st, flags) {
   const status = typeof st === 'string' ? st : '';
   const f = flags || {};
   if (status === 'break' || f.breakHeld || f.manualBreak) return false;
   if (f.stopped) return false;
-  if (status === 'ready') return true;
-  const busy = !!(f.live || f.hopperUp || status === 'on_call' || status === 'wrapping');
-  if (busy) return false;
-  return status === 'calling' || status === 'offline' || status === '';
+  if (f.live || status === 'on_call' || status === 'wrapping') return false;
+  return status === 'ready' || status === 'calling' || status === 'offline' || status === '';
 }
 // end mbPoolSeatCanTake
 
@@ -631,8 +629,29 @@ function mbPoolInviteAllowed() {
     breakHeld: !!window._mbBreakHeld,
     manualBreak: window._mbManualHome === 'break',
     live: typeof _liveCallId !== 'undefined' && !!_liveCallId,
-    hopperUp: typeof mbHopperStillUp === 'function' && mbHopperStillUp(),
   });
+}
+
+// Havuzdaki müşteri bağlanırken diğer çalan numaralar cevap yok olarak düşer.
+function mbYieldRingingForPool(keepToken) {
+  if (typeof _hopper === 'undefined' || !Array.isArray(_hopper)) return;
+  const keep = String(keepToken || '');
+  const drop = _hopper.filter((r) => {
+    if (!r || r.pool || r.phase === 'live' || r.phase === 'hold' || r.answeredAt) return false;
+    if (keep && r.serverToken === keep) return false;
+    return r.phase === 'dialing' || r.phase === 'ringing' || r.phase === 'screen';
+  });
+  drop.forEach((r) => {
+    if (r.call) r.call.__mbCancelled = true;
+    if (r.contact && typeof mbCloseMiss === 'function') mbCloseMiss(r, 'no_answer');
+    try { r.call?.hangup?.(); } catch (e) {}
+  });
+  if (!drop.length) return;
+  _hopper = _hopper.filter((r) => !drop.includes(r));
+  if (typeof _outboundDialPending !== 'undefined') {
+    _outboundDialPending = _hopper.some((r) => r.phase === 'dialing' || r.phase === 'ringing' || r.phase === 'screen');
+  }
+  if (typeof mbRefreshHopperUi === 'function') mbRefreshHopperUi();
 }
 
 function mbPoolWakeForInvite() {
@@ -653,6 +672,7 @@ function mbTakeServerAmdCall(session, leg) {
     try { session.terminate(); } catch (e) {}
     return;
   }
+  mbYieldRingingForPool(token);
   if (st === 'offline' || st === '') {
     mbPoolNote('invite_wake', token, `st=${st}`);
     mbPoolWakeForInvite();

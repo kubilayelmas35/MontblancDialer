@@ -314,14 +314,8 @@ async function mbDashWindowCount(path) {
 async function mbDashLinesOut(ids) {
   if (!ids.length || typeof sb !== 'function') return null;
   const camp = ids.map((id) => encodeURIComponent(id)).join(',');
-  const sinceCall = encodeURIComponent(new Date(Date.now() - 3 * 60 * 1000).toISOString());
-  const sinceLog = encodeURIComponent(new Date(Date.now() - 90 * 1000).toISOString());
-  const [calling, recent] = await Promise.all([
-    mbDashWindowCount(`contacts?select=id&status=eq.calling&campaign_id=in.(${camp})&last_called_at=gte.${sinceCall}`),
-    mbDashWindowCount(`call_logs?select=id&campaign_id=in.(${camp})&started_at=gte.${sinceLog}`),
-  ]);
-  if (calling == null && recent == null) return null;
-  return Math.max(calling || 0, recent || 0);
+  const sinceCall = encodeURIComponent(new Date(Date.now() - 45 * 1000).toISOString());
+  return mbDashWindowCount(`contacts?select=id&status=eq.calling&campaign_id=in.(${camp})&last_called_at=gte.${sinceCall}`);
 }
 
 function mbDashActiveCampsFallback(ff) {

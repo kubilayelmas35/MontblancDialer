@@ -449,15 +449,20 @@ function enqueuePoolDrive(
 async function deliverNow(admin: ReturnType<typeof createClient>, firmId: string) {
   if (!uuidRe.test(firmId)) return;
   const fresh = new Date(Date.now() - 12000).toISOString();
-  const { data: seats } = await admin.from('pool_seats').select('agent_id,campaigns').eq('firm_id', firmId).eq('status', 'ready').gt('last_seen', fresh).order('ready_since', { ascending: true }).limit(1);
-  const seat = seats?.[0];
+  const { data: ready } = await admin.from('pool_seats').select('agent_id,campaigns,status').eq('firm_id', firmId).eq('status', 'ready').gt('last_seen', fresh).order('ready_since', { ascending: true }).limit(1);
+  let seat = ready?.[0];
+  if (!seat?.agent_id) {
+    const { data: calling } = await admin.from('pool_seats').select('agent_id,campaigns,status').eq('firm_id', firmId).eq('status', 'calling').gt('last_seen', fresh).limit(1);
+    seat = calling?.[0];
+  }
   if (!seat?.agent_id) return;
   const ami = await loadAmi(admin, firmId);
   if (!ami) return;
+  const seatStatus = seat.status === 'calling' ? 'calling' : 'ready';
   const { data: plan, error } = await admin.rpc('mb_pool_plan', {
     p_firm: firmId,
     p_agent: seat.agent_id,
-    p_status: 'ready',
+    p_status: seatStatus,
     p_campaigns: Array.isArray(seat.campaigns) ? seat.campaigns : [],
   });
   if (error || !plan) return;
