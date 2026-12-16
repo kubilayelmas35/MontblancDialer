@@ -1558,6 +1558,23 @@ button.aca-qpick.is-on,
 .btn-tak-slot-add:hover {
   color: var(--on-accent, #fff);
 }
+button.aca-qpick.is-live {
+  background: #15803d;
+  border-color: #166534;
+  color: #fff;
+}
+button.aca-qpick.is-paused {
+  background: #7a4a28;
+  border-color: #6b3e22;
+  color: #fff;
+}
+button.aca-qpick.is-on,
+button.aca-qpick.is-on.is-live,
+button.aca-qpick.is-on.is-paused {
+  background: #6d28d9;
+  border-color: #5b21b6;
+  color: #fff;
+}
 .sb-scroll-style-btn.is-on small { color: var(--on-accent, #fff); opacity: .85; }
 .firms-list { display: flex; flex-direction: column; gap: 12px; }
 .firm-fold { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: transparent; border: 0; color: inherit; cursor: pointer; padding: 0; }

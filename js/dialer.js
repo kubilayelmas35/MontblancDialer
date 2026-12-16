@@ -468,13 +468,16 @@ function mbRenderCampDesk(pop, campId) {
     const qid = String(q?.id || '');
     if (!/^[0-9a-f-]{36}$/i.test(qid)) return '';
     const on = first && String(first.id) === qid;
-    return `<button type="button" class="aca-qpick${on ? ' is-on' : ''}" data-aca-q="${qid}" onclick="event.stopPropagation();mbDialerPickQueue('${qid}')">${mbDialerAdminEsc(q.name || qid)}</button>`;
+    return mbDialerQueuePickHtml(q, on);
   }).join('');
   const opsTitle = first
     ? `${mbCampSay('camp.ops.title', 'İşlemler')} — ${mbDialerAdminEsc(first.name || '')}`
     : mbCampSay('dial.admin_q_empty', 'Kuyruk yok');
   const table = first ? `
+<div class="aca-ops-head">
 <div class="aca-ops-title">${opsTitle}</div>
+${mbDialerQueueToggleHtml(first)}
+</div>
 <div class="qops-filters">
 <label class="form-label">${mbDialerAdminEsc(mbCampSay('camp.ops.from', 'Başlangıç'))}<input class="form-input" id="ops-from" type="date"></label>
 <label class="form-label">${mbDialerAdminEsc(mbCampSay('camp.ops.to', 'Bitiş'))}<input class="form-input" id="ops-to" type="date"></label>
@@ -506,6 +509,46 @@ function mbDialerSpeedLabel(input) {
   if (n) n.textContent = String(input.value || '');
 }
 
+function mbDialerQueuePaused(queue) {
+  return String(queue?.status || 'active') !== 'active';
+}
+
+function mbDialerQueuePickHtml(queue, on) {
+  const qid = String(queue?.id || '');
+  const paused = mbDialerQueuePaused(queue);
+  const state = paused ? mbCampSay('camp.queue.paused', 'Pasif') : mbCampSay('camp.queue.active', 'Aktif');
+  const cls = `aca-qpick${on ? ' is-on' : ''}${paused ? ' is-paused' : ' is-live'}`;
+  return `<button type="button" class="${cls}" data-aca-q="${qid}" title="${mbDialerAdminEsc(state)}" onclick="event.stopPropagation();mbDialerPickQueue('${qid}')">${mbDialerAdminEsc(queue.name || qid)}</button>`;
+}
+
+function mbDialerQueueToggleHtml(queue) {
+  if (!queue) return '';
+  const label = mbDialerQueuePaused(queue)
+    ? mbCampSay('camp.queue.resume', 'Sürdür')
+    : mbCampSay('camp.queue.pause', 'Duraklat');
+  return `<button type="button" class="btn btn-ghost btn-sm aca-qtoggle" id="aca-qtoggle" onclick="event.stopPropagation();mbDialerToggleQueue()">${mbDialerAdminEsc(label)}</button>`;
+}
+
+function mbDialerSyncQueueChrome(queue) {
+  const pop = document.getElementById('agent-camp-admin-pop');
+  if (!pop || !queue) return;
+  const title = pop.querySelector('.aca-ops-title');
+  if (title) title.textContent = `${mbCampSay('camp.ops.title', 'İşlemler')} — ${queue.name || ''}`;
+  const btn = pop.querySelector('#aca-qtoggle');
+  if (btn) {
+    btn.textContent = mbDialerQueuePaused(queue)
+      ? mbCampSay('camp.queue.resume', 'Sürdür')
+      : mbCampSay('camp.queue.pause', 'Duraklat');
+  }
+  const pill = pop.querySelector(`[data-aca-q="${queue.id}"]`);
+  if (pill) {
+    const paused = mbDialerQueuePaused(queue);
+    pill.classList.toggle('is-paused', paused);
+    pill.classList.toggle('is-live', !paused);
+    pill.title = paused ? mbCampSay('camp.queue.paused', 'Pasif') : mbCampSay('camp.queue.active', 'Aktif');
+  }
+}
+
 function mbDialerPickQueue(queueId) {
   const pop = document.getElementById('agent-camp-admin-pop');
   if (!pop || !/^[0-9a-f-]{36}$/i.test(String(queueId || ''))) return;
@@ -513,9 +556,41 @@ function mbDialerPickQueue(queueId) {
   pop.querySelectorAll('.aca-qpick').forEach((el) => el.classList.toggle('is-on', el.getAttribute('data-aca-q') === String(queueId)));
   const camp = (window._dialerAdminCamps || []).find((row) => String(row?.id) === String(pop.dataset.campId));
   const queue = (camp?.queues || []).find((q) => String(q?.id) === String(queueId));
-  const title = pop.querySelector('.aca-ops-title');
-  if (title) title.textContent = `${mbCampSay('camp.ops.title', 'İşlemler')} — ${queue?.name || ''}`;
+  mbDialerSyncQueueChrome(queue);
   if (typeof refreshQueueOps === 'function') void refreshQueueOps();
+}
+
+async function mbDialerToggleQueue() {
+  if (typeof mbIsFirmAdmin === 'function' && !mbIsFirmAdmin()) return;
+  const pop = document.getElementById('agent-camp-admin-pop');
+  const queueId = String(pop?.dataset.queueId || '');
+  if (!pop || !/^[0-9a-f-]{36}$/i.test(queueId)) return;
+  const camp = (window._dialerAdminCamps || []).find((row) => String(row?.id) === String(pop.dataset.campId));
+  const queue = (camp?.queues || []).find((q) => String(q?.id) === queueId);
+  if (!queue) return;
+  const next = mbDialerQueuePaused(queue) ? 'active' : 'paused';
+  const btn = pop.querySelector('#aca-qtoggle');
+  if (btn) btn.disabled = true;
+  try {
+    await sb(`queues?id=eq.${queueId}`, {
+      method: 'PATCH',
+      prefer: 'return=minimal',
+      body: JSON.stringify({ status: next }),
+    });
+    queue.status = next;
+    mbDialerSyncQueueChrome(queue);
+    if (typeof renderCampQueues === 'function') void renderCampQueues(camp);
+    if (typeof mbPaintQueuesIfOpen === 'function') mbPaintQueuesIfOpen();
+    if (typeof mbRefreshCampLeftSoon === 'function') mbRefreshCampLeftSoon();
+    const msg = next === 'paused'
+      ? mbCampSay('camp.status.paused', 'Duraklatıldı')
+      : mbCampSay('camp.queue.active', 'Aktif');
+    if (typeof toast === 'function') toast(msg, 'ok');
+  } catch (e) {
+    if (typeof toast === 'function') toast(e?.message || 'Kuyruk kaydedilemedi', 'err');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
 
 function mbDialerOpsAll() {
