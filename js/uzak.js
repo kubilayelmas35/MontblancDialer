@@ -89,32 +89,41 @@ $rd = Find-CallinkRd
 if ($rd) {
   Write-Host 'Program zaten var. Ayarlaniyor...'
 } else {
-  $setup = Join-Path $env:TEMP 'callink-setup.exe'
+  Get-Process -Name 'callink-setup','rustdesk' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+  $setup = Join-Path $env:TEMP 'callink-setup.msi'
+  $log = Join-Path $env:TEMP 'callink-msi.log'
   Write-Host 'Program indiriliyor. Bir dakika surebilir...'
-  Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/rustdesk/rustdesk/releases/download/1.4.4/rustdesk-1.4.4-x86_64.exe' -OutFile $setup
+  Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/rustdesk/rustdesk/releases/download/1.4.4/rustdesk-1.4.4-x86_64.msi' -OutFile $setup
   Unblock-File -LiteralPath $setup
-  Write-Host 'Kuruluyor. Bu adim birkac dakika surebilir...'
-  Start-Process -FilePath $setup -ArgumentList '--silent-install' | Out-Null
+  $size = (Get-Item $setup).Length
+  if ($size -lt 20000000) { Write-Host "Indirme bozuk: $size bayt"; exit 1 }
+  Write-Host 'Kuruluyor...'
+  $proc = Start-Process -FilePath "$env:SystemRoot\\System32\\msiexec.exe" -ArgumentList @('/i', $setup, '/qn', '/norestart', 'CREATEDESKTOPSHORTCUTS=N', 'INSTALLPRINTER=N', '/l*v', $log) -PassThru
   $n = 0
-  while (-not $rd -and $n -lt 90) {
-    Start-Sleep -Seconds 3
-    $n += 3
+  while (-not $proc.HasExited -and $n -lt 180) {
+    Start-Sleep -Seconds 5
+    $n += 5
     Write-Host "Kurulum suruyor... $n sn"
-    $rd = Find-CallinkRd
   }
+  if (-not $proc.HasExited) { Write-Host 'Kurulum cok uzun surdu'; exit 1 }
+  Write-Host "Kurulum kodu: $($proc.ExitCode)"
+  if ($proc.ExitCode -ne 0 -and $proc.ExitCode -ne 3010) {
+    if (Test-Path $log) { Get-Content $log -Tail 12 | ForEach-Object { Write-Host $_ } }
+    exit 1
+  }
+  $rd = Find-CallinkRd
 }
-if (-not $rd) { Write-Host 'RustDesk kurulamadi'; exit 1 }
-$last = 0
-$stable = 0
-$n = 0
-while ($stable -lt 2 -and $n -lt 30) {
-  $len = (Get-Item $rd).Length
-  if ($len -eq $last -and $len -gt 1000000) { $stable++ } else { $stable = 0 }
-  $last = $len
-  Start-Sleep -Seconds 2
-  $n += 2
+if (-not $rd) {
+  Write-Host 'RustDesk kurulamadi'
+  foreach ($dir in @(
+    (Join-Path $env:ProgramFiles 'RustDesk'),
+    (Join-Path \${env:ProgramFiles(x86)} 'RustDesk')
+  )) {
+    if (Test-Path $dir) { Get-ChildItem $dir | ForEach-Object { Write-Host $_.Name } }
+    else { Write-Host "Klasor yok: $dir" }
+  }
+  exit 1
 }
-Get-Process -Name 'callink-setup' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 $toml = @"
 rendezvous_server = '${host}:21116'
 nat_type = 1
