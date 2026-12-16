@@ -1,4 +1,4 @@
-// Callin Uzak. Kurulum betiği ve bağlan düğmesi. Kapı programı ses yolundan ayrıdır.
+// Callink. Açık kişiye istek gider, onaylarsa ekran açılır.
 
 function uzakLit(value) {
   return String(value || '').replace(/[^A-Za-z0-9+/=.:_-]/g, '');
@@ -22,7 +22,7 @@ function uzakScript(pack) {
   const secret = uzakLit(pack.secret);
   const api = uzakLit(typeof SB_URL === 'string' ? SB_URL : '');
   const anon = uzakLit(typeof SB_KEY === 'string' ? SB_KEY : '');
-  return `\uFEFF# Callin Uzak
+  return `\uFEFF# Callink
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -38,7 +38,7 @@ $deskToken = '${token}'
 $deskSecret = '${secret}'
 $api = '${api}'
 $anon = '${anon}'
-$setup = Join-Path $env:TEMP 'callin-uzak-setup.exe'
+$setup = Join-Path $env:TEMP 'callink-setup.exe'
 Invoke-WebRequest -Uri 'https://github.com/rustdesk/rustdesk/releases/download/1.4.4/rustdesk-1.4.4-x86_64.exe' -OutFile $setup
 Start-Process -FilePath $setup -ArgumentList '--silent-install' -Wait
 $rd = Join-Path $env:ProgramFiles 'RustDesk\\rustdesk.exe'
@@ -80,7 +80,15 @@ if ($raw -match '[0-9A-Za-z_]{6,32}') { $id = $Matches[0] }
 if (-not $id) { Write-Host 'Masa numarasi okunamadi'; exit 1 }
 $body = @{ p_token = $deskToken; p_desk_id = $id; p_hostname = $env:COMPUTERNAME } | ConvertTo-Json -Compress
 Invoke-RestMethod -Method Post -Uri ($api + '/rest/v1/rpc/mb_uzak_pair') -Headers @{ apikey = $anon; Authorization = "Bearer $anon" } -ContentType 'application/json' -Body $body | Out-Null
-Write-Host "Callin Uzak kuruldu. Masa no: $id"
+$desk = Join-Path $env:Public 'Desktop'
+if (-not (Test-Path $desk)) { $desk = [Environment]::GetFolderPath('Desktop') }
+$shell = New-Object -ComObject WScript.Shell
+$sc = $shell.CreateShortcut((Join-Path $desk 'Callink.lnk'))
+$sc.TargetPath = $rd
+$sc.WorkingDirectory = Split-Path $rd
+$sc.Description = 'Callink'
+$sc.Save()
+Write-Host "Callink kuruldu. Masa no: $id"
 Read-Host 'Kapatmak icin Enter'
 `;
 }
@@ -92,7 +100,7 @@ function uzakConnectFile(row) {
     '@echo off',
     'set "RD=%ProgramFiles%\\RustDesk\\rustdesk.exe"',
     'if not exist "%RD%" (',
-    '  echo Callin Uzak kurulu degil.',
+    '  echo Callink kurulu degil.',
     '  pause',
     '  exit /b 1',
     ')',
@@ -106,6 +114,24 @@ function uzakWhen(iso) {
   if (!Number.isFinite(date.getTime())) return '';
   const loc = typeof mbLocale === 'function' ? mbLocale() : 'tr-TR';
   return date.toLocaleString(loc, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+}
+
+function uzakStatusLabel(status) {
+  if (status === 'online') return t('uzak.open');
+  const key = `agent.status.${status === 'calling' ? 'on_call' : status}`;
+  const label = t(key);
+  return label === key ? status : label;
+}
+
+function uzakAction(row) {
+  const id = escapeHtml(row.user_id || '');
+  const request = escapeHtml(row.request_id || '');
+  if (!row.has_desk) return `<span class="link-meta">${escapeHtml(t('uzak.no_desk'))}</span>`;
+  if (row.ask === 'pending') return `<span class="link-meta">${escapeHtml(t('uzak.waiting'))}</span>`;
+  if (row.ask === 'approved' && row.request_id) {
+    return `<button type="button" class="btn btn-primary btn-sm" onclick="uzakOpen('${request}')">${escapeHtml(t('uzak.connect'))}</button>`;
+  }
+  return `<button type="button" class="btn btn-primary btn-sm" onclick="uzakAsk('${id}')">${escapeHtml(t('uzak.ask'))}</button>`;
 }
 
 function uzakPaint(data) {
@@ -126,37 +152,24 @@ function uzakPaint(data) {
       <div class="card-sub" style="margin:6px 0 10px">${escapeHtml(hint)}</div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
         <input id="uzak-host" class="form-input" style="width:220px" value="${escapeHtml(data.host || '2.31.196.149')}" spellcheck="false">
-        <input id="uzak-key" class="form-input" style="flex:1;min-width:220px" placeholder="CALLIN_UZAK_KEY" spellcheck="false">
+        <input id="uzak-key" class="form-input" style="flex:1;min-width:220px" placeholder="CALLINK_KEY" spellcheck="false">
         <button type="button" class="btn btn-primary btn-sm" onclick="uzakSaveKey()">${escapeHtml(t('uzak.key_save'))}</button>
       </div>
     </div>`);
   }
   parts.push(`<div class="card-sub" style="margin:0 0 10px">${escapeHtml(t('uzak.down_hint'))}</div>`);
-  if (!rows.length) {
+  if (!data.can_ask) {
+    parts.push(`<div class="card" style="padding:16px">${escapeHtml(t('uzak.wait_here'))}</div>`);
+  } else if (!rows.length) {
     parts.push(`<div class="card" style="padding:16px">${escapeHtml(t('uzak.empty'))}</div>`);
   } else {
     const showFirm = !!data.super;
-    const head = [
-      `<th>${escapeHtml(t('uzak.who'))}</th>`,
-      showFirm ? `<th>${escapeHtml(t('uzak.firm'))}</th>` : '',
-      `<th>${escapeHtml(t('uzak.machine'))}</th>`,
-      `<th>${escapeHtml(t('uzak.seen'))}</th>`,
-      '<th></th>',
-    ].join('');
-    const body = rows.map((row) => {
-      const id = escapeHtml(row.user_id || '');
-      const connect = row.secret
-        ? `<button type="button" class="btn btn-primary btn-sm" onclick="uzakConnect('${id}')">${escapeHtml(t('uzak.connect'))}</button>`
-        : `<span class="card-sub">${escapeHtml(t('uzak.mine'))}</span>`;
-      return `<tr>
-        <td>${escapeHtml(row.name || '')}</td>
-        ${showFirm ? `<td>${escapeHtml(row.firm || '')}</td>` : ''}
-        <td>${escapeHtml(row.hostname || row.desk_id || '')}</td>
-        <td>${escapeHtml(uzakWhen(row.updated_at))}</td>
-        <td>${connect}</td>
-      </tr>`;
-    }).join('');
-    parts.push(`<div class="card"><div class="tbl-wrap"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div></div>`);
+    const body = rows.map((row) => `<div class="link-row">
+      <div class="link-name">${escapeHtml(row.name || '')}</div>
+      <div class="link-meta">${escapeHtml(showFirm && row.firm ? `${row.firm} · ` : '')}${escapeHtml(uzakStatusLabel(row.status))}</div>
+      <div style="margin-left:auto">${uzakAction(row)}</div>
+    </div>`).join('');
+    parts.push(`<div class="card">${body}</div>`);
   }
   host.innerHTML = parts.join('');
 }
@@ -186,7 +199,7 @@ async function uzakDownload() {
       toast(pack?.error === 'key' ? t('uzak.need_key') : t('uzak.fail'), 'err');
       return;
     }
-    uzakSaveFile('CallinUzak.ps1', uzakScript(pack));
+    uzakSaveFile('Callink.ps1', uzakScript(pack));
     toast(t('uzak.down_hint'), 'ok', 6000);
   } catch (_) {
     toast(t('uzak.fail'), 'err');
@@ -214,16 +227,125 @@ async function uzakSaveKey() {
   }
 }
 
-function uzakConnect(userId) {
-  const row = (window._uzakView?.rows || []).find((item) => item.user_id === userId);
-  if (!row?.secret || !row.desk_id) {
-    toast(t('uzak.no_secret'), 'warn');
+async function uzakAsk(userId) {
+  try {
+    const out = await sb('rpc/mb_uzak_ask', { method: 'POST', body: JSON.stringify({ p_user: userId }) });
+    if (out?.error === 'desk') { toast(t('uzak.need_desk'), 'warn'); return; }
+    if (out?.error === 'offline') { toast(t('uzak.offline'), 'warn'); return; }
+    if (!out || out.error) { toast(t('uzak.fail'), 'err'); return; }
+    toast(t('uzak.sent'));
+    uzakLoad();
+  } catch (_) {
+    toast(t('uzak.fail'), 'err');
+  }
+}
+
+async function uzakOpen(requestId) {
+  try {
+    const out = await sb('rpc/mb_uzak_open', { method: 'POST', body: JSON.stringify({ p_id: requestId }) });
+    if (!out?.desk_id || !out?.secret) {
+      toast(t('uzak.expired'), 'warn');
+      uzakLoad();
+      return;
+    }
+    uzakSaveFile('Callink.cmd', uzakConnectFile(out));
+  } catch (_) {
+    toast(t('uzak.fail'), 'err');
+  }
+}
+
+async function uzakAnswer(requestId, yes) {
+  try {
+    const out = await sb('rpc/mb_uzak_answer', {
+      method: 'POST',
+      body: JSON.stringify({ p_id: requestId, p_yes: !!yes }),
+    });
+    if (!out || out.error) toast(t('uzak.expired'), 'warn');
+    else if (!yes) toast(t('uzak.denied'));
+  } catch (_) {
+    toast(t('uzak.fail'), 'err');
+  }
+  uzakPaintAsk(null);
+  uzakWatchOnce();
+}
+
+function uzakPaintAsk(box) {
+  let el = document.getElementById('uzak-ask');
+  const incoming = Array.isArray(box?.incoming) ? box.incoming : [];
+  const first = incoming[0];
+  if (!first) {
+    if (el) el.classList.remove('is-on');
     return;
   }
-  uzakSaveFile('Baglan.cmd', uzakConnectFile(row));
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'uzak-ask';
+    document.body.appendChild(el);
+  }
+  const id = escapeHtml(first.id || '');
+  el.innerHTML = `<div class="card-title">Callink</div>
+    <div style="margin:8px 0 12px">${escapeHtml(tReplace('uzak.ask_body', { name: first.name || '' }))}</div>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button type="button" class="btn btn-ghost btn-sm" onclick="uzakAnswer('${id}', false)">${escapeHtml(t('uzak.no'))}</button>
+      <button type="button" class="btn btn-primary btn-sm" onclick="uzakAnswer('${id}', true)">${escapeHtml(t('uzak.yes'))}</button>
+    </div>`;
+  el.classList.add('is-on');
+}
+
+function uzakOutgoingKey(box) {
+  return (box?.outgoing || []).map((row) => `${row.id}:${row.status}`).join('|');
+}
+
+async function uzakWatchOnce() {
+  if (!currentUser?.id || window._uzakWatchBusy) return;
+  window._uzakWatchBusy = true;
+  try {
+    const box = await sb('rpc/mb_uzak_inbox', { method: 'POST', body: '{}', timeoutMs: 8000 });
+    if (!box || box.error) return;
+    uzakPaintAsk(box);
+    const key = uzakOutgoingKey(box);
+    const pageOn = document.getElementById('page-uzak')?.classList.contains('active');
+    if (pageOn && key !== window._uzakOutKey) {
+      window._uzakOutKey = key;
+      uzakLoad();
+    } else {
+      window._uzakOutKey = key;
+    }
+    (box.outgoing || []).forEach((row) => {
+      if (row.status !== 'approved' || window._uzakTold?.[row.id]) return;
+      window._uzakTold = window._uzakTold || {};
+      window._uzakTold[row.id] = true;
+      toast(`${row.name || ''} · ${t('uzak.connect')}`, 'ok', 5000);
+    });
+  } catch (_) {
+  } finally {
+    window._uzakWatchBusy = false;
+  }
+}
+
+function uzakWatchStart() {
+  if (window._uzakWatchTimer) return;
+  const tick = () => {
+    const wait = document.visibilityState === 'hidden' ? 20000 : 5000;
+    window._uzakWatchTimer = setTimeout(async () => {
+      window._uzakWatchTimer = null;
+      if (typeof mbSbCongested === 'function' && mbSbCongested()) {
+        uzakWatchStart();
+        return;
+      }
+      await uzakWatchOnce();
+      uzakWatchStart();
+    }, wait);
+  };
+  tick();
+  uzakWatchOnce();
 }
 
 window.uzakLoad = uzakLoad;
 window.uzakDownload = uzakDownload;
 window.uzakSaveKey = uzakSaveKey;
-window.uzakConnect = uzakConnect;
+window.uzakAsk = uzakAsk;
+window.uzakOpen = uzakOpen;
+window.uzakAnswer = uzakAnswer;
+window.uzakWatchStart = uzakWatchStart;
+if (typeof currentUser !== 'undefined' && currentUser?.id) uzakWatchStart();

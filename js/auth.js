@@ -349,6 +349,7 @@ try {
 }
 if (typeof reloadMascotStateForUser === 'function') reloadMascotStateForUser();
 if (typeof mbAnnouncePresence === 'function') mbAnnouncePresence();
+if (typeof uzakWatchStart === 'function') uzakWatchStart();
 }
 
 // ── Süper Admin Global Firma Seçici ──────────────────

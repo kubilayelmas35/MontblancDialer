@@ -5576,3 +5576,9 @@ background:var(--bg-3); border:1px solid var(--border);
 .diag-loading { padding:24px; color:var(--text-3); font-size:13px; }
 
 #uzak-install-btn:disabled { opacity: .45; cursor: default; }
+.link-row { display:flex; align-items:center; gap:12px; padding:12px 14px; border-bottom:1px solid var(--border); }
+.link-row:last-child { border-bottom:0; }
+.link-name { font-weight:700; min-width:0; }
+.link-meta { color:var(--text-2); font-size:12px; }
+#uzak-ask { position:fixed; right:16px; bottom:16px; z-index:1400; width:min(360px, calc(100vw - 32px)); background:var(--bg-2); border:1px solid var(--border-2); border-radius:var(--radius); box-shadow:var(--shadow-md); padding:16px; display:none; }
+#uzak-ask.is-on { display:block; }

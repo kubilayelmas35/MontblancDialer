@@ -1,5 +1,5 @@
 #!/bin/sh
-# Callin Uzak kapısı. Mevcut Asterisk kutusunda, Docker olmadan.
+# Callink kapısı. Mevcut Asterisk kutusunda, Docker olmadan.
 # Ses servislerine dokunmaz. Bittiğinde açık anahtarı yazdırır.
 set -eu
 HOST="${1:-2.31.196.149}"
@@ -21,7 +21,7 @@ chown -R callinuzak:callinuzak "$ROOT"
 
 cat > /etc/systemd/system/callin-uzak-hbbr.service <<EOF
 [Unit]
-Description=Callin Uzak relay
+Description=Callink relay
 After=network.target
 
 [Service]
@@ -37,7 +37,7 @@ EOF
 
 cat > /etc/systemd/system/callin-uzak-hbbs.service <<EOF
 [Unit]
-Description=Callin Uzak id
+Description=Callink id
 After=network.target callin-uzak-hbbr.service
 
 [Service]
@@ -62,5 +62,5 @@ while [ ! -s "$ROOT/id_ed25519.pub" ] && [ "$i" -lt 20 ]; do
   i=$((i + 1))
   sleep 0.5
 done
-echo "CALLIN_UZAK_HOST=$HOST"
-echo "CALLIN_UZAK_KEY=$(tr -d '\n' < "$ROOT/id_ed25519.pub")"
+echo "CALLINK_HOST=$HOST"
+echo "CALLINK_KEY=$(tr -d '\n' < "$ROOT/id_ed25519.pub")"
