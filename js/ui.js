@@ -287,6 +287,7 @@ const _NAVIGATE_LOADERS = {
   competition: () => { _mbPageFn('loadCompetitionPage')?.(); },
   geocon: () => { _mbPageFn('loadGeoconPage')?.(); },
   diagnose: () => { _mbPageFn('loadDiagnosePage')?.(); },
+  uzak: () => { _mbPageFn('uzakLoad')?.(); },
   tour: () => {
     _mbPageFn('tourRefresh')?.();
     _mbPageFn('mbLoadAiStaff')?.();

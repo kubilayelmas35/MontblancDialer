@@ -20,6 +20,7 @@ const MB_PAGES = [
   { key: 'firms', label: 'Firmalar', roles: ['super_admin'] },
   { key: 'spend', label: 'Giderler', roles: ['super_admin'] },
   { key: 'firmdesk', label: 'Yönetim', roles: ['super_admin', 'admin', 'firm_admin'], inPerms: false },
+  { key: 'uzak', label: 'Callin Uzak', roles: ['super_admin', 'admin', 'firm_admin', 'agent', 'qc', 'field_agent'] },
   { key: 'diagnose', label: 'Sorun tespit', roles: ['super_admin', 'admin', 'firm_admin', 'agent', 'qc', 'field_agent'] },
   { key: 'settings', label: 'Ayarlar', roles: ['super_admin', 'admin', 'firm_admin', 'agent', 'qc', 'field_agent'] },
   { key: 'takvim', label: 'Takvim', roles: ['super_admin', 'admin', 'firm_admin', 'agent'] },
@@ -116,7 +117,7 @@ function mbIsFirmAdmin(role) {
   return ['admin', 'firm_admin', 'super_admin'].includes(r || '');
 }
 
-const MB_PERM_REV = 13;
+const MB_PERM_REV = 14;
 const MB_PERM_GRANTS = [
   { rev: 2, keys: ['supervisor', 'jobmarket', 'fieldops'] },
   { rev: 3, keys: ['geocon'] },
@@ -130,6 +131,7 @@ const MB_PERM_GRANTS = [
   { rev: 11, keys: ['settings'] },
   { rev: 12, keys: ['mail'] },
   { rev: 13, keys: ['toplanti'] },
+  { rev: 14, keys: ['uzak'] },
 ];
 
 function mbMergeStoredPerms(list, role, settings) {

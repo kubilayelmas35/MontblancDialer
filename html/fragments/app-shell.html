@@ -407,6 +407,10 @@
 </div>
 <div class="sb-divider"></div>
 <div class="sb-section">
+<button class="sb-item" onclick="navigate('uzak')">
+<span class="sb-item-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span>
+<span data-tr="Callin Uzak" data-de="Callin Fern">Callin Uzak</span>
+</button>
 <button class="sb-item" onclick="navigate('diagnose')">
 <span class="sb-item-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg></span>
 <span data-tr="Sorun tespit" data-de="Diagnose">Sorun tespit</span>
@@ -3593,6 +3597,19 @@ Süper admin olarak yarışı görmek için üstten firma seçin.
 </div>
 </div>
 </div>
+</div>
+<div class="page" id="page-uzak">
+<div class="page-hdr">
+<div>
+<div class="page-title" data-tr="Callin Uzak" data-de="Callin Fern">Callin Uzak</div>
+<div class="page-sub" data-tr="Kurulan masaya süper admin her firmadan, firma admini yalnız kendi firmasından bağlanır." data-de="Der Super-Admin verbindet sich mit jeder Firma, der Firmen-Admin nur mit der eigenen.">Kurulan masaya süper admin her firmadan, firma admini yalnız kendi firmasından bağlanır.</div>
+</div>
+<div class="page-hdr-actions">
+<button type="button" class="btn btn-ghost btn-sm" onclick="uzakLoad()" data-tr="Yenile" data-de="Aktualisieren">Yenile</button>
+<button type="button" class="btn btn-primary btn-sm" id="uzak-install-btn" onclick="uzakDownload()" data-tr="Callin Uzak kur" data-de="Callin Fern einrichten">Callin Uzak kur</button>
+</div>
+</div>
+<div id="uzak-body"></div>
 </div>
 <div class="page" id="page-diagnose">
 <div class="page-hdr">

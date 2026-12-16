@@ -5574,3 +5574,5 @@ background:var(--bg-3); border:1px solid var(--border);
 .diag-bad { color:#b91c1c; }
 .diag-hint { margin-top:14px; font-size:12px; color:var(--text-3); line-height:1.45; }
 .diag-loading { padding:24px; color:var(--text-3); font-size:13px; }
+
+#uzak-install-btn:disabled { opacity: .45; cursor: default; }
