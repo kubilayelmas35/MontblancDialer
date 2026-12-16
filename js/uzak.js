@@ -203,24 +203,34 @@ try {
   $sc.IconLocation = "$icoPath,0"
 } catch {}
 $sc.Save()
+if (Test-Path $icoPath) {
+  Write-Host 'Simge degistiriliyor. Acik baglanti kapanir...'
+  Stop-Service -Name RustDesk -Force -ErrorAction SilentlyContinue
+  Get-Process -Name rustdesk -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+  Start-Sleep -Seconds 1
+  $rc = Join-Path $env:TEMP 'callink-rcedit.exe'
+  try {
+    Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe' -OutFile $rc
+    Unblock-File -LiteralPath $rc
+    & $rc $rd --set-icon $icoPath --set-version-string ProductName Callink --set-version-string FileDescription Callink
+    if ($LASTEXITCODE -eq 0) { Write-Host 'Simge degisti.' } else { Write-Host "Simge degismedi: $LASTEXITCODE" }
+  } catch {
+    Write-Host $_.Exception.Message
+  }
+  Start-Service -Name RustDesk -ErrorAction SilentlyContinue
+}
 Write-Host "Callink kuruldu. Masa no: $id"
 `;
 }
 
-function uzakConnectFile(row) {
+function uzakLaunch(row) {
   const desk = String(row.desk_id || '').replace(/[^0-9A-Za-z_]/g, '');
   const secret = String(row.secret || '').replace(/[^0-9A-Fa-f]/g, '');
-  return [
-    '@echo off',
-    'set "RD=%ProgramFiles%\\RustDesk\\rustdesk.exe"',
-    'if not exist "%RD%" (',
-    '  echo Callink kurulu degil.',
-    '  pause',
-    '  exit /b 1',
-    ')',
-    `start "" "%RD%" --connect ${desk} --password ${secret}`,
-    '',
-  ].join('\r\n');
+  const link = document.createElement('a');
+  link.href = `rustdesk://${encodeURIComponent(desk)}?password=${encodeURIComponent(secret)}`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
 }
 
 function uzakWhen(iso) {
@@ -271,7 +281,7 @@ function uzakPaint(data) {
       </div>
     </div>`);
   }
-  parts.push(`<div class="card-sub" style="margin:0 0 10px">${escapeHtml(t('uzak.down_hint'))}</div>`);
+  parts.push(`<div class="card-sub" style="margin:0 0 10px">${escapeHtml(t('uzak.open_hint'))}</div>`);
   if (!data.can_ask) {
     parts.push(`<div class="card" style="padding:16px">${escapeHtml(t('uzak.wait_here'))}</div>`);
   } else if (!rows.length) {
@@ -362,7 +372,8 @@ async function uzakOpen(requestId) {
       uzakLoad();
       return;
     }
-    uzakSaveFile('Callink.cmd', uzakConnectFile(out));
+    uzakLaunch(out);
+    toast(t('uzak.opening'), 'ok', 5000);
   } catch (_) {
     toast(t('uzak.fail'), 'err');
   }
