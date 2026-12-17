@@ -2408,7 +2408,7 @@ async function jmSaveLocalPref(campaignId, patch) {
 }
 
 async function jmSaveLocalSpeed(campaignId, speed) {
-  const n = Math.min(10, Math.max(1, parseInt(speed, 10) || 1));
+  const n = mbClampDialSpeed(speed);
   window._jmLocalSpeed = window._jmLocalSpeed || {};
   window._jmLocalSpeed[campaignId] = n;
   const camp = (campaigns || []).find((row) => row.id === campaignId);

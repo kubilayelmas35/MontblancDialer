@@ -406,6 +406,20 @@ async function loadStatsReport() {
     const range = statsCurrentRange();
     if (typeof statsFillFilters === 'function') await statsFillFilters(range.fid);
     const fresh = statsCurrentRange();
+    if (view === 'calls' && typeof statsOutcomeAgg === 'function') {
+      const parts = await statsOutcomeAgg(fresh.ff, fresh.gte, fresh.lte, fresh.camp, fresh.agent).catch(() => null);
+      if (parts) {
+        const total = parts.reduce((sum, row) => sum + row.n, 0);
+        host.innerHTML = repCard(t('stats.out_title'), repTable(
+          [t('stats.col.result'), t('stats.col.count'), t('stats.col.time'), '%'],
+          parts.map((row) => {
+            const share = total ? Math.round(row.n / total * 100) : 0;
+            return `<tr><td>${statsEsc(repOutcomeLabel(row.key))}</td><td>${row.n}</td><td>${statsEsc(statsHms(row.sec))}</td><td>${share}%</td></tr>`;
+          })
+        ));
+        return;
+      }
+    }
     const pack = await repLoadBundle(fresh);
     if (view === 'appt') pack.appts = await repFetchHourAppts(fresh);
     const firmQ = fresh.fid ? `&firm_id=eq.${fresh.fid}` : '';

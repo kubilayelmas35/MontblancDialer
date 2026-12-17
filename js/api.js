@@ -1,6 +1,12 @@
 // ─────────────────────────────────────────────
 // API — Supabase REST iletişim katmanı
 // ─────────────────────────────────────────────
+function mbClampDialSpeed(value) {
+  const n = parseInt(value, 10);
+  if (!Number.isFinite(n) || n < 1) return 1;
+  return Math.min(10, n);
+}
+
 function mbAuthHeaders(extra) {
   return {
     apikey: SB_KEY,
@@ -177,8 +183,8 @@ async function mbGetPage(base, offset, size) {
 async function mbFetchAllNow(base, maxRows) {
   const size = 1000;
   const max = Math.max(size, Number(maxRows) > 0 ? Number(maxRows) : 8000);
-  // 3 paralel sayfa şeridi doldurup dialer’ı boğuyordu.
-  const wave = 2;
+  // İki sayfa birden inince dialer ile aynı anda veritabanını dolduruyordu. Liste tek tek iner.
+  const wave = 1;
   const bag = new Map();
   const first = await mbGetPage(base, 0, size);
   bag.set(0, first);

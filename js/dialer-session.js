@@ -1,6 +1,6 @@
 // Çağrı, aktarma ve hat — dialer.js ile aynı global kapsam
-// Sunucu saati kapalı. Yayın: clock ayakta görününce bunu true yap. O ana kadar her sekme kendi nabzını atar.
-window.MB_POOL_CLOCK = false;
+// Sunucu saati açık. Her sekme yalnız koltuğa dokunur; planı saat kurar.
+window.MB_POOL_CLOCK = true;
 // ── Çağrı Aktarma (Transfer) ──────────────────
 
 let _xferRealtimeSub = null;
@@ -1240,10 +1240,8 @@ function hideOutboundWait(opts) {
 function mbCampaignDialSpeed(campId) {
   const camp = (campaigns || []).find((c) => String(c.id) === String(campId));
   const local = window._jmLocalSpeed && window._jmLocalSpeed[String(campId || '')];
-  if (local && camp?._jobListing) return Math.min(10, Math.max(1, parseInt(local, 10) || 1));
-  const n = parseInt(camp?.dial_speed, 10);
-  if (!n || n < 1) return 1;
-  return Math.min(10, n);
+  if (local && camp?._jobListing) return mbClampDialSpeed(local);
+  return mbClampDialSpeed(camp?.dial_speed);
 }
 
 function mbDialSpeed() {
@@ -1253,14 +1251,14 @@ function mbDialSpeed() {
 function mbSharedDialSpeed(speed, openCount) {
   // Bölme yalnız O temsilcinin açık kampanya sayısına göre:
   // tek kampanya hız 10 → 10; iki kampanya hız 10+10 → 5 ve 5.
-  const s = Math.min(10, Math.max(1, Number(speed) || 1));
+  const s = mbClampDialSpeed(speed);
   const n = Math.max(1, Number(openCount) || 1);
   return Math.max(1, Math.floor(s / n));
 }
 
 function mbPaintDialSpeedUi(campId, speed) {
   const id = String(campId || '');
-  const n = Math.min(10, Math.max(1, parseInt(speed, 10) || 1));
+  const n = mbClampDialSpeed(speed);
   if (!id) return;
   if (typeof currentCampId !== 'undefined' && String(currentCampId) === id) {
     const el = document.getElementById('cd-speed');
@@ -1285,7 +1283,7 @@ function mbApplyDialSpeed(campId, speed, opts) {
   const local = window._jmLocalSpeed && window._jmLocalSpeed[id];
   const listed = (typeof campaigns !== 'undefined' ? campaigns : []).find((row) => String(row?.id) === id);
   const use = local && listed?._jobListing ? local : speed;
-  const n = Math.min(10, Math.max(1, parseInt(use, 10) || 1));
+  const n = mbClampDialSpeed(use);
   if (!id) return n;
   let changed = false;
   const touch = (row) => {
@@ -1297,6 +1295,8 @@ function mbApplyDialSpeed(campId, speed, opts) {
   if (Array.isArray(window._dialerAdminCamps)) window._dialerAdminCamps.forEach(touch);
   const dashCamps = window._dashBriefSnap?.ops?.camps;
   if (Array.isArray(dashCamps)) dashCamps.forEach(touch);
+  const paceCamps = window._dashBriefSnap?.ops?.paceCamps;
+  if (Array.isArray(paceCamps)) paceCamps.forEach(touch);
   mbPaintDialSpeedUi(id, n);
   if (opts?.silent) return n;
   if (changed && typeof mbSyncPool === 'function' && (dialerStatus === 'ready' || dialerStatus === 'calling' || dialerStatus === 'on_call' || dialerStatus === 'wrapping')) {
@@ -1318,7 +1318,7 @@ async function mbPullDialSpeeds(ids) {
   if (!Array.isArray(rows) || !rows.length) return false;
   let changed = false;
   rows.forEach((row) => {
-    const next = Math.min(10, Math.max(1, parseInt(row?.dial_speed, 10) || 1));
+    const next = mbClampDialSpeed(row?.dial_speed);
     const camp = (campaigns || []).find((c) => String(c.id) === String(row.id));
     if (camp && Number(camp.dial_speed) !== next) changed = true;
     mbApplyDialSpeed(row.id, next, { silent: true });
@@ -1366,7 +1366,7 @@ function mbPoolSeats(idle) {
 
 function mbPoolPlan(ready, speed, ringing, seats) {
   const r = Math.max(0, Number(ready) || 0);
-  const s = Math.min(10, Math.max(1, Number(speed) || 1));
+  const s = mbClampDialSpeed(speed);
   const ring = Math.max(0, Number(ringing) || 0);
   const seat = Math.max(r, Number(seats ?? r) || 0);
   const dialTarget = r * s;

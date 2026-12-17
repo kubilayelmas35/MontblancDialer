@@ -596,6 +596,11 @@
 <div class="card-sub" id="dash-live-sub">Kim görüşmede, kim hazır, kim molada</div>
 </div>
 <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+<label id="dash-live-refresh" class="dash-live-refresh" hidden>
+<span data-tr="Yenileme" data-de="Aktualisierung">Yenileme</span>
+<select id="dash-live-refresh-n" onchange="setLiveRefreshSec(this.value)"></select>
+<span data-tr="sn" data-de="Sek.">sn</span>
+</label>
 <div class="live-layout-seg" role="group" aria-label="Görünüm">
 <button type="button" class="live-layout-btn is-on" data-live-layout="grid" onclick="setLiveFloorLayout('grid')"><span data-tr="Kart" data-de="Karten">Kart</span></button>
 <button type="button" class="live-layout-btn" data-live-layout="rows" onclick="setLiveFloorLayout('rows')"><span data-tr="Satır" data-de="Zeile">Satır</span></button>
@@ -604,6 +609,7 @@
 </div>
 </div>
 <div id="dash-live-pace" class="dash-live-pills"></div>
+<div id="dash-live-speeds" class="dash-live-speeds" hidden></div>
 <div id="live-agents">
 <div style="color:var(--text-3);text-align:center;padding:24px;font-size:13px;" data-tr="Veri yükleniyor..." data-de="Daten werden geladen…">Veri yükleniyor...</div>
 </div>
@@ -1230,7 +1236,7 @@
 </div>
 <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-left:auto;">
 <div id="ch-firm-selector"></div>
-<input type="text" class="form-input" style="width:150px;" placeholder="İsim, numara..." data-tr="İsim, numara..." data-de="Name, Nummer..." id="ch-search" oninput="chPaint()">
+<input type="text" class="form-input" style="width:150px;" placeholder="İsim, numara..." data-tr="İsim, numara..." data-de="Name, Nummer..." id="ch-search" oninput="chSearchTyped()">
 <select class="form-input" style="width:auto;" id="ch-dir" onchange="chPaint()">
 <option value="" data-tr="Tümü" data-de="Alle">Tümü</option>
 <option value="out" data-tr="Giden" data-de="Ausgehend">Giden</option>
@@ -1262,7 +1268,7 @@
 <span style="font-size:12px;color:var(--text-3);">—</span>
 <input type="date" class="form-input" id="ch-date-to" style="width:135px;" onchange="mbCallHistRangeChanged(event)">
 </div>
-<button class="btn btn-ghost btn-sm" onclick="loadCallHistory()"><i class="ph ph-arrow-clockwise"></i></button>
+<button class="btn btn-ghost btn-sm" onclick="loadCallHistory(true)"><i class="ph ph-arrow-clockwise"></i></button>
 <div id="ch-export-btns" style="display:none;align-items:center;gap:4px;margin-left:4px;padding-left:10px;border-left:1px solid var(--border);">
 <button type="button" class="btn btn-primary btn-sm" onclick="exportCallHistoryCsv()" title="Filtrelere göre, en fazla 8000 satır" data-tr-title="Filtrelere göre, en fazla 8000 satır" data-de-title="Nach Filtern, höchstens 8000 Zeilen"><i class="ph ph-download-simple"></i> CSV</button>
 <button type="button" class="btn btn-primary btn-sm" onclick="exportCallHistoryXlsx()" title="Filtrelere göre, en fazla 8000 satır" data-tr-title="Filtrelere göre, en fazla 8000 satır" data-de-title="Nach Filtern, höchstens 8000 Zeilen"><i class="ph ph-table"></i> Excel</button>
@@ -1292,6 +1298,11 @@
 <tr><td colspan="10" style="text-align:center;color:var(--text-3);padding:32px;">Yükleniyor...</td></tr>
 </tbody>
 </table>
+</div>
+<div id="ch-pager" style="display:none;gap:8px;align-items:center;justify-content:flex-end;padding:10px 2px 0;">
+<button type="button" class="btn btn-ghost btn-sm" id="ch-prev" onclick="chGoPage(-1)" aria-label="Önceki">‹</button>
+<span id="ch-page-label" style="font-size:12px;color:var(--text-2);min-width:88px;text-align:center;"></span>
+<button type="button" class="btn btn-ghost btn-sm" id="ch-next" onclick="chGoPage(1)" aria-label="Sonraki">›</button>
 </div>
 </div>
 </div>

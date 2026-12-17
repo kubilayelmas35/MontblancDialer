@@ -41,47 +41,64 @@ function mbLiveEffectiveStatus(sess) {
   return 'offline';
 }
 
+function mbLiveRefreshSec() {
+  let n = 10;
+  try { n = parseInt(localStorage.getItem('mb-live-refresh'), 10); } catch (_) {}
+  if (!Number.isFinite(n) || n < 1) n = 10;
+  return Math.min(30, n);
+}
+
+function setLiveRefreshSec(value) {
+  const n = Math.min(30, Math.max(1, parseInt(value, 10) || 10));
+  try { localStorage.setItem('mb-live-refresh', String(n)); } catch (_) {}
+  window._mbLivePullAt = 0;
+  const sel = document.getElementById('dash-live-refresh-n');
+  if (sel) sel.value = String(n);
+}
+
+function mbSyncLiveRefreshControl() {
+  const box = document.getElementById('dash-live-refresh');
+  const sel = document.getElementById('dash-live-refresh-n');
+  if (!box || !sel) return;
+  const admin = typeof mbIsFirmAdmin === 'function' && mbIsFirmAdmin();
+  box.hidden = !admin;
+  if (!sel.options.length) {
+    sel.innerHTML = Array.from({ length: 30 }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('');
+  }
+  const de = typeof currentLang !== 'undefined' && currentLang === 'de';
+  sel.setAttribute('aria-label', de ? 'Aktualisierung in Sekunden' : 'Yenileme saniyesi');
+  if (document.activeElement !== sel) sel.value = String(mbLiveRefreshSec());
+}
+
 function mbLivePullEverySec() {
-  // Admin canlı nabız dialer ile yarışmasın — 5 kişi varken bile seyrek.
   if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return 60;
-  if (typeof mbSbCongested === 'function' && mbSbCongested()) return 45;
-  const rows = Array.isArray(_dashLiveCache) ? _dashLiveCache : [];
-  const hot = rows.filter((s) => ['on_call', 'calling', 'ready'].includes(String(s?.status || ''))).length;
-  if (hot >= 3) return 30;
-  if (hot >= 1) return 20;
-  return 15;
+  const chosen = mbLiveRefreshSec();
+  if (typeof mbSbCongested === 'function' && mbSbCongested()) return Math.max(chosen, 45);
+  return chosen;
 }
 
 function mbStartLiveWatch() {
   if (window._mbLiveWatch) return;
-  let _livePullN = 0;
   const pull = async () => {
     const dash = !!document.getElementById('page-dashboard')?.classList.contains('active');
     const sup = !!document.getElementById('page-supervisor')?.classList.contains('active');
     if (!dash && !sup) return;
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-    _livePullN += 1;
     if (typeof _dashLiveTick === 'function') _dashLiveTick();
     const every = mbLivePullEverySec();
-    if (_livePullN % every !== 1) return;
-    if (typeof mbSbCongested === 'function' && mbSbCongested()) return;
+    const now = Date.now();
+    if (now - (window._mbLivePullAt || 0) < every * 1000) return;
     if (window._mbLiveWatchBusy) return;
     window._mbLiveWatchBusy = true;
+    window._mbLivePullAt = now;
     try {
       if (dash) await renderDashLiveAgents();
       if (sup && typeof _supFetchSessions === 'function') await _supFetchSessions();
+      if (dash && typeof mbDashRefreshLines === 'function') await mbDashRefreshLines();
     } catch (_) {}
     finally { window._mbLiveWatchBusy = false; }
   };
-  window._mbLiveWatch = setInterval(() => {
-    pull();
-    const dashOn = !!document.getElementById('page-dashboard')?.classList.contains('active');
-    if (!dashOn) return;
-    if (typeof mbSbCongested === 'function' && mbSbCongested()) return;
-    window._mbLineRefresh = (window._mbLineRefresh || 0) + 1;
-    // Pill yenileme 30 sn (camp_counts ağır).
-    if (window._mbLineRefresh % 30 === 0 && typeof mbDashRefreshLines === 'function') void mbDashRefreshLines();
-  }, 1000);
+  window._mbLiveWatch = setInterval(pull, 1000);
 }
 
 function mbPresenceLeave() {
@@ -3940,6 +3957,10 @@ async function statsPaintDetail(logs, fid) {
 }
 
 const CH_CAP = 200;
+const CH_PAGE = 25;
+let _chPage = 0;
+let _chTotal = 0;
+let _chSearchTimer = 0;
 let _chRows = [];
 let _chSort = { key: 'when', dir: 'desc' };
 let _chFilters = {};
@@ -4200,18 +4221,40 @@ function chFillOutcomeSelect(labelMap, logs, campId) {
   if (prev && [...sel.options].some((o) => o.value === prev)) sel.value = prev;
 }
 
-async function chPullLogs(ff, gte, lte, camp, agent, outcome) {
+function chSearchClause(search) {
+  const raw = String(search || '').trim().replace(/[%*,()]/g, '').slice(0, 32);
+  if (!raw) return '';
+  const star = encodeURIComponent(`*${raw}*`);
+  return `&or=(phone.ilike.${star},operator_name.ilike.${star})`;
+}
+
+function chLogTail(ff, gte, lte, camp, agent, outcome, search) {
   const outcomeQ = !outcome ? ''
     : outcome === 'appointment' ? '&outcome=in.(appointment,appointment_done)'
     : `&outcome=eq.${encodeURIComponent(outcome)}`;
-  /* Embed varken order=...,id.desc PostgREST'te "id ambiguous" → 400. Yalnız started_at. */
   const gteQ = encodeURIComponent(gte);
   const lteQ = encodeURIComponent(lte);
-  const tail = `${ff}&started_at=gte.${gteQ}&started_at=lte.${lteQ}${camp ? `&campaign_id=eq.${camp}` : ''}${agent ? `&agent_id=eq.${agent}` : ''}${outcomeQ}&order=started_at.desc`;
+  return `${ff}&started_at=gte.${gteQ}&started_at=lte.${lteQ}${camp ? `&campaign_id=eq.${camp}` : ''}${agent ? `&agent_id=eq.${agent}` : ''}${outcomeQ}${chSearchClause(search)}`;
+}
+
+async function chCountLogs(tail) {
+  if (typeof mbHeadCountExact !== 'function') return null;
+  const n = await mbHeadCountExact(`call_logs?select=id${tail}`);
+  return Number.isFinite(n) ? n : null;
+}
+
+async function chPullLogs(ff, gte, lte, camp, agent, outcome, search) {
+  const tail = chLogTail(ff, gte, lte, camp, agent, outcome, search);
+  const total = await chCountLogs(tail);
+  const pages = Math.max(1, Math.ceil((Number(total) || 0) / CH_PAGE));
+  if (_chPage > pages - 1) _chPage = pages - 1;
+  if (_chPage < 0) _chPage = 0;
+  const offset = _chPage * CH_PAGE;
+  /* Embed varken order=...,id.desc PostgREST'te "id ambiguous" → 400. Yalnız started_at. */
   const fields = 'id,started_at,ended_at,dial_at,answered_at,outcome,agent_id,operator_name,ai_staff_id,campaign_id,firm_id,phone,caller_number,work_type,hangup_by,duration_sec,cost_usd,cost_settled,ai_cost,ai_cost_settled,contact_id,recording_url,notes,callback_at,telnyx_call_id';
   const legacy = 'id,started_at,ended_at,outcome,agent_id,campaign_id,firm_id,phone,duration_sec,cost_usd,contact_id,recording_url,notes,callback_at,telnyx_call_id';
-  const rich = `call_logs?select=${fields},campaigns(name,telnyx_did)${tail}&limit=${CH_CAP}`;
-  const plain = `call_logs?select=${legacy}${tail}&limit=${CH_CAP}`;
+  const rich = `call_logs?select=${fields},campaigns(name,telnyx_did)${tail}&order=started_at.desc&limit=${CH_PAGE}&offset=${offset}`;
+  const plain = `call_logs?select=${legacy}${tail}&order=started_at.desc&limit=${CH_PAGE}&offset=${offset}`;
   let rows = null;
   try {
     rows = await sb(rich, { timeoutMs: 6000 });
@@ -4219,7 +4262,70 @@ async function chPullLogs(ff, gte, lte, camp, agent, outcome) {
     rows = await sb(plain, { timeoutMs: 6000 });
   }
   const list = Array.isArray(rows) ? rows : [];
-  return { rows: list, capped: list.length >= CH_CAP };
+  return { rows: list, total: Number.isFinite(total) ? total : null };
+}
+
+function chPaintPager(shown) {
+  const host = document.getElementById('ch-pager');
+  if (!host) return;
+  const total = Number.isFinite(_chTotal) ? _chTotal : null;
+  const from = shown ? (_chPage * CH_PAGE) + 1 : 0;
+  const to = shown ? from + shown - 1 : 0;
+  const pages = Math.max(1, Math.ceil((total || shown || 1) / CH_PAGE));
+  const label = document.getElementById('ch-page-label');
+  if (label) {
+    label.textContent = total == null
+      ? `${from}–${to}`
+      : `${from}–${to} / ${total}`;
+  }
+  const prev = document.getElementById('ch-prev');
+  const next = document.getElementById('ch-next');
+  if (prev) prev.disabled = _chPage <= 0;
+  if (next) next.disabled = total == null ? shown < CH_PAGE : _chPage >= pages - 1;
+  host.style.display = shown || total ? 'flex' : 'none';
+}
+
+function chGoPage(delta) {
+  const step = Number(delta) || 0;
+  if (!step) return;
+  if (step > 0 && _chTotal == null) {
+    _chPage += 1;
+    void loadCallHistory(true);
+    return;
+  }
+  const pages = Math.max(1, Math.ceil((Number(_chTotal) || 0) / CH_PAGE));
+  const next = Math.min(pages - 1, Math.max(0, _chPage + step));
+  if (next === _chPage) return;
+  _chPage = next;
+  void loadCallHistory(true);
+}
+
+function chSearchTyped() {
+  clearTimeout(_chSearchTimer);
+  _chSearchTimer = setTimeout(() => {
+    _chPage = 0;
+    void loadCallHistory(true);
+  }, 400);
+}
+
+async function statsOutcomeAgg(ff, gte, lte, camp, agent) {
+  const tail = `${ff}&started_at=gte.${encodeURIComponent(gte)}&started_at=lte.${encodeURIComponent(lte)}${camp ? `&campaign_id=eq.${camp}` : ''}${agent ? `&agent_id=eq.${agent}` : ''}`;
+  const rows = await sb(`call_logs?select=outcome,duration_sec.sum(),id.count()${tail}`, { timeoutMs: 8000 });
+  if (!Array.isArray(rows)) return null;
+  const bag = {};
+  let shaped = false;
+  rows.forEach((row) => {
+    const n = Number(row.count ?? row.id_count);
+    const sec = Number(row.sum ?? row.duration_sec_sum);
+    if (!Number.isFinite(n)) return;
+    shaped = true;
+    const key = statsOutcomeKey(row.outcome) || 'other';
+    if (!bag[key]) bag[key] = { key, n: 0, sec: 0 };
+    bag[key].n += n;
+    bag[key].sec += Number.isFinite(sec) ? sec : 0;
+  });
+  if (!shaped && rows.length) return null;
+  return Object.values(bag).sort((a, b) => b.n - a.n);
 }
 
 function chRenderHead() {
@@ -4257,13 +4363,8 @@ function chPaint() {
   const tbody = document.getElementById('ch-tbody');
   if (!tbody) return;
   const cols = chColumns();
-  const search = String(document.getElementById('ch-search')?.value || '').trim().toLocaleLowerCase('tr');
   const way = document.getElementById('ch-dir')?.value || '';
   const filtered = _chRows.filter((row) => {
-    if (search) {
-      const blob = [row.idText, row.name, row.phone, row.caller, row.agent, row.camp, row.outcomeText, row.note, row.callid, row.work].join(' ').toLocaleLowerCase('tr');
-      if (!blob.includes(search)) return false;
-    }
     if (way === 'in' && row.workKey !== 'inbound') return false;
     if (way === 'out' && row.workKey === 'inbound') return false;
     return cols.every((col) => {
@@ -4331,7 +4432,8 @@ function chCellHtml(row, key) {
   return `<td class="td-mono" style="font-size:11px;">${statsEsc(chCellText(row, key) || '—')}</td>`;
 }
 
-async function loadCallHistory() {
+async function loadCallHistory(keepPage) {
+  if (keepPage !== true) _chPage = 0;
   const gen = ++_chLoadGen;
   const tbody = document.getElementById('ch-tbody');
   const colSpan = chColumns().length + 1;
@@ -4347,19 +4449,19 @@ async function loadCallHistory() {
     const outcome = document.getElementById('ch-outcome')?.value || '';
     const agentFilter = document.getElementById('ch-agent-f')?.value || '';
     const campFilter = document.getElementById('ch-camp-f')?.value || '';
+    const search = document.getElementById('ch-search')?.value || '';
     const gte = chDayBound(range.from, false);
     const lte = chDayBound(range.to, true);
-    const pulled = await chPullLogs(ff, gte, lte, campFilter, agentFilter, outcome);
+    const pulled = await chPullLogs(ff, gte, lte, campFilter, agentFilter, outcome, search);
     if (gen !== _chLoadGen) return;
     const logs = pulled.rows || [];
+    _chTotal = pulled.total;
     const capEl = document.getElementById('ch-cap');
     if (capEl) {
-      const de = typeof currentLang !== 'undefined' && currentLang === 'de';
-      capEl.style.display = pulled.capped ? '' : 'none';
-      capEl.textContent = pulled.capped
-        ? (de ? `Nur die letzten ${CH_CAP} Anrufe. Zeitraum eingrenzen.` : `Son ${CH_CAP} arama gösteriliyor. Aralığı daralt.`)
-        : '';
+      capEl.style.display = 'none';
+      capEl.textContent = '';
     }
+    chPaintPager(logs.length);
     _chLabelMap = await statsOutcomeLabels(campFilter ? [campFilter] : logs.map((l) => l.campaign_id));
     const rateFirms = fid
       ? ((await sb(`firms?id=eq.${fid}&select=id,settings:settings_public`).catch(() => [])) || [])
@@ -4774,6 +4876,7 @@ function liveFloorLayout() {
 }
 
 function _syncLiveLayoutButtons() {
+  if (typeof mbSyncLiveRefreshControl === 'function') mbSyncLiveRefreshControl();
   const rows = liveFloorLayout() === 'rows';
   document.querySelectorAll('[data-live-layout]').forEach((btn) => {
     const mode = (btn.dataset.liveLayout === 'rows' || btn.dataset.liveLayout === 'strip') ? 'rows' : 'grid';
@@ -5090,6 +5193,7 @@ if (document.getElementById('page-supervisor')?.classList.contains('active') && 
 
 try {
   window.setLiveFloorLayout = setLiveFloorLayout;
+  window.setLiveRefreshSec = setLiveRefreshSec;
   window.toggleLiveFloorStatus = toggleLiveFloorStatus;
   window.toggleLiveFloorAiOnly = toggleLiveFloorAiOnly;
   window.liveFloorAiOnly = liveFloorAiOnly;

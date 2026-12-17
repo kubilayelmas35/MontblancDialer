@@ -459,7 +459,7 @@ function mbRenderCampDesk(pop, campId) {
   const camp = (window._dialerAdminCamps || []).find((row) => String(row?.id) === String(campId));
   if (!camp || !/^[0-9a-f-]{36}$/i.test(String(camp.id || ''))) return;
   const id = String(camp.id);
-  const speed = Math.min(10, Math.max(1, parseInt(camp.dial_speed, 10) || 1));
+  const speed = mbClampDialSpeed(camp.dial_speed);
   const queues = (camp.queues || []).slice().sort((a, b) => String(a?.name || '').localeCompare(String(b?.name || ''), 'tr'));
   const first = queues.find((q) => /^[0-9a-f-]{36}$/i.test(String(q?.id || '')));
   pop.dataset.campId = id;
@@ -642,7 +642,7 @@ function mbToggleCampAdmin(ev, campId) {
 
 async function mbDialerAdminSpeed(id, value) {
   if (typeof mbIsFirmAdmin === 'function' && !mbIsFirmAdmin()) return;
-  const speed = Math.min(10, Math.max(1, parseInt(value, 10) || 1));
+  const speed = mbClampDialSpeed(value);
   if (!/^[0-9a-f-]{36}$/i.test(String(id || ''))) return;
   try {
     await sb(`campaigns?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify({ dial_speed: speed }) });

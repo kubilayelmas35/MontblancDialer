@@ -871,7 +871,7 @@ function ncApplyCopy(id) {
   if (desc) desc.value = camp.description || '';
   const speed = document.getElementById('nc-speed');
   const speedV = document.getElementById('nc-sv');
-  const spd = parseInt(camp.dial_speed, 10) || 1;
+  const spd = mbClampDialSpeed(camp.dial_speed);
   if (speed) speed.value = String(spd);
   if (speedV) speedV.textContent = String(spd);
   _ncFields = ncFieldsFromCamp(camp);
@@ -1130,7 +1130,7 @@ const did = (didPick && !didPick.hidden)
   ? String(didPick.value || '').trim()
   : ((didInput && !didInput.hidden) ? didInput.value.trim() : '');
 const desc = document.getElementById('nc-desc').value.trim();
-const spd  = parseInt(document.getElementById('nc-speed').value)||1;
+const spd  = mbClampDialSpeed(document.getElementById('nc-speed').value);
 const nameEl = document.getElementById('nc-name');
 const nameErr = document.getElementById('nc-name-err');
 if (!name) {
@@ -1213,7 +1213,7 @@ toast(typeof t === 'function' ? t('camp.deleted') : 'Silindi','ok'); closeCampDe
 
 async function saveSpeed(v) {
 if (!currentCampId) return;
-const speed = Math.min(10, Math.max(1, parseInt(v, 10) || 0));
+const speed = mbClampDialSpeed(v);
 if (!speed) return;
 const guestCamp = (campaigns || []).find((c) => c.id === currentCampId);
 if (guestCamp && typeof jmIsGuestCampaign === 'function' && jmIsGuestCampaign(guestCamp) && typeof jmSaveLocalSpeed === 'function') {
@@ -1235,7 +1235,7 @@ toast(campT('camp.speed.saved','Hız {v} olarak kaydedildi').replace('{v}', Stri
 } catch(e){
   toast(e.message,'err');
   const camp = campaigns.find((c) => c.id === currentCampId);
-  const prev = Math.min(10, Math.max(1, parseInt(camp?.dial_speed, 10) || 1));
+  const prev = mbClampDialSpeed(camp?.dial_speed);
   if (speedEl) speedEl.value = String(prev);
   if (speedVal) speedVal.textContent = String(prev);
 }

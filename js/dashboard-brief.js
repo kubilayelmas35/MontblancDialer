@@ -260,7 +260,7 @@ function mbDashPaceTarget(camps, seats) {
   const speedOf = {};
   (camps || []).forEach((camp) => {
     if (!camp?.id) return;
-    speedOf[camp.id] = Math.min(10, Math.max(1, parseInt(camp.dial_speed, 10) || 1));
+    speedOf[camp.id] = mbClampDialSpeed(camp.dial_speed);
   });
   let target = 0;
   (Array.isArray(seats) ? seats : []).forEach((seat) => {
@@ -478,6 +478,7 @@ function mbDashPaintPills(ops) {
     pill('pool', mbDashTr('Kuyrukta bekleyen', 'In der Warteschlange'), ops.pool),
     pill('abandon', mbDashTr('Bağlanamadan kapanan', 'Ohne Verbindung'), ops.abandon),
   ].join('');
+  mbDashPaintLiveSpeeds(ops);
 }
 
 function mbDashAlertDay() {
@@ -550,20 +551,47 @@ function mbDashAlertHtml(ops, goals, todayAppts) {
   return mbDashAlertBox(items);
 }
 
-function mbDashSpeedSelect(id, speed) {
-  const current = Math.min(10, Math.max(1, parseInt(speed, 10) || 1));
-  const opts = Array.from({ length: 10 }, (_, i) => {
+function mbDashSpeedOptions(speed) {
+  const current = mbClampDialSpeed(speed);
+  return Array.from({ length: 10 }, (_, i) => {
     const n = i + 1;
     return `<option value="${n}"${n === current ? ' selected' : ''}>${n}</option>`;
   }).join('');
-  return `<label class="dash-speed">${mbDashTr('hız', 'Tempo')}<select data-dash-speed="${id}" aria-label="${mbDashTr('Kampanya hızı', 'Kampagnentempo')}" onchange="mbDashSetSpeed('${id}', this.value)">${opts}</select></label>`;
+}
+
+function mbDashSpeedSelect(id, speed) {
+  return `<label class="dash-speed">${mbDashTr('hız', 'Tempo')}<select data-dash-speed="${id}" aria-label="${mbDashTr('Kampanya hızı', 'Kampagnentempo')}" onchange="mbDashSetSpeed('${id}', this.value)">${mbDashSpeedOptions(speed)}</select></label>`;
+}
+
+function mbDashPaintLiveSpeeds(ops) {
+  const host = document.getElementById('dash-live-speeds');
+  if (!host) return;
+  const admin = typeof mbIsFirmAdmin === 'function' ? mbIsFirmAdmin() : (mbDashRole() === 'super' || mbDashRole() === 'firm');
+  const camps = (ops?.paceCamps || ops?.camps || []).filter((camp) => /^[0-9a-f-]{36}$/i.test(String(camp?.id || '')));
+  if (!admin || !camps.length) {
+    host.hidden = true;
+    host.innerHTML = '';
+    delete host.dataset.sig;
+    return;
+  }
+  if (host.contains(document.activeElement)) return;
+  const sig = camps.map((camp) => `${camp.id}:${mbClampDialSpeed(camp.dial_speed)}`).join('|');
+  if (host.dataset.sig === sig) return;
+  host.dataset.sig = sig;
+  host.hidden = false;
+  const word = mbDashEsc(mbDashTr('Hız', 'Tempo'));
+  const rows = camps.map((camp) => {
+    const id = String(camp.id);
+    const name = mbDashEsc(mbDashClip(camp.name || '—', 22));
+    return `<label class="dash-live-speed">${name}<select data-dash-speed="${id}" aria-label="${name} ${word}" onchange="mbDashSetSpeed('${id}', this.value)">${mbDashSpeedOptions(camp.dial_speed)}</select></label>`;
+  }).join('');
+  host.innerHTML = `<span class="dash-live-speed-label">${word}</span>${rows}`;
 }
 
 async function mbDashSetSpeed(id, value) {
-  const speed = Math.min(10, Math.max(1, parseInt(value, 10) || 1));
+  const speed = mbClampDialSpeed(value);
   if (!/^[0-9a-f-]{36}$/i.test(String(id || ''))) return;
-  const sel = document.querySelector(`select[data-dash-speed="${id}"]`);
-  if (sel) sel.value = String(speed);
+  document.querySelectorAll(`select[data-dash-speed="${id}"]`).forEach((sel) => { sel.value = String(speed); });
   try {
     await sb(`campaigns?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify({ dial_speed: speed }) });
     if (typeof mbApplyDialSpeed === 'function') mbApplyDialSpeed(id, speed);
@@ -585,10 +613,9 @@ async function mbDashSetSpeed(id, value) {
     }
     if (typeof toast === 'function') toast(mbDashTr('Hız kaydedildi', 'Tempo gespeichert'), 'ok');
   } catch (e) {
-    if (sel) {
-      const camp = (window._dashBriefSnap?.ops?.camps || []).find((row) => row.id === id);
-      sel.value = String(Math.min(10, Math.max(1, parseInt(camp?.dial_speed, 10) || 1)));
-    }
+    const camp = (window._dashBriefSnap?.ops?.camps || []).find((row) => row.id === id);
+    const back = String(mbClampDialSpeed(camp?.dial_speed));
+    document.querySelectorAll(`select[data-dash-speed="${id}"]`).forEach((sel) => { sel.value = back; });
     if (typeof toast === 'function') toast(e?.message || mbDashTr('Hız kaydedilemedi', 'Tempo nicht gespeichert'), 'err');
   }
 }

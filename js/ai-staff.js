@@ -1126,7 +1126,7 @@ function mbAiPoolLineMax(staff) {
   const ids = new Set(mbAiFocusIds(staff).map(String));
   const speeds = (_aiDesk?.camps || [])
     .filter((camp) => ids.has(String(camp.id)))
-    .map((camp) => Math.min(10, Math.max(1, parseInt(camp.dial_speed, 10) || 0)))
+    .map((camp) => mbClampDialSpeed(camp.dial_speed))
     .filter((n) => n > 0);
   if (staff?.kind !== 'qc' && speeds.length) return Math.max(...speeds);
   return Math.max(1, Number(staff?.parallel) || 1);
