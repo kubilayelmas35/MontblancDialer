@@ -256,17 +256,38 @@ async function mbDashRemainMap(ids) {
   return { map, ok: true };
 }
 
-function mbDashPaceTarget(camps, seats) {
+function mbDashPaceSpeedMap(camps) {
   const speedOf = {};
-  (camps || []).forEach((camp) => {
-    if (!camp?.id) return;
-    speedOf[camp.id] = mbClampDialSpeed(camp.dial_speed);
-  });
+  const add = (id, speed) => {
+    const key = String(id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(key)) return;
+    speedOf[key] = typeof mbClampDialSpeed === 'function' ? mbClampDialSpeed(speed) : Math.min(10, Math.max(1, parseInt(speed, 10) || 1));
+  };
+  (camps || []).forEach((camp) => add(camp?.id, camp?.dial_speed));
+  if (typeof campaigns !== 'undefined' && Array.isArray(campaigns)) {
+    campaigns.forEach((camp) => {
+      if (camp?.status && camp.status !== 'active') return;
+      if (speedOf[camp.id] == null) add(camp.id, camp.dial_speed);
+    });
+  }
+  try {
+    document.querySelectorAll('select[data-dash-speed]').forEach((sel) => {
+      const id = sel.getAttribute('data-dash-speed');
+      if (id && document.activeElement !== sel) add(id, sel.value);
+      else if (id && speedOf[id] == null) add(id, sel.value);
+    });
+  } catch (_) {}
+  return speedOf;
+}
+
+function mbDashPaceTarget(camps, seats) {
+  const speedOf = mbDashPaceSpeedMap(camps);
+  const speeds = Object.values(speedOf);
+  const fallback = speeds.length ? Math.max(...speeds.map((n) => Number(n) || 1)) : 1;
   let target = 0;
   (Array.isArray(seats) ? seats : []).forEach((seat) => {
     if (seat?.status !== 'ready' && seat?.status !== 'calling') return;
-    const speed = speedOf[seat.campaign_id];
-    if (!speed) return;
+    const speed = speedOf[seat.campaign_id] || fallback;
     target += speed;
   });
   return target;
@@ -280,13 +301,17 @@ async function mbDashRefreshLines() {
   ops.liveSeats = live;
   ops.ready = live.filter((row) => row.status === 'ready').length;
   ops.onCall = live.filter((row) => row.status === 'on_call').length;
+  // Hedef hat / hazır / hatta: canlı liste ile aynı tick — REST beklemeden boya.
+  mbDashPaintPills(ops);
   const pack = window._mbLiveFloorPack;
   const fresh = window._mbLiveFloorAt && Date.now() - window._mbLiveFloorAt < 20000;
+  let changed = false;
   if (fresh && pack && pack.ringing != null) {
-    ops.ringing = Number(pack.ringing) || 0;
+    const next = Number(pack.ringing) || 0;
+    if (ops.ringing !== next) { ops.ringing = next; changed = true; }
   } else if (ops.ids?.length) {
     const ringing = await mbDashLinesOut(ops.ids);
-    if (ringing != null) ops.ringing = ringing;
+    if (ringing != null && ops.ringing !== ringing) { ops.ringing = ringing; changed = true; }
   }
   // Pool: cache varsa kullan; yoksa bir kez çek (sıkışık olsa bile pill boş kalmasın).
   const needPool = ops.pool == null || ops.pool === '';
@@ -296,10 +321,10 @@ async function mbDashRefreshLines() {
       const text = typeof mbDashPoolText === 'function'
         ? mbDashPoolText(counts?.camps, ops)
         : null;
-      if (text != null) ops.pool = text;
+      if (text != null && ops.pool !== text) { ops.pool = text; changed = true; }
     } catch (_) {}
   }
-  mbDashPaintPills(ops);
+  if (changed) mbDashPaintPills(ops);
 }
 
 async function mbDashWindowCount(path) {
@@ -467,7 +492,14 @@ function mbDashFillRemain(ops) {
 function mbDashPaintPills(ops) {
   const host = document.getElementById('dash-live-pace');
   if (!host || !ops) return;
-  if (ops.paceCamps && ops.liveSeats) ops.target = mbDashPaceTarget(ops.paceCamps, ops.liveSeats);
+  const seats = ops.liveSeats || window._dashLiveCache || window._tbLiveRows || [];
+  const camps = ops.paceCamps || ops.camps || [];
+  if (seats && camps) {
+    ops.liveSeats = seats;
+    ops.target = mbDashPaceTarget(camps, seats);
+    ops.ready = (Array.isArray(seats) ? seats : []).filter((row) => row.status === 'ready').length;
+    ops.onCall = (Array.isArray(seats) ? seats : []).filter((row) => row.status === 'on_call').length;
+  }
   const shown = (value) => (value == null || value === '' ? '—' : value);
   const pill = (cls, label, value) => `<span class="dash-live-pill dash-live-pill--${cls}">${label}: <b>${shown(value)}</b></span>`;
   host.innerHTML = [

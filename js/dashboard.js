@@ -5036,17 +5036,18 @@ async function renderDashLiveAgents() {
   }
   _dashLiveCache = mbWithLiveStatus(sessions).slice().sort(compareLiveAgents);
   window._dashLiveCache = _dashLiveCache;
-  if (window._dashBriefSnap?.ops && pack) {
+  // Hedef hat / pill’ler canlı liste ile aynı nabızda (pack/REST beklemeden).
+  if (window._dashBriefSnap?.ops && typeof mbDashPaintPills === 'function') {
     const ops = window._dashBriefSnap.ops;
-    if (pack.ringing != null) ops.ringing = Number(pack.ringing) || 0;
-    if (Array.isArray(pack.pool) && pack.pool.length && typeof mbDashPoolText === 'function') {
+    if (pack && pack.ringing != null) ops.ringing = Number(pack.ringing) || 0;
+    if (pack && Array.isArray(pack.pool) && pack.pool.length && typeof mbDashPoolText === 'function') {
       const text = mbDashPoolText(pack.pool, ops);
       if (text != null) ops.pool = text;
     }
     ops.liveSeats = _dashLiveCache;
     ops.ready = _dashLiveCache.filter((row) => row.status === 'ready').length;
     ops.onCall = _dashLiveCache.filter((row) => row.status === 'on_call').length;
-    if (typeof mbDashPaintPills === 'function') mbDashPaintPills(ops);
+    mbDashPaintPills(ops);
   }
   _paintDashLive();
 }
