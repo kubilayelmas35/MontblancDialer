@@ -864,6 +864,46 @@ async function handoffToHuman(admin: ReturnType<typeof createClient>, legToken: 
   return { result: 'transferred' };
 }
 
+async function runPoolClock(admin: ReturnType<typeof createClient>) {
+  const { data: claimed } = await admin.rpc('mb_pool_clock_claim');
+  if (claimed !== true) return;
+  const end = Date.now() + 52000;
+  while (Date.now() < end) {
+    const since = new Date(Date.now() - 60000).toISOString();
+    const { data: seats } = await admin.from('pool_seats').select('firm_id,agent_id,status,campaigns,last_seen').gt('last_seen', since).in('status', ['ready', 'calling']);
+    const firms = new Map<string, { agent_id: string; status: string; campaigns: string[] }>();
+    for (const seat of seats || []) {
+      const firmId = String(seat.firm_id || '');
+      if (!uuidRe.test(firmId) || firms.has(firmId)) continue;
+      firms.set(firmId, {
+        agent_id: String(seat.agent_id || ''),
+        status: String(seat.status || 'calling'),
+        campaigns: Array.isArray(seat.campaigns) ? seat.campaigns.map((id: string) => String(id)) : [],
+      });
+    }
+    for (const [firmId, seat] of firms) {
+      try {
+        const ami = await loadAmi(admin, firmId);
+        if (!ami || !uuidRe.test(seat.agent_id)) continue;
+        const { data: plan, error } = await admin.rpc('mb_pool_plan', {
+          p_firm: firmId,
+          p_agent: seat.agent_id,
+          p_status: seat.status === 'calling' ? 'calling' : 'ready',
+          p_campaigns: seat.campaigns,
+          p_keep_seat: true,
+        });
+        if (error || !plan) continue;
+        await drivePool(admin, ami, ami.trunk, firmId, plan as Record<string, any>);
+      } catch (err) {
+        console.log('[pool-clock]', firmId, String((err as Error)?.message || err));
+      }
+    }
+    const left = end - Date.now();
+    if (left <= 0) break;
+    await new Promise((done) => setTimeout(done, Math.min(2500, left)));
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'POST') return json({ error: 'method' }, 405);
@@ -1354,6 +1394,22 @@ Deno.serve(async (req) => {
     return json({ ok: true, seated });
   }
 
+  if (action === 'clock') {
+    const got = String(req.headers.get('x-mb-sync') || '');
+    const { data: syncAuth } = await admin.from('sip_sync_auth').select('token').eq('id', 1).maybeSingle();
+    if (!syncAuth?.token || got !== String(syncAuth.token)) return json({ error: 'auth' }, 401);
+    const job = runPoolClock(admin).catch((err) => {
+      console.log('[pool-clock]', String((err as Error)?.message || err));
+    });
+    const runtime = (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime;
+    if (runtime?.waitUntil) {
+      runtime.waitUntil(job);
+      return json({ ok: true, started: true });
+    }
+    await job;
+    return json({ ok: true, started: true, inline: true });
+  }
+
   const token = String(req.headers.get('x-mb-session') || '').trim();
   if (token.length < 32) return json({ error: 'auth' }, 401);
   const { data: sess } = await admin.from('app_sessions').select('user_id, expires_at').eq('token', token).maybeSingle();
@@ -1651,6 +1707,21 @@ Deno.serve(async (req) => {
       human_at: leg.human_at || null,
       bridged_at: leg.bridged_at || null,
     });
+  }
+
+  if (action === 'touch') {
+    const status = clean(body.status, 20).toLowerCase();
+    const camps = Array.isArray(body.campaigns)
+      ? body.campaigns.map((id) => String(id || '')).filter((id) => uuidRe.test(id))
+      : [];
+    const touch = await admin.rpc('mb_pool_touch', {
+      p_firm: firmId,
+      p_agent: user.id,
+      p_status: status || 'offline',
+      p_campaigns: camps,
+    });
+    if (touch.error) return json({ error: 'db', detail: String(touch.error.message || '').slice(0, 180) }, 500);
+    return json({ ok: true });
   }
 
   if (action === 'pool') {

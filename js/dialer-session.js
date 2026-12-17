@@ -1,4 +1,6 @@
 // Çağrı, aktarma ve hat — dialer.js ile aynı global kapsam
+// Sunucu saati kapalı. Yayın: clock ayakta görününce bunu true yap. O ana kadar her sekme kendi nabzını atar.
+window.MB_POOL_CLOCK = false;
 // ── Çağrı Aktarma (Transfer) ──────────────────
 
 let _xferRealtimeSub = null;
@@ -1906,7 +1908,8 @@ async function mbServerPoolBeat(status, campaigns) {
   const flight = (async () => {
     const beatT0 = Date.now();
     try {
-      const body = await mbAmdEdge('pool', { status: st, campaigns: ids }, 25000);
+      const clockOn = window.MB_POOL_CLOCK === true;
+      const body = await mbAmdEdge(clockOn ? 'touch' : 'pool', { status: st, campaigns: ids }, clockOn ? 8000 : 25000);
       const took = Date.now() - beatT0;
       if (took >= 1000 && typeof mbPoolNote === 'function') mbPoolNote('pool_slow', '', `${took}ms st=${st}`, took);
       _mbPoolFailStreak = 0;
