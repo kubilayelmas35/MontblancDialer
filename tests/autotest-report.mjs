@@ -28,9 +28,10 @@ ctx.rec(seat, {
   dest: '49651', contact: { first_name: 'A', last_name: 'B' },
 }, { result: 'ok', talk_sec: 6, in_pk: 300, out_pk: 300, loss_pct: 0.5, jitter_ms: 4, rtt_ms: 40, level_pct: 12 });
 ctx.rec(seat, { inviteAt: now }, { result: 'busy', reason: 'on_call' });
+ctx.rec(seat, { inviteAt: now, answeredAt: now + 200 }, { result: 'cust_left', talk_sec: 0.1, reason: 'remote Terminated' });
 const s = ctx.sum();
 const fail = [];
-if (s.talked !== 1 || s.busy !== 1 || s.audio_ok !== 1) fail.push(`summary ${JSON.stringify(s)}`);
+if (s.talked !== 2 || s.busy !== 1 || s.audio_ok !== 1 || s.audio_bad !== 0 || s.cust_left !== 1) fail.push(`summary ${JSON.stringify(s)}`);
 if (s.avg_wait_ms !== 1000) fail.push(`wait ${s.avg_wait_ms}`);
 
 const t0 = '2026-12-21T13:31:00.000Z';

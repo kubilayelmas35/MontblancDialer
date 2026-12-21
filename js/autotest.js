@@ -176,14 +176,25 @@ function mbAtSetSeat(seat, state, extra) {
   }
 }
 
-async function mbAtTouch(seat, status) {
-  try {
-    await mbAtEdge(seat, 'touch', { status, campaigns: status === 'offline' ? [] : MB_AT.campIds }, 8000);
-    seat.beatFail = 0;
-  } catch (e) {
-    seat.beatFail = (seat.beatFail || 0) + 1;
-    if (seat.beatFail === 2) mbAtNote(seat, `${mbAtT('autotest.beat_fail', 'Havuz sinyali gitmedi')}: ${e.message}`, true);
-  }
+// Sinyaller sırayla gider; eski "ready" yeni "wrapping"in üstüne yazılırsa havuz meşgul koltuğa çağrı verir.
+function mbAtTouch(seat, status) {
+  seat.touchWant = status;
+  if (seat.touchBusy) return seat.touchBusy;
+  seat.touchBusy = (async () => {
+    while (seat.touchWant) {
+      const st = seat.touchWant;
+      seat.touchWant = '';
+      try {
+        await mbAtEdge(seat, 'touch', { status: st, campaigns: st === 'offline' ? [] : MB_AT.campIds }, 8000);
+        seat.beatFail = 0;
+      } catch (e) {
+        seat.beatFail = (seat.beatFail || 0) + 1;
+        if (seat.beatFail === 2) mbAtNote(seat, `${mbAtT('autotest.beat_fail', 'Havuz sinyali gitmedi')}: ${e.message}`, true);
+      }
+    }
+    seat.touchBusy = null;
+  })();
+  return seat.touchBusy;
 }
 
 function mbAtStartSeat(agent) {
@@ -304,11 +315,14 @@ function mbAtTakeCall(seat, session, token) {
     }
     const st = call.stats || {};
     const twoWay = st.inPk > 20 && st.outPk > 20;
-    if (twoWay) seat.audioOk += 1; else seat.audioBad += 1;
+    const talkMs = Date.now() - call.answeredAt;
+    // Müşteri bağlanır bağlanmaz kapattıysa paket birikmez; bu ses hatası değildir.
+    const custLeft = !twoWay && talkMs < 1500 && /^remote/.test(String(why || ''));
+    if (twoWay) seat.audioOk += 1; else if (!custLeft) seat.audioBad += 1;
     const lossPct = st.inPk ? Math.round((st.lost / (st.inPk + st.lost)) * 1000) / 10 : 0;
     mbAtRecord(seat, call, {
-      result: twoWay ? 'ok' : 'audio_bad',
-      talk_sec: Math.round((Date.now() - call.answeredAt) / 100) / 10,
+      result: twoWay ? 'ok' : (custLeft ? 'cust_left' : 'audio_bad'),
+      talk_sec: Math.round(talkMs / 100) / 10,
       in_pk: st.inPk || 0,
       out_pk: st.outPk || 0,
       loss_pct: lossPct,
@@ -428,15 +442,20 @@ function mbAtRecord(seat, call, extra) {
   });
 }
 
+function mbAtTalked(c) {
+  return c.result === 'ok' || c.result === 'audio_bad' || c.result === 'cust_left';
+}
+
 function mbAtSummary() {
   const calls = MB_AT.calls;
-  const talked = calls.filter((c) => c.result === 'ok' || c.result === 'audio_bad');
+  const talked = calls.filter(mbAtTalked);
+  const nums = (rows, key) => rows.filter((r) => r[key] != null && r[key] !== '').map((r) => Number(r[key])).filter((n) => Number.isFinite(n));
   const avg = (rows, key) => {
-    const vals = rows.map((r) => Number(r[key])).filter((n) => Number.isFinite(n));
+    const vals = nums(rows, key);
     return vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null;
   };
   const maxOf = (rows, key) => {
-    const vals = rows.map((r) => Number(r[key])).filter((n) => Number.isFinite(n));
+    const vals = nums(rows, key);
     return vals.length ? Math.max(...vals) : null;
   };
   const end = MB_AT.endedAt || Date.now();
@@ -447,6 +466,7 @@ function mbAtSummary() {
     talked: talked.length,
     audio_ok: calls.filter((c) => c.result === 'ok').length,
     audio_bad: calls.filter((c) => c.result === 'audio_bad').length,
+    cust_left: calls.filter((c) => c.result === 'cust_left').length,
     not_connected: calls.filter((c) => c.result === 'not_connected').length,
     busy: calls.filter((c) => c.result === 'busy').length,
     avg_answer_ms: avg(talked, 'answer_ms'),
@@ -504,14 +524,14 @@ function mbAtApplyWaits(rep) {
   const hasLegs = (rep.calls || []).some((c) => c.leg);
   (rep.calls || []).forEach((c) => {
     if (!hasLegs) c.wait_ms = null;
-    else if (c.leg && waits[c.leg] != null && (c.result === 'ok' || c.result === 'audio_bad')) c.wait_ms = Number(waits[c.leg]);
+    else if (c.leg && waits[c.leg] != null && mbAtTalked(c)) c.wait_ms = Number(waits[c.leg]);
   });
   (rep.seats || []).forEach((s) => {
-    const vals = (rep.calls || []).filter((c) => c.agent === s.name && c.ext === s.ext && Number.isFinite(Number(c.wait_ms)) && c.wait_ms != null && (c.result === 'ok' || c.result === 'audio_bad')).map((c) => Number(c.wait_ms));
+    const vals = (rep.calls || []).filter((c) => c.agent === s.name && c.ext === s.ext && Number.isFinite(Number(c.wait_ms)) && c.wait_ms != null && mbAtTalked(c)).map((c) => Number(c.wait_ms));
     s.avg_wait_ms = vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null;
   });
   if (rep.summary) {
-    const talked = (rep.calls || []).filter((c) => (c.result === 'ok' || c.result === 'audio_bad') && c.wait_ms != null);
+    const talked = (rep.calls || []).filter((c) => mbAtTalked(c) && c.wait_ms != null);
     const vals = talked.map((c) => Number(c.wait_ms)).filter((n) => Number.isFinite(n));
     rep.summary.avg_wait_ms = vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null;
     rep.summary.max_wait_ms = vals.length ? Math.max(...vals) : null;
@@ -822,8 +842,10 @@ function mbAtVerdicts(rep) {
   const e = rep.engine || {};
   const out = [];
   if (s.talked) {
-    const pct = Math.round((s.audio_ok / s.talked) * 100);
-    out.push([pct >= 95 ? 'ok' : 'bad', `${mbAtT('autotest.v_audio', 'Ses iki yönde çalıştı')}: ${s.audio_ok}/${s.talked} (%${pct})`]);
+    const measured = (Number(s.audio_ok) || 0) + (Number(s.audio_bad) || 0);
+    const pct = measured ? Math.round((s.audio_ok / measured) * 100) : 0;
+    out.push([pct >= 95 ? 'ok' : 'bad', `${mbAtT('autotest.v_audio', 'Ses iki yönde çalıştı')}: ${s.audio_ok}/${measured} (%${pct})`]);
+    if (Number(s.cust_left) > 0) out.push(['info', `${s.cust_left} ${mbAtT('autotest.v_cust_left', 'müşteri bağlanır bağlanmaz kapattı (ses ölçülemedi, sistem hatası değil)')}`]);
   } else {
     out.push(['bad', mbAtT('autotest.v_no_talk', 'Hiç görüşme bağlanmadı')]);
   }
@@ -931,7 +953,7 @@ function mbAtReportHtml(rep) {
   const seatRows = (rep.seats || []).map((x) => `<tr><td>${mbAtEsc(x.name)} <span style="color:var(--text-3);">· ${mbAtEsc(x.ext)}</span></td>
       <td>${x.calls}</td><td>${x.talked}</td><td><span style="color:#16a34a;">${x.audio_ok}</span> / <span style="color:#dc2626;">${x.audio_bad}</span></td>
       <td>${x.busy}</td><td>${mbAtEsc(mbAtSec(x.avg_wait_ms))}</td></tr>`).join('');
-  const resColor = { ok: '#16a34a', audio_bad: '#dc2626', not_connected: '#dc2626', busy: '#d97706' };
+  const resColor = { ok: '#16a34a', audio_bad: '#dc2626', not_connected: '#dc2626', busy: '#d97706', cust_left: '#64748b' };
   const calls = (rep.calls || []).slice().reverse().slice(0, 300).map((c) => `<tr>
       <td>${mbAtEsc(mbAtWhen(c.at))}</td><td>${mbAtEsc(c.agent)}</td><td>${mbAtEsc(c.customer || c.phone || '')}</td>
       <td style="color:${resColor[c.result] || 'inherit'};font-weight:600;">${mbAtEsc(mbAtT(`autotest.r_${c.result}`, c.result))}</td>
@@ -954,7 +976,7 @@ function mbAtReportHtml(rep) {
       ${tile(mbAtT('autotest.t_talked', 'Temsilciye bağlandı'), s.talked ?? 0, '#16a34a')}
       ${tile(mbAtT('autotest.t_lost', 'Bağlanmadan kapattı'), e.human_not_bridged ?? '—', Number(e.human_not_bridged) ? '#dc2626' : '')}
       ${tile(mbAtT('autotest.t_wait', 'Müşteri bekleme ort.'), mbAtSec(e.avg_human_to_bridge_ms))}
-      ${tile(mbAtT('autotest.t_audio', 'Ses iyi'), `${s.audio_ok ?? 0}/${s.talked ?? 0}`, s.audio_bad ? '#dc2626' : '#16a34a')}
+      ${tile(mbAtT('autotest.t_audio', 'Ses iyi'), `${s.audio_ok ?? 0}/${(Number(s.audio_ok) || 0) + (Number(s.audio_bad) || 0)}`, s.audio_bad ? '#dc2626' : '#16a34a')}
       ${tile(mbAtT('autotest.t_loss', 'Paket kaybı ort.'), s.avg_loss_pct == null ? '—' : `%${s.avg_loss_pct}`)}
       ${tile(mbAtT('autotest.t_rate', 'Saatlik görüşme'), s.per_hour ?? 0)}
     </div>
