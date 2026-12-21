@@ -114,17 +114,21 @@ async function mbAtLoad(force) {
   if (!force && MB_AT.loadedFor === fid) return;
   MB_AT.firmId = fid;
   const since = new Date(Date.now() - 90 * 1000).toISOString();
-  const [users, sips, camps, live, firm] = await Promise.all([
+  const nowIso = new Date().toISOString();
+  const [users, sips, camps, live, firm, dueWv] = await Promise.all([
     sb(`users?firm_id=eq.${fid}&is_active=eq.true&select=id,name,role,firm_id&order=name.asc`).catch(() => []),
     sb(`user_sip?firm_id=eq.${fid}&select=user_id,extension,secret`).catch(() => []),
     sb(`campaigns?firm_id=eq.${fid}&status=eq.active&select=id,name&order=name.asc`).catch(() => []),
     sb(`agent_sessions?firm_id=eq.${fid}&last_seen=gte.${encodeURIComponent(since)}&select=agent_id,status`).catch(() => []),
     sb(`firms?id=eq.${fid}&select=settings:settings_public`).catch(() => []),
+    sb(`wiedervorlage?firm_id=eq.${fid}&durum=eq.bekliyor&termin_zaman=lte.${encodeURIComponent(nowIso)}&select=agent_id`).catch(() => []),
   ]);
   const sipBy = {};
   (sips || []).forEach((row) => { if (row?.user_id && row.extension && row.secret) sipBy[row.user_id] = row; });
   const liveBy = {};
   (live || []).forEach((row) => { if (row?.agent_id && row.status !== 'offline') liveBy[row.agent_id] = row.status; });
+  const dueBy = {};
+  (dueWv || []).forEach((row) => { if (row?.agent_id) dueBy[row.agent_id] = (dueBy[row.agent_id] || 0) + 1; });
   const running = new Set(MB_AT.seats.map((s) => s.id));
   MB_AT.agents = (users || [])
     .filter((u) => sipBy[u.id] && /^[0-9]{3,6}$/.test(String(sipBy[u.id].extension)))
@@ -136,6 +140,7 @@ async function mbAtLoad(force) {
       ext: String(sipBy[u.id].extension),
       secret: String(sipBy[u.id].secret),
       online: running.has(u.id) ? '' : (liveBy[u.id] || ''),
+      dueCb: dueBy[u.id] || 0,
       picked: false,
     }));
   MB_AT.campaigns = (camps || []).map((c) => ({ id: c.id, name: c.name, picked: true }));
@@ -287,6 +292,8 @@ function mbAtTakeCall(seat, session, token) {
     ended = true;
     clearTimeout(hangTimer);
     clearInterval(sampler);
+    clearInterval(call.meterTimer);
+    if (call.meterSrc) { try { call.meterSrc.disconnect(); } catch (_) {} }
     seat.session = null;
     if (call.audioEl) { try { call.audioEl.srcObject = null; } catch (_) {} }
     if (!call.answeredAt) {
@@ -331,6 +338,25 @@ function mbAtTakeCall(seat, session, token) {
     el.muted = !MB_AT.opts.listen;
     el.play().catch(() => {});
     call.audioEl = el;
+    // Asterisk PJSIP RTP ses seviyesi başlığı göndermediği için gerçek genliği WebAudio ile ölç.
+    try {
+      const ctx = MB_AT.audio?.ctx;
+      if (ctx && remote.getAudioTracks().length) {
+        const src = ctx.createMediaStreamSource(remote);
+        const an = ctx.createAnalyser();
+        an.fftSize = 512;
+        src.connect(an);
+        const buf = new Float32Array(an.fftSize);
+        call.meterSrc = src;
+        call.meterTimer = setInterval(() => {
+          an.getFloatTimeDomainData(buf);
+          let sum = 0;
+          for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+          const rms = Math.min(1, Math.sqrt(sum / buf.length) * 3);
+          call.peak = Math.max(call.peak, rms);
+        }, 250);
+      }
+    } catch (_) {}
     sampler = setInterval(async () => {
       call.stats = await mbAtReadStats(pc);
       call.peak = Math.max(call.peak, call.stats.level || 0);
@@ -438,7 +464,7 @@ function mbAtRunPayload(extra) {
     ended_at: MB_AT.endedAt ? new Date(MB_AT.endedAt).toISOString() : null,
     opts: { ...MB_AT.opts, campaigns: MB_AT.campaigns.filter((c) => MB_AT.campIds?.includes(c.id)).map((c) => c.name) },
     summary: mbAtSummary(),
-    seats: MB_AT.seats.map((s) => ({ name: s.name, ext: s.ext, calls: s.calls, talked: s.talked, audio_ok: s.audioOk, audio_bad: s.audioBad, busy: s.busy, avg_wait_ms: s.waitN ? Math.round(s.waitSum / s.waitN) : null, state: s.state })),
+    seats: MB_AT.seats.map((s) => ({ name: s.name, ext: s.ext, calls: s.calls, talked: s.talked, audio_ok: s.audioOk, audio_bad: s.audioBad, busy: s.busy, due_cb: s.dueCb || 0, avg_wait_ms: s.waitN ? Math.round(s.waitSum / s.waitN) : null, state: s.state })),
     calls: MB_AT.calls.slice(-2000),
     log: MB_AT.log.slice(0, 200).map((r) => ({ at: new Date(r.at).toISOString(), who: r.who, text: r.text, bad: r.bad })),
     ...(extra || {}),
@@ -522,6 +548,8 @@ async function mbAutoTestStart() {
   if (!MB_AT.campIds.length) { toast(mbAtT('autotest.pick_camps', 'En az bir aktif kampanya seçin'), 'warn'); return; }
   const clash = picked.filter((a) => a.online);
   if (clash.length && !window.confirm(`${mbAtT('autotest.clash', 'Bu temsilciler şu an çevrimiçi, hatları çakışır')}: ${clash.map((a) => a.name).join(', ')}\n\n${mbAtT('autotest.clash_go', 'Yine de başlatılsın mı?')}`)) return;
+  const blocked = picked.filter((a) => a.dueCb > 0);
+  if (blocked.length && !window.confirm(`${mbAtT('autotest.due_cb_warn', 'Bu temsilcilerin vakti geçmiş geri araması var; geri arama kapanana kadar havuz çağrısı düşmez')}: ${blocked.map((a) => `${a.name} (${a.dueCb})`).join(', ')}\n\n${mbAtT('autotest.clash_go', 'Yine de başlatılsın mı?')}`)) return;
   mbAtSilentStream();
   MB_AT.running = true;
   MB_AT.seats = [];
@@ -602,7 +630,7 @@ function mbAutoTestPickFirst() {
   const n = parseInt(document.getElementById('at-count')?.value || '0', 10) || 0;
   let left = n;
   MB_AT.agents.forEach((a) => {
-    a.picked = left > 0 && !a.online;
+    a.picked = left > 0 && !a.online && !a.dueCb;
     if (a.picked) left -= 1;
   });
   mbAtPaint();
@@ -698,6 +726,10 @@ function mbAtVerdicts(rep) {
   }
   if (Number(s.busy) > 0) out.push(['bad', `${s.busy} ${mbAtT('autotest.v_busy', 'çağrı temsilci meşgulken geldi')}`]);
   if (Number(s.not_connected) > 0) out.push(['bad', `${s.not_connected} ${mbAtT('autotest.v_nc', 'çağrı temsilciye ulaştı ama bağlanamadı')}`]);
+  const cbBlocked = (rep.seats || []).filter((x) => Number(x.due_cb) > 0 && !x.calls);
+  if (cbBlocked.length) {
+    out.push(['bad', `${cbBlocked.map((x) => x.name).join(', ')}: ${mbAtT('autotest.v_due_cb', 'vakti geçmiş geri araması olduğu için havuz çağrısı verilmedi')}`]);
+  }
   const ev = e.events || {};
   const evTotal = Object.values(ev).reduce((a, b) => a + Number(b || 0), 0);
   if (evTotal) {
@@ -824,6 +856,7 @@ function mbAtPaint() {
           <input type="checkbox" id="at-a-${a.id}"${a.picked ? ' checked' : ''}>
           <span>${mbAtEsc(a.name)}</span><span style="color:var(--text-3);">· ${mbAtEsc(a.ext)}</span>
           ${a.online ? `<span style="color:#d97706;font-size:11px;">● ${mbAtEsc(mbAtT('autotest.online', 'çevrimiçi'))}</span>` : ''}
+          ${a.dueCb ? `<span style="color:#7c3aed;font-size:11px;">● ${mbAtEsc(mbAtT('autotest.due_cb', 'geri arama var'))} (${a.dueCb})</span>` : ''}
         </label>`).join('')
       : `<div style="color:var(--text-3);font-size:13px;">${mbAtEsc(mbAtT('autotest.no_agents', 'SIP dahilisi olan temsilci yok'))}</div>`;
     const camps = MB_AT.campaigns.length

@@ -933,7 +933,7 @@ Deno.serve(async (req) => {
     // Personel hattı açılmadı; müşteri beklemede kalır ve planlayıcı başka personele verir.
     if (incoming === 'requeue') {
       if (current !== 'bridged') return json({ ok: true, status: current });
-      const back: Record<string, string | null> = { status: 'human', agent_id: null, bridged_at: null };
+      const back: Record<string, string | null> = { status: 'human', agent_id: null, bridged_at: null, deliver_at: null };
       const ch = (clean(body.channel, 160) || q('channel', 160)).split('~').join('/');
       if (ch) back.asterisk_channel = ch;
       await admin.from('amd_legs').update(back).eq('id', row.id).eq('status', 'bridged');
