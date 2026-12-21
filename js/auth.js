@@ -176,6 +176,8 @@ function toggleLoginPass() {
 }
 
 async function doLogout() {
+// Test çerçevesi süper adminin oturum anahtarını kullanır; kapatırsa ana sekme de düşer.
+if (window.MB_PASSIVE_VIEW) return;
 try {
 if (typeof mbDropSlotHold === 'function') await mbDropSlotHold();
 await fetch(`${SB_URL}/rest/v1/rpc/end_app_session`, {
@@ -356,7 +358,7 @@ if (typeof uzakWatchStart === 'function') uzakWatchStart();
 function isSuperAdmin() { return mbIsSuperAdmin(); }
 
 async function _syncOwnAgentPresence(status) {
-  if (!currentUser?.id) return;
+  if (!currentUser?.id || window.MB_PASSIVE_VIEW) return;
   const dial = ['agent', 'qc', 'firm_admin', 'admin', 'super_admin'].includes(currentUser.role || '');
   if (!dial || !currentUser.firm_id) {
     await sb(`agent_sessions?agent_id=eq.${currentUser.id}`, {

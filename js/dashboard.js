@@ -102,7 +102,7 @@ function mbStartLiveWatch() {
 }
 
 function mbPresenceLeave() {
-  if (!currentUser?.id || typeof sb !== 'function' || typeof SB_URL !== 'string') return;
+  if (!currentUser?.id || typeof sb !== 'function' || typeof SB_URL !== 'string' || window.MB_PASSIVE_VIEW) return;
   const st = typeof dialerStatus === 'string' ? dialerStatus : '';
   if (st === 'on_call' || st === 'calling' || st === 'wrapping') return;
   const now = new Date(typeof mbNow === 'function' ? mbNow() : Date.now()).toISOString();
@@ -227,6 +227,13 @@ function mbWithLiveStatus(rows) {
 
 async function mbAnnouncePresence() {
   if (!currentUser?.id || typeof sb !== 'function') return;
+  // Test çerçevesi: okuma yükü kalsın, durum yazımı ve "hazır"a geçiş test hattında.
+  if (window.MB_PASSIVE_VIEW) {
+    const read = () => sb(`agent_sessions?agent_id=eq.${currentUser.id}&select=status,last_seen&limit=1`, { timeoutMs: 4000 }).catch(() => []);
+    await read();
+    if (!window._mbPresenceBeat) window._mbPresenceBeat = setInterval(read, 20000);
+    return;
+  }
   const rows = await sb(`agent_sessions?agent_id=eq.${currentUser.id}&select=status,break_start&limit=1`).catch(() => []);
   const st = String(rows?.[0]?.status || '');
   const onDialer = ['ready', 'calling', 'on_call', 'wrapping', 'break'].includes(st);

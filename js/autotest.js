@@ -11,7 +11,7 @@ const MB_AT = {
   campaigns: [],
   firmId: '',
   loadedFor: '',
-  opts: { talkSec: 6, wrapSec: 2, outcome: 'no_answer', listen: false },
+  opts: { talkSec: 6, wrapSec: 2, outcome: 'no_answer', listen: false, load: 'profile', screens: 2, mult: 1, tab: 'mid' },
   audio: null,
   beatTimer: null,
   presenceTimer: null,
@@ -233,10 +233,15 @@ function mbAtStartSeat(agent) {
     });
     seat.ua = ua;
     ua.on('registered', () => {
-      if (seat.state === 'connecting' || seat.state === 'error') {
+      if (seat.state !== 'connecting' && seat.state !== 'error') return;
+      // Simülasyon yenilemesi: temsilci açılıştan birkaç saniye sonra Hazır'a basar.
+      const wait = Math.max(0, (seat.readyAfter || 0) - Date.now());
+      seat.readyAfter = 0;
+      setTimeout(() => {
+        if (seat.state !== 'connecting' && seat.state !== 'error') return;
         mbAtNote(seat, mbAtT('autotest.registered', 'Hat bağlandı, hazır'));
         mbAtSetSeat(seat, 'ready');
-      }
+      }, wait);
     });
     ua.on('registrationFailed', (e) => {
       seat.state = 'error';
@@ -337,6 +342,7 @@ function mbAtTakeCall(seat, session, token) {
     const stopped = seat.state === 'stopped';
     if (!stopped) mbAtSetSeat(seat, 'wrapping');
     await mbAtDispose(seat, call).catch((e) => mbAtNote(seat, `${mbAtT('autotest.save_fail', 'Sonuç kaydedilemedi')}: ${e.message}`, true));
+    if (typeof mbAtSimOnCall === 'function') mbAtSimOnCall(seat, call, 'end');
     if (!stopped) setTimeout(() => { if (seat.state === 'wrapping') mbAtSetSeat(seat, 'ready'); }, MB_AT.opts.wrapSec * 1000);
   };
 
@@ -408,6 +414,7 @@ function mbAtTakeCall(seat, session, token) {
     call.dest = String(body.dest || '');
     call.humanAt = body.human_at || '';
     call.bridgedAt = body.bridged_at || '';
+    if (typeof mbAtSimOnCall === 'function') mbAtSimOnCall(seat, call, 'start');
     if (session.isEnded?.() && call.id && call.answeredAt) void mbAtEdge(seat, 'ack', { id: call.id }, 8000).catch(() => {});
   }).catch((e) => {
     mbAtNote(seat, `${mbAtT('autotest.claim_fail', 'Müşteri kartı alınamadı')}: ${e.message}`, true);
@@ -476,6 +483,7 @@ function mbAtSummary() {
     avg_jitter_ms: avg(talked, 'jitter_ms'),
     avg_rtt_ms: avg(talked, 'rtt_ms'),
     per_hour: talked.length && end > MB_AT.startedAt ? Math.round(talked.length / ((end - MB_AT.startedAt) / 3600000)) : 0,
+    sim: typeof mbAtSimSummary === 'function' ? mbAtSimSummary() : null,
   };
 }
 
@@ -670,8 +678,10 @@ async function mbAutoTestStart() {
   MB_AT.db0 = null;
   void mbAtDbStat().then((v) => { MB_AT.db0 = v; });
   MB_AT.saveTimer = setInterval(() => { void mbAtSave(); }, 60000);
-  picked.forEach((a) => {
+  if (typeof mbAtSimReset === 'function') mbAtSimReset();
+  picked.forEach((a, index) => {
     const seat = mbAtStartSeat(a);
+    if (typeof mbAtSimStartSeat === 'function') mbAtSimStartSeat(seat, index);
     void mbAtRest(seat, 'agent_sessions?on_conflict=agent_id', {
       method: 'POST',
       prefer: 'resolution=merge-duplicates,return=minimal',
@@ -687,7 +697,7 @@ async function mbAutoTestStart() {
   }, 5000);
   MB_AT.presenceTimer = setInterval(() => {
     MB_AT.seats.forEach((seat) => {
-      if (seat.state === 'stopped' || seat.state === 'error' || seat.state === 'connecting') return;
+      if (['stopped', 'error', 'connecting', 'away'].includes(seat.state)) return;
       void mbAtRest(seat, `agent_sessions?agent_id=eq.${seat.id}`, {
         method: 'PATCH', prefer: 'return=minimal', body: JSON.stringify({ last_seen: new Date().toISOString() }),
       }).catch(() => {});
@@ -706,6 +716,8 @@ function mbAutoTestStop() {
   clearInterval(MB_AT.saveTimer);
   MB_AT.seats.forEach((seat) => {
     const live = seat.session;
+    if (typeof mbAtSimStopSeat === 'function') mbAtSimStopSeat(seat);
+    seat.netDown = false;
     mbAtSetSeat(seat, 'stopped');
     if (live) { try { live.terminate(); } catch (_) {} }
     setTimeout(() => { try { seat.ua?.stop(); } catch (_) {} }, 1500);
@@ -731,6 +743,10 @@ function mbAtReadForm() {
   MB_AT.opts.wrapSec = num('at-wrap', 2, 0, 60);
   MB_AT.opts.outcome = document.getElementById('at-outcome')?.value || 'no_answer';
   MB_AT.opts.listen = !!document.getElementById('at-listen')?.checked;
+  MB_AT.opts.load = document.getElementById('at-load')?.value || 'off';
+  MB_AT.opts.screens = num('at-screens', 2, 0, 50);
+  MB_AT.opts.mult = num('at-mult', 1, 1, 10);
+  MB_AT.opts.tab = document.getElementById('at-tab')?.value || 'off';
   MB_AT.agents.forEach((a) => { a.picked = !!document.getElementById(`at-a-${a.id}`)?.checked; });
   MB_AT.campaigns.forEach((c) => { c.picked = !!document.getElementById(`at-c-${c.id}`)?.checked; });
 }
@@ -865,6 +881,12 @@ function mbAtVerdicts(rep) {
     const heavy = db.busy_pct >= 50 || Number(db.peak_longest_ms) > 3000;
     out.push([heavy ? 'bad' : 'ok', `${heavy ? mbAtT('autotest.v_db_bad', 'Veritabanı zorlandı') : mbAtT('autotest.v_db_ok', 'Veritabanı rahat')}: ${line}`]);
   }
+  const sim = s.sim;
+  if (sim?.requests) {
+    const failPct = Math.round((sim.fails / sim.requests) * 1000) / 10;
+    const heavy = failPct >= 1 || Number(sim.p95_ms) > 1500;
+    out.push([heavy ? 'bad' : 'ok', `${heavy ? mbAtT('autotest.v_sim_bad', 'Ekran istekleri zorlandı') : mbAtT('autotest.v_sim_ok', 'Ekran istekleri sorunsuz')}: ${sim.per_min}/${mbAtT('autotest.min', 'dk')} · p95 ${sim.p95_ms ?? '—'} ms · %${failPct} ${mbAtT('autotest.v_sim_fail', 'hata')}`]);
+  }
   if (Number(s.busy) > 0) out.push(['bad', `${s.busy} ${mbAtT('autotest.v_busy', 'çağrı temsilci meşgulken geldi')}`]);
   if (Number(s.not_connected) > 0) out.push(['bad', `${s.not_connected} ${mbAtT('autotest.v_nc', 'çağrı temsilciye ulaştı ama bağlanamadı')}`]);
   const cbBlocked = (rep.seats || []).filter((x) => Number(x.due_cb) > 0 && !x.calls);
@@ -982,6 +1004,7 @@ function mbAtReportHtml(rep) {
     </div>
     ${mbAtBreakdownHtml(e, st)}
     ${mbAtDbHtml(e.db, tile)}
+    ${mbAtSimReportHtml(s.sim, tile)}
     <div class="tbl-wrap" style="margin-bottom:14px;"><table><thead><tr>
       <th>${mbAtEsc(mbAtT('autotest.c_agent', 'Temsilci'))}</th><th>${mbAtEsc(mbAtT('autotest.c_calls', 'Gelen çağrı'))}</th>
       <th>${mbAtEsc(mbAtT('autotest.c_talked', 'Bağlandı'))}</th><th>${mbAtEsc(mbAtT('autotest.c_audio', 'Ses iyi / kötü'))}</th>
@@ -994,6 +1017,56 @@ function mbAtReportHtml(rep) {
       <th>${mbAtEsc(mbAtT('autotest.col.packets', 'Paket gelen/giden'))}</th><th>${mbAtEsc(mbAtT('autotest.col.loss_pct', 'Kayıp'))}</th>
       <th>${mbAtEsc(mbAtT('autotest.col.jitter_ms', 'Jitter ms'))}</th><th>${mbAtEsc(mbAtT('autotest.col.reason', 'Not'))}</th>
     </tr></thead><tbody>${calls || `<tr><td colspan="10">—</td></tr>`}</tbody></table></div>`;
+}
+
+function mbAtSimFormHtml() {
+  const o = MB_AT.opts;
+  const sel = (id, cur, rows) => `<select id="${id}" class="form-input" style="width:auto;">${rows.map(([k, l]) => `<option value="${k}"${String(cur) === String(k) ? ' selected' : ''}>${mbAtEsc(l)}</option>`).join('')}</select>`;
+  return `<div style="border-top:1px solid var(--border,rgba(0,0,0,.08));padding-top:8px;display:flex;flex-direction:column;gap:8px;">
+      <label>${mbAtEsc(mbAtT('autotest.load', 'Ekran yükü'))}
+        ${sel('at-load', o.load, [
+    ['off', mbAtT('autotest.load_off', 'Kapalı (sadece arama)')],
+    ['profile', mbAtT('autotest.load_profile', 'Trafik profili (hafif)')],
+    ['screen', mbAtT('autotest.load_screen', 'Gerçek ekran (ağır)')],
+    ['both', mbAtT('autotest.load_both', 'İkisi birden')],
+  ])}</label>
+      <label>${mbAtEsc(mbAtT('autotest.screens', 'Gerçek ekranlı temsilci (İkisi birden)'))} <input type="number" id="at-screens" class="form-input" min="0" max="50" value="${o.screens}" style="width:70px;"></label>
+      <label>${mbAtEsc(mbAtT('autotest.mult', 'Yük çarpanı'))}
+        ${sel('at-mult', o.mult, [[1, '1x'], [2, '2x'], [5, '5x'], [10, '10x']])}</label>
+      <label>${mbAtEsc(mbAtT('autotest.tab', 'Sekme davranışı'))}
+        ${sel('at-tab', o.tab, [
+    ['off', mbAtT('autotest.tab_off', 'Kapalı')],
+    ['light', mbAtT('autotest.tab_light', 'Hafif: arada arka plan')],
+    ['mid', mbAtT('autotest.tab_mid', 'Orta: arka plan, yenileme, kopma')],
+    ['hard', mbAtT('autotest.tab_hard', 'Sert: sık yenileme, uyku, kopma')],
+  ])}</label>
+      <div style="font-size:11px;color:var(--text-3);">${mbAtEsc(mbAtT('autotest.screen_warn', 'Gerçek ekran her temsilci için uygulamayı gizli olarak açar (~300 MB bellek). 8-10 üstünde bilgisayar yavaşlayabilir.'))}</div>
+    </div>`;
+}
+
+function mbAtSimReportHtml(sim, tile) {
+  if (!sim || sim.mode === 'off' && !Object.values(sim.tab || {}).some(Boolean)) return '';
+  const modeLabel = {
+    off: mbAtT('autotest.load_off', 'Kapalı (sadece arama)'),
+    profile: mbAtT('autotest.load_profile', 'Trafik profili (hafif)'),
+    screen: mbAtT('autotest.load_screen', 'Gerçek ekran (ağır)'),
+    both: mbAtT('autotest.load_both', 'İkisi birden'),
+  }[sim.mode] || sim.mode;
+  const tab = sim.tab || {};
+  const failPct = sim.requests ? Math.round((sim.fails / sim.requests) * 1000) / 10 : 0;
+  return `<div style="margin-bottom:14px;">
+      <div style="font-weight:600;font-size:13px;margin-bottom:6px;">${mbAtEsc(mbAtT('autotest.sim_title', 'Ekran yükü ve sekme simülasyonu'))} · ${mbAtEsc(modeLabel)} · ${sim.mult}x${sim.frames ? ` · ${sim.frames} ${mbAtEsc(mbAtT('autotest.sim_frames', 'gerçek ekran'))}` : ''}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        ${sim.requests ? tile(mbAtT('autotest.sim_rpm', 'Ekran isteği / dk'), sim.per_min) : ''}
+        ${sim.requests ? tile(mbAtT('autotest.sim_fail', 'Başarısız istek'), `${sim.fails} (%${failPct})`, failPct >= 1 ? '#dc2626' : '') : ''}
+        ${sim.requests ? tile(mbAtT('autotest.sim_avg', 'Ortalama yanıt'), sim.avg_ms == null ? '—' : `${sim.avg_ms} ms`) : ''}
+        ${sim.requests ? tile(mbAtT('autotest.sim_p95', 'Yavaş %5 (p95)'), sim.p95_ms == null ? '—' : `${sim.p95_ms} ms`, Number(sim.p95_ms) > 1500 ? '#dc2626' : '') : ''}
+        ${sim.requests ? tile(mbAtT('autotest.sim_max', 'En yavaş'), sim.max_ms == null ? '—' : mbAtSec(sim.max_ms), Number(sim.max_ms) > 3000 ? '#dc2626' : '') : ''}
+        ${tile(mbAtT('autotest.sim_hide', 'Sekme arka plana düştü'), tab.hide || 0)}
+        ${tile(mbAtT('autotest.sim_reload', 'Sayfa yenilendi'), tab.reload || 0)}
+        ${tile(mbAtT('autotest.sim_wifi', 'Wi-Fi koptu'), tab.wifi || 0)}
+        ${tile(mbAtT('autotest.sim_sleep', 'Bilgisayar uyudu'), tab.sleep || 0)}
+      </div></div>`;
 }
 
 function mbAtHistoryHtml() {
@@ -1021,7 +1094,7 @@ function mbAtPaintSoon() {
   _mbAtPaintTimer = setTimeout(() => { _mbAtPaintTimer = null; mbAtPaint(); }, 250);
 }
 
-const MB_AT_STATE_COLOR = { connecting: '#64748b', ready: '#2563eb', ringing: '#d97706', on_call: '#16a34a', wrapping: '#7c3aed', stopped: '#94a3b8', error: '#dc2626' };
+const MB_AT_STATE_COLOR = { away: '#f97316', connecting: '#64748b', ready: '#2563eb', ringing: '#d97706', on_call: '#16a34a', wrapping: '#7c3aed', stopped: '#94a3b8', error: '#dc2626' };
 
 function mbAtPaint() {
   const host = document.getElementById('mb-autotest-host');
@@ -1081,6 +1154,7 @@ function mbAtPaint() {
           <label>${mbAtEsc(mbAtT('autotest.outcome', 'Yazılacak sonuç'))}
             <select id="at-outcome" class="form-input" style="width:auto;">${outcomes.map(([k, l]) => `<option value="${k}"${MB_AT.opts.outcome === k ? ' selected' : ''}>${mbAtEsc(l)}</option>`).join('')}</select></label>
           <label style="display:flex;gap:6px;align-items:center;"><input type="checkbox" id="at-listen"${MB_AT.opts.listen ? ' checked' : ''}>${mbAtEsc(mbAtT('autotest.listen', 'Gelen sesi hoparlörden dinle'))}</label>
+          ${mbAtSimFormHtml()}
           <button type="button" class="btn btn-primary" onclick="mbAutoTestStart()">${mbAtEsc(mbAtT('autotest.start', 'Testi başlat'))}</button>
         </div>
       </div>${mbAtHistoryHtml()}`;

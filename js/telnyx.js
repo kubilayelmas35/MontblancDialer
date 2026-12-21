@@ -493,6 +493,7 @@ function mbTelnyxConstructor() {
 }
 
 function _connectTelnyx(sipUser, sipPass, attempt) {
+if (window.MB_PASSIVE_VIEW) return;
   const n = attempt || 0;
   const Ctor = mbTelnyxConstructor();
   if (!Ctor) {
@@ -2358,6 +2359,7 @@ body: JSON.stringify({recording_url: recordingUrl})
 
 // Sayfa yüklenince mikrofon izni iste
 window.addEventListener('load', () => {
+if (window.MB_PASSIVE_VIEW) return;
 navigator.mediaDevices?.getUserMedia({audio:true,video:false})
 .then(() => { micGranted=true; if(typeof updateMicStatus==='function') updateMicStatus(true); })
 .catch(() => { micGranted=false; if(typeof updateMicStatus==='function') updateMicStatus(false); });

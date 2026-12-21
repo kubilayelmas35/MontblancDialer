@@ -548,6 +548,7 @@ async function mbLogStatusChange(data, prev) {
 
 // agent_sessions upsert (conflict safe)
 async function upsertAgentSession(data) {
+if (window.MB_PASSIVE_VIEW) return;
 try {
 let existing = await sb(`agent_sessions?agent_id=eq.${data.agent_id}&select=id,status,break_code,campaign_id,firm_id,login_at,call_started_at,break_start,telnyx_call_control_id`).catch(() => null);
 const canLogin = Array.isArray(existing);

@@ -1847,6 +1847,7 @@ function mbPoolBeatGate(st, gate) {
 // end mbPoolBeatGate
 
 async function mbServerPoolBeat(status, campaigns) {
+  if (window.MB_PASSIVE_VIEW) return;
   if (!window.__mbServerAmd || (typeof _testMode !== 'undefined' && _testMode) || window.__mbPoolSimulate) return;
   if (window._mbDialerPreview) return;
   if (typeof mbAmdEdge !== 'function') return;
@@ -1970,6 +1971,7 @@ async function mbServerPoolBeat(status, campaigns) {
 }
 
 async function mbSyncPool() {
+  if (window.MB_PASSIVE_VIEW) return;
   if (typeof mbPruneDeadHopperRows === 'function') mbPruneDeadHopperRows();
   if (typeof mbSweepStaleCalling === 'function') void mbSweepStaleCalling();
   // Ölü calling kilitlerini temizle (sonuçsuz birikmesin) — en fazla ~8 sn'de bir
@@ -2113,6 +2115,7 @@ async function mbSyncPool() {
 }
 
 async function dialNext() {
+  if (window.MB_PASSIVE_VIEW) return;
   refreshDialerHealthPanel();
   if (_dialNextLock) return;
   if (window._mbBreakHeld || window._mbManualHome === 'break') return;
@@ -2293,7 +2296,7 @@ function refreshDialerHealthPanel() {
 }
 
 async function updateSessionInDB(status, extra = {}) {
-  if (!currentUser) return;
+  if (!currentUser || window.MB_PASSIVE_VIEW) return;
   window._mbSelfStatus = status;
   window._mbSelfStatusAt = Date.now();
   try {

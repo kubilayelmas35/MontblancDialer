@@ -241,6 +241,8 @@ function mbSipPcConfig() {
 }
 
 function mbSipConnect(attempt) {
+  // Test çerçevesi hat açmaz; aynı dahili test hattında kayıtlı.
+  if (window.MB_PASSIVE_VIEW) return;
   const n = attempt || 0;
   const lib = mbSipLib();
   if (!lib) {
