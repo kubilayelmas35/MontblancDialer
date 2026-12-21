@@ -857,7 +857,9 @@ async function handoffToHuman(admin: ReturnType<typeof createClient>, legToken: 
       'Priority: 1',
     ]);
   } catch (e) {
-    await noteStall(admin, String(leg.firm_id), pick.id, 'pbx_down', null, String((e as Error)?.message || 'ami'));
+    const why = String((e as Error)?.message || 'ami');
+    // Müşteri tam aktarma anında kapattıysa santral sağlam; arıza kaydı düşme.
+    if (!/not up|no such channel/i.test(why)) await noteStall(admin, String(leg.firm_id), pick.id, 'pbx_down', null, why);
     await admin.from('amd_legs').update({ agent_id: leg.agent_id, status: 'bridged', bridged_at: new Date().toISOString() }).eq('id', leg.id);
     return { result: 'no_agent' };
   }
@@ -1676,7 +1678,7 @@ Deno.serve(async (req) => {
       ]);
     } catch (e) {
       const detail = String((e as Error)?.message || 'ami').slice(0, 180);
-      await noteStall(admin, firmId, user.id, 'pbx_down', Date.now() - bridgeT0, detail);
+      if (!/not up|no such channel/i.test(detail)) await noteStall(admin, firmId, user.id, 'pbx_down', Date.now() - bridgeT0, detail);
       return json({ error: detail }, 502);
     }
     await admin.from('amd_legs').update({ status: 'bridged', bridged_at: new Date().toISOString() }).eq('id', id);
