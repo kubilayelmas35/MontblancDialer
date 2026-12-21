@@ -1778,6 +1778,30 @@
 <label class="mic-switch"><span class="mic-switch__name"><span data-tr="Akıcı ses" data-de="Flüssiger Ton">Akıcı ses</span> <span class="mic-info" tabindex="0" onclick="event.preventDefault();event.stopPropagation()"><i class="ph ph-info" aria-hidden="true"></i><span class="mic-info__tip" data-tr="Kelimeler kopuyor, ses dalgalı veya robot gibi geliyorsa açın. Hat rahatsa kapalı kalsın. Biraz gecikme ekler." data-de="Einschalten, wenn Wörter abreißen oder die Stimme wellig klingt. Bei ruhiger Leitung aus lassen. Es kommt etwas Verzögerung dazu.">Kelimeler kopuyor, ses dalgalı veya robot gibi geliyorsa açın. Hat rahatsa kapalı kalsın. Biraz gecikme ekler.</span></span></span><input type="checkbox" id="mic-jitter" onchange="mbSaveMicJitter(this.checked)"></label>
 <div class="mic-drawer__hint" data-tr="Kelimeler kopuyor veya ses dalgalı geliyorsa açın. Hat düzgünse kapalı kalsın." data-de="Einschalten, wenn Wörter abreißen oder die Stimme wellig ist. Sonst aus lassen.">Kelimeler kopuyor veya ses dalgalı geliyorsa açın. Hat düzgünse kapalı kalsın.</div>
 </div>
+<div class="mic-drawer__cues">
+<div class="mic-drawer__label"><span data-tr="Uyarı sesleri" data-de="Signaltöne">Uyarı sesleri</span> <span class="mic-info" tabindex="0" onclick="event.preventDefault();event.stopPropagation()"><i class="ph ph-info" aria-hidden="true"></i><span class="mic-info__tip" data-tr="Görüşme sırasında duyduğunuz kısa sesler. Sesi, seviyesini seçin veya kapatın. Ayar hesabınıza kaydedilir." data-de="Kurze Töne während des Gesprächs. Ton und Lautstärke wählen oder ausschalten. Wird in Ihrem Konto gespeichert.">Görüşme sırasında duyduğunuz kısa sesler. Sesi, seviyesini seçin veya kapatın. Ayar hesabınıza kaydedilir.</span></span></div>
+<div class="mic-cue-row">
+<span class="mic-cue-row__name" data-tr="Hat bağlanınca" data-de="Bei Verbindung">Hat bağlanınca</span>
+<select id="cue-connect-tone" class="form-input" aria-label="Hat bağlanınca"><option value="off" data-tr="Kapalı" data-de="Aus">Kapalı</option><option value="classic" data-tr="Klasik" data-de="Klassisch">Klasik</option><option value="chime" data-tr="Melodi" data-de="Melodie">Melodi</option><option value="beep" data-tr="Bip" data-de="Piep">Bip</option><option value="double" data-tr="Çift bip" data-de="Doppelpiep">Çift bip</option><option value="soft" data-tr="Yumuşak" data-de="Sanft">Yumuşak</option><option value="bell" data-tr="Çan" data-de="Glocke">Çan</option></select>
+<input type="range" id="cue-connect-vol" min="0" max="200" step="5" value="100" aria-label="Ses seviyesi">
+<span class="mic-drawer__val" id="cue-connect-vol-val">%100</span>
+<button type="button" class="btn btn-ghost btn-sm" onclick="mbCuePreview('connect')"><i class="ph ph-play"></i> <span data-tr="Dinle" data-de="Anhören">Dinle</span></button>
+</div>
+<div class="mic-cue-row">
+<span class="mic-cue-row__name" data-tr="Görüşme bitince" data-de="Bei Gesprächsende">Görüşme bitince</span>
+<select id="cue-hangup-tone" class="form-input" aria-label="Görüşme bitince"><option value="off" data-tr="Kapalı" data-de="Aus">Kapalı</option><option value="classic" data-tr="Klasik" data-de="Klassisch">Klasik</option><option value="chime" data-tr="Melodi" data-de="Melodie">Melodi</option><option value="beep" data-tr="Bip" data-de="Piep">Bip</option><option value="double" data-tr="Çift bip" data-de="Doppelpiep">Çift bip</option><option value="soft" data-tr="Yumuşak" data-de="Sanft">Yumuşak</option><option value="bell" data-tr="Çan" data-de="Glocke">Çan</option></select>
+<input type="range" id="cue-hangup-vol" min="0" max="200" step="5" value="100" aria-label="Ses seviyesi">
+<span class="mic-drawer__val" id="cue-hangup-vol-val">%100</span>
+<button type="button" class="btn btn-ghost btn-sm" onclick="mbCuePreview('hangup')"><i class="ph ph-play"></i> <span data-tr="Dinle" data-de="Anhören">Dinle</span></button>
+</div>
+<div class="mic-cue-row">
+<span class="mic-cue-row__name" data-tr="Beklet / sessiz" data-de="Halten / stumm">Beklet / sessiz</span>
+<select id="cue-toggle-tone" class="form-input" aria-label="Beklet / sessiz"><option value="off" data-tr="Kapalı" data-de="Aus">Kapalı</option><option value="classic" data-tr="Klasik" data-de="Klassisch">Klasik</option><option value="beep" data-tr="Bip" data-de="Piep">Bip</option><option value="click" data-tr="Tık" data-de="Klick">Tık</option></select>
+<input type="range" id="cue-toggle-vol" min="0" max="200" step="5" value="100" aria-label="Ses seviyesi">
+<span class="mic-drawer__val" id="cue-toggle-vol-val">%100</span>
+<button type="button" class="btn btn-ghost btn-sm" onclick="mbCuePreview('toggle')"><i class="ph ph-play"></i> <span data-tr="Dinle" data-de="Anhören">Dinle</span></button>
+</div>
+</div>
 <div class="mic-drawer__actions">
 <button type="button" class="btn btn-ghost btn-sm" id="mic-drawer-beep-btn" onclick="playMicDrawerBeep()"><i class="ph ph-speaker-high"></i> <span data-tr="Hoparlör testi" data-de="Lautsprechertest">Hoparlör testi</span></button>
 <button type="button" class="btn btn-ghost btn-sm" id="mic-drawer-hear-btn" onclick="mbMicHearTest()"><i class="ph ph-microphone"></i> <span data-tr="Mikrofon testi" data-de="Mikrofontest">Mikrofon testi</span></button>

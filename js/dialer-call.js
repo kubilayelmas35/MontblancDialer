@@ -984,36 +984,6 @@ function mbRestoreAfterManual() {
   if (typeof updateSessionInDB === 'function') updateSessionInDB('offline');
 }
 
-function mbPlayCue(kind) {
-  const spec = {
-    connect: { peak: 0.36, notes: [[660, 0, 0.18], [880, 0.22, 0.26]] },
-    hangup: { peak: 0.1, notes: [[494, 0, 0.07], [330, 0.09, 0.13]] },
-    hold: { peak: 0.08, notes: [[392, 0, 0.05], [392, 0.1, 0.05]] },
-    resume: { peak: 0.08, notes: [[523, 0, 0.06], [698, 0.08, 0.09]] },
-    mute: { peak: 0.08, notes: [[247, 0, 0.11]] },
-    unmute: { peak: 0.08, notes: [[698, 0, 0.08]] },
-  }[kind];
-  if (!spec) return;
-  try {
-    const out = mbCueOut();
-    if (!out) return;
-    const now = out.ctx.currentTime;
-    spec.notes.forEach(([freq, at, dur]) => {
-      const o = out.ctx.createOscillator();
-      const g = out.ctx.createGain();
-      o.type = 'sine';
-      o.frequency.value = freq;
-      g.gain.setValueAtTime(0.0001, now + at);
-      g.gain.exponentialRampToValueAtTime(spec.peak, now + at + 0.015);
-      g.gain.setValueAtTime(spec.peak * 0.92, now + at + Math.max(0.03, dur - 0.04));
-      g.gain.exponentialRampToValueAtTime(0.0001, now + at + dur);
-      o.connect(g).connect(out.node);
-      o.start(now + at);
-      o.stop(now + at + dur + 0.02);
-    });
-  } catch (e) {}
-}
-
 function mbPaintMicFilters() {
   const ns = document.getElementById('mic-drawer-ns');
   const mine = document.getElementById('mic-ns-mine');
