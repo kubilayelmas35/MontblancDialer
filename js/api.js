@@ -396,6 +396,7 @@ try {
   held = true;
 } catch (_) {
   sbMarkBusy();
+  mbOpsNote('db_busy', waitMs, `sıra dolu ${_mbPathRoot(path)}`);
   // optional: pill/istatistik. Diğerleri tagged busy — caller eski veriyi korusun.
   if (!urgent && read && opts.strict !== true) {
     if (opts.optional === true) return mbBusyEmpty();
@@ -425,8 +426,10 @@ try {
 } catch (e) {
   if (e?.name === 'AbortError') {
     sbMarkBusy();
+    if (!opts.signal) mbOpsNote('api_fail', timeoutMs, `zaman aşımı ${_mbPathRoot(path)}`);
     throw new Error(`İstek zaman aşımı (${timeoutMs}ms): ${path}`);
   }
+  mbOpsNote('api_fail', Date.now() - sentAt, `bağlantı ${_mbPathRoot(path)}`);
   throw e;
 } finally {
   clearTimeout(t);
@@ -434,6 +437,9 @@ try {
 }
 sbMarkOk();
 mbNoteServerClock(r, sentAt);
+const tookMs = Date.now() - sentAt;
+if (tookMs >= MB_OPS_SLOW_MS) mbOpsNote('api_slow', tookMs, `${method} ${_mbPathRoot(path)}`);
+if (Number(r.status) >= 500 || Number(r.status) === 429) mbOpsNote('api_fail', tookMs, `${r.status} ${_mbPathRoot(path)}`);
 if (!r.ok) {
   let detail = '';
   try { detail = await r.text(); } catch (_) {}
@@ -585,3 +591,102 @@ method:'POST', prefer:'resolution=merge-duplicates,return=minimal', body:JSON.st
 mbLogStatusChange(data, prev).catch(() => {});
 } catch(e) { console.warn('session upsert:', e.message); }
 }
+
+// ── Sistem günlüğü: tarayıcıdaki takılma, zaman aşımı ve donmalar ──
+// Veritabanı tıkalıyken yazılamaz; olaylar localStorage'da bekler, DB açılınca gönderilir.
+const MB_OPS_KEY = 'mb_ops_buf';
+const MB_OPS_SLOW_MS = 3000;
+let _mbOpsFlushAt = 0;
+let _mbOpsFlushing = false;
+
+function mbOpsLoad() {
+  try {
+    const rows = JSON.parse(localStorage.getItem(MB_OPS_KEY) || '[]');
+    return Array.isArray(rows) ? rows : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function mbOpsSave(rows) {
+  try { localStorage.setItem(MB_OPS_KEY, JSON.stringify(rows.slice(-60))); } catch (_) {}
+}
+
+function mbOpsNote(kind, ms, detail) {
+  if (typeof currentUser === 'undefined' || !currentUser?.id) return;
+  const now = Date.now();
+  const text = String(detail || '').slice(0, 160);
+  const rows = mbOpsLoad();
+  const last = rows[rows.length - 1];
+  if (last && last.kind === kind && last.detail === text && now - Date.parse(last.at) < 15000) {
+    last.n = (Number(last.n) || 1) + 1;
+    if (Number(ms) > Number(last.ms || 0)) last.ms = Math.round(ms);
+  } else {
+    rows.push({ kind, ms: Number.isFinite(Number(ms)) ? Math.round(ms) : null, detail: text, at: new Date(now).toISOString(), n: 1 });
+  }
+  mbOpsSave(rows);
+}
+
+async function mbOpsFlush(force) {
+  if (_mbOpsFlushing || typeof currentUser === 'undefined' || !currentUser?.id) return;
+  const now = Date.now();
+  if (!force && now - _mbOpsFlushAt < 30000) return;
+  if (mbSbCongested()) return;
+  const rows = mbOpsLoad();
+  if (!rows.length) return;
+  _mbOpsFlushAt = now;
+  _mbOpsFlushing = true;
+  const batch = rows.slice(0, 20);
+  try {
+    const events = batch.map((row) => ({
+      kind: row.kind,
+      ms: row.ms,
+      at: row.at,
+      detail: Number(row.n) > 1 ? `${row.detail} ×${row.n}` : row.detail,
+    }));
+    const res = await fetch(`${SB_URL}/rest/v1/rpc/mb_ops_report`, {
+      method: 'POST',
+      headers: mbAuthHeaders(),
+      body: JSON.stringify({ p_events: events }),
+    });
+    if (res.ok) {
+      const sent = new Set(batch.map((row) => `${row.kind}|${row.at}`));
+      mbOpsSave(mbOpsLoad().filter((row) => !sent.has(`${row.kind}|${row.at}`)));
+    }
+  } catch (_) {} finally {
+    _mbOpsFlushing = false;
+  }
+}
+
+function mbOpsStart() {
+  if (window._mbOpsStarted) return;
+  window._mbOpsStarted = true;
+  // Önceki oturum temiz kapanmadıysa (sekme çöktü / donup kapatıldı) bir kez yaz.
+  try {
+    const prev = Number(sessionStorage.getItem('mb_ops_alive') || 0);
+    const clean = sessionStorage.getItem('mb_ops_clean') === '1';
+    if (prev && !clean && Date.now() - prev < 10 * 60 * 1000) {
+      mbOpsNote('page_crash', Date.now() - prev, 'yeniden açıldı');
+    }
+    sessionStorage.removeItem('mb_ops_clean');
+  } catch (_) {}
+  let tickAt = Date.now();
+  let wasVisible = true;
+  setInterval(() => {
+    const now = Date.now();
+    const gap = now - tickAt - 1000;
+    tickAt = now;
+    const visible = typeof document === 'undefined' || document.visibilityState !== 'hidden';
+    // Arka plandaki sekmeyi tarayıcı yavaşlatır; yalnız görünürken donanı say.
+    if (visible && wasVisible && gap >= 4000) mbOpsNote('page_gap', gap, 'sayfa donması');
+    wasVisible = visible;
+    try { sessionStorage.setItem('mb_ops_alive', String(now)); } catch (_) {}
+    if (now - _mbOpsFlushAt >= 30000) void mbOpsFlush(false);
+  }, 1000);
+  window.addEventListener('pagehide', () => {
+    try { sessionStorage.setItem('mb_ops_clean', '1'); } catch (_) {}
+  });
+  window.addEventListener('online', () => { void mbOpsFlush(true); });
+}
+
+if (typeof window !== 'undefined') mbOpsStart();

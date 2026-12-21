@@ -314,7 +314,7 @@ async function noteStall(
     p_kind: kind,
     p_ms: ms == null ? null : Math.round(ms),
     p_detail: detail.slice(0, 180),
-  }).catch(() => {});
+  }).then(() => {}, () => {});
 }
 
 async function drivePool(admin: ReturnType<typeof createClient>, ami: Ami, trunk: string, firmId: string, plan: Record<string, any>) {
@@ -1679,7 +1679,7 @@ Deno.serve(async (req) => {
         p_kind: ev,
         p_ms: Number.isFinite(ms) ? Math.round(ms) : null,
         p_detail: info,
-      }).catch(() => {});
+      }).then(() => {}, () => {});
     }
     return json({ ok: true });
   }
@@ -1740,7 +1740,7 @@ Deno.serve(async (req) => {
       const detail = String(touch.error.message || '').slice(0, 180);
       await admin.rpc('mb_ops_stall', {
         p_firm: firmId, p_agent: user.id, p_kind: 'pool_db', p_ms: Date.now() - beatT0, p_detail: detail,
-      }).catch(() => {});
+      }).then(() => {}, () => {});
       return json({ error: 'db', detail }, 500);
     }
     const { data: plan, error } = await admin.rpc('mb_pool_plan', {
@@ -1754,13 +1754,13 @@ Deno.serve(async (req) => {
       const detail = String(error?.message || '').slice(0, 180);
       await admin.rpc('mb_ops_stall', {
         p_firm: firmId, p_agent: user.id, p_kind: 'pool_db', p_ms: beatMs, p_detail: detail,
-      }).catch(() => {});
+      }).then(() => {}, () => {});
       return json({ error: 'db', detail }, 500);
     }
     if (beatMs >= 1000) {
       await admin.rpc('mb_ops_stall', {
         p_firm: firmId, p_agent: user.id, p_kind: 'pool_slow', p_ms: beatMs, p_detail: 'server',
-      }).catch(() => {});
+      }).then(() => {}, () => {});
     }
     const ready = plan as Record<string, any>;
     const reply = { ok: true, offer: ready.offer || null, waiting: ready.waiting || 0, ringing: ready.ringing || 0 };

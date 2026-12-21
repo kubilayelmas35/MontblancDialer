@@ -1271,6 +1271,117 @@ function repStallKind(kind) {
   return label === key ? String(kind || '') : label;
 }
 
+const REP_STALL_GROUPS = {
+  dial: ['dial_idle', 'pool_slow', 'pool_fail', 'pool_db'],
+  db: ['db_slow', 'db_busy', 'cron_fail', 'api_slow', 'api_fail'],
+  pbx: ['pbx_down', 'pbx_slow'],
+  page: ['page_gap', 'page_crash'],
+  line: ['line_down', 'line_fail', 'ice_timeout', 'invite_busy'],
+};
+
+function repStallGroup(kind) {
+  return Object.keys(REP_STALL_GROUPS).find((key) => REP_STALL_GROUPS[key].includes(kind)) || 'db';
+}
+
+function repStallLocalInput(ms) {
+  const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60000);
+  return d.toISOString().slice(0, 16);
+}
+
+function repStallPreset(key) {
+  const now = Date.now();
+  const day = new Date();
+  day.setHours(0, 0, 0, 0);
+  const presets = {
+    h1: [now - 3600000, now],
+    h6: [now - 6 * 3600000, now],
+    today: [day.getTime(), now],
+    yesterday: [day.getTime() - 86400000, day.getTime()],
+    d7: [now - 7 * 86400000, now],
+  };
+  const [from, to] = presets[key] || presets.today;
+  window._repStall = { ...(window._repStall || {}), preset: key, from, to };
+  repPaintStalls();
+}
+
+function repStallApply() {
+  const from = Date.parse(document.getElementById('rep-stall-from')?.value || '');
+  const to = Date.parse(document.getElementById('rep-stall-to')?.value || '');
+  const group = document.getElementById('rep-stall-group')?.value || '';
+  if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from) {
+    if (typeof toast === 'function') toast(t('rep.stall.bad_range'), 'warn');
+    return;
+  }
+  window._repStall = { ...(window._repStall || {}), preset: '', from, to, group };
+  repPaintStalls();
+}
+
+function repStallTick(iso, bucket) {
+  const dt = new Date(iso);
+  const opts = bucket >= 3600
+    ? { timeZone: 'Europe/Istanbul', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }
+    : { timeZone: 'Europe/Istanbul', hour: '2-digit', minute: '2-digit' };
+  try { return dt.toLocaleString('tr-TR', opts); } catch (e) { return iso.slice(11, 16); }
+}
+
+function repMountStallChart(pack, events) {
+  if (window._repStallChart) {
+    try { window._repStallChart.destroy(); } catch (_) {}
+    window._repStallChart = null;
+  }
+  const canvas = document.getElementById('rep-stall-chart');
+  if (!canvas) return;
+  if (typeof Chart === 'undefined') {
+    setTimeout(() => { if (document.getElementById('rep-stall-chart') === canvas) repMountStallChart(pack, events); }, 600);
+    return;
+  }
+  const series = Array.isArray(pack?.series) ? pack.series : [];
+  const bucket = Number(pack?.bucket) || 60;
+  const evCount = new Map();
+  events.forEach((ev) => {
+    const at = Math.floor(Date.parse(ev.t) / 1000 / bucket) * bucket * 1000;
+    evCount.set(at, (evCount.get(at) || 0) + 1);
+  });
+  const labels = series.map((row) => repStallTick(row.t, bucket));
+  const keyOf = (row) => Math.floor(Date.parse(row.t) / 1000 / bucket) * bucket * 1000;
+  const text = typeof _dashCssVar === 'function' ? _dashCssVar('--text-2', '#64748b') : '#64748b';
+  const grid = typeof _dashCssVar === 'function' ? _dashCssVar('--border', '#e2e8f0') : '#e2e8f0';
+  const line = (label, color, data, extra) => ({
+    type: 'line', label, data, borderColor: color, backgroundColor: color,
+    borderWidth: 2, pointRadius: 0, tension: 0.25, spanGaps: false, yAxisID: 'y', ...(extra || {}),
+  });
+  window._repStallChart = new Chart(canvas, {
+    data: {
+      labels,
+      datasets: [
+        line(t('rep.stall.s_legs'), '#16a34a', series.map((row) => row.legs)),
+        line(t('rep.stall.s_talks'), '#7c3aed', series.map((row) => row.talks)),
+        line(t('rep.stall.s_ready'), '#2563eb', series.map((row) => (row.ready == null ? null : row.ready)), { borderDash: [5, 4] }),
+        {
+          type: 'bar', label: t('rep.stall.s_events'), yAxisID: 'y1',
+          data: series.map((row) => evCount.get(keyOf(row)) || 0),
+          backgroundColor: 'rgba(220,38,38,.55)', borderRadius: 3, maxBarThickness: 14,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { labels: { color: text, boxWidth: 12, font: { size: 11 } } },
+        tooltip: { backgroundColor: '#0f172a' },
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: text, maxTicksLimit: 14, autoSkip: true, font: { size: 11 } } },
+        y: { beginAtZero: true, grid: { color: grid }, ticks: { color: text, precision: 0 } },
+        y1: { beginAtZero: true, position: 'right', grid: { display: false }, ticks: { color: '#dc2626', precision: 0 } },
+      },
+    },
+  });
+}
+
 async function repPaintStalls() {
   const host = document.getElementById('stats-extra');
   if (!host || window._statsReport !== 'stall') return;
@@ -1278,30 +1389,69 @@ async function repPaintStalls() {
     host.innerHTML = `<div class="card"><div class="firm-none">${statsEsc(t('nav.no_perm'))}</div></div>`;
     return;
   }
-  const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-  const rows = (await sb(`ops_stalls?select=id,firm_id,agent_id,kind,ms,detail,created_at&created_at=gte.${encodeURIComponent(since)}&order=created_at.desc&limit=200`).catch(() => [])) || [];
-  const ids = [...new Set(rows.map((row) => row.agent_id).filter(Boolean))];
-  const firms = [...new Set(rows.map((row) => row.firm_id).filter(Boolean))];
-  const [people, firmRows] = await Promise.all([
-    ids.length ? sb(`users?select=id,name&id=in.(${ids.join(',')})`).catch(() => []) : [],
-    firms.length ? sb(`firms?select=id,name&id=in.(${firms.join(',')})`).catch(() => []) : [],
-  ]);
-  const names = {};
-  (people || []).forEach((u) => { if (u?.id) names[u.id] = u.name || ''; });
-  const firmNames = {};
-  (firmRows || []).forEach((f) => { if (f?.id) firmNames[f.id] = f.name || ''; });
-  const head = `<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;margin-bottom:10px;"><div class="card-title" style="margin:0;">${statsEsc(t('nav.rep_stall'))}</div><div style="font-size:12px;color:var(--text-3);">${statsEsc(t('rep.stall.hint'))}</div></div>`;
+  if (!window._repStall) {
+    const day = new Date();
+    day.setHours(0, 0, 0, 0);
+    window._repStall = { preset: 'today', from: day.getTime(), to: Date.now(), group: '' };
+  }
+  const state = window._repStall;
+  if (state.preset && state.preset !== 'yesterday') state.to = Date.now();
+  const firmId = (typeof getActiveFirmId === 'function' ? getActiveFirmId() : '') || null;
+  const pack = await sb('rpc/mb_ops_timeline', {
+    method: 'POST',
+    timeoutMs: 20000,
+    body: JSON.stringify({
+      p_from: new Date(state.from).toISOString(),
+      p_to: new Date(state.to).toISOString(),
+      p_firm: firmId,
+    }),
+  }).catch((e) => ({ error: e?.message || 'error' }));
+  if (window._statsReport !== 'stall') return;
+  const allEvents = Array.isArray(pack?.events) ? pack.events : [];
+  const events = state.group ? allEvents.filter((ev) => repStallGroup(ev.kind) === state.group) : allEvents;
+  const counts = {};
+  allEvents.forEach((ev) => { const g = repStallGroup(ev.kind); counts[g] = (counts[g] || 0) + 1; });
+  const presetBtn = (key) => `<button type="button" class="btn btn-sm${state.preset === key ? ' btn-primary' : ''}" onclick="repStallPreset('${key}')">${statsEsc(t(`rep.stall.p_${key}`))}</button>`;
+  const groupOpt = (key) => `<option value="${key}"${state.group === key ? ' selected' : ''}>${statsEsc(t(`rep.stall.g_${key}`))}${counts[key] ? ` (${counts[key]})` : ''}</option>`;
+  const filters = `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px;">
+    ${['h1', 'h6', 'today', 'yesterday', 'd7'].map(presetBtn).join('')}
+    <span style="flex:0 0 8px;"></span>
+    <input type="datetime-local" class="form-input" id="rep-stall-from" style="width:auto;" value="${repStallLocalInput(state.from)}">
+    <span style="color:var(--text-3);">–</span>
+    <input type="datetime-local" class="form-input" id="rep-stall-to" style="width:auto;" value="${repStallLocalInput(state.to)}">
+    <select class="form-input" id="rep-stall-group" style="width:auto;">
+      <option value="">${statsEsc(t('rep.stall.g_all'))} (${allEvents.length})</option>
+      ${Object.keys(REP_STALL_GROUPS).map(groupOpt).join('')}
+    </select>
+    <button type="button" class="btn btn-sm btn-primary" onclick="repStallApply()">${statsEsc(t('rep.stall.apply'))}</button>
+  </div>`;
+  const head = `<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;margin-bottom:10px;flex-wrap:wrap;"><div class="card-title" style="margin:0;">${statsEsc(t('nav.rep_stall'))}</div><div style="font-size:12px;color:var(--text-3);">${statsEsc(t('rep.stall.hint'))}</div></div>`;
+  if (pack?.error) {
+    host.innerHTML = `<div class="card">${head}${filters}<div class="firm-none">${statsEsc(t('ui.error_prefix') + pack.error)}</div></div>`;
+    return;
+  }
   const tableHead = `<tr><th>${statsEsc(t('rep.stall.when'))}</th><th>${statsEsc(t('rep.stall.who'))}</th><th>${statsEsc(t('rep.stall.kind'))}</th><th>${statsEsc(t('rep.stall.ms'))}</th><th>${statsEsc(t('rep.stall.detail'))}</th></tr>`;
-  const body = rows.length
-    ? rows.map((row) => {
-      const who = names[row.agent_id] || '—';
-      const firm = firmNames[row.firm_id] ? ` · ${firmNames[row.firm_id]}` : '';
-      const ms = Number.isFinite(Number(row.ms)) ? `${row.ms} ms` : '—';
-      return `<tr><td>${statsEsc(repStallWhen(row.created_at))}</td><td>${statsEsc(who + firm)}</td><td>${statsEsc(repStallKind(row.kind))}</td><td>${statsEsc(ms)}</td><td>${statsEsc(row.detail || '')}</td></tr>`;
+  const body = events.length
+    ? events.map((row) => {
+      const who = [row.who, row.firm].filter(Boolean).join(' · ') || '—';
+      const ms = Number.isFinite(Number(row.ms)) && row.ms != null
+        ? (Number(row.ms) >= 60000 ? `${Math.round(Number(row.ms) / 60000)} dk` : `${row.ms} ms`)
+        : '—';
+      return `<tr><td>${statsEsc(repStallWhen(row.t))}</td><td>${statsEsc(who)}</td><td>${statsEsc(repStallKind(row.kind))}</td><td>${statsEsc(ms)}</td><td>${statsEsc(row.detail || '')}</td></tr>`;
     }).join('')
     : `<tr><td colspan="5">${statsEsc(t('rep.stall.empty'))}</td></tr>`;
-  host.innerHTML = `<div class="card">${head}<div class="tbl-wrap"><table><thead>${tableHead}</thead><tbody>${body}</tbody></table></div></div>`;
+  host.innerHTML = `<div class="card">${head}${filters}
+    <div style="position:relative;height:300px;margin-bottom:14px;"><canvas id="rep-stall-chart"></canvas></div>
+    <div style="font-size:12px;color:var(--text-3);margin-bottom:8px;">${statsEsc(t('rep.stall.chart_hint'))}</div>
+    <div class="tbl-wrap"><table><thead>${tableHead}</thead><tbody>${body}</tbody></table></div>
+  </div>`;
+  repMountStallChart(pack, events);
 }
+
+try {
+  window.repStallPreset = repStallPreset;
+  window.repStallApply = repStallApply;
+} catch (_) {}
 
 async function repPaintLive() {
   const host = document.getElementById('stats-extra');
