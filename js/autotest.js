@@ -238,6 +238,7 @@ function mbAtStartSeat(agent) {
       if (!leg || leg === 'spy' || seat.state !== 'ready') {
         if (leg) {
           seat.busy += 1;
+          mbAtRecord(seat, { token: leg, inviteAt: Date.now() }, { result: 'busy', reason: seat.state });
           mbAtNote(seat, mbAtT('autotest.busy', 'Meşgulken çağrı geldi, reddedildi'), true);
         }
         try { session.terminate({ status_code: 486 }); } catch (_) {}
@@ -275,7 +276,7 @@ function mbAtTakeCall(seat, session, token) {
   const t0 = Date.now();
   seat.calls += 1;
   seat.session = session;
-  const call = { token, id: '', contact: null, campaignId: '', dest: '', humanAt: '', answeredAt: 0, peak: 0, stats: null };
+  const call = { token, id: '', contact: null, campaignId: '', dest: '', humanAt: '', inviteAt: t0, answeredAt: 0, peak: 0, stats: null };
   mbAtSetSeat(seat, 'ringing');
   let hangTimer = null;
   let sampler = null;
@@ -289,6 +290,7 @@ function mbAtTakeCall(seat, session, token) {
     seat.session = null;
     if (call.audioEl) { try { call.audioEl.srcObject = null; } catch (_) {} }
     if (!call.answeredAt) {
+      mbAtRecord(seat, call, { result: 'not_connected', reason: why });
       mbAtNote(seat, `${mbAtT('autotest.not_connected', 'Bağlanamadı')}: ${why}`, true);
       if (seat.state !== 'stopped') mbAtSetSeat(seat, 'ready');
       return;
@@ -297,6 +299,17 @@ function mbAtTakeCall(seat, session, token) {
     const twoWay = st.inPk > 20 && st.outPk > 20;
     if (twoWay) seat.audioOk += 1; else seat.audioBad += 1;
     const lossPct = st.inPk ? Math.round((st.lost / (st.inPk + st.lost)) * 1000) / 10 : 0;
+    mbAtRecord(seat, call, {
+      result: twoWay ? 'ok' : 'audio_bad',
+      talk_sec: Math.round((Date.now() - call.answeredAt) / 100) / 10,
+      in_pk: st.inPk || 0,
+      out_pk: st.outPk || 0,
+      loss_pct: lossPct,
+      jitter_ms: st.jitter ? Math.round(st.jitter * 1000) : 0,
+      level_pct: Math.round(call.peak * 100),
+      rtt_ms: st.rtt == null ? null : Math.round(st.rtt * 1000),
+      reason: why,
+    });
     seat.last = `${twoWay ? '✓' : '✗'} ${mbAtT('autotest.in', 'gelen')} ${st.inPk || 0} / ${mbAtT('autotest.out', 'giden')} ${st.outPk || 0} pk · ${mbAtT('autotest.loss', 'kayıp')} %${lossPct} · ${mbAtT('autotest.level', 'ses')} ${Math.round(call.peak * 100)}%`;
     mbAtNote(seat, `${call.contact?.first_name || ''} ${call.contact?.last_name || call.dest || ''} · ${seat.last}`.trim(), !twoWay);
     if (call.id) void mbAtEdge(seat, 'ack', { id: call.id }, 8000).catch(() => {});
@@ -309,8 +322,6 @@ function mbAtTakeCall(seat, session, token) {
   session.on('confirmed', () => {
     call.answeredAt = Date.now();
     seat.talked += 1;
-    const waitMs = call.humanAt ? Date.now() - Date.parse(call.humanAt) : Date.now() - t0;
-    if (Number.isFinite(waitMs) && waitMs >= 0) { seat.waitSum += waitMs; seat.waitN += 1; }
     mbAtSetSeat(seat, 'on_call', { name: [call.contact?.first_name, call.contact?.last_name].filter(Boolean).join(' '), phone: call.dest });
     const pc = session.connection;
     const remote = new MediaStream();
@@ -361,6 +372,103 @@ function mbAtTakeCall(seat, session, token) {
     mbAtNote(seat, `${mbAtT('autotest.claim_fail', 'Müşteri kartı alınamadı')}: ${e.message}`, true);
     try { session.terminate(); } catch (_) {}
   });
+}
+
+function mbAtRecord(seat, call, extra) {
+  const skew = typeof mbNow === 'function' ? mbNow() - Date.now() : 0;
+  const humanMs = call.humanAt ? Date.parse(call.humanAt) : NaN;
+  const waitMs = call.answeredAt && Number.isFinite(humanMs) ? Math.max(0, call.answeredAt + skew - humanMs) : null;
+  if (waitMs != null) { seat.waitSum += waitMs; seat.waitN += 1; }
+  const contact = call.contact || {};
+  MB_AT.calls.push({
+    at: new Date(call.inviteAt || Date.now()).toISOString(),
+    agent: seat.name,
+    ext: seat.ext,
+    phone: call.dest || contact.phone || '',
+    customer: [contact.first_name, contact.last_name].filter(Boolean).join(' '),
+    answer_ms: call.answeredAt && call.inviteAt ? call.answeredAt - call.inviteAt : null,
+    wait_ms: waitMs,
+    talk_sec: null,
+    in_pk: null,
+    out_pk: null,
+    loss_pct: null,
+    jitter_ms: null,
+    level_pct: null,
+    rtt_ms: null,
+    ...extra,
+  });
+}
+
+function mbAtSummary() {
+  const calls = MB_AT.calls;
+  const talked = calls.filter((c) => c.result === 'ok' || c.result === 'audio_bad');
+  const avg = (rows, key) => {
+    const vals = rows.map((r) => Number(r[key])).filter((n) => Number.isFinite(n));
+    return vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null;
+  };
+  const maxOf = (rows, key) => {
+    const vals = rows.map((r) => Number(r[key])).filter((n) => Number.isFinite(n));
+    return vals.length ? Math.max(...vals) : null;
+  };
+  const end = MB_AT.endedAt || Date.now();
+  return {
+    minutes: Math.round((end - MB_AT.startedAt) / 6000) / 10,
+    agents: MB_AT.seats.length,
+    invites: calls.length,
+    talked: talked.length,
+    audio_ok: calls.filter((c) => c.result === 'ok').length,
+    audio_bad: calls.filter((c) => c.result === 'audio_bad').length,
+    not_connected: calls.filter((c) => c.result === 'not_connected').length,
+    busy: calls.filter((c) => c.result === 'busy').length,
+    avg_answer_ms: avg(talked, 'answer_ms'),
+    avg_wait_ms: avg(talked, 'wait_ms'),
+    max_wait_ms: maxOf(talked, 'wait_ms'),
+    avg_loss_pct: talked.length ? Math.round(talked.reduce((a, c) => a + (Number(c.loss_pct) || 0), 0) / talked.length * 10) / 10 : null,
+    avg_jitter_ms: avg(talked, 'jitter_ms'),
+    avg_rtt_ms: avg(talked, 'rtt_ms'),
+    per_hour: talked.length && end > MB_AT.startedAt ? Math.round(talked.length / ((end - MB_AT.startedAt) / 3600000)) : 0,
+  };
+}
+
+function mbAtRunPayload(extra) {
+  return {
+    id: MB_AT.runId || null,
+    firm_id: MB_AT.firmId,
+    started_at: new Date(MB_AT.startedAt).toISOString(),
+    ended_at: MB_AT.endedAt ? new Date(MB_AT.endedAt).toISOString() : null,
+    opts: { ...MB_AT.opts, campaigns: MB_AT.campaigns.filter((c) => MB_AT.campIds?.includes(c.id)).map((c) => c.name) },
+    summary: mbAtSummary(),
+    seats: MB_AT.seats.map((s) => ({ name: s.name, ext: s.ext, calls: s.calls, talked: s.talked, audio_ok: s.audioOk, audio_bad: s.audioBad, busy: s.busy, avg_wait_ms: s.waitN ? Math.round(s.waitSum / s.waitN) : null, state: s.state })),
+    calls: MB_AT.calls.slice(-2000),
+    log: MB_AT.log.slice(0, 200).map((r) => ({ at: new Date(r.at).toISOString(), who: r.who, text: r.text, bad: r.bad })),
+    ...(extra || {}),
+  };
+}
+
+async function mbAtSave(extra) {
+  try {
+    const id = await sb('rpc/mb_autotest_save', { method: 'POST', body: JSON.stringify({ p_run: mbAtRunPayload(extra) }) });
+    if (id && !MB_AT.runId) MB_AT.runId = String(id).replace(/"/g, '');
+  } catch (e) {
+    console.warn('autotest save:', e?.message);
+  }
+}
+
+async function mbAtFinishReport() {
+  const from = new Date(MB_AT.startedAt - 60000).toISOString();
+  const to = new Date((MB_AT.endedAt || Date.now()) + 60000).toISOString();
+  const [engine, timeline] = await Promise.all([
+    sb('rpc/mb_autotest_engine', { method: 'POST', body: JSON.stringify({ p_firm: MB_AT.firmId, p_from: from, p_to: to }) }).catch(() => ({})),
+    sb('rpc/mb_ops_timeline', { method: 'POST', timeoutMs: 20000, body: JSON.stringify({ p_from: from, p_to: to, p_firm: MB_AT.firmId }) }).catch(() => null),
+  ]);
+  const events = Array.isArray(timeline?.events) ? timeline.events : [];
+  const byKind = {};
+  events.forEach((ev) => { byKind[ev.kind] = (byKind[ev.kind] || 0) + 1; });
+  const run = mbAtRunPayload({ engine: { ...(engine || {}), events: byKind, event_rows: events.slice(0, 300) } });
+  MB_AT.report = { ...run, firm: '' };
+  await mbAtSave({ engine: run.engine });
+  MB_AT.report.id = MB_AT.runId;
+  mbAtPaint();
 }
 
 async function mbAtDispose(seat, call) {
@@ -418,7 +526,12 @@ async function mbAutoTestStart() {
   MB_AT.running = true;
   MB_AT.seats = [];
   MB_AT.log = [];
+  MB_AT.calls = [];
+  MB_AT.runId = null;
+  MB_AT.report = null;
+  MB_AT.endedAt = 0;
   MB_AT.startedAt = Date.now();
+  MB_AT.saveTimer = setInterval(() => { void mbAtSave(); }, 60000);
   picked.forEach((a) => {
     const seat = mbAtStartSeat(a);
     void mbAtRest(seat, 'agent_sessions?on_conflict=agent_id', {
@@ -449,17 +562,25 @@ async function mbAutoTestStart() {
 function mbAutoTestStop() {
   if (!MB_AT.running) return;
   MB_AT.running = false;
+  MB_AT.endedAt = Date.now();
   clearInterval(MB_AT.beatTimer);
   clearInterval(MB_AT.presenceTimer);
+  clearInterval(MB_AT.saveTimer);
   MB_AT.seats.forEach((seat) => {
     const live = seat.session;
     mbAtSetSeat(seat, 'stopped');
     if (live) { try { live.terminate(); } catch (_) {} }
-    try { seat.ua?.stop(); } catch (_) {}
+    setTimeout(() => { try { seat.ua?.stop(); } catch (_) {} }, 1500);
   });
   mbAtNote(null, mbAtT('autotest.stopped', 'Test durduruldu'));
+  MB_AT.report = { pending: true };
+  mbAtPaint();
   MB_AT.loadedFor = '';
-  void mbAtLoad(true).then(mbAtPaint);
+  // Kapatılan son çağrıların sonucu yazılsın, sonra rapor.
+  setTimeout(() => {
+    void mbAtFinishReport();
+    void mbAtLoad(true);
+  }, 2500);
 }
 
 function mbAtReadForm() {
@@ -487,6 +608,181 @@ function mbAutoTestPickFirst() {
   mbAtPaint();
 }
 
+function mbAtSec(ms) {
+  return ms == null || !Number.isFinite(Number(ms)) ? '—' : `${(Number(ms) / 1000).toFixed(1)} sn`;
+}
+
+function mbAtWhen(iso) {
+  if (!iso) return '—';
+  try {
+    return new Date(iso).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  } catch (_) {
+    return String(iso);
+  }
+}
+
+const MB_AT_CALL_COLS = ['at', 'agent', 'ext', 'customer', 'phone', 'result', 'answer_ms', 'wait_ms', 'talk_sec', 'in_pk', 'out_pk', 'loss_pct', 'jitter_ms', 'rtt_ms', 'level_pct', 'reason'];
+
+function mbAtDownload(name, text, type) {
+  const blob = new Blob([text], { type });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+
+function mbAtFileStem(rep) {
+  const d = new Date(rep.started_at || Date.now());
+  const pad = (n) => String(n).padStart(2, '0');
+  return `otomatik-test-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
+}
+
+function mbAutoTestCsv() {
+  const rep = MB_AT.report;
+  if (!rep?.calls) return;
+  const cell = (v) => {
+    const s = v == null ? '' : String(v);
+    return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const head = MB_AT_CALL_COLS.map((k) => mbAtT(`autotest.col.${k}`, k));
+  const lines = [head.join(';')].concat(rep.calls.map((row) => MB_AT_CALL_COLS.map((k) => {
+    if (k === 'at') return cell(mbAtWhen(row.at));
+    if (k === 'result') return cell(mbAtT(`autotest.r_${row.result}`, row.result));
+    return cell(row[k]);
+  }).join(';')));
+  mbAtDownload(`${mbAtFileStem(rep)}.csv`, `\uFEFF${lines.join('\r\n')}`, 'text/csv;charset=utf-8');
+}
+
+function mbAutoTestJson() {
+  const rep = MB_AT.report;
+  if (!rep) return;
+  mbAtDownload(`${mbAtFileStem(rep)}.json`, JSON.stringify(rep, null, 2), 'application/json');
+}
+
+function mbAutoTestCloseReport() {
+  MB_AT.report = null;
+  mbAtPaint();
+}
+
+async function mbAutoTestHistory() {
+  MB_AT.history = await sb('rpc/mb_autotest_list', { method: 'POST', body: JSON.stringify({ p_firm: MB_AT.firmId || null }) }).catch(() => []);
+  mbAtPaint();
+}
+
+async function mbAutoTestOpen(id) {
+  const row = await sb('rpc/mb_autotest_get', { method: 'POST', body: JSON.stringify({ p_id: id }) }).catch(() => null);
+  if (!row) { toast(mbAtT('autotest.open_fail', 'Rapor açılamadı'), 'err'); return; }
+  MB_AT.report = row;
+  mbAtPaint();
+}
+
+function mbAtVerdicts(rep) {
+  const s = rep.summary || {};
+  const e = rep.engine || {};
+  const out = [];
+  if (s.talked) {
+    const pct = Math.round((s.audio_ok / s.talked) * 100);
+    out.push([pct >= 95 ? 'ok' : 'bad', `${mbAtT('autotest.v_audio', 'Ses iki yönde çalıştı')}: ${s.audio_ok}/${s.talked} (%${pct})`]);
+  } else {
+    out.push(['bad', mbAtT('autotest.v_no_talk', 'Hiç görüşme bağlanmadı')]);
+  }
+  if (Number(e.human_not_bridged) > 0) {
+    out.push(['bad', `${e.human_not_bridged} ${mbAtT('autotest.v_lost', 'müşteri açtı ama temsilciye bağlanmadan kapattı')}`]);
+  }
+  if (Number(e.avg_human_to_bridge_ms) > 3000) {
+    out.push(['bad', `${mbAtT('autotest.v_wait', 'Müşteri açtıktan sonra temsilciye bağlanma ortalama')} ${mbAtSec(e.avg_human_to_bridge_ms)} (${mbAtT('autotest.v_max', 'en fazla')} ${mbAtSec(e.max_human_to_bridge_ms)}). ${mbAtT('autotest.v_wait_tip', 'Temsilci sayısına göre arama hızı yüksek olabilir.')}`]);
+  } else if (e.avg_human_to_bridge_ms != null) {
+    out.push(['ok', `${mbAtT('autotest.v_wait', 'Müşteri açtıktan sonra temsilciye bağlanma ortalama')} ${mbAtSec(e.avg_human_to_bridge_ms)}`]);
+  }
+  if (Number(s.busy) > 0) out.push(['bad', `${s.busy} ${mbAtT('autotest.v_busy', 'çağrı temsilci meşgulken geldi')}`]);
+  if (Number(s.not_connected) > 0) out.push(['bad', `${s.not_connected} ${mbAtT('autotest.v_nc', 'çağrı temsilciye ulaştı ama bağlanamadı')}`]);
+  const ev = e.events || {};
+  const evTotal = Object.values(ev).reduce((a, b) => a + Number(b || 0), 0);
+  if (evTotal) {
+    const parts = Object.entries(ev).map(([k, n]) => `${typeof repStallKind === 'function' ? repStallKind(k) : k} ${n}`).join(', ');
+    out.push(['bad', `${mbAtT('autotest.v_events', 'Sistem günlüğüne düşen sorunlar')}: ${parts}`]);
+  } else {
+    out.push(['ok', mbAtT('autotest.v_no_events', 'Test süresince donma, yavaşlama veya veritabanı sorunu kaydedilmedi')]);
+  }
+  return out;
+}
+
+function mbAtReportHtml(rep) {
+  if (rep.pending) return `<div style="padding:16px 0;color:var(--text-3);">${mbAtEsc(mbAtT('autotest.preparing', 'Rapor hazırlanıyor…'))}</div>`;
+  const s = rep.summary || {};
+  const e = rep.engine || {};
+  const st = e.by_status || {};
+  const tile = (label, value, color) => `<div style="background:var(--bg-2,rgba(0,0,0,.03));border-radius:10px;padding:10px 12px;min-width:120px;">
+      <div style="font-size:11px;color:var(--text-3);">${mbAtEsc(label)}</div>
+      <div style="font-size:20px;font-weight:700;${color ? `color:${color};` : ''}">${mbAtEsc(value)}</div></div>`;
+  const verdicts = mbAtVerdicts(rep).map(([kind, text]) => `<div style="font-size:13px;padding:3px 0;color:${kind === 'ok' ? '#16a34a' : '#dc2626'};">${kind === 'ok' ? '✓' : '⚠'} ${mbAtEsc(text)}</div>`).join('');
+  const seatRows = (rep.seats || []).map((x) => `<tr><td>${mbAtEsc(x.name)} <span style="color:var(--text-3);">· ${mbAtEsc(x.ext)}</span></td>
+      <td>${x.calls}</td><td>${x.talked}</td><td><span style="color:#16a34a;">${x.audio_ok}</span> / <span style="color:#dc2626;">${x.audio_bad}</span></td>
+      <td>${x.busy}</td><td>${mbAtEsc(mbAtSec(x.avg_wait_ms))}</td></tr>`).join('');
+  const resColor = { ok: '#16a34a', audio_bad: '#dc2626', not_connected: '#dc2626', busy: '#d97706' };
+  const calls = (rep.calls || []).slice().reverse().slice(0, 300).map((c) => `<tr>
+      <td>${mbAtEsc(mbAtWhen(c.at))}</td><td>${mbAtEsc(c.agent)}</td><td>${mbAtEsc(c.customer || c.phone || '')}</td>
+      <td style="color:${resColor[c.result] || 'inherit'};font-weight:600;">${mbAtEsc(mbAtT(`autotest.r_${c.result}`, c.result))}</td>
+      <td>${mbAtEsc(mbAtSec(c.wait_ms))}</td><td>${c.talk_sec ?? '—'}</td>
+      <td>${c.in_pk ?? '—'} / ${c.out_pk ?? '—'}</td><td>${c.loss_pct == null ? '—' : `%${c.loss_pct}`}</td>
+      <td>${c.jitter_ms ?? '—'}</td><td style="font-size:11px;color:var(--text-3);">${mbAtEsc(c.reason || '')}</td></tr>`).join('');
+  return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 12px;">
+      <div style="font-size:13px;color:var(--text-2);">${mbAtEsc(mbAtWhen(rep.started_at))} → ${mbAtEsc(mbAtWhen(rep.ended_at))}${rep.firm ? ` · ${mbAtEsc(rep.firm)}` : ''}${rep.opts?.campaigns?.length ? ` · ${mbAtEsc(rep.opts.campaigns.join(', '))}` : ''}</div>
+      <div style="display:flex;gap:8px;">
+        <button type="button" class="btn btn-sm" onclick="mbAutoTestCsv()">⬇ ${mbAtEsc(mbAtT('autotest.dl_csv', 'Görüşmeler (Excel/CSV)'))}</button>
+        <button type="button" class="btn btn-sm" onclick="mbAutoTestJson()">⬇ ${mbAtEsc(mbAtT('autotest.dl_json', 'Tüm log (JSON)'))}</button>
+        <button type="button" class="btn btn-sm btn-primary" onclick="mbAutoTestCloseReport()">${mbAtEsc(mbAtT('autotest.new', 'Yeni test'))}</button>
+      </div></div>
+    <div style="margin-bottom:12px;">${verdicts}</div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
+      ${tile(mbAtT('autotest.t_minutes', 'Süre'), `${s.minutes ?? 0} dk`)}
+      ${tile(mbAtT('autotest.t_agents', 'Temsilci'), s.agents ?? 0)}
+      ${tile(mbAtT('autotest.t_dials', 'Açılan arama'), e.legs ?? '—')}
+      ${tile(mbAtT('autotest.t_human', 'Müşteri açtı'), e.human ?? '—')}
+      ${tile(mbAtT('autotest.t_talked', 'Temsilciye bağlandı'), s.talked ?? 0, '#16a34a')}
+      ${tile(mbAtT('autotest.t_lost', 'Bağlanmadan kapattı'), e.human_not_bridged ?? '—', Number(e.human_not_bridged) ? '#dc2626' : '')}
+      ${tile(mbAtT('autotest.t_vm', 'Sesli mesaj'), st.voicemail ?? 0)}
+      ${tile(mbAtT('autotest.t_na', 'Cevap yok'), (Number(st.no_answer) || 0) + (Number(st.unused) || 0))}
+      ${tile(mbAtT('autotest.t_wait', 'Müşteri bekleme ort.'), mbAtSec(e.avg_human_to_bridge_ms))}
+      ${tile(mbAtT('autotest.t_audio', 'Ses iyi'), `${s.audio_ok ?? 0}/${s.talked ?? 0}`, s.audio_bad ? '#dc2626' : '#16a34a')}
+      ${tile(mbAtT('autotest.t_loss', 'Paket kaybı ort.'), s.avg_loss_pct == null ? '—' : `%${s.avg_loss_pct}`)}
+      ${tile(mbAtT('autotest.t_rate', 'Saatlik görüşme'), s.per_hour ?? 0)}
+    </div>
+    <div class="tbl-wrap" style="margin-bottom:14px;"><table><thead><tr>
+      <th>${mbAtEsc(mbAtT('autotest.c_agent', 'Temsilci'))}</th><th>${mbAtEsc(mbAtT('autotest.c_calls', 'Gelen çağrı'))}</th>
+      <th>${mbAtEsc(mbAtT('autotest.c_talked', 'Bağlandı'))}</th><th>${mbAtEsc(mbAtT('autotest.c_audio', 'Ses iyi / kötü'))}</th>
+      <th>${mbAtEsc(mbAtT('autotest.c_busy', 'Meşgulde gelen'))}</th><th>${mbAtEsc(mbAtT('autotest.c_wait', 'Müşteri bekleme'))}</th>
+    </tr></thead><tbody>${seatRows}</tbody></table></div>
+    <div class="tbl-wrap" style="max-height:360px;overflow:auto;"><table><thead><tr>
+      <th>${mbAtEsc(mbAtT('autotest.col.at', 'Saat'))}</th><th>${mbAtEsc(mbAtT('autotest.col.agent', 'Temsilci'))}</th>
+      <th>${mbAtEsc(mbAtT('autotest.col.customer', 'Müşteri'))}</th><th>${mbAtEsc(mbAtT('autotest.col.result', 'Sonuç'))}</th>
+      <th>${mbAtEsc(mbAtT('autotest.col.wait_ms', 'Bekleme'))}</th><th>${mbAtEsc(mbAtT('autotest.col.talk_sec', 'Görüşme sn'))}</th>
+      <th>${mbAtEsc(mbAtT('autotest.col.packets', 'Paket gelen/giden'))}</th><th>${mbAtEsc(mbAtT('autotest.col.loss_pct', 'Kayıp'))}</th>
+      <th>${mbAtEsc(mbAtT('autotest.col.jitter_ms', 'Jitter ms'))}</th><th>${mbAtEsc(mbAtT('autotest.col.reason', 'Not'))}</th>
+    </tr></thead><tbody>${calls || `<tr><td colspan="10">—</td></tr>`}</tbody></table></div>`;
+}
+
+function mbAtHistoryHtml() {
+  const rows = Array.isArray(MB_AT.history) ? MB_AT.history : null;
+  const btn = `<button type="button" class="btn btn-sm" onclick="mbAutoTestHistory()">${mbAtEsc(mbAtT('autotest.history', 'Geçmiş testler'))}</button>`;
+  if (!rows) return `<div style="margin-top:14px;">${btn}</div>`;
+  const list = rows.length
+    ? rows.map((r) => {
+      const s = r.summary || {};
+      return `<tr><td>${mbAtEsc(mbAtWhen(r.started_at))}</td><td>${mbAtEsc(r.firm || '')}</td><td>${s.minutes ?? '—'} dk</td>
+        <td>${s.agents ?? '—'}</td><td>${s.talked ?? 0}</td><td>${s.audio_ok ?? 0}/${s.talked ?? 0}</td>
+        <td><button type="button" class="btn btn-sm" onclick="mbAutoTestOpen('${mbAtEsc(r.id)}')">${mbAtEsc(mbAtT('autotest.open_report', 'Raporu aç'))}</button></td></tr>`;
+    }).join('')
+    : `<tr><td colspan="7">—</td></tr>`;
+  return `<div style="margin-top:16px;"><div style="font-weight:600;font-size:13px;margin-bottom:6px;">${mbAtEsc(mbAtT('autotest.history', 'Geçmiş testler'))}</div>
+    <div class="tbl-wrap"><table><thead><tr><th>${mbAtEsc(mbAtT('autotest.col.at', 'Saat'))}</th><th>${mbAtEsc(mbAtT('autotest.h_firm', 'Firma'))}</th>
+    <th>${mbAtEsc(mbAtT('autotest.t_minutes', 'Süre'))}</th><th>${mbAtEsc(mbAtT('autotest.t_agents', 'Temsilci'))}</th>
+    <th>${mbAtEsc(mbAtT('autotest.t_talked', 'Temsilciye bağlandı'))}</th><th>${mbAtEsc(mbAtT('autotest.t_audio', 'Ses iyi'))}</th><th></th></tr></thead>
+    <tbody>${list}</tbody></table></div></div>`;
+}
+
 let _mbAtPaintTimer = null;
 function mbAtPaintSoon() {
   if (_mbAtPaintTimer) return;
@@ -498,7 +794,7 @@ const MB_AT_STATE_COLOR = { connecting: '#64748b', ready: '#2563eb', ringing: '#
 function mbAtPaint() {
   const host = document.getElementById('mb-autotest-host');
   if (!host) return;
-  const open = MB_AT.open || MB_AT.running;
+  const open = MB_AT.open || MB_AT.running || !!MB_AT.report;
   const head = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
     <div class="card-title" style="margin:0;">${mbAtEsc(mbAtT('autotest.title', 'Otomatik test'))}</div>
     <div style="display:flex;gap:8px;align-items:center;">
@@ -508,6 +804,10 @@ function mbAtPaint() {
         : `<button type="button" class="btn btn-sm" onclick="mbAutoTestToggle()">${mbAtEsc(open ? mbAtT('autotest.hide', 'Gizle') : mbAtT('autotest.open', 'Test kur'))}</button>`}
     </div></div>`;
   if (!open) { host.innerHTML = `<div class="card" style="margin-bottom:12px;">${head}</div>`; return; }
+  if (!MB_AT.running && MB_AT.report) {
+    host.innerHTML = `<div class="card" style="margin-bottom:12px;">${head}${mbAtReportHtml(MB_AT.report)}</div>`;
+    return;
+  }
   if (!MB_AT.firmId) {
     host.innerHTML = `<div class="card" style="margin-bottom:12px;">${head}<div class="firm-none" style="margin-top:10px;">${mbAtEsc(mbAtT('autotest.pick_firm', 'Üstten bir firma seçin'))}</div></div>`;
     return;
@@ -550,7 +850,7 @@ function mbAtPaint() {
           <label style="display:flex;gap:6px;align-items:center;"><input type="checkbox" id="at-listen"${MB_AT.opts.listen ? ' checked' : ''}>${mbAtEsc(mbAtT('autotest.listen', 'Gelen sesi hoparlörden dinle'))}</label>
           <button type="button" class="btn btn-primary" onclick="mbAutoTestStart()">${mbAtEsc(mbAtT('autotest.start', 'Testi başlat'))}</button>
         </div>
-      </div>`;
+      </div>${mbAtHistoryHtml()}`;
   } else {
     const rows = MB_AT.seats.map((s) => {
       const wait = s.waitN ? `${(s.waitSum / s.waitN / 1000).toFixed(1)} sn` : '—';
@@ -620,4 +920,9 @@ try {
   window.mbAutoTestToggle = mbAutoTestToggle;
   window.mbAutoTestPickFirst = mbAutoTestPickFirst;
   window.mbAutoTestMount = mbAutoTestMount;
+  window.mbAutoTestCsv = mbAutoTestCsv;
+  window.mbAutoTestJson = mbAutoTestJson;
+  window.mbAutoTestCloseReport = mbAutoTestCloseReport;
+  window.mbAutoTestHistory = mbAutoTestHistory;
+  window.mbAutoTestOpen = mbAutoTestOpen;
 } catch (_) {}
