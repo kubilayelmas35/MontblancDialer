@@ -151,7 +151,7 @@ function _logToExportRow(l) {
   const agent = typeof mbOperatorName === 'function'
     ? mbOperatorName(l)
     : (l.operator_name || l.users?.name || '—');
-  const agentOut = (typeof mbIsAiOperator === 'function' && mbIsAiOperator(l)) ? `YZ · ${agent}` : agent;
+  const agentOut = (typeof mbIsAiOperator === 'function' && mbIsAiOperator(l)) ? `${t('expx.ai_prefix')} · ${agent}` : agent;
   const camp = l.campaigns?.name || '—';
   const durSec = l.duration_sec != null ? l.duration_sec : '';
   const durStr =
@@ -169,6 +169,28 @@ function _logToExportRow(l) {
   return [dt, answer, end, name, phone, caller, agentOut, camp, work, durStr, durSec, cost, oc, who, notes, cb, rec];
 }
 
+function _chExportHead() {
+  return [
+    'expx.col.call',
+    'expx.col.answer',
+    'expx.col.hangup',
+    'expx.col.customer',
+    'expx.col.phone',
+    'expx.col.caller',
+    'expx.col.operator',
+    'expx.col.queue',
+    'expx.col.work',
+    'expx.col.dur',
+    'expx.col.dur_sec',
+    'expx.col.cost',
+    'expx.col.outcome',
+    'expx.col.ended_by',
+    'expx.col.note',
+    'expx.col.callback',
+    'expx.col.rec_url',
+  ].map((k) => t(k));
+}
+
 async function exportCallHistoryCsv() {
   if (!isExportAdmin()) return;
   try {
@@ -177,25 +199,7 @@ async function exportCallHistoryCsv() {
       toast(t('ui.no_row_short'), 'warn');
       return;
     }
-    const head = [
-      'Arama',
-      'Cevaplama',
-      'Kapatma',
-      'Müşteri',
-      'Telefon',
-      'Arayan',
-      'Operatör',
-      'Kuyruk',
-      'Çalışma tipi',
-      'Süre',
-      'Süre_sn',
-      'Ücret',
-      'Sonuç',
-      'Sonlandıran',
-      'Açıklama',
-      'Geri arama',
-      'Kayıt URL',
-    ];
+    const head = _chExportHead();
     const lines = [head.map(_escapeCsvCell).join(',')];
     for (const l of logs) {
       lines.push(_logToExportRow(l).map(_escapeCsvCell).join(','));
@@ -221,25 +225,7 @@ async function exportCallHistoryXlsx() {
       toast(t('ui.no_row_short'), 'warn');
       return;
     }
-    const head = [
-      'Arama',
-      'Cevaplama',
-      'Kapatma',
-      'Müşteri',
-      'Telefon',
-      'Arayan',
-      'Operatör',
-      'Kuyruk',
-      'Çalışma tipi',
-      'Süre',
-      'Süre_sn',
-      'Ücret',
-      'Sonuç',
-      'Sonlandıran',
-      'Açıklama',
-      'Geri arama',
-      'Kayıt URL',
-    ];
+    const head = _chExportHead();
     const aoa = [head];
     for (const l of logs) aoa.push(_logToExportRow(l));
     const ws = XLSX.utils.aoa_to_sheet(aoa);

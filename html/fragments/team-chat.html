@@ -1,12 +1,12 @@
 <div id="team-chat-root" class="team-chat-root" style="display:none;" aria-live="polite" hidden>
 <div class="team-chat-fab-stack" id="team-chat-fab-stack">
-<button type="button" id="team-chat-fab-pop" class="team-chat-fab-pop" style="display:none;" aria-label="Gelen mesaj önizlemesi">
+<button type="button" id="team-chat-fab-pop" class="team-chat-fab-pop" style="display:none;" aria-label="Gelen mesaj önizlemesi" data-tr-aria="Gelen mesaj önizlemesi" data-de-aria="Vorschau eingehende Nachricht">
 <div class="team-chat-fab-pop-inner">
 <div id="team-chat-fab-pop-from" class="team-chat-fab-pop-from"></div>
 <div id="team-chat-fab-pop-text" class="team-chat-fab-pop-text"></div>
 </div>
 </button>
-<button type="button" id="team-chat-fab" class="team-chat-fab" aria-label="Ekip sohbeti" title="Sohbet">
+<button type="button" id="team-chat-fab" class="team-chat-fab" aria-label="Ekip sohbeti" data-tr-aria="Ekip sohbeti" data-de-aria="Team-Chat" title="Sohbet" data-tr-title="Sohbet" data-de-title="Chat">
 <div class="team-chat-fab-aurora fluid-aurora fluid-aurora--chat-fab" aria-hidden="true"></div>
 <div class="team-chat-fab-inner">
 <i class="ph ph-chats-circle" style="font-size:22px;"></i>
@@ -23,14 +23,14 @@
 <button type="button" class="team-chat-mode-pill" data-mode="global" data-tr="Tümü" data-de="Alle">Tümü</button>
 </div>
 </div>
-<button type="button" id="team-chat-close" class="team-chat-icon-btn team-chat-close-btn" aria-label="Kapat"><i class="ph ph-x"></i></button>
+<button type="button" id="team-chat-close" class="team-chat-icon-btn team-chat-close-btn" aria-label="Kapat" data-tr-aria="Kapat" data-de-aria="Schließen"><i class="ph ph-x"></i></button>
 </div>
 <div class="team-chat-panel-body">
 <div id="team-chat-firm-layout" class="team-chat-firm-layout">
 <div class="team-chat-groups-col">
 <div class="team-chat-groups-toolbar">
 <button type="button" id="team-chat-quick-dm" class="btn btn-sm btn-secondary team-chat-btn-quick" style="display:none;" data-tr="Hızlı mesaj" data-de="Schnellnachricht">Hızlı mesaj</button>
-<button type="button" id="team-chat-new-group" class="btn btn-sm btn-secondary team-chat-btn-new" style="display:none;">+ Grup</button>
+<button type="button" id="team-chat-new-group" class="btn btn-sm btn-secondary team-chat-btn-new" style="display:none;" data-tr="+ Grup" data-de="+ Gruppe">+ Grup</button>
 </div>
 <div id="team-chat-group-list" class="team-chat-group-list"></div>
 </div>
@@ -39,10 +39,10 @@
 <div id="team-chat-compose-wrap" class="team-chat-compose-wrap">
 <div class="team-chat-compose">
 <input type="file" id="team-chat-file" accept="image/*,audio/*,.pdf,.doc,.docx,.xlsx,.zip" style="display:none"/>
-<button type="button" class="team-chat-icon-btn" onclick="document.getElementById('team-chat-file').click()" title="Dosya / görsel" aria-label="Dosya ekle"><i class="ph ph-paperclip"></i></button>
-<button type="button" id="team-chat-mic" class="team-chat-icon-btn" title="Sesli mesaj" aria-label="Sesli mesaj"><i class="ph ph-microphone"></i></button>
+<button type="button" class="team-chat-icon-btn" onclick="document.getElementById('team-chat-file').click()" title="Dosya / görsel" aria-label="Dosya ekle" data-tr-aria="Dosya ekle" data-de-aria="Datei anhängen" data-tr-title="Dosya / görsel" data-de-title="Datei / Bild"><i class="ph ph-paperclip"></i></button>
+<button type="button" id="team-chat-mic" class="team-chat-icon-btn" title="Sesli mesaj" aria-label="Sesli mesaj" data-tr-aria="Sesli mesaj" data-de-aria="Sprachnachricht" data-tr-title="Sesli mesaj" data-de-title="Sprachnachricht"><i class="ph ph-microphone"></i></button>
 <input type="text" id="team-chat-input" class="form-input team-chat-input" placeholder="Mesaj yazın…" data-tr="Mesaj yazın…" data-de="Nachricht schreiben…" autocomplete="off" aria-label="Mesaj" data-tr-aria="Mesaj" data-de-aria="Nachricht"/>
-<button type="button" id="team-chat-send" class="btn btn-primary btn-sm team-chat-send-btn" aria-label="Gönder"><i class="ph ph-paper-plane-tilt"></i></button>
+<button type="button" id="team-chat-send" class="btn btn-primary btn-sm team-chat-send-btn" aria-label="Gönder" data-tr-aria="Gönder" data-de-aria="Senden"><i class="ph ph-paper-plane-tilt"></i></button>
 </div>
 </div>
 </div>
@@ -68,7 +68,7 @@
 </div>
 <div id="team-chat-group-modal" class="team-chat-modal" style="display:none;">
 <div class="team-chat-modal-card">
-<h3 style="margin:0 0 12px;font-size:15px;">Yeni grup</h3>
+<h3 style="margin:0 0 12px;font-size:15px;" data-tr="Yeni grup" data-de="Neue Gruppe">Yeni grup</h3>
 <input type="text" id="team-chat-group-name" class="form-input" placeholder="Grup adı" data-tr="Grup adı" data-de="Gruppenname" style="margin-bottom:12px;width:100%;"/>
 <div id="team-chat-group-members" class="team-chat-member-pick"></div>
 <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;">

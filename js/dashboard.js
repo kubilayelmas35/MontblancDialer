@@ -784,7 +784,7 @@ function mbFillPingPop(pop, state) {
       report.serverHost ? `${mbPingSay('tb.ping.host_server', 'Sunucu')}: ${report.serverHost}` : '',
       report.pageHost ? `${mbPingSay('tb.ping.host_page', 'Sayfa')}: ${report.pageHost}` : '',
       report.browser ? `${mbPingSay('tb.ping.browser', 'Tarayıcı')}: ${report.browser}` : '',
-      report.online != null ? `${mbPingSay('tb.ping.online', 'Çevrimiçi')}: ${report.online ? 'evet' : 'hayır'}` : '',
+      report.online != null ? `${mbPingSay('tb.ping.online', 'Çevrimiçi')}: ${report.online ? mbPingSay('ui.yes', 'evet') : mbPingSay('ui.no', 'hayır')}` : '',
     ].filter(Boolean);
     if (bits.length) {
       extra = `<div class="tb-ping-extra">${bits.map((b) => `<div>${b}</div>`).join('')}</div>`;
@@ -1048,7 +1048,7 @@ async function mbRunPingTest(ev) {
   } catch (e) {
     report.line = null;
     report.sipHost = e?.host || mbPingHostOf(mbLinePingWsUrl() || mbLinePingHttpUrl() || '');
-    report.lineErr = String(e?.message || e || 'hat ölçülemadi');
+    report.lineErr = String(e?.message || e || mbPingSay('dash.ping.line_fail', 'Hat ölçülemedi'));
     mbPaintPing('!');
   }
   if (mbPingIsSuper()) {
@@ -1641,7 +1641,7 @@ async function mbPaintResTeam() {
   });
   Object.keys(extra).sort().forEach((key) => {
     const color = '#64748b';
-    const pretty = key === 'onaylandi' ? 'Onaylandı' : key.replace(/_/g, ' ').replace(/^./, (ch) => ch.toUpperCase());
+    const pretty = key === 'onaylandi' ? t('rep.sale_ok') : key.replace(/_/g, ' ').replace(/^./, (ch) => ch.toUpperCase());
     const label = typeof mbResultLabel === 'function' ? mbResultLabel(key, pretty) : pretty;
     const ink = color.replace(/[0-9a-f]{2}/gi, (pair) => {
       const n = Math.max(0, Math.round(parseInt(pair, 16) * 0.62));
@@ -3069,7 +3069,7 @@ function renderDashAgentCombo(logs, appts, rangeKey, from, to) {
       datasets: [
         {
           type: 'bar',
-          label: isTr ? 'Başarılı randevu' : 'Erfolgreich',
+          label: isTr ? 'Başarılı randevu' : 'Erfolgreiche Termine',
           data: wins,
           backgroundColor: green,
           borderRadius: 4,
@@ -3247,7 +3247,7 @@ function mbDashPaintFourthStat(onlySelf, isTr, counts) {
   if (!val || !card || !lbl || !meta) return;
   if (onlySelf) {
     lbl.textContent = isTr ? 'Başarılı' : 'Erfolgreich';
-    meta.textContent = isTr ? 'randevu sonucu' : 'Termin erfolgreich';
+    meta.textContent = isTr ? 'randevu sonucu' : 'Terminergebnis';
     val.textContent = String(counts?.okAppts || 0);
     card.classList.remove('stat-red');
     card.classList.add('dash-stat-win');
@@ -3571,7 +3571,7 @@ function statsColumns(extras) {
     pair('appointment', 'Randevu', 'Termin', 'num'),
     pair('negative', 'Olumsuz', 'Negativ', 'num'),
     pair('callback', 'Geri Ara', 'Rückruf', 'num'),
-    pair('no_answer', 'Cevap Yok', 'Kein Anspr.', 'num'),
+    pair('no_answer', 'Cevap Yok', 'Keine Antwort', 'num'),
     pair('voicemail', 'Telesekreter', 'Mailbox', 'num'),
     pair('dnc', 'Kara liste', 'Sperrliste', 'num'),
   ].concat((extras || []).map((col) => ({
@@ -4038,7 +4038,7 @@ function chRecHtml(l) {
 
 function chCopyPhone(el) {
   const phone = el?.getAttribute('data-phone') || '';
-  if (phone && phone !== '—' && typeof copyToClipboard === 'function') copyToClipboard(phone, 'Numara kopyalandı');
+  if (phone && phone !== '—' && typeof copyToClipboard === 'function') copyToClipboard(phone, t('dash.ch.phone_copied'));
 }
 
 function chBadge(key) {
@@ -4100,7 +4100,7 @@ function chColumns() {
     pair('agent', 'Operatör', 'Operator', 'text'),
     pair('when', 'Arama zamanı', 'Anrufzeit', 'time'),
     pair('answer', 'Cevaplama', 'Annahme', 'time'),
-    pair('end', 'Kapatma', 'Auflegen', 'time'),
+    pair('end', 'Kapatma', 'Ende', 'time'),
     pair('work', 'Çalışma tipi', 'Arbeitsart', 'text'),
     pair('caller', 'Arayan numara', 'Anrufernummer', 'text'),
     pair('camp', 'Kuyruk', 'Warteschlange', 'text'),
@@ -4394,7 +4394,7 @@ function chPaint() {
   tbody.innerHTML = filtered.map((row) => {
     const l = row.raw;
     const openTitle = statsEsc(typeof t === 'function' ? t('dial.history_open') : 'Dialerde aç');
-    const detail = l.contact_id ? `<button type="button" class="icon-btn" onclick="openContactDrawer('${statsEsc(l.contact_id)}')" title="Kişi Detayı"><i class="ph ph-magnifying-glass"></i></button><button type="button" class="icon-btn" onclick="openDialerForContact('${statsEsc(l.contact_id)}')" title="${openTitle}"><i class="ph ph-arrow-square-out"></i></button>` : '';
+    const detail = l.contact_id ? `<button type="button" class="icon-btn" onclick="openContactDrawer('${statsEsc(l.contact_id)}')" title="${statsEsc(t('dash.contact_detail'))}"><i class="ph ph-magnifying-glass"></i></button><button type="button" class="icon-btn" onclick="openDialerForContact('${statsEsc(l.contact_id)}')" title="${openTitle}"><i class="ph ph-arrow-square-out"></i></button>` : '';
     return `<tr>${cols.map((col) => chCellHtml(row, col.key)).join('')}<td>${detail}</td></tr>`;
   }).join('');
 }
@@ -4425,7 +4425,7 @@ function chCellHtml(row, key) {
   }
   if (key === 'phone' || key === 'caller') {
     const value = key === 'caller' ? row.caller : row.phone;
-    return `<td class="td-mono" style="font-size:11px;cursor:pointer;" data-phone="${statsEsc(value)}" onclick="chCopyPhone(this)" title="Kopyala">${statsEsc(value || '—')}</td>`;
+    return `<td class="td-mono" style="font-size:11px;cursor:pointer;" data-phone="${statsEsc(value)}" onclick="chCopyPhone(this)" title="${statsEsc(t('ai.staff.copy'))}">${statsEsc(value || '—')}</td>`;
   }
   if (key === 'note') {
     const note = row.note ? `<div class="ch-note" title="${statsEsc(row.note)}">${statsEsc(row.note)}</div>` : '<span style="color:var(--text-3);">—</span>';
@@ -4622,16 +4622,16 @@ const recHtmlFor = (l) => {
   return '<span style="color:var(--text-3);font-size:11px;">—</span>';
 };
 const OM={
-  appointment:'<span class="badge badge-green">Randevu</span>',
-  appointment_done:'<span class="badge badge-green">Randevu</span>',
-  negative:'<span class="badge badge-red">Olumsuz</span>',
-  callback:'<span class="badge badge-yellow">Geri Ara</span>',
-  voicemail:'<span class="badge badge-gray">Telesekreter</span>',
-  no_answer:'<span class="badge badge-gray">Cevap Yok</span>',
-  busy:'<span class="badge badge-gray">Meşgul</span>',
-  phone_off:'<span class="badge badge-gray">Telefon kapalı</span>',
-  stuck:'<span class="badge badge-gray">Tıkanık</span>',
-  unused:'<span class="badge badge-gray">Kullanım dışı</span>',
+  appointment:`<span class="badge badge-green">${t('stats.appt_short')}</span>`,
+  appointment_done:`<span class="badge badge-green">${t('stats.appt_short')}</span>`,
+  negative:`<span class="badge badge-red">${t('camp.st.negative')}</span>`,
+  callback:`<span class="badge badge-yellow">${t('camp.st.callback')}</span>`,
+  voicemail:`<span class="badge badge-gray">${t('camp.st.voicemail')}</span>`,
+  no_answer:`<span class="badge badge-gray">${t('camp.st.no_answer')}</span>`,
+  busy:`<span class="badge badge-gray">${t('camp.st.busy')}</span>`,
+  phone_off:`<span class="badge badge-gray">${t('camp.st.phone_off')}</span>`,
+  stuck:`<span class="badge badge-gray">${t('camp.st.stuck')}</span>`,
+  unused:`<span class="badge badge-gray">${t('camp.st.unused')}</span>`,
   dnc:'<span class="badge badge-red">DNC</span>'
 };
 let filtered = logs;
@@ -4661,16 +4661,16 @@ const cbInfo = l.callback_at ? `<div style="font-size:10px;color:var(--yellow);m
 const customOutcome = typeof mbOutcomeShown === 'function' ? mbOutcomeShown(l.outcome, l.campaigns, l.campaign_id) : '';
 const talkedOpen = !l.outcome && sec >= 3;
 const outcomeHtml = talkedOpen
-  ? '<span class="badge badge-gray">Konuşuldu</span>'
+  ? `<span class="badge badge-gray">${t('ai.run.result.talked')}</span>`
   : (OM[l.outcome] || `<span class="badge badge-gray">${typeof escapeHtml === 'function' ? escapeHtml(customOutcome || l.outcome || '—') : (customOutcome || l.outcome || '—')}</span>`);
 const recHtml = recHtmlFor(l);
 const openTitle = typeof statsEsc === 'function' ? statsEsc(typeof t === 'function' ? t('dial.history_open') : 'Dialerde aç') : 'Dialerde aç';
-const detailBtn = l.contact_id ? `<button class="icon-btn" onclick="openContactDrawer('${l.contact_id}')" title="Kişi Detayı"><i class="ph ph-magnifying-glass"></i></button><button class="icon-btn" onclick="openDialerForContact('${l.contact_id}')" title="${openTitle}"><i class="ph ph-arrow-square-out"></i></button>` : '';
+const detailBtn = l.contact_id ? `<button class="icon-btn" onclick="openContactDrawer('${l.contact_id}')" title="${statsEsc(t('dash.contact_detail'))}"><i class="ph ph-magnifying-glass"></i></button><button class="icon-btn" onclick="openDialerForContact('${l.contact_id}')" title="${openTitle}"><i class="ph ph-arrow-square-out"></i></button>` : '';
 const aiLine = typeof mbAiCallLogHtml === 'function' ? mbAiCallLogHtml(l) : '';
 return `<tr>
 <td class="td-mono" style="font-size:11px;">${dt}</td>
 <td style="font-weight:600;">${name}${aiLine}</td>
-<td class="td-mono" style="font-size:12px;cursor:pointer;" onclick="copyToClipboard('${phone}','Kopyalandı')" title="Kopyala">${phone}</td>
+<td class="td-mono" style="font-size:12px;cursor:pointer;" onclick="copyToClipboard('${phone}')" title="${statsEsc(t('ai.staff.copy'))}">${phone}</td>
 <td style="font-size:11px;">${camp}</td>
 <td class="td-mono" style="font-size:11px;">${dur}</td>
 <td>${recHtml}</td>
@@ -4681,7 +4681,7 @@ return `<tr>
 } catch(e){
   console.error(e);
   const tbody = document.getElementById('my-tbody');
-  if (tbody) tbody.innerHTML = typeof mbErrorRow === 'function' ? mbErrorRow(8, (e?.message || 'Hata')) : `<tr><td colspan="8" class="mb-empty-hint">${e?.message || 'Hata'}</td></tr>`;
+  if (tbody) tbody.innerHTML = typeof mbErrorRow === 'function' ? mbErrorRow(8, (e?.message || t('camp.err'))) : `<tr><td colspan="8" class="mb-empty-hint">${e?.message || t('camp.err')}</td></tr>`;
 }
 }
 
@@ -5141,7 +5141,7 @@ function _paintDashLive() {
          <div><dt>${de ? 'Warteschlange' : 'Kuyruk'}</dt><dd>${queue}</dd></div>`;
     return `<article class="live-card live-card--${st}${deep}" data-live-id="${aid}" data-since="${sinceAttr}" style="--live-age:${age.toFixed(3)}">
       <div class="live-card-top">
-        <div class="live-av${agentAi ? ' is-ai' : ''}"${agentAi ? ' title="YZ"' : ''}>${avatar}</div>
+        <div class="live-av${agentAi ? ' is-ai' : ''}"${agentAi ? ` title="${_dashLiveEsc(t('line.ai'))}"` : ''}>${avatar}</div>
         <div style="min-width:0;flex:1;"><div class="live-name" data-full="${fullAttr}">${agentName}${agentAi && typeof mbLiveAiWatchBadge === 'function' ? mbLiveAiWatchBadge(s.agent_id) : ''}</div><div class="live-status">${label}</div></div>
         <div class="live-dur" data-clock>${_dashLiveEsc(dur)}</div>
         ${actions}
@@ -5196,7 +5196,7 @@ toast(currentLang === 'de' ? `Status: ${_lbl}` : `Durum: ${_lbl}`, 'ok');
 }
 if (document.getElementById('page-dashboard')?.classList.contains('active')) await renderDashLiveAgents();
 if (document.getElementById('page-supervisor')?.classList.contains('active') && typeof _supFetchSessions === 'function') await _supFetchSessions();
-} catch(e) { toast('Hata: '+e.message,'err'); }
+} catch(e) { toast(t('ui.error_prefix')+e.message,'err'); }
 }
 
 try {

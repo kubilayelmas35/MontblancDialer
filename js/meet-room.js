@@ -219,9 +219,9 @@ async function meetCopyGuestLink() {
   const url = `https://${MEET_DOMAIN}/${_meet.room.secret}`;
   try {
     await navigator.clipboard.writeText(url);
-    if (typeof toast === 'function') toast(meetSay('Link kopyalandı. Üye olmayan kişi bu adresten girer.', 'Link kopiert. Wer kein Konto hat, tritt hier ein.'), 'ok');
+    if (typeof toast === 'function') toast(meetSay('Link kopyalandı. Üye olmayan kişi bu adresten girer.', 'Link kopiert. Personen ohne Konto treten über diesen Link bei.'), 'ok');
   } catch (e) {
-    window.prompt(meetSay('Dışarı linki', 'Gastlink'), url);
+    await mbPrompt(meetSay('Dışarı linki', 'Gastlink'), url);
   }
 }
 
@@ -314,12 +314,12 @@ function meetPaintPeople() {
   const host = document.getElementById('meet-live');
   if (!host) return;
   if (!_meet.api) {
-    host.innerHTML = `<div class="meet-empty">${meetEsc(meetSay('Henüz katılmadın', 'Du bist noch nicht dabei'))}</div>`;
+    host.innerHTML = `<div class="meet-empty">${meetEsc(meetSay('Henüz katılmadın', 'Sie sind noch nicht beigetreten'))}</div>`;
     return;
   }
   const rows = _meet.people.length
     ? _meet.people.map((name) => `<div class="meet-person"><b>${meetEsc(name)}</b></div>`).join('')
-    : `<div class="meet-empty">${meetEsc(meetSay('Bağlanıyor', 'Verbinden'))}</div>`;
+    : `<div class="meet-empty">${meetEsc(meetSay('Bağlanıyor', 'Wird verbunden…'))}</div>`;
   host.innerHTML = rows;
 }
 
@@ -333,21 +333,21 @@ function meetPaint() {
   if (sub) {
     sub.textContent = _meet.allowed
       ? meetSay('Kamera ve mikrofon bu odada kalır', 'Kamera und Mikrofon bleiben in diesem Raum')
-      : meetSay('Bu odaya davet edilmedin', 'Du bist nicht eingeladen');
+      : meetSay('Bu odaya davet edilmedin', 'Sie sind nicht in diesen Raum eingeladen');
   }
   if (lobby) {
     lobby.hidden = !!_meet.api;
     lobby.innerHTML = _meet.allowed
-      ? `<div class="meet-lobby-card"><h2>${meetEsc(_meet.room?.title || '')}</h2><p>${meetEsc(meetSay('Mikrofonda başlarsın. İstediğin an kapatabilirsin.', 'Du startest mit Mikrofon. Du kannst es jederzeit ausschalten.'))}</p><button type="button" class="btn btn-primary" onclick="meetJoin()">${meetEsc(meetSay('Odaya katıl', 'Raum betreten'))}</button></div>`
-      : `<div class="meet-lobby-card"><h2>${meetEsc(meetSay('Kapalı oda', 'Geschlossener Raum'))}</h2><p>${meetEsc(meetSay('Yöneticin seni davet edince buradan girersin.', 'Du trittst bei, sobald dich die Leitung einlädt.'))}</p></div>`;
+      ? `<div class="meet-lobby-card"><h2>${meetEsc(_meet.room?.title || '')}</h2><p>${meetEsc(meetSay('Mikrofonda başlarsın. İstediğin an kapatabilirsin.', 'Sie starten mit Mikrofon. Sie können es jederzeit ausschalten.'))}</p><button type="button" class="btn btn-primary" onclick="meetJoin()">${meetEsc(meetSay('Odaya katıl', 'Raum betreten'))}</button></div>`
+      : `<div class="meet-lobby-card"><h2>${meetEsc(meetSay('Kapalı oda', 'Geschlossener Raum'))}</h2><p>${meetEsc(meetSay('Yöneticin seni davet edince buradan girersin.', 'Sie können beitreten, sobald die Leitung Sie einlädt.'))}</p></div>`;
   }
   if (inviteBox) inviteBox.hidden = !meetHost();
   if (side) {
     const guests = _meet.invites.filter((row) => row.users?.role !== 'ai');
     if (!meetHost()) {
-      side.innerHTML = `<div class="meet-empty">${meetEsc(_meet.allowed ? meetSay('Yöneticin seni bu odaya aldı', 'Die Leitung hat dich eingeladen') : meetSay('Davet bekleniyor', 'Einladung offen'))}</div>`;
+      side.innerHTML = `<div class="meet-empty">${meetEsc(_meet.allowed ? meetSay('Yöneticin seni bu odaya aldı', 'Die Leitung hat Sie in diesen Raum geholt') : meetSay('Davet bekleniyor', 'Warten auf Einladung'))}</div>`;
     } else if (!guests.length) {
-      side.innerHTML = `<div class="meet-empty">${meetEsc(meetSay('Davetli yok', 'Keine Gäste'))}</div>`;
+      side.innerHTML = `<div class="meet-empty">${meetEsc(meetSay('Davetli yok', 'Keine Eingeladenen'))}</div>`;
     } else {
       side.innerHTML = guests.map((row) => {
         const name = row.users?.name || row.user_id;
@@ -369,7 +369,7 @@ async function meetJoin() {
   try {
     await meetLoadApi();
   } catch (e) {
-    if (typeof toast === 'function') toast(meetSay('Toplantı motoru açılmadı', 'Besprechung startet nicht'), 'err');
+    if (typeof toast === 'function') toast(meetSay('Toplantı motoru açılmadı', 'Besprechungsdienst startet nicht'), 'err');
     return;
   }
   slot.replaceChildren();
@@ -550,7 +550,7 @@ function meetInviteCard(row) {
   const card = document.createElement('div');
   card.className = 'meet-invite-card';
   card.dataset.room = roomId;
-  card.innerHTML = `<div class="meet-invite-kicker">${meetEsc(meetSay('Toplantı daveti', 'Besprechungseinladung'))}</div><strong>${meetEsc(title)}</strong><p>${meetEsc(meetSay('Seni odaya aldılar.', 'Du wurdest in den Raum geholt.'))}</p><div class="meet-invite-actions"><button type="button" class="btn btn-primary btn-sm">${meetEsc(meetSay('Katıl', 'Beitreten'))}</button><button type="button" class="btn btn-ghost btn-sm">${meetEsc(meetSay('Sonra', 'Später'))}</button></div>`;
+  card.innerHTML = `<div class="meet-invite-kicker">${meetEsc(meetSay('Toplantı daveti', 'Besprechungseinladung'))}</div><strong>${meetEsc(title)}</strong><p>${meetEsc(meetSay('Seni odaya aldılar.', 'Sie wurden in den Raum geholt.'))}</p><div class="meet-invite-actions"><button type="button" class="btn btn-primary btn-sm">${meetEsc(meetSay('Katıl', 'Beitreten'))}</button><button type="button" class="btn btn-ghost btn-sm">${meetEsc(meetSay('Sonra', 'Später'))}</button></div>`;
   const [join, later] = card.querySelectorAll('button');
   const hide = () => {
     meetDismiss(key);

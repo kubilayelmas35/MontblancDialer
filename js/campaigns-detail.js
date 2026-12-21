@@ -137,13 +137,13 @@ function mbFieldSample(field) {
     city: 'Adelschlag',
     address: 'Unterer See 16',
     phone2: '—',
-    notes: 'Not',
+    notes: campT('campx.sample.note', 'Not'),
   };
   if (samples[field?.key]) return samples[field.key];
   if (field?.type === 'number') return '42';
   if (field?.type === 'date') return '01.01.2024';
-  if (field?.type === 'boolean') return 'Evet';
-  return 'Örnek';
+  if (field?.type === 'boolean') return campT('ui.yes', 'Evet');
+  return campT('fieldops.sample', 'Örnek');
 }
 
 function moveFsField(index, dir) {
@@ -176,7 +176,7 @@ function mbPaintDialerPreview(el) {
 <div style="font-size:13px;color:var(--text-2);margin-top:2px;">${esc(sub)}</div>
 <div style="display:flex;gap:4px;margin-top:6px;flex-wrap:wrap;">
 <span class="badge badge-gray">85</span>
-${attemptOn ? '<span class="badge badge-yellow">1. arama</span>' : ''}
+${attemptOn ? `<span class="badge badge-yellow">${esc(campT('campx.preview.attempt', '1. arama'))}</span>` : ''}
 </div>
 </div>
 </div>
@@ -204,7 +204,7 @@ modal.style.cssText = 'z-index:3000;';
 modal.innerHTML = `
 <div class="modal" style="max-width:820px;max-height:88vh;overflow:hidden;display:flex;flex-direction:column;">
 <div class="modal-hdr" style="flex-shrink:0;">
-<div class="modal-title">⚙️ Alan Ayarları — ${camp.name}</div>
+<div class="modal-title">⚙️ ${campEsc(campT('camp.field.title','Alan Ayarları'))} — ${camp.name}</div>
 <button class="modal-close" onclick="document.getElementById('m-field-settings').remove()">✕</button>
 </div>
 <div style="display:grid;grid-template-columns:1fr 1fr;flex:1;overflow:hidden;min-height:0;">
@@ -213,13 +213,13 @@ modal.innerHTML = `
 <div id="fs-field-list" style="display:flex;flex-direction:column;gap:5px;"></div>
 </div>
 <div style="padding:16px;overflow-y:auto;background:var(--bg-3);">
-<div style="font-size:10px;font-weight:800;color:var(--text-3);text-align:center;margin-bottom:10px;letter-spacing:.5px;">AGENT ÇAĞRI EKRANI ÖNİZLEME</div>
+<div style="font-size:10px;font-weight:800;color:var(--text-3);text-align:center;margin-bottom:10px;letter-spacing:.5px;">${campEsc(campT('campx.fields.preview_head','AGENT ÇAĞRI EKRANI ÖNİZLEMESİ'))}</div>
 <div id="fs-preview" style="background:var(--bg-2);border:1px solid var(--border);border-radius:var(--radius);padding:12px;"></div>
 </div>
 </div>
 <div class="modal-footer" style="flex-shrink:0;">
-<button class="btn btn-ghost" onclick="document.getElementById('m-field-settings').remove()">İptal</button>
-<button class="btn btn-primary" onclick="saveCampFieldSettings('${campId}')"><i class="ph ph-floppy-disk"></i> Kaydet</button>
+<button class="btn btn-ghost" onclick="document.getElementById('m-field-settings').remove()">${campEsc(campT('camp.queue.cancel','İptal'))}</button>
+<button class="btn btn-primary" onclick="saveCampFieldSettings('${campId}')"><i class="ph ph-floppy-disk"></i> ${campEsc(campT('camp.fields.save','Kaydet'))}</button>
 </div>
 </div>`;
 modal.addEventListener('click', e => { if(e.target===modal) modal.remove(); });
@@ -235,9 +235,9 @@ el.innerHTML = _fsFields.map((f,i)=>{
 const needsOpts = ['select','multiselect','checkbox'].includes(f.type);
 const optHtml = needsOpts ? `
 <div style="margin-top:4px;padding:4px 6px;background:var(--bg-3);border-radius:4px;">
-<div style="font-size:9px;color:var(--text-3);margin-bottom:3px;">Seçenekler (virgülle ayır):</div>
+<div style="font-size:9px;color:var(--text-3);margin-bottom:3px;">${campEsc(campT('campx.fields.opts','Seçenekler (virgülle ayırın):'))}</div>
 <input class="form-input" style="font-size:10px;padding:2px 5px;width:100%;"
-placeholder="Seçenek 1, Seçenek 2"
+placeholder="${campEsc(campT('campx.fields.opts_ph','Seçenek 1, Seçenek 2, Seçenek 3'))}"
 value="${(f.options||[]).join(', ')}"
 oninput="_fsFields[${i}].options=this.value.split(',').map(s=>s.trim()).filter(Boolean)">
 </div>` : '';
@@ -251,7 +251,7 @@ ${move}
 <input type="checkbox" ${f.show?'checked':''} ${f.locked?'disabled':''}
 onchange="_fsFields[${i}].show=this.checked;updateFsPreview()">
 <input class="form-input" value="${typeof ncLabelShown==='function'?ncLabelShown(f.label||''):(f.label||'')}" style="flex:1;font-size:12px;padding:3px 7px;min-width:0;"
-oninput="_fsFields[${i}].label=ncLabelCanonical(this.value);updateFsPreview()" placeholder="Alan adı">
+oninput="_fsFields[${i}].label=ncLabelCanonical(this.value);updateFsPreview()" placeholder="${campEsc(campT('campx.fields.name_ph','Alan adı'))}">
 <select class="form-input" style="width:118px;flex-shrink:0;font-size:11px;padding:3px;"
 onchange="_fsFields[${i}].type=this.value;renderFsFieldList();updateFsPreview()">
 <option value="text" ${f.type==='text'?'selected':''} data-tr="Metin" data-de="Text">Metin</option>
@@ -294,7 +294,7 @@ body: JSON.stringify({ field_config: fc })
 document.getElementById('m-field-settings')?.remove();
 toast(campT('camp.fields.saved','Alan ayarları kaydedildi'),'ok');
 loadCampaigns({ force: true });
-} catch(e) { toast('Hata: '+e.message,'err'); }
+} catch(e) { toast(campT('ui.error_prefix','Hata: ')+e.message,'err'); }
 }
 
 // ── Kampanya Detay Sekmeleri ──────────────────
@@ -438,9 +438,9 @@ function renderTerminFormDraft() {
   el.innerHTML = _terminFormDraft.map((f, i) => `
 <div style="padding:7px 10px;background:var(--bg-3);border-radius:6px;" data-key="${campEsc(f.key)}">
 <div style="display:flex;align-items:center;gap:8px;">
-<button type="button" class="btn btn-ghost btn-sm" style="padding:2px 6px;" ${i === 0 ? 'disabled' : ''} onclick="moveCampTerminField(${i},-1)" aria-label="Yukarı">↑</button>
-<button type="button" class="btn btn-ghost btn-sm" style="padding:2px 6px;" ${i === last ? 'disabled' : ''} onclick="moveCampTerminField(${i},1)" aria-label="Aşağı">↓</button>
-<input type="checkbox" id="tf-en-${i}" ${f.enabled ? 'checked' : ''} style="width:15px;height:15px;" title="Sor">
+<button type="button" class="btn btn-ghost btn-sm" style="padding:2px 6px;" ${i === 0 ? 'disabled' : ''} onclick="moveCampTerminField(${i},-1)" aria-label="${campEsc(campT('camp.fields.up','Yukarı'))}">↑</button>
+<button type="button" class="btn btn-ghost btn-sm" style="padding:2px 6px;" ${i === last ? 'disabled' : ''} onclick="moveCampTerminField(${i},1)" aria-label="${campEsc(campT('camp.fields.down','Aşağı'))}">↓</button>
+<input type="checkbox" id="tf-en-${i}" ${f.enabled ? 'checked' : ''} style="width:15px;height:15px;" title="${campEsc(campT('campx.tf.ask','Formda sor'))}">
 <input class="form-input" id="tf-lbl-${i}" value="${campEsc(f.label)}" placeholder="TR" style="flex:1;font-size:12px;padding:3px 7px;min-width:0;">
 <input class="form-input" id="tf-lbl-de-${i}" value="${campEsc(f.label_de || '')}" placeholder="DE" style="flex:1;font-size:12px;padding:3px 7px;min-width:0;">
 <select class="form-input" id="tf-type-${i}" style="width:110px;font-size:11px;padding:3px;" onchange="rememberTerminFormDraft();_terminFormDraft[${i}].type=this.value;renderTerminFormDraft()">
@@ -658,7 +658,7 @@ async function campCustomerPick(id) {
     toast(campT(qc ? 'camp.customer.note.qc' : 'camp.customer.saved', qc ? 'Seçim QC\'de. Randevu müşterisiz açılır, QC müşteriyi yazar.' : 'Müşteri kaydedildi'), 'ok');
     await loadCampCustomer();
   } catch (e) {
-    toast(e.message || 'Hata', 'err');
+    toast(e.message || campT('camp.err', 'Hata'), 'err');
     loadCampCustomer();
   }
 }
@@ -685,7 +685,7 @@ async function campPersonnelToggle(userId, on) {
     }
     toast(campT('camp.personnel.saved', 'Personel kaydedildi'), 'ok');
   } catch (e) {
-    toast(e.message || 'Hata', 'err');
+    toast(e.message || campT('camp.err', 'Hata'), 'err');
     loadCampPersonnel();
   }
 }
@@ -715,7 +715,7 @@ async function campPersonnelAll(on) {
     toast(campT(on ? 'camp.personnel.added' : 'camp.personnel.removed', on ? 'Herkes eklendi' : 'Herkes çıkarıldı'), 'ok');
     await loadCampPersonnel();
   } catch (e) {
-    toast(e.message || 'Hata', 'err');
+    toast(e.message || campT('camp.err', 'Hata'), 'err');
   }
 }
 
@@ -752,9 +752,9 @@ el.innerHTML = _fsFields.map((f,i)=>{
 const needsOpts = ['select','multiselect','checkbox'].includes(f.type);
 const optHtml = needsOpts ? `
 <div style="margin-top:4px;padding:4px 6px;background:var(--bg-3);border-radius:4px;">
-<div style="font-size:9px;color:var(--text-3);margin-bottom:3px;">Seçenekler (virgülle ayır):</div>
+<div style="font-size:9px;color:var(--text-3);margin-bottom:3px;">${campEsc(campT('campx.fields.opts','Seçenekler (virgülle ayırın):'))}</div>
 <input class="form-input" style="font-size:10px;padding:2px 5px;width:100%;"
-placeholder="Seçenek 1,Seçenek 2,Seçenek 3"
+placeholder="${campEsc(campT('campx.fields.opts_ph','Seçenek 1, Seçenek 2, Seçenek 3'))}"
 value="${(f.options||[]).join(',')}"
 oninput="_fsFields[${i}].options=this.value.split(',').map(s=>s.trim()).filter(Boolean)">
 </div>` : '';
@@ -1270,7 +1270,7 @@ ${mbOutcomeIconBtn(o.icon)}
 ${catUi}
 </div>`;
 }).join('') +
-`<button class="btn btn-ghost btn-sm" style="margin-top:6px;" onclick="addCustomOutcome()">+ Sonuç Ekle</button>`;
+`<button class="btn btn-ghost btn-sm" style="margin-top:6px;" onclick="addCustomOutcome()">+ ${campEsc(campT('campx.oc.add','Sonuç ekle'))}</button>`;
 mbSyncDefaultOutcomeSelect();
 }
 
@@ -1429,7 +1429,7 @@ async function saveCampSettingsPatch(newSettings) {
 const camp = campaigns.find(c=>c.id===currentCampId);
 if (!camp) return;
 if (typeof jmIsGuestCampaign === 'function' && jmIsGuestCampaign(camp)) {
-  toast('İş ilanı kampanyası değişmez', 'warn');
+  toast(campT('campx.job.locked', 'İş ilanı kampanyası değiştirilemez'), 'warn');
   return;
 }
 const existing = getCampSettings(camp);
@@ -1829,7 +1829,7 @@ async function refreshQueueOps() {
     pack = null;
   }
   if (!pack?.counts) {
-    toast(campT('camp.load.err', 'Kuyruk okunamadı'), 'err');
+    toast(campT('campx.queue.read_err', 'Kuyruk okunamadı'), 'err');
     return;
   }
   const renew = new Map();

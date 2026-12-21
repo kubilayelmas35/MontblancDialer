@@ -521,7 +521,7 @@ toast(typeof t === 'function' ? t('dial.health.push.line') : 'Hat bağlantısı 
 });
 client.on('telnyx.error', (err) => {
 if (!mine()) return;
-toast('❌ Hat bağlantı hatası: ' + (err?.message||'bağlantı hatası'), 'err');
+toast('❌ Hat bağlantı hatası: ' + (err?.message || (typeof t === 'function' ? t('dial.x.conn_error') : 'bağlantı hatası')), 'err');
 });
 client.on('telnyx.socket.close', () => {
 if (!mine() || window._telnyxDownWait || !telnyxReady) return;
@@ -1860,7 +1860,7 @@ function mbOnHopperCall(call) {
       window._mbCoachCall = null;
       if (!call.__mbCoachToasted && typeof toast === 'function') {
         const de = typeof currentLang !== 'undefined' && currentLang === 'de';
-        toast(de ? 'Mithören wurde getrennt' : 'Dinleme bağlanamadı', 'warn', 4000);
+        toast(de ? 'Mithören konnte nicht verbunden werden' : 'Dinleme bağlanamadı', 'warn', 4000);
       }
     }
     return;
@@ -2139,7 +2139,7 @@ case 'MB_AMD':
 handleAMD(d.result);
 break;
 case 'MB_ERROR':
-toast('❌ ' + (d.message||'RTC Hatası'), 'err');
+toast('❌ ' + (d.message || (typeof t === 'function' ? t('dial.x.rtc_error') : 'RTC Hatası')), 'err');
 break;
 }
 });

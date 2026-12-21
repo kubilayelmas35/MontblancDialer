@@ -34,13 +34,13 @@ async function loadAuditEventsPage() {
   if (filter) query += `&event_type=ilike.*${encodeURIComponent(filter)}*`;
   const rows = await sb(query).catch(() => []);
   if (!rows?.length) {
-    list.innerHTML = `<div style="font-size:12px;color:var(--text-3);padding:8px;">Kayıt bulunamadı</div>`;
+    list.innerHTML = `<div style="font-size:12px;color:var(--text-3);padding:8px;">${t('ui.no_records')}</div>`;
     return;
   }
   list.innerHTML = rows.map((r) => `<div style="padding:8px;border:1px solid var(--border);border-radius:8px;background:var(--bg-3);">
 <div style="display:flex;justify-content:space-between;gap:8px;">
 <div style="font-size:12px;font-weight:700;">${r.event_type}</div>
-<div style="font-size:10px;color:var(--text-3);">${new Date(r.created_at).toLocaleString('tr-TR')}</div>
+<div style="font-size:10px;color:var(--text-3);">${new Date(r.created_at).toLocaleString(typeof mbLocale === 'function' ? mbLocale() : 'tr-TR')}</div>
 </div>
 <div style="font-size:11px;color:var(--text-2);margin-top:3px;">${r.entity_type || '-'} · ${r.entity_id || '-'}</div>
 </div>`).join('');

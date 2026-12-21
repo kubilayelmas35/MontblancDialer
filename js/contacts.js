@@ -471,12 +471,12 @@ onmouseout="this.style.background='var(--accent-soft)';this.style.color='var(--a
 <div style="display:flex;align-items:center;gap:6px;">
 <div class="cust-field-val${f.mono?' mono':''}" id="cval-${f.key}"
 style="flex:1;font-size:14px;font-weight:600;cursor:pointer;min-height:20px;"
-onclick="copyToClipboard('${(f.v||'').replace(/'/g,"\\'")}','${f.l} kopyalandı')"
-title="Kopyala (tıkla) — düzenlemek için kalem ikonuna bas">${f.v||'—'}</div>
+onclick="copyToClipboard('${(f.v||'').replace(/'/g,"\\'")}','${tReplace('ctx.copied', { label: f.l }).replace(/'/g,"\\'")}')"
+title="${_escHtml(t('ctx.copy.hint'))}">${f.v||'—'}</div>
 ${quickCallBtn}
 ${canEditFields ? `<button onclick="startFieldEdit('${f.key}','${f.l}',this)"
 style="flex-shrink:0;background:transparent;border:none;cursor:pointer;color:var(--text-3);padding:2px;border-radius:4px;opacity:.6;transition:.15s;"
-title="Düzenle"
+title="${_escHtml(t('cal.detail.edit'))}"
 onmouseover="this.style.opacity='1';this.style.color='var(--accent)'"
 onmouseout="this.style.opacity='.6';this.style.color='var(--text-3)'">
 <i class="ph ph-pencil-simple" style="font-size:14px;"></i>
@@ -547,19 +547,19 @@ ${_escHtml(typeof t === 'function' ? t('dial.termin_save') : 'Randevuyu Kaydet')
     const headKey = head[0]?.key;
     const canEditFields = typeof mbAgentCanEditFields !== 'function' || mbAgentCanEditFields(camp);
     if (headKey === 'name' && canEditFields) {
-      nameEl.innerHTML = `<span>${_escHtml(titleText || '—')}</span><button onclick="startCustomerNameEdit(this)" style="margin-left:6px;background:transparent;border:none;cursor:pointer;color:var(--text-3);vertical-align:middle;" title="İsim düzenle"><i class="ph ph-pencil-simple"></i></button>`;
+      nameEl.innerHTML = `<span>${_escHtml(titleText || '—')}</span><button onclick="startCustomerNameEdit(this)" style="margin-left:6px;background:transparent;border:none;cursor:pointer;color:var(--text-3);vertical-align:middle;" title="${_escHtml(t('ctx.name.edit'))}"><i class="ph ph-pencil-simple"></i></button>`;
     } else {
       nameEl.textContent = titleText || '—';
     }
     nameEl.dataset.headKey = headKey || '';
-    const nameLabel = head[0] ? labelOf(head[0].key, head[0].label || 'Ad') : 'Ad';
+    const nameLabel = head[0] ? labelOf(head[0].key, head[0].label || t('ctx.f.name')) : t('ctx.f.name');
     nameEl.style.cursor = 'pointer';
-    nameEl.title = 'Kopyala';
+    nameEl.title = t('ctx.copy');
     nameEl.onclick = (ev) => {
       if (ev.target.closest('button, input')) return;
       const text = (nameEl.querySelector('span')?.textContent || (nameEl.querySelector('input') ? '' : nameEl.textContent) || '').trim();
       if (!text || text === '—') return;
-      copyToClipboard(text, `${nameLabel} kopyalandı`);
+      copyToClipboard(text, tReplace('ctx.copied', { label: nameLabel }));
     };
   }
   const phoneEl = document.getElementById('cust-phone');
@@ -567,8 +567,8 @@ ${_escHtml(typeof t === 'function' ? t('dial.termin_save') : 'Randevuyu Kaydet')
     phoneEl.dataset.headKey = head[1]?.key || '';
     const subLabel = head[1] ? labelOf(head[1].key, head[1].label || '') : '';
     phoneEl.style.cursor = subText ? 'pointer' : 'default';
-    phoneEl.title = subText ? 'Kopyala' : '';
-    phoneEl.onclick = subText ? () => copyToClipboard(phoneEl.textContent, `${subLabel} kopyalandı`) : null;
+    phoneEl.title = subText ? t('ctx.copy') : '';
+    phoneEl.onclick = subText ? () => copyToClipboard(phoneEl.textContent, tReplace('ctx.copied', { label: subLabel })) : null;
   }
   if (typeof dialerStatus === 'undefined' || dialerStatus !== 'wrapping') {
     if (typeof switchContactTab === 'function') switchContactTab('info');
@@ -763,8 +763,8 @@ async function saveContactEdits() {
     Object.assign(currentContact, updates);
     const saveBtn = document.getElementById('cust-save-btn');
     if (saveBtn) saveBtn.style.display = 'none';
-    toast('Müşteri bilgileri güncellendi ✓','ok');
-  } catch(e) { toast('Hata: '+e.message,'err'); }
+    toast(t('ctx.saved') + ' ✓','ok');
+  } catch(e) { toast(t('ui.error_prefix')+e.message,'err'); }
 }
 
 function clearCustomerCard() {
@@ -829,10 +829,10 @@ async function startCustomerNameEdit(btnEl) {
   const curFirst = currentContact.first_name || '';
   const curLast = currentContact.last_name || '';
   nameEl.innerHTML = `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-    <input id="cust-edit-first" class="form-input" style="max-width:140px;height:28px;padding:4px 8px;font-size:12px;" value="${_escHtml(curFirst)}" placeholder="Ad">
-    <input id="cust-edit-last" class="form-input" style="max-width:160px;height:28px;padding:4px 8px;font-size:12px;" value="${_escHtml(curLast)}" placeholder="Soyad">
-    <button onclick="saveCustomerNameEdit()" style="background:transparent;border:none;color:var(--green);cursor:pointer;" title="Kaydet"><i class="ph ph-check"></i></button>
-    <button onclick="showCustomerCard(currentContact)" style="background:transparent;border:none;color:var(--text-3);cursor:pointer;" title="İptal"><i class="ph ph-x"></i></button>
+    <input id="cust-edit-first" class="form-input" style="max-width:140px;height:28px;padding:4px 8px;font-size:12px;" value="${_escHtml(curFirst)}" placeholder="${_escHtml(t('uq.field.first'))}">
+    <input id="cust-edit-last" class="form-input" style="max-width:160px;height:28px;padding:4px 8px;font-size:12px;" value="${_escHtml(curLast)}" placeholder="${_escHtml(t('uq.field.last'))}">
+    <button onclick="saveCustomerNameEdit()" style="background:transparent;border:none;color:var(--green);cursor:pointer;" title="${_escHtml(t('camp.fields.save'))}"><i class="ph ph-check"></i></button>
+    <button onclick="showCustomerCard(currentContact)" style="background:transparent;border:none;color:var(--text-3);cursor:pointer;" title="${_escHtml(t('camp.queue.cancel'))}"><i class="ph ph-x"></i></button>
   </div>`;
   const pushName = () => {
     if (typeof qcSyncTwin !== 'function') return;
@@ -857,9 +857,9 @@ async function saveCustomerNameEdit() {
     currentContact.last_name = last;
     if (typeof qcSyncTwin === 'function') qcSyncTwin('name', `${first} ${last}`.trim(), 'top');
     showCustomerCard(currentContact);
-    toast('İsim güncellendi', 'ok');
+    toast(t('ctx.name.saved'), 'ok');
   } catch (e) {
-    toast('İsim güncellenemedi: ' + e.message, 'err');
+    toast(t('ctx.name.err') + e.message, 'err');
   }
 }
 
@@ -878,11 +878,11 @@ async function updateContactFileHint() {
   if (!hint || !currentContact?.id) return;
   const appt = await _getLatestAppointmentForContact(currentContact.id);
   if (!appt) {
-    hint.textContent = 'Henüz randevu bulunamadı. Müşteri ve çağrı bilgileri indirilecek.';
+    hint.textContent = t('ctx.file.none');
     return;
   }
   const bookedAt = appt.kayit_tarihi || appt.termin_tarih;
-  hint.textContent = `Son randevu: ${bookedAt ? new Date(bookedAt).toLocaleString('tr-TR') : '—'} · Durum: ${appt.durum || '—'}`;
+  hint.textContent = tReplace('ctx.file.last', { when: bookedAt ? new Date(bookedAt).toLocaleString('tr-TR') : '—', status: appt.durum || '—' });
 }
 
 function _apptWallDate(raw) {
@@ -919,7 +919,7 @@ async function _buildContactExportRows() {
 async function downloadContactAppointmentExcel() {
   const rows = await _buildContactExportRows();
   if (!rows.length || typeof XLSX === 'undefined') {
-    toast('Excel için veri/kütüphane bulunamadı', 'err');
+    toast(t('ctx.export.no_excel'), 'err');
     return;
   }
   const ws = XLSX.utils.json_to_sheet(rows);
@@ -932,13 +932,13 @@ async function downloadContactAppointmentExcel() {
 async function downloadContactAppointmentPdf() {
   const rows = await _buildContactExportRows();
   if (!rows.length || !window.jspdf?.jsPDF) {
-    toast('PDF kütüphanesi bulunamadı', 'err');
+    toast(t('ctx.export.no_pdf'), 'err');
     return;
   }
   const r = rows[0];
   const doc = new window.jspdf.jsPDF();
   doc.setFontSize(14);
-  doc.text('Randevu Bilgileri', 14, 16);
+  doc.text(t('dial.termin_info'), 14, 16);
   doc.setFontSize(10);
   let y = 28;
   Object.entries(r).forEach(([k, v]) => {
@@ -955,7 +955,7 @@ async function loadContactHistory(contactId) {
   if (!el) return;
   try {
     const logs = await sb(`call_logs?contact_id=eq.${contactId}&select=*&order=started_at.desc&limit=10`);
-    if (!logs?.length) { el.innerHTML='<div style="color:var(--text-3);padding:12px;text-align:center;">Önceki arama yok</div>'; return; }
+    if (!logs?.length) { el.innerHTML=`<div style="color:var(--text-3);padding:12px;text-align:center;">${_escHtml(t('ctx.hist.none'))}</div>`; return; }
     if (typeof mbWarmCampShown === 'function') await mbWarmCampShown((logs || []).map((l) => l.campaign_id));
     const outcomeLabel = (key, campId) => {
       if (typeof mbOutcomeShown === 'function') {
@@ -977,7 +977,7 @@ ${_isFakeRecordingRow(l) ? _fakeRecordingMarkup(l, 'history') : ''}
 </div>
 <span style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:8px;background:var(--bg-3);">${_escHtml(outcomeLabel(l.outcome, l.campaign_id))}</span>
 </div>`).join('');
-  } catch(e) { el.innerHTML='<div style="color:var(--text-3);padding:12px;text-align:center;">Geçmiş okunamadı</div>'; }
+  } catch(e) { el.innerHTML=`<div style="color:var(--text-3);padding:12px;text-align:center;">${_escHtml(t('ctx.hist.err'))}</div>`; }
 }
 
 function _logDurationSec(log) {
@@ -1654,7 +1654,7 @@ async function addToDnc(phone, contactId) {
         started_at: new Date().toISOString(), ended_at: new Date().toISOString()
       })
     });
-    toast('🚫 Numara kara listeye eklendi', 'ok');
+    toast('🚫 ' + t('bl.dnc.added'), 'ok');
   } catch(e) { console.error('DNC error:', e); }
 }
 

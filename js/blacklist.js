@@ -590,7 +590,7 @@ async function blGdprByPhone() {
   const phone = blNormPhone(document.getElementById('bl-gdpr-phone')?.value);
   const fid = blFirmId();
   if (!fid || !phone) { toast(blT('bl.bad_phone', 'Geçerli numara girin'), 'warn'); return; }
-  if (!confirm(blT('bl.gdpr.confirm', 'Bu numaradaki kişisel veriler silinsin mi? Geri alınamaz.'))) return;
+  if (!(await mbConfirm(blT('bl.gdpr.confirm', 'Bu numaradaki kişisel veriler silinsin mi? Geri alınamaz.')))) return;
   const contacts = await sb(
     `contacts?firm_id=eq.${fid}&or=(phone.eq.${encodeURIComponent(phone)},phone2.eq.${encodeURIComponent(phone)})&select=id&limit=50`
   ).catch(() => []) || [];

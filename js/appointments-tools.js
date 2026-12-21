@@ -989,7 +989,7 @@ async function addAdjacentEmptySlot(slotId) {
     }
     toast('Aynı saatte boş slot eklendi', 'ok');
   } catch (e) {
-    toast('Eklenemedi: ' + (e?.message || ''), 'err');
+    toast(t('appt.add.fail') + (e?.message || ''), 'err');
   }
 }
 
@@ -1178,6 +1178,15 @@ function iaEsc(v) {
   return typeof escapeHtml === 'function' ? escapeHtml(v) : String(v ?? '');
 }
 
+function iaFieldName(key, fb) {
+  return iaSay(`appt.ia.f.${key}`, fb);
+}
+
+function iaFieldLabel(f) {
+  const name = iaFieldName(f.key, String(f.label || f.key).replace(/\s*\*\s*$/, ''));
+  return f.required ? `${name} *` : name;
+}
+
 function iaFold(v) {
   return String(v || '').trim().toLocaleLowerCase('tr-TR')
     .replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ş/g, 's').replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/ç/g, 'c');
@@ -1241,7 +1250,7 @@ function openImportApptModal() {
   const campSel = document.getElementById('ia-campaign');
   const agentSel = document.getElementById('ia-agent');
   if (campSel) {
-    campSel.innerHTML = '<option value="">Kampanya seçin...</option>' +
+    campSel.innerHTML = `<option value="">${iaEsc(t('dial.health.need.camp'))}...</option>` +
       (campaigns||[]).map(c=>`<option value="${iaEsc(c.id)}">${iaEsc(c.name)}</option>`).join('');
   }
   const ff = getFirmFilter('&');
@@ -1249,7 +1258,7 @@ function openImportApptModal() {
   sb(`users?select=id,name,role${ff}&role=in.(${roles})&is_active=eq.true&order=name.asc`)
     .then(users => {
       _iaUsers = users || [];
-      if (agentSel) agentSel.innerHTML = '<option value="">Personel seçin...</option>' +
+      if (agentSel) agentSel.innerHTML = `<option value="">${iaEsc(t('appt.ia.agentPick'))}...</option>` +
         _iaUsers.map(u=>`<option value="${iaEsc(u.id)}">${iaEsc(u.name)}</option>`).join('');
     }).catch(()=>{ _iaUsers = []; });
   iaFillStatusSelect();
@@ -1257,7 +1266,7 @@ function openImportApptModal() {
   _iaReviewed = false;
   _iaRows=[]; _iaHeaders=[];
   document.getElementById('ia-file').value='';
-  document.getElementById('ia-file-name').textContent='Dosya seçmek için tıkla';
+  document.getElementById('ia-file-name').textContent = t('appt.ia.fileHint');
   ['ia-mapping-section','ia-options-section','ia-preview-section','ia-progress-section','ia-questions'].forEach(id=>{
     const el=document.getElementById(id); if(el) el.style.display='none';
   });
@@ -1284,9 +1293,9 @@ async function onImportFileChange(input) {
   const grid = document.getElementById('ia-mapping-grid');
   grid.innerHTML = IA_FIELDS.map(f=>`
 <div style="display:flex;align-items:center;gap:6px;">
-<label style="font-size:11px;font-weight:700;min-width:110px;color:${f.required?'var(--text)':'var(--text-3)'};">${iaEsc(f.label)}</label>
+<label style="font-size:11px;font-weight:700;min-width:110px;color:${f.required?'var(--text)':'var(--text-3)'};">${iaEsc(iaFieldLabel(f))}</label>
 <select class="form-input" id="ia-map-${f.key}" onchange="iaDirty()" style="flex:1;font-size:11px;padding:4px 6px;">
-<option value="">— Seç —</option>
+<option value="">— ${iaEsc(t('field.pick'))} —</option>
 ${_iaHeaders.map((h,i)=>`<option value="${i}" ${chosen[f.key]===i?'selected':''}>${iaEsc(h)}</option>`).join('')}
 </select>
 </div>`).join('');
@@ -1374,7 +1383,7 @@ async function _renderMesaiGrid() {
   const firmId       = _mesaiFirmId;
 
   if (!firmId) {
-    grid.innerHTML = '<div style="color:var(--text-3);font-size:12px;padding:8px;">Firma seçin</div>';
+    grid.innerHTML = `<div style="color:var(--text-3);font-size:12px;padding:8px;">${t('mesai.plan.pick')}</div>`;
     return;
   }
 
@@ -1437,14 +1446,14 @@ async function saveAdminMesaiPermission() {
   try {
     const firms = await sb(`firms?id=eq.${firmId}&select=id,settings:settings_public`);
     const firm  = firms?.[0];
-    if (!firm) throw new Error('Firma bulunamadı');
+    if (!firm) throw new Error(t('field.empty.firm'));
     const newSettings = { ...(firm.settings||{}), admin_can_edit_mesai: perm };
     await sb(`firms?id=eq.${firmId}`, {
       method:'PATCH', prefer:'return=minimal',
       body: JSON.stringify({ settings: newSettings })
     });
     _mesaiFirmSettings = newSettings;
-    toast(perm ? 'Admin düzenleme yetkisi verildi ✓' : 'Admin yetkisi kaldırıldı ✓', 'ok');
+    toast(perm ? t('appt.mesai.permOn') : t('appt.mesai.permOff'), 'ok');
   } catch(e) { toast('Hata: '+e.message, 'err'); }
 }
 
@@ -1599,7 +1608,7 @@ async function saveCallHoursSettings() {
   try {
     const firms = await sb(`firms?id=eq.${firmId}&select=id,settings:settings_public`);
     const firm  = firms?.[0];
-    if (!firm) throw new Error('Firma bulunamadı');
+    if (!firm) throw new Error(t('field.empty.firm'));
     const newSettings = { ...(firm.settings||{}), call_hours: ch };
     await sb(`firms?id=eq.${firmId}`, {
       method:'PATCH', prefer:'return=minimal',
@@ -1643,7 +1652,7 @@ async function loadDefaultTakvimFirmCard() {
   }
   const fid = (typeof getActiveFirmId === 'function' ? getActiveFirmId() : null) || currentUser?.firm_id;
   if (!fid) {
-    host.innerHTML = '<div style="font-size:12px;color:var(--text-3);">Varsayılan takvim için firma seçin.</div>';
+    host.innerHTML = `<div style="font-size:12px;color:var(--text-3);">${t('appt.defcal.needFirm')}</div>`;
     return;
   }
   await ensureFirmTakvimDefaultsLoaded(fid);
@@ -1655,7 +1664,7 @@ async function loadDefaultTakvimFirmCard() {
   const cfg = mergeTakvimSettings(raw);
   const deOn = typeof currentLang !== 'undefined' && currentLang === 'de';
   const dayNames = [
-    ['pzt', 'Paz', 'Mo'],
+    ['pzt', 'Pzt', 'Mo'],
     ['sal', 'Sal', 'Di'],
     ['car', 'Çar', 'Mi'],
     ['per', 'Per', 'Do'],
@@ -1709,7 +1718,7 @@ ${dayNames
 </label>
 <label style="display:flex;align-items:flex-start;gap:8px;font-size:12px;cursor:pointer;margin-top:8px;">
 <input type="checkbox" id="fdt-alta-slot" ${raw.altaYeniSlot !== false ? 'checked' : ''}>
-<span>${typeof t === 'function' ? t('cal.alta.slot') : 'Alta inen randevunun yerine yeni yer aç'}<br><span style="color:var(--text-3);font-weight:500;">${typeof t === 'function' ? t('cal.alta.slot.help') : 'Başarısız, iptal ya da elle alta alınan randevunun saati boş kalmaz.'}</span></span>
+<span>${typeof t === 'function' ? t('cal.alta.slot') : 'Alta inen randevunun yerine yeni yer aç'}<br><span style="color:var(--text-3);font-weight:500;">${typeof t === 'function' ? t('cal.alta.slot.help') : 'Başarısız, iptal edilen ya da elle alta alınan randevunun saatinde yeni boş slot açılır.'}</span></span>
 </label>
 <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
 <div style="font-size:12px;font-weight:800;margin-bottom:4px;">${typeof t === 'function' ? t('cal.dist.title') : 'Uzaklık rengi'}</div>
@@ -1722,7 +1731,7 @@ ${dayNames
 </div>
 <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;">
 <button type="button" class="btn btn-primary btn-sm" onclick="saveDefaultTakvimFirmSettings()" data-tr="Varsayılanı kaydet" data-de="Standard speichern">${deOn ? 'Standard speichern' : 'Varsayılanı kaydet'}</button>
-<button type="button" class="btn btn-ghost btn-sm" onclick="applyDefaultTakvimToFirmCampaigns()" data-tr="Tüm aktif kampanyalara uygula" data-de="Auf alle aktiven Kampagnen">${deOn ? 'Auf alle aktiven Kampagnen' : 'Tüm aktif kampanyalara uygula'}</button>
+<button type="button" class="btn btn-ghost btn-sm" onclick="applyDefaultTakvimToFirmCampaigns()" data-tr="Tüm aktif kampanyalara uygula" data-de="Auf alle aktiven Kampagnen anwenden">${deOn ? 'Auf alle aktiven Kampagnen anwenden' : 'Tüm aktif kampanyalara uygula'}</button>
 <button type="button" class="btn btn-ghost btn-sm" onclick="localStorage.removeItem('mb_takvim_skip_new_slot_confirm');toast('Hızlı slot tercihi sıfırlandı','ok')" data-tr="Hızlı slot (bir daha gösterme) sıfırla" data-de="Schnellslot zurücksetzen">${deOn ? 'Schnellslot zurücksetzen' : 'Hızlı slot (bir daha gösterme) sıfırla'}</button>
 </div>`;
 }
@@ -1788,7 +1797,7 @@ async function applyDefaultTakvimToFirmCampaigns() {
     toast('Önce firma seçin', 'warn');
     return;
   }
-  if (!(await mbConfirm('Bu firmadaki tüm aktif kampanyalara aşağıdaki formdaki takvim ayarları yazılsın mı?', 'Kampanyalar'))) return;
+  if (!(await mbConfirm('Bu firmadaki tüm aktif kampanyalara aşağıdaki formdaki takvim ayarları yazılsın mı?', t('agent.campaigns')))) return;
   const activeDays = [...document.querySelectorAll('.fdt-day-btn.active')].map((b) => b.dataset.d);
   if (!activeDays.length) {
     toast('En az bir çalışma günü seçin', 'warn');
@@ -1904,7 +1913,7 @@ function mesaiPlanRender() {
   const breakHtml = day.off ? '' : breaks.map((item, index) => `<div class="mesai-plan-break mp-break">
 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
 <b>${index + 1}. ${t('ops.break.title')}</b>
-<button type="button" class="btn btn-ghost btn-sm" onclick="mesaiPlanRemoveBreak(${index})" aria-label="Sil">✕</button>
+<button type="button" class="btn btn-ghost btn-sm" onclick="mesaiPlanRemoveBreak(${index})" aria-label="${t('cal.detail.delete')}">✕</button>
 </div>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
 <div class="form-row"><label class="form-label">${t('mesai.plan.start')}</label><input type="text" inputmode="numeric" maxlength="5" placeholder="08:00" class="form-input mp-bstart" value="${item.start || ''}" onblur="this.value=opsHm(this.value, this.value)"></div>
@@ -2172,7 +2181,7 @@ function iaBuildQuestions() {
     if (iaNoiseHeader(header) || iaAllPublish(_iaRows, idx) || !iaDistinct(idx).length) return;
     const note = iaNoteHeader(header);
     const opts = [`<option value="" ${note ? '' : 'selected'}>${iaEsc(iaSay('ia.q.skip', 'Atla'))}</option>`, `<option value="__note__" ${note ? 'selected' : ''}>${iaEsc(iaSay('ia.q.note', 'Notun içine yaz'))}</option>`]
-      .concat(IA_FIELDS.filter((f) => map[f.key] == null).map((f) => `<option value="${iaEsc(f.key)}">${iaEsc(f.label)}</option>`)).join('');
+      .concat(IA_FIELDS.filter((f) => map[f.key] == null).map((f) => `<option value="${iaEsc(f.key)}">${iaEsc(iaFieldLabel(f))}</option>`)).join('');
     parts.push(iaQuestionRow('extra', String(idx), opts, '', iaSay('ia.q.field', 'Sütun: {v} — nereye gelsin?', { v: header })));
   });
   host.innerHTML = parts.join('') || `<div style="font-size:12px;color:var(--text-3);">${iaEsc(iaSay('ia.q.ready', 'Eşleşmeler hazır'))}</div>`;
@@ -2196,9 +2205,11 @@ function iaAnswerProblem(answers) {
   };
   const campFallback = document.getElementById('ia-campaign')?.value || '';
   const agentFallback = document.getElementById('ia-agent')?.value || '';
-  return need('campaign', 'Kampanya') || need('agent', 'Personel') || need('durum', 'QC') || need('musteri', 'Müşteri')
-    || (!Object.keys(answers.campaign || {}).length && !campFallback ? 'Kampanya' : '')
-    || (!Object.keys(answers.agent || {}).length && !agentFallback ? 'Personel' : '');
+  const campLabel = iaFieldName('kampanya', 'Kampanya');
+  const agentLabel = iaFieldName('personel', 'Personel');
+  return need('campaign', campLabel) || need('agent', agentLabel) || need('durum', 'QC') || need('musteri', iaFieldName('musteri', 'Müşteri'))
+    || (!Object.keys(answers.campaign || {}).length && !campFallback ? campLabel : '')
+    || (!Object.keys(answers.agent || {}).length && !agentFallback ? agentLabel : '');
 }
 
 async function iaEnsureCreates(answers, firmId) {
@@ -2271,7 +2282,7 @@ function previewImport() {
   const rows = (_iaRows || []).slice(0, 8);
   const keys = Object.keys(map);
   box.innerHTML = `<table><thead><tr>${keys.map((k) => `<th>${escapeHtml(k)}</th>`).join('')}</tr></thead><tbody>${rows.map((row) => `<tr>${keys.map((k) => `<td>${escapeHtml(row[map[k]] ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-  if (info) info.textContent = `${(_iaRows || []).length} satır`;
+  if (info) info.textContent = tReplace('appt.ia.rows', { n: (_iaRows || []).length });
   sec.style.display = '';
 }
 
@@ -2309,7 +2320,7 @@ async function startImportAppt() {
   try {
     made = await iaEnsureCreates(answers, firmId);
   } catch (e) {
-    toast(e?.message || 'Oluşturulamadı', 'err');
+    toast(e?.message || t('appt.create.fail'), 'err');
     return;
   }
   Object.entries(answers.extra || {}).forEach(([idx, ans]) => {

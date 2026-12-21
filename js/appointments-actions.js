@@ -96,8 +96,8 @@ function takvimNoteFallback(note, forms) {
 }
 
 function takvimYesNo(v) {
-  if (v === true || v === 'true' || v === 'Evet' || v === 'evet' || v === 'Ja') return 'Evet';
-  if (v === false || v === 'false' || v === 'Hayır' || v === 'hayır' || v === 'Nein') return 'Hayır';
+  if (v === true || v === 'true' || v === 'Evet' || v === 'evet' || v === 'Ja') return typeof t === 'function' ? t('ui.yes') : 'Evet';
+  if (v === false || v === 'false' || v === 'Hayır' || v === 'hayır' || v === 'Nein') return typeof t === 'function' ? t('ui.no') : 'Hayır';
   return v == null ? '' : String(v);
 }
 
@@ -125,7 +125,7 @@ function takvimShowValue(appt, contact, field, forms) {
     if (raw === '' || raw == null) return '';
     return takvimYesNo(raw);
   }
-  if (field.key === 'attempt' && raw !== '' && raw != null) return `${raw}. arama`;
+  if (field.key === 'attempt' && raw !== '' && raw != null) return typeof tReplace === 'function' ? tReplace('dial.attempt', { n: raw }) : `${raw}. arama`;
   return raw == null ? '' : String(raw);
 }
 
@@ -190,11 +190,11 @@ function takvimControl(field, value, mode, contactField) {
       const stored = optValue(opt);
       const shown = optLabel(opt);
       const on = stored === cur || shown === cur || optAlt(opt) === cur;
-      return `<option value="${esc(stored)}"${on ? ' selected' : ''}>${esc(shown || 'Seçin')}</option>`;
+      return `<option value="${esc(stored)}"${on ? ' selected' : ''}>${esc(shown || t('field.pick'))}</option>`;
     }).join('')}</select>`;
   } else if (isBool) {
     const cur = value === true || value === 'true' || value === 'Evet' ? 'true' : (value === false || value === 'false' || value === 'Hayır' ? 'false' : '');
-    control = `<select class="form-input" ${attrs}><option value="">Seçin</option><option value="true"${cur === 'true' ? ' selected' : ''}>Evet</option><option value="false"${cur === 'false' ? ' selected' : ''}>Hayır</option></select>`;
+    control = `<select class="form-input" ${attrs}><option value="">${esc(t('field.pick'))}</option><option value="true"${cur === 'true' ? ' selected' : ''}>${esc(t('ui.yes'))}</option><option value="false"${cur === 'false' ? ' selected' : ''}>${esc(t('ui.no'))}</option></select>`;
   } else {
     const inputType = field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : 'text';
     const min = field.min != null && field.min !== '' ? ` min="${esc(field.min)}"` : '';
@@ -307,7 +307,7 @@ function takvimWhenBox(when, editable) {
   const hint = editable ? `<div style="font-size:10px;color:var(--accent);font-weight:650;margin-top:2px;">${esc(say('cal.when.edit'))}</div>` : '';
   const click = editable ? 'cursor:pointer;' : '';
   const act = editable ? 'onclick="openTakvimWhenEdit()"' : '';
-  return `<div id="takvim-when-box" ${act} style="background:var(--bg-3);padding:8px;border-radius:6px;grid-column:1/-1;text-align:left;border:0;${click}"><div style="font-size:10px;color:var(--text-3);">RANDEVU TARİHİ / SAATİ</div><div id="takvim-when-face" style="font-weight:700;">${esc(when || '—')}</div>${hint}</div>`;
+  return `<div id="takvim-when-box" ${act} style="background:var(--bg-3);padding:8px;border-radius:6px;grid-column:1/-1;text-align:left;border:0;${click}"><div style="font-size:10px;color:var(--text-3);">${esc(say('appt.when.label'))}</div><div id="takvim-when-face" style="font-weight:700;">${esc(when || '—')}</div>${hint}</div>`;
 }
 
 function openTakvimWhenEdit() {
@@ -324,7 +324,7 @@ function openTakvimWhenEdit() {
   const esc = typeof escapeHtml === 'function' ? escapeHtml : (v) => String(v ?? '');
   box.dataset.editing = '1';
   box.removeAttribute('onclick');
-  box.innerHTML = `<div style="font-size:10px;color:var(--text-3);margin-bottom:6px;">RANDEVU TARİHİ / SAATİ</div>
+  box.innerHTML = `<div style="font-size:10px;color:var(--text-3);margin-bottom:6px;">${esc(say('appt.when.label'))}</div>
 <div style="display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:6px;">
 <label style="font-size:10px;color:var(--text-3);">${esc(say('cal.when.day'))}<input class="form-input" id="takvim-when-day" type="date" value="${esc(day)}" style="margin-top:2px;"></label>
 <label style="font-size:10px;color:var(--text-3);">${esc(say('cal.when.start'))}<input class="form-input" id="takvim-when-start" type="time" step="60" value="${esc(start)}" style="margin-top:2px;"></label>
@@ -393,7 +393,7 @@ async function saveTakvimWhenEdit() {
 async function openTakvimSlotDetail(slot, appt) {
   if (appt && typeof takvimOwnsAppt === 'function' && !takvimOwnsAppt(appt)) return;
   if (!appt && typeof jmSlotBlockedForWorker === 'function' && jmSlotBlockedForWorker(slot)) {
-    toast('Bu slot iş ilanından seçilmedi. İş yalnız ilan takviminden seçilen veya oluşturulan slota konur.', 'warn');
+    toast(t('appt.job.notJobSlot'), 'warn');
     return;
   }
   const role = currentUser?.role || '';
@@ -886,7 +886,7 @@ async function mbReclaimSlotHold() {
 mbWireSlotHoldLeave();
 
 async function agentCancelAppt(slotId, apptId) {
-  if (!(await mbConfirm('Randevununi iptal etmek istediğine emin misin?', 'Randevu İptali'))) return;
+  if (!(await mbConfirm(t('appt.cancel.ask'), t('appt.cancel.title')))) return;
   try {
     await sb(`appointments?id=eq.${apptId}`,{method:'PATCH',prefer:'return=minimal',body:JSON.stringify({durum:'iptal'})});
     const prev = (takvimSlots || []).find((s) => s.id === slotId);
@@ -900,7 +900,7 @@ async function agentCancelAppt(slotId, apptId) {
 }
 
 async function deleteTakvimSlot(slotId) {
-  if (!(await mbConfirm('Slot silinecek?', 'Slot Sil'))) return;
+  if (!(await mbConfirm(t('appt.slot.delAsk'), t('cal.menu.del')))) return;
   const prev = (takvimSlots || []).find((s) => s.id === slotId);
   await sb(`takvim_slots?id=eq.${slotId}`,{method:'DELETE',prefer:'return=minimal'}).catch(e=>toast('Hata: '+e.message,'err'));
   closeModal('m-takvim-detail');
@@ -927,7 +927,7 @@ function mbAgentMayLockSlot() {
 async function lockAndBookSlot(slot) {
   if (!slot) return;
   if (typeof jmSlotBlockedForWorker === 'function' && jmSlotBlockedForWorker(slot)) {
-    toast('Bu slot iş ilanından seçilmedi. İş yalnız ilan takviminden seçilen veya oluşturulan slota konur.', 'warn');
+    toast(t('appt.job.notJobSlot'), 'warn');
     return;
   }
   if (!mbAgentMayLockSlot()) {
@@ -960,7 +960,7 @@ async function openTakvimBookForm(slot) {
   const campId = (typeof takvimCampId !== 'undefined' && takvimCampId) || (typeof selectedCampId !== 'undefined' ? selectedCampId : null) || contact.campaign_id;
   const preset = typeof mbCampCustomerForDate === 'function' ? mbCampCustomerForDate(campId, slot?.tarih) : (typeof mbCampDefaultCustomerId === 'function' ? mbCampDefaultCustomerId(campId) : null);
   const custCtx = await _getCustomerCtx(preset);
-  document.getElementById('takvim-detail-title').textContent = `Randevu — ${slot.tarih} ${slot.baslangic_saat?.slice(0,5)}`;
+  document.getElementById('takvim-detail-title').textContent = tReplace('appt.book.title', { when: `${slot.tarih} ${slot.baslangic_saat?.slice(0,5)}` });
   openModal('m-takvim-detail');
   const bookCamp = await takvimEnsureCamp(campId);
   const escBook = typeof escapeHtml === 'function' ? escapeHtml : (v) => String(v ?? '');
@@ -970,8 +970,8 @@ async function openTakvimBookForm(slot) {
 ${takvimFieldsMarkup(bookCamp, null, contact, 'book')}
 ${_renderCustomerField(custCtx, 'tf-customer')}
 </div>
-<div class="form-row" style="margin-top:8px;"><label class="form-label">Not</label><textarea class="form-input" id="tf-note" rows="2" style="resize:vertical;">${escBook(contact.notes || '')}</textarea></div>`;
-  document.getElementById('takvim-detail-footer').innerHTML = `<button class="btn btn-ghost" onclick="cancelTakvimBook('${slot.id}')">İptal</button><button class="btn btn-primary" onclick="submitTakvimBook('${slot.id}')">Kaydet</button>`;
+<div class="form-row" style="margin-top:8px;"><label class="form-label">${escBook(t('cal.detail.note'))}</label><textarea class="form-input" id="tf-note" rows="2" style="resize:vertical;">${escBook(contact.notes || '')}</textarea></div>`;
+  document.getElementById('takvim-detail-footer').innerHTML = `<button class="btn btn-ghost" onclick="cancelTakvimBook('${slot.id}')">${escBook(t('cal.move.cancel'))}</button><button class="btn btn-primary" onclick="submitTakvimBook('${slot.id}')">${escBook(t('cal.detail.save'))}</button>`;
 }
 
 function terminNoteWithExtras(noteId) {
@@ -1106,7 +1106,7 @@ async function saveTerminFromSection() {
     const ts = document.getElementById('termin-fields-section');
     if (ts) ts.style.display = 'none';
     const badge = document.getElementById('termin-slot-badge');
-    if (badge) badge.textContent = 'Slot seçilmedi';
+    if (badge) badge.textContent = t('dial.slot_none');
     if (typeof mbOutcomeCategory !== 'function' || mbOutcomeCategory(typeof mbFindOutcome === 'function' ? mbFindOutcome(selectedOutcome) : { key: selectedOutcome }) !== 'appointment') selectedOutcome = 'appointment';
     if (isValidUUID(contact.id) && typeof sb === 'function') {
       await sb(`contacts?id=eq.${contact.id}`, {
@@ -1404,14 +1404,14 @@ async function renderTakvimSettingsResultColorRows(firmId) {
   const fid = firmId || getActiveFirmId() || currentUser?.firm_id;
   root.dataset.firmId = fid || '';
   if (!fid) {
-    host.innerHTML = '<div style="font-size:12px;color:var(--text-3);">Firma seçimi bulunamadı.</div>';
+    host.innerHTML = `<div style="font-size:12px;color:var(--text-3);">${escTs(t('appt.firm.none'))}</div>`;
     return;
   }
   const rows = await loadFirmAppointmentResults(fid, true).catch(() => defaultAppointmentResults());
   const safe = Array.isArray(rows) && rows.length ? rows : defaultAppointmentResults();
   host.innerHTML = safe.map((r, i) => {
     const color = /^#[0-9A-Fa-f]{6}$/.test(String(r.color || '').trim()) ? String(r.color).trim() : '#64748b';
-    const label = String(r.label || r.key || '').trim();
+    const label = String((typeof mbResultLabel === 'function' ? mbResultLabel(r.key, r.label, r.label_de) : r.label) || r.key || '').trim();
     return `<div style="display:grid;grid-template-columns:1fr 88px;gap:10px;align-items:center;">
 <div style="font-size:12px;font-weight:700;color:var(--text-2);">${label}</div>
 <input type="color" class="form-input ts-result-color" data-key="${r.key}" value="${color}" style="width:84px;height:36px;padding:2px;">

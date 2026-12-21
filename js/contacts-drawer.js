@@ -27,7 +27,7 @@ function startFieldEdit(fieldKey, fieldLabel, btnEl) {
   });
   input.focus(); input.select();
   btnEl.innerHTML = '<i class="ph ph-check" style="font-size:14px;"></i>';
-  btnEl.title = 'Kaydet'; btnEl.style.color = 'var(--green)'; btnEl.style.opacity = '1';
+  btnEl.title = t('camp.fields.save'); btnEl.style.color = 'var(--green)'; btnEl.style.opacity = '1';
   btnEl.onclick = () => saveFieldEdit(fieldKey, fieldLabel, input, valEl, btnEl);
   input.onkeydown = (e) => {
     if (e.key === 'Enter') {
@@ -77,12 +77,12 @@ async function saveFieldEdit(fieldKey, fieldLabel, inputEl, valEl, btnEl) {
     clearAddressSuggest(inputEl.closest('.cust-field'));
     inputEl.remove(); valEl.style.display = '';
     btnEl.innerHTML = '<i class="ph ph-pencil-simple" style="font-size:14px;"></i>';
-    btnEl.title = 'Düzenle'; btnEl.style.color = 'var(--text-3)'; btnEl.style.opacity = '.6';
+    btnEl.title = t('cal.detail.edit'); btnEl.style.color = 'var(--text-3)'; btnEl.style.opacity = '.6';
     btnEl.onclick = () => startFieldEdit(fieldKey, fieldLabel, btnEl);
     toast(uqSay('dial.field_saved', '{label} güncellendi', { label: fieldLabel }), 'ok', 1500);
   } catch(e) {
     if (currentContact) delete currentContact._addrCity;
-    toast('Güncelleme hatası: ' + e.message, 'err');
+    toast(t('ctx.update_err') + e.message, 'err');
     cancelFieldEdit(fieldKey, inputEl, valEl, btnEl);
   }
 }
@@ -160,8 +160,29 @@ function cancelFieldEdit(fieldKey, inputEl, valEl, btnEl) {
   clearAddressSuggest(inputEl.closest('.cust-field'));
   inputEl.remove(); valEl.style.display = '';
   btnEl.innerHTML = '<i class="ph ph-pencil-simple" style="font-size:14px;"></i>';
-  btnEl.title = 'Düzenle'; btnEl.style.color = 'var(--text-3)'; btnEl.style.opacity = '.6';
+  btnEl.title = t('cal.detail.edit'); btnEl.style.color = 'var(--text-3)'; btnEl.style.opacity = '.6';
   btnEl.onclick = () => startFieldEdit(fieldKey, '', btnEl);
+}
+
+const CTX_STATUS_KEYS = {
+  pending: 'camp.st.pending',
+  appointment: 'camp.ops.appointment',
+  appointment_done: 'camp.ops.appointment',
+  negative: 'camp.st.negative',
+  callback: 'camp.st.callback',
+  no_answer: 'camp.st.no_answer',
+  voicemail: 'camp.st.voicemail',
+  dnc: 'camp.st.dnc',
+  done: 'camp.status.done',
+  stuck: 'camp.st.stuck',
+  unused: 'camp.st.unused',
+  busy: 'camp.st.busy',
+  phone_off: 'camp.st.phone_off',
+};
+
+function ctxStatusText(code) {
+  const key = CTX_STATUS_KEYS[String(code || '')];
+  return key ? t(key) : '';
 }
 
 let _prevCallGen = 0;
@@ -180,11 +201,10 @@ async function showPrevCallInfo(contact) {
     const prev = logs[0];
     const recLog = logs.find((l) => String(l?.recording_url || '').trim());
     const dt = new Date(prev.started_at).toLocaleString('tr-TR', {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
-    const outcomeMap = {appointment:'Randevu',negative:'Olumsuz',callback:'Geri Ara',no_answer:'Cevap Yok',dnc:'Kara Liste',stuck:'Tıkanık',unused:'Kullanım dışı',busy:'Meşgul',phone_off:'Telefon kapalı'};
     const rawAgent = typeof mbOperatorName === 'function' ? mbOperatorName(prev) : (prev?.operator_name || prev?.users?.name || '');
     const own = !!currentUser?.id && prev?.agent_id === currentUser.id && !(typeof mbIsAiOperator === 'function' && mbIsAiOperator(prev));
     const agentLabel = own
-      ? `Sen${rawAgent ? ` · ${rawAgent}` : ''}`
+      ? `${t('ctx.you')}${rawAgent ? ` · ${rawAgent}` : ''}`
       : (rawAgent || '—');
     const agentHtml = typeof mbOperatorHtml === 'function' && !own
       ? mbOperatorHtml(prev, { fallback: agentLabel })
@@ -193,7 +213,7 @@ async function showPrevCallInfo(contact) {
 <div class="prev-call-row">
   <div class="prev-call-main">
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-      <span style="font-weight:700;">${outcomeMap[prev.outcome]||prev.outcome}</span>
+      <span style="font-weight:700;">${ctxStatusText(prev.outcome)||prev.outcome}</span>
       <span style="color:var(--text-3);">${dt}</span>
       <span style="color:var(--text-3);">(${uqSay('dial.attempt', '{n}. arama', { n: contact.attempt_count || 1 })})</span>
       ${agentHtml}
@@ -202,11 +222,11 @@ async function showPrevCallInfo(contact) {
   </div>
   ${recLog?.recording_url && typeof mbRecPlayerHtml === 'function' ? `
   <div class="prev-call-audio-wrap">
-    <span class="prev-call-audio-lbl">Ses kaydı</span>
+    <span class="prev-call-audio-lbl">${t('line.rec')}</span>
     ${mbRecPlayerHtml(recLog.id, recLog.recording_url, typeof _logDurationSec === 'function' ? _logDurationSec(recLog) : recLog.duration_sec, typeof mbRecMeta === 'function' ? mbRecMeta(recLog, contact) : null)}
   </div>` : (_isFakeRecordingRow(prev) ? `
   <div class="prev-call-audio-wrap">
-    <span class="prev-call-audio-lbl">Test kaydı</span>
+    <span class="prev-call-audio-lbl">${t('ctx.rec.test')}</span>
     ${_fakeRecordingMarkup(prev, 'prev')}
   </div>` : '')}
 </div>`;
@@ -339,11 +359,12 @@ async function openContactDrawer(contactId) {
   overlay.classList.add('open');
   drawer.classList.add('open');
   document.getElementById('cdr-av').textContent = '…';
-  document.getElementById('cdr-name').textContent = 'Yükleniyor…';
+  const loadingHtml = `<div style="color:var(--text-3);text-align:center;padding:20px;font-size:12px;">${t('ui.loading')}</div>`;
+  document.getElementById('cdr-name').textContent = t('ui.loading');
   document.getElementById('cdr-phone').textContent = '';
-  document.getElementById('cdr-fields-grid').innerHTML = '<div style="color:var(--text-3);text-align:center;padding:20px;font-size:12px;">Yükleniyor...</div>';
-  document.getElementById('cdr-history-list').innerHTML = '<div style="color:var(--text-3);text-align:center;padding:20px;font-size:12px;">Yükleniyor...</div>';
-  document.getElementById('cdr-recordings-list').innerHTML = '<div style="color:var(--text-3);text-align:center;padding:20px;font-size:12px;">Yükleniyor...</div>';
+  document.getElementById('cdr-fields-grid').innerHTML = loadingHtml;
+  document.getElementById('cdr-history-list').innerHTML = loadingHtml;
+  document.getElementById('cdr-recordings-list').innerHTML = loadingHtml;
   // Reset tabs
   setCdrTab('info');
   try {
@@ -354,31 +375,30 @@ async function openContactDrawer(contactId) {
     const c = Array.isArray(contacts) ? contacts[0] : contacts;
     _cdrLogs = Array.isArray(logs) ? logs : [];
     _cdrContact = c || null;
-    if (!c) { toast('Kişi bulunamadı','warn'); closeContactDrawer(); return; }
+    if (!c) { toast(t('ctx.not_found'),'warn'); closeContactDrawer(); return; }
     const fullName = `${c.first_name||''} ${c.last_name||''}`.trim() || c.phone || '?';
     document.getElementById('cdr-av').textContent = (fullName.charAt(0)||'?').toUpperCase();
     document.getElementById('cdr-name').textContent = fullName;
     document.getElementById('cdr-phone').textContent = c.phone || '—';
     // Info tab
-    const statusMap = {pending:'Bekliyor',no_answer:'Cevap Yok',callback:'Geri Ara',negative:'Olumsuz',appointment:'Randevu',dnc:'Kara Liste',done:'Tamamlandı',stuck:'Tıkanık',unused:'Kullanım dışı',busy:'Meşgul',phone_off:'Telefon kapalı'};
     const extra = c.extra && typeof c.extra === 'object' ? c.extra : {};
     const consentAt = extra.consent_at ? String(extra.consent_at).slice(0, 16) : '';
     const consentSrc = extra.consent_source || '';
     const fields = [
-      {l:'Telefon',    v:c.phone,      mono:true, copy:true},
+      {l:t('cal.tip.phone'), v:c.phone, mono:true, copy:true},
       {l: (typeof t === 'function' ? t('dial.phone2') : 'Telefon 2'), v:c.phone2, mono:true, copy:true},
       {l: (typeof t === 'function' ? t('dial.phone3') : 'Telefon 3'), v: extra.phone3 || '', mono:true, copy:true},
       {l: (typeof t === 'function' ? t('dial.phone4') : 'Telefon 4'), v: extra.phone4 || '', mono:true, copy:true},
-      {l:'Ad Soyad',   v:fullName},
+      {l:t('ctx.f.name'), v:fullName},
       {l:'PLZ',        v:c.plz,        mono:true},
-      {l:'Şehir',      v:c.city},
-      {l:'Adres',      v:c.address},
-      {l:'Kampanya',   v:c.campaigns?.name || c.campaign_id?.slice(0,8)},
-      {l:'Kuyruk',     v:c.queues?.name},
-      {l:'Durum',      v:statusMap[c.status]||c.status},
-      {l:'Deneme',     v:c.attempt_count ? `${c.attempt_count}. arama` : '—'},
-      {l:'Geri Ara',   v:c.callback_at ? new Date(c.callback_at).toLocaleString('tr-TR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : null},
-      {l:'Not',        v:c.notes},
+      {l:t('uq.field.city'), v:c.city},
+      {l:t('cont.field.address'), v:c.address},
+      {l:t('wv.due.camp'), v:c.campaigns?.name || c.campaign_id?.slice(0,8)},
+      {l:t('aria.job.queue'), v:c.queues?.name},
+      {l:t('qc.status'), v:ctxStatusText(c.status)||c.status},
+      {l:t('ctx.f.attempt'), v:c.attempt_count ? tReplace('dial.attempt', { n: c.attempt_count }) : '—'},
+      {l:t('camp.oc.callback'), v:c.callback_at ? new Date(c.callback_at).toLocaleString('tr-TR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : null},
+      {l:t('cont.field.notes'), v:c.notes},
       {l: (typeof t === 'function' ? t('bl.consent.at') : 'İzin tarihi'), v: consentAt || (typeof t === 'function' ? t('bl.consent.none') : 'Yok')},
       {l: (typeof t === 'function' ? t('bl.consent.src') : 'İzin kaynağı'), v: consentSrc || '—'},
     ].filter(f => f.v);
@@ -397,7 +417,7 @@ async function openContactDrawer(contactId) {
 <div class="cdr-field">
   <div class="cdr-field-label">${f.l}</div>
   <div class="cdr-field-val${f.mono?' mono':''}"
-    ${f.copy?`style="cursor:pointer;" onclick="copyToClipboard('${(f.v||'').replace(/'/g,"\\'")}','${f.l} kopyalandı')" title="Kopyala"`:''}
+    ${f.copy?`style="cursor:pointer;" onclick="copyToClipboard('${(f.v||'').replace(/'/g,"\\'")}','${tReplace('ctx.copied', { label: f.l }).replace(/'/g,"\\'")}')" title="${t('ctx.copy')}"`:''}
   >${f.v}</div>
 </div>`).join('') + consentBox;
     // History tab
@@ -413,7 +433,7 @@ async function openContactDrawer(contactId) {
       if (btn) btn.setAttribute('data-phone', c.phone||'');
     }
   } catch(e) {
-    toast('Drawer yüklenemedi: ' + e.message, 'err');
+    toast(t('ctx.load_err') + e.message, 'err');
     closeContactDrawer();
   }
 }
@@ -436,7 +456,7 @@ async function cdrSaveConsent() {
 
 async function cdrGdprErase() {
   if (!_cdrContactId) return;
-  if (!confirm(typeof t === 'function' ? t('bl.gdpr.confirm') : 'Kişisel veriler silinsin mi?')) return;
+  if (!(await mbConfirm(typeof t === 'function' ? t('bl.gdpr.confirm') : 'Kişisel veriler silinsin mi?'))) return;
   try {
     if (typeof mbGdprEraseContact === 'function') await mbGdprEraseContact(_cdrContactId);
     toast(typeof t === 'function' ? t('bl.gdpr.done').replace('{n}', '1') : 'Anonimleştirildi', 'ok');
@@ -541,17 +561,16 @@ function _renderCdrHistory() {
   const el = document.getElementById('cdr-history-list');
   if (!el) return;
   if (!_cdrLogs.length) {
-    el.innerHTML = '<div style="color:var(--text-3);text-align:center;padding:20px;font-size:12px;">Arama geçmişi yok</div>';
+    el.innerHTML = `<div style="color:var(--text-3);text-align:center;padding:20px;font-size:12px;">${t('ctx.hist.empty')}</div>`;
     return;
   }
-  const OM = {appointment:'Randevu',appointment_done:'Randevu',negative:'Olumsuz',callback:'Geri Ara',no_answer:'Cevap Yok',voicemail:'Telesekreter',dnc:'Kara Liste',stuck:'Tıkanık',unused:'Kullanım dışı',busy:'Meşgul',phone_off:'Telefon kapalı'};
   const colorMap = {appointment:'var(--green)',appointment_done:'var(--green)',negative:'var(--red)',callback:'var(--yellow)',no_answer:'var(--text-3)',dnc:'var(--red)',voicemail:'var(--text-3)',stuck:'var(--text-3)',unused:'var(--text-3)',busy:'var(--text-3)',phone_off:'var(--text-3)'};
   el.innerHTML = _cdrLogs.map(l => {
     const dt = new Date(l.started_at).toLocaleString('tr-TR',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});
     const sec = _logDurationSec(l);
     const dur = sec ? `${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}` : '—';
     const named = typeof mbOutcomeShown === 'function' ? mbOutcomeShown(l.outcome, l.campaigns, l.campaign_id) : '';
-    const oc = named || OM[l.outcome] || l.outcome || '—';
+    const oc = named || ctxStatusText(l.outcome) || l.outcome || '—';
     const oc_color = colorMap[l.outcome] || 'var(--text-3)';
     const camp = typeof mbCampShown === 'function' ? mbCampShown(l.campaigns, l.campaign_id) : (l.campaigns?.name || '—');
     const ocSafe = typeof _escHtml === 'function' ? _escHtml(oc) : oc;
@@ -581,7 +600,7 @@ function _renderCdrRecordings() {
   if (!el) return;
   const recs = _cdrLogs.filter(l => l.recording_url || _isFakeRecordingRow(l));
   if (!recs.length) {
-    el.innerHTML = '<div style="color:var(--text-3);text-align:center;padding:20px;font-size:12px;">Ses kaydı yok</div>';
+    el.innerHTML = `<div style="color:var(--text-3);text-align:center;padding:20px;font-size:12px;">${t('ctx.rec.empty')}</div>`;
     return;
   }
   el.innerHTML = recs.map(l => {
@@ -618,7 +637,7 @@ function closeContactDrawer() {
 
 function drawerCallContact() {
   const c = _cdrContact;
-  if (!c?.phone) { toast('Telefon numarası yok', 'warn'); return; }
+  if (!c?.phone) { toast(t('ctx.no_phone'), 'warn'); return; }
   closeContactDrawer();
   // Set as current contact and open dialer
   currentContact = c;
@@ -737,7 +756,7 @@ function _contactMapRenderMeasure() {
     const area = _measureAreaM2(_contactMapMeasurePath);
     const last = _contactMapMeasurePath[_contactMapMeasurePath.length - 1];
     if (!_contactMapMeasureInfo) _contactMapMeasureInfo = new google.maps.InfoWindow();
-    _contactMapMeasureInfo.setContent(`<div style="font-size:12px;font-weight:700;">Alan: ${_fmtAreaM2(area)}</div>`);
+    _contactMapMeasureInfo.setContent(`<div style="font-size:12px;font-weight:700;">${t('ctx.map.area')}: ${_fmtAreaM2(area)}</div>`);
     _contactMapMeasureInfo.setPosition(last);
     _contactMapMeasureInfo.open({ map: _contactMap });
     return;
@@ -761,7 +780,7 @@ function _contactMapRenderMeasure() {
   const total = _measureTotalMeters(_contactMapMeasurePath);
   const last = _contactMapMeasurePath[_contactMapMeasurePath.length - 1];
   if (!_contactMapMeasureInfo) _contactMapMeasureInfo = new google.maps.InfoWindow();
-  _contactMapMeasureInfo.setContent(`<div style="font-size:12px;font-weight:700;">Mesafe: ${_fmtMeters(total)}</div>`);
+  _contactMapMeasureInfo.setContent(`<div style="font-size:12px;font-weight:700;">${t('ctx.map.dist')}: ${_fmtMeters(total)}</div>`);
   _contactMapMeasureInfo.setPosition(last);
   _contactMapMeasureInfo.open({ map: _contactMap });
 }
@@ -795,7 +814,7 @@ function _ensureContactMapScript(apiKey) {
     s.async = true;
     s.defer = true;
     s.onload = () => resolve();
-    s.onerror = () => reject(new Error('Google Maps yüklenemedi'));
+    s.onerror = () => reject(new Error(t('ctx.map.load_err')));
     document.head.appendChild(s);
   });
   return window.__contactMapScriptPromise;
@@ -809,9 +828,9 @@ function _buildContactMapToolbar(container) {
   bar.style.cssText = 'position:absolute;bottom:12px;left:10px;z-index:8;display:flex;gap:6px;flex-wrap:wrap;';
   const btnStyle = 'background:var(--bg-2);border:1px solid var(--border);border-radius:8px;padding:5px 9px;font-size:11px;font-weight:700;cursor:pointer;color:var(--text);';
   bar.innerHTML = `
-    <button id="cm-btn-dist" type="button" style="${btnStyle}">Mesafe</button>
-    <button id="cm-btn-area" type="button" style="${btnStyle}">Alan (m²)</button>
-    <button id="cm-btn-clear" type="button" style="${btnStyle}">Temizle</button>
+    <button id="cm-btn-dist" type="button" style="${btnStyle}">${t('ctx.map.dist')}</button>
+    <button id="cm-btn-area" type="button" style="${btnStyle}">${t('ctx.map.area')} (m²)</button>
+    <button id="cm-btn-clear" type="button" style="${btnStyle}">${t('ctx.map.clear')}</button>
   `;
   container.appendChild(bar);
   const btnDist = document.getElementById('cm-btn-dist');
@@ -850,7 +869,7 @@ async function showContactMap(address, plz, city) {
   if (!container) return;
   const key = _googleApiKey || localStorage.getItem('mb_google_key') || '';
   if (!key) {
-    container.innerHTML = '<div style="padding:20px;text-align:center;color:var(--text-3);font-size:12px;">Google Maps API anahtarı gerekli<br><small>Ayarlar → Google API Key</small></div>';
+    container.innerHTML = `<div style="padding:20px;text-align:center;color:var(--text-3);font-size:12px;">${t('ctx.map.need_key')}<br><small>${t('ctx.map.key_path')}</small></div>`;
     return;
   }
   try {
@@ -888,7 +907,7 @@ async function showContactMap(address, plz, city) {
       _contactMap.setCenter(loc);
       _contactMap.setZoom(20);
       if (_contactMapMarker) _contactMapMarker.setMap(null);
-      _contactMapMarker = new google.maps.Marker({ map: _contactMap, position: loc, title: q || 'Konum' });
+      _contactMapMarker = new google.maps.Marker({ map: _contactMap, position: loc, title: q || t('ctx.map.pin') });
     }
     mbFitContactMap();
   });

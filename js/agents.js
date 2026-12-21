@@ -486,11 +486,11 @@ async function loadAgents() {
     console.error(e);
     if (gen !== _agentsLoadGen || !grid) return;
     if (_agentUsers.length) {
-      if (typeof toast === 'function') toast(e?.message || 'Temsilci listesi yenilenemedi', 'err');
+      if (typeof toast === 'function') toast(e?.message || t('agx.list.refreshFail'), 'err');
       renderAgents();
       return;
     }
-    grid.innerHTML = `<div style="color:var(--red);padding:24px;">Hata: ${agentEsc(e?.message || 'Bilinmeyen hata')}</div>`;
+    grid.innerHTML = `<div style="color:var(--red);padding:24px;">${t('ui.error_prefix')}${agentEsc(e?.message || t('ui.unknown_error'))}</div>`;
   }
 }
 
@@ -568,7 +568,7 @@ async function agentCampaignToggle(userId, campId, on) {
     renderAgents();
     paintAgentCampaignList(userId);
   } catch (e) {
-    if (typeof toast === 'function') toast(e?.message || 'Hata', 'err');
+    if (typeof toast === 'function') toast(e?.message || t('camp.err'), 'err');
     paintAgentCampaignList(userId);
   }
 }
@@ -589,21 +589,21 @@ async function canManageFieldAgents(targetFirmId) {
 function _safeErrorText(e) {
   const t = String(e?.message || e || '');
   if (t.includes('duplicate key') || t.includes('already exists') || t.includes('users_email_key')) {
-    return (typeof t === 'function' ? t('agent.err.dup_user') : null) || 'Bu kullanıcı adı zaten kayıtlı.';
+    return (typeof window.t === 'function' ? window.t('agent.err.dup_user') : null) || 'Bu kullanıcı adı zaten kayıtlı.';
   }
   if (t.includes('users_role_check')) {
-    return 'Rol doğrulaması başarısız. Veritabanı migration güncel olmayabilir.';
+    return window.t('agx.err.roleCheck');
   }
   if (t.includes('Password') || t.includes('password')) {
-    return 'Şifre geçersiz. En az 6 karakter kullanın.';
+    return window.t('agx.err.passInvalid');
   }
-  return t || 'Beklenmeyen hata';
+  return t || window.t('ui.unknown_error');
 }
 
 function _validateUserPassword(pass, isNew) {
   const p = String(pass || '');
-  if (isNew && !p) return 'Şifre zorunlu';
-  if (p && p.length < 6) return 'Şifre en az 6 karakter olmalı';
+  if (isNew && !p) return t('agx.err.passRequired');
+  if (p && p.length < 6) return t('agx.err.passMin');
   return '';
 }
 
@@ -615,7 +615,7 @@ async function syncFieldAgentRoleOption(prefillRole, targetFirmId, selectId = 'a
   if (can && !has) {
     const o = document.createElement('option');
     o.value = 'field_agent';
-    o.textContent = typeof firmRoleLabel === 'function' ? firmRoleLabel('field_agent') : 'Saha Elemanı';
+    o.textContent = typeof firmRoleLabel === 'function' ? firmRoleLabel('field_agent') : t('agent.role.field');
     sel.appendChild(o);
     if (prefillRole === 'field_agent') sel.value = 'field_agent';
   }
@@ -642,42 +642,42 @@ function _agentModal(userId, prefill) {
 </div>
 <div style="padding:16px 20px;display:flex;flex-direction:column;gap:12px;">
 <div class="form-grid">
-<div class="form-row"><label class="form-label">Ad Soyad *</label>
+<div class="form-row"><label class="form-label">${t('agx.f.fullName')} *</label>
 <input class="form-input" id="am-name" value="${prefill?.name||''}" placeholder="Kürşat Şahan"></div>
 <div class="form-row"><label class="form-label">${t('agent.col.email')} *</label>
 <input class="form-input" id="am-email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" value="${prefill?.email||''}" placeholder="kursat" ${isEdit?'readonly style="opacity:.6;"':''}></div>
 </div>
-${!isEdit ? `<div class="form-row"><label class="form-label">Şifre *</label>
-<input class="form-input" id="am-pass" type="password" placeholder="En az 6 karakter"></div>` : `
-<div class="form-row"><label class="form-label">Yeni Şifre <span style="color:var(--text-3)">(boş = değişmez)</span></label>
+${!isEdit ? `<div class="form-row"><label class="form-label">${t('login.password')} *</label>
+<input class="form-input" id="am-pass" type="password" placeholder="${t('agx.f.passMinPh')}"></div>` : `
+<div class="form-row"><label class="form-label">${t('agx.f.newPass')} <span style="color:var(--text-3)">${t('agx.f.passKeep')}</span></label>
 <input class="form-input" id="am-pass" type="password" placeholder="••••••••"></div>`}
 <div class="form-grid">
-<div class="form-row"><label class="form-label">Rol</label>
+<div class="form-row"><label class="form-label">${t('agent.col.role')}</label>
 <select class="form-input" id="am-role">
 <option value="agent" ${prefill?.role==='agent'?'selected':''}>${t('agent.role.agent')}</option>
 <option value="qc" ${prefill?.role==='qc'?'selected':''}>QC</option>
-<option value="firm_admin" ${prefill?.role==='firm_admin'?'selected':''}>Firma Admin</option>
-${showFieldOpt ? `<option value="field_agent" ${prefill?.role==='field_agent'?'selected':''}>Saha Elemanı</option>` : ''}
-${canAssignSuper ? `<option value="super_admin" ${prefill?.role==='super_admin'?'selected':''}>Süper Admin</option>` : ''}
+<option value="firm_admin" ${prefill?.role==='firm_admin'?'selected':''}>${t('agent.role.firm_admin')}</option>
+${showFieldOpt ? `<option value="field_agent" ${prefill?.role==='field_agent'?'selected':''}>${t('agent.role.field')}</option>` : ''}
+${canAssignSuper ? `<option value="super_admin" ${prefill?.role==='super_admin'?'selected':''}>${t('agent.role.super')}</option>` : ''}
 </select></div>
-<div class="form-row"><label class="form-label">Durum</label>
+<div class="form-row"><label class="form-label">${t('agent.col.status')}</label>
 <select class="form-input" id="am-active">
-<option value="true" ${prefill?.is_active!==false?'selected':''}>Aktif</option>
-<option value="false" ${prefill?.is_active===false?'selected':''}>Pasif</option>
+<option value="true" ${prefill?.is_active!==false?'selected':''}>${t('agent.active')}</option>
+<option value="false" ${prefill?.is_active===false?'selected':''}>${t('agent.passive')}</option>
 </select></div>
 </div>
-${!isEdit ? `<div class="form-row"><label class="form-label">Firma</label>
+${!isEdit ? `<div class="form-row"><label class="form-label">${t('mesai.plan.firm')}</label>
 <select class="form-input" id="am-firm">
 ${(_allFirms||[]).map(f=>`<option value="${f.id}">${f.name}</option>`).join('')}
-${!(_allFirms||[]).length ? `<option value="${currentUser.firm_id}">${escapeHtml(currentUser.firm_name || 'Firma')}</option>` : ''}
+${!(_allFirms||[]).length ? `<option value="${currentUser.firm_id}">${escapeHtml(currentUser.firm_name || t('mesai.plan.firm'))}</option>` : ''}
 </select></div>` : ''}
 <div id="am-paycat-wrap"></div>
 ${isEdit ? `<div id="am-qc-scope" ${prefill?.role === 'qc' ? '' : 'hidden'}></div>` : ''}
 </div>
 <div class="modal-footer">
-${isEdit ? `<button class="btn btn-ghost" style="margin-right:auto;color:var(--red);" onclick="confirmDeleteAgent('${userId}')"><i class="ph ph-trash"></i> Sil</button>` : ''}
-<button class="btn btn-ghost" onclick="this.closest('.modal-overlay').remove()">İptal</button>
-<button class="btn btn-primary" onclick="${isEdit?`saveAgentEdit('${userId}')`:'saveNewAgent()'}">Kaydet</button>
+${isEdit ? `<button class="btn btn-ghost" style="margin-right:auto;color:var(--red);" onclick="confirmDeleteAgent('${userId}')"><i class="ph ph-trash"></i> ${t('muh.del')}</button>` : ''}
+<button class="btn btn-ghost" onclick="this.closest('.modal-overlay').remove()">${t('muh.adj.cancel')}</button>
+<button class="btn btn-primary" onclick="${isEdit?`saveAgentEdit('${userId}')`:'saveNewAgent()'}">${t('muh.adj.save')}</button>
 </div>
 </div>`;
   modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
@@ -759,7 +759,7 @@ async function saveAgentEdit(userId) {
   const pass   = document.getElementById('am-pass')?.value;
   const role   = document.getElementById('am-role')?.value;
   const active = document.getElementById('am-active')?.value === 'true';
-  if (!name) { toast('Ad zorunlu','err'); return; }
+  if (!name) { toast(t('agx.err.nameRequired'),'err'); return; }
   const pwdErr = _validateUserPassword(pass, false);
   if (pwdErr) { toast(pwdErr, 'err'); return; }
   if (role === 'field_agent' && !(await canManageFieldAgents(currentUser?.firm_id))) {
@@ -798,14 +798,14 @@ async function saveAgentEdit(userId) {
 }
 
 async function confirmDeleteAgent(userId) {
-  if (!(await mbConfirm('Bu kullanıcıyı silmek istediğinize emin misiniz?', 'Kullanıcı Sil'))) return;
+  if (!(await mbConfirm('Bu kullanıcıyı silmek istediğinize emin misiniz?', t('agx.user.deleteTitle')))) return;
   try {
     await sb(`users?id=eq.${userId}`,{method:'DELETE',prefer:'return=minimal'});
     if (typeof logAuditEvent === 'function') await logAuditEvent('user_deleted', 'user', userId, {});
     document.getElementById('m-agent-mgr')?.remove();
     await loadAgents();
     toast('Kullanıcı silindi','ok');
-  } catch(e) { toast('Silinemedi: '+e.message,'err'); }
+  } catch(e) { toast(t('agx.err.deleteFail')+e.message,'err'); }
 }
 
 async function openAssignModal() {
@@ -1620,17 +1620,17 @@ async function openEditUserModal(userId) {
   modal.innerHTML = `
 <div class="modal" style="max-width:440px;">
 <div class="modal-hdr">
-<div class="modal-title"><i class="ph ph-pencil-simple"></i> Kullanıcı Düzenle</div>
+<div class="modal-title"><i class="ph ph-pencil-simple"></i> ${escapeHtml(t('agx.user.editTitle'))}</div>
 <button class="modal-close" onclick="document.getElementById('m-edit-user').remove()">✕</button>
 </div>
 <div style="padding:16px 20px;display:flex;flex-direction:column;gap:10px;">
-<div class="form-row"><label class="form-label">Ad Soyad *</label>
+<div class="form-row"><label class="form-label">${escapeHtml(t('agx.f.fullName'))} *</label>
 <input class="form-input" id="eu-name" value="${escapeHtml(u.name || '')}"></div>
 <div class="form-row"><label class="form-label">${escapeHtml(t('agent.col.email'))} *</label>
 <input class="form-input" id="eu-email" value="${escapeHtml(u.email || '')}" type="text" autocomplete="username" autocapitalize="none" spellcheck="false"></div>
-<div class="form-row"><label class="form-label">Yeni Şifre (boş = değişmez)</label>
+<div class="form-row"><label class="form-label">${escapeHtml(t('agx.f.newPass'))} ${escapeHtml(t('agx.f.passKeep'))}</label>
 <input class="form-input" id="eu-pass" type="password" placeholder="••••••••"></div>
-<div class="form-row"><label class="form-label">Rol</label>
+<div class="form-row"><label class="form-label">${escapeHtml(t('agent.col.role'))}</label>
 <select class="form-input" id="eu-role">
 <option value="agent" ${u.role==='agent'?'selected':''}>${escapeHtml(firmRoleLabel('agent'))}</option>
 <option value="qc" ${u.role==='qc'?'selected':''}>${escapeHtml(firmRoleLabel('qc'))}</option>
@@ -1640,15 +1640,15 @@ ${showAdmin ? `<option value="admin" ${u.role==='admin'?'selected':''}>${escapeH
 ${canAssignSuper ? `<option value="super_admin" ${u.role==='super_admin'?'selected':''}>${escapeHtml(firmRoleLabel('super_admin'))}</option>` : ''}
 </select></div>
 <div id="eu-paycat-wrap"></div>
-<div class="form-row"><label class="form-label">Durum</label>
+<div class="form-row"><label class="form-label">${escapeHtml(t('agent.col.status'))}</label>
 <select class="form-input" id="eu-active">
-<option value="true" ${u.is_active?'selected':''}>Aktif</option>
-<option value="false" ${!u.is_active?'selected':''}>Pasif</option>
+<option value="true" ${u.is_active?'selected':''}>${escapeHtml(t('agent.active'))}</option>
+<option value="false" ${!u.is_active?'selected':''}>${escapeHtml(t('agent.passive'))}</option>
 </select></div>
 </div>
 <div class="modal-footer">
-<button class="btn btn-ghost" onclick="document.getElementById('m-edit-user').remove()">İptal</button>
-<button class="btn btn-primary" onclick="saveEditUser('${userId}')">Kaydet</button>
+<button class="btn btn-ghost" onclick="document.getElementById('m-edit-user').remove()">${escapeHtml(t('muh.adj.cancel'))}</button>
+<button class="btn btn-primary" onclick="saveEditUser('${userId}')">${escapeHtml(t('muh.adj.save'))}</button>
 </div>
 </div>`;
   modal.addEventListener('click', e=>{if(e.target===modal)modal.remove();});
@@ -1730,7 +1730,7 @@ function openBalanceModal(firmId) {
 ${history}
 </div>
 <div class="modal-footer">
-<button class="btn btn-ghost" onclick="document.getElementById('m-balance').remove()">İptal</button>
+<button class="btn btn-ghost" onclick="document.getElementById('m-balance').remove()">${escapeHtml(t('muh.adj.cancel'))}</button>
 <button class="btn btn-primary" onclick="saveBalance('${firmId}')">✓ ${escapeHtml(t('firm.bal.save'))}</button>
 </div>
 </div>`;
@@ -1768,7 +1768,7 @@ async function saveBalance(firmId) {
 
 function openFirmModal() {
   firmEditId = null;
-  document.getElementById('firm-modal-title').textContent = 'Firma Ekle';
+  document.getElementById('firm-modal-title').textContent = t('agx.firm.addTitle');
   document.getElementById('firm-name').value = '';
   document.getElementById('firm-slug').value = '';
   document.getElementById('firm-plan').value = 'enterprise';
@@ -1790,7 +1790,7 @@ async function editFirm(id) {
   try {
     const rows = await sb(`firms?id=eq.${id}&select=name,slug,plan,currency,settings:settings_public`);
     const f = rows?.[0] || {};
-    document.getElementById('firm-modal-title').textContent = 'Firma Düzenle';
+    document.getElementById('firm-modal-title').textContent = t('agx.firm.editTitle');
     document.getElementById('firm-name').value = f.name || '';
     document.getElementById('firm-slug').value = f.slug || '';
     document.getElementById('firm-plan').value = f.plan || 'enterprise';
@@ -1814,7 +1814,7 @@ async function saveFirm() {
   const slug = document.getElementById('firm-slug').value.trim().toLowerCase().replace(/[^a-z0-9-]/g,'');
   const plan = document.getElementById('firm-plan').value;
   const currency = String(document.getElementById('firm-currency')?.value || 'EUR').toUpperCase();
-  if (!name||!slug) { toast('Ad ve slug zorunlu','err'); return; }
+  if (!name||!slug) { toast(t('agx.firm.needNameSlug'),'err'); return; }
   try {
     if (firmEditId) {
       const rows = await sb(`firms?id=eq.${firmEditId}&select=settings:settings_public`).catch(() => []);
@@ -1856,7 +1856,7 @@ async function saveFirm() {
     }
     closeModal('m-firm');
     await loadFirmsPage();
-    toast('Firma kaydedildi ✓','ok');
+    toast(t('agx.firm.saved'),'ok');
   } catch(e) { toast('Hata: '+e.message,'err'); }
 }
 
@@ -1940,7 +1940,7 @@ async function toggleUserActive(userId, cur) {
 }
 
 async function resetUserPass(userId, email) {
-  const p = await mbPrompt(`${email} için yeni şifre:`, '', 'Şifre Sıfırla');
+  const p = await mbPrompt(tReplace('agx.pass.promptFor', { email }), '', t('firm.reset_pass'));
   if (!p) return;
   const pwdErr = _validateUserPassword(p, true);
   if (pwdErr) { toast(pwdErr, 'err'); return; }
@@ -1979,7 +1979,7 @@ async function loadRolesPage() {
         const row = document.createElement('div');
         row.className = 'roles-firm-row';
         row.style.cssText = 'margin-bottom:12px;';
-        row.innerHTML = `<label class="form-label" style="font-size:11px;">Firma</label><select class="form-input" id="roles-firm-select" onchange="loadRolesPage()">${firmOptions}</select>`;
+        row.innerHTML = `<label class="form-label" style="font-size:11px;">${t('mesai.plan.firm')}</label><select class="form-input" id="roles-firm-select" onchange="loadRolesPage()">${firmOptions}</select>`;
         card.insertBefore(row, el);
         targetFirmId = document.getElementById('roles-firm-select')?.value || targetFirmId;
       }
@@ -2012,10 +2012,10 @@ async function loadRolesPage() {
 <span style="width:10px;height:10px;border-radius:50%;background:${role.color||'var(--text-3)'};flex-shrink:0;"></span>
 <span style="font-size:13px;font-weight:700;flex:1;">${role.label}</span>
 <span style="font-size:11px;color:var(--text-3);font-family:var(--mono);">${role.key}</span>
-<button class="btn btn-ghost btn-sm" type="button" onclick="openRolePermModal('${role.key}')"><i class="ph ph-pencil-simple"></i> Düzenle</button>
+<button class="btn btn-ghost btn-sm" type="button" onclick="openRolePermModal('${role.key}')"><i class="ph ph-pencil-simple"></i> ${t('firm.edit')}</button>
 ${(!role.builtin && isSuperAdmin()) ?
   `<button class="icon-btn" style="border-color:var(--red);color:var(--red);" onclick="deleteCustomRole('${role.key}')"><i class="ph ph-trash"></i></button>` :
-  (role.builtin ? '<span class="badge badge-gray" style="font-size:10px;">Yerleşik</span>' : '')}
+  (role.builtin ? `<span class="badge badge-gray" style="font-size:10px;">${t('agx.role.builtin')}</span>` : '')}
 </div>
 <div style="padding:10px 14px;display:flex;flex-wrap:wrap;gap:6px;">
 ${ALL_PAGES.map(p=>`
@@ -2034,7 +2034,7 @@ function _canEditRoleForCurrentUser(roleKey) {
 
 async function openAddRoleModal() {
   if (!isSuperAdmin()) { toast('Sadece süper admin yeni rol ekleyebilir', 'warn'); return; }
-  const name = await mbPrompt('Yeni rol adı (örn: muhasebeci):','', 'Yeni Rol');
+  const name = await mbPrompt('Yeni rol adı (örn: muhasebeci):','', t('agx.role.newTitle'));
   if (!name) return;
   const key   = name.toLowerCase().replace(/[^a-z0-9_]/g,'_');
   const label = name.charAt(0).toUpperCase() + name.slice(1);
@@ -2084,12 +2084,12 @@ async function toggleRolePerm(roleKey, pageKey, enabled) {
     await sb(`firms?id=eq.${fid}`,{method:'PATCH',prefer:'return=minimal',
       body:JSON.stringify({settings:{...existing,custom_roles:roles}})});
     toast('İzin güncellendi ✓','ok',1200);
-  } catch(e) { toast('Hata','err'); }
+  } catch(e) { toast(t('camp.err'),'err'); }
 }
 
 async function deleteCustomRole(roleKey) {
   if (!isSuperAdmin()) { toast('Sadece süper admin rol silebilir', 'warn'); return; }
-  if (!(await mbConfirm('Bu rolü silmek istediğinize emin misiniz?', 'Rol Sil'))) return;
+  if (!(await mbConfirm('Bu rolü silmek istediğinize emin misiniz?', t('agx.role.deleteTitle')))) return;
   try {
     const fid = document.getElementById('roles-firm-select')?.value || getActiveFirmId() || currentUser.firm_id;
     const firms = await sb(`firms?id=eq.${fid}&select=settings:settings_public`);
@@ -2098,8 +2098,8 @@ async function deleteCustomRole(roleKey) {
     await sb(`firms?id=eq.${fid}`,{method:'PATCH',prefer:'return=minimal',
       body:JSON.stringify({settings:{...existing,custom_roles:roles}})});
     await loadRolesPage();
-    toast('Rol silindi','ok');
-  } catch(e) { toast('Hata','err'); }
+    toast(t('agx.role.deleted'),'ok');
+  } catch(e) { toast(t('camp.err'),'err'); }
 }
 
 async function openRolePermModal(roleKey) {
@@ -2121,7 +2121,7 @@ async function openRolePermModal(roleKey) {
     } : null);
     if (!base) return;
     const currentPerms = new Set(base.perms || []);
-    const title = `${base.label} izinleri`;
+    const title = tReplace('agx.role.permsTitle', { role: base.label });
     const html = `
       <div id="role-perm-modal" class="modal-overlay open">
         <div class="modal" style="max-width:620px;">
@@ -2138,8 +2138,8 @@ async function openRolePermModal(roleKey) {
             `).join('')}
           </div>
           <div class="modal-footer">
-            <button class="btn btn-ghost" onclick="document.getElementById('role-perm-modal')?.remove()">İptal</button>
-            <button class="btn btn-primary" onclick="saveRolePermModal('${roleKey}', '${fid}')">Kaydet</button>
+            <button class="btn btn-ghost" onclick="document.getElementById('role-perm-modal')?.remove()">${t('muh.adj.cancel')}</button>
+            <button class="btn btn-primary" onclick="saveRolePermModal('${roleKey}', '${fid}')">${t('muh.adj.save')}</button>
           </div>
         </div>
       </div>`;

@@ -524,7 +524,7 @@ function mbServerAmdPlace(destination, callerNumber, contact, work) {
   }).catch((e) => {
     if (row && typeof _hopper !== 'undefined') _hopper = _hopper.filter((r) => r !== row);
     if (contact && typeof mbReleaseUnanswered === 'function') mbReleaseUnanswered(contact, 'no_answer');
-    if (typeof toast === 'function') toast('Sunucu araması çıkmadı: ' + (e?.message || ''), 'err', 3200);
+    if (typeof toast === 'function') toast((typeof t === 'function' ? t('dial.x.server_dial_fail') : 'Sunucu araması çıkmadı: ') + (e?.message || ''), 'err', 3200);
   });
 }
 
@@ -778,9 +778,10 @@ function mbAnswerPoolLeg(session, row, token) {
 async function mbAmdPing() {
   try {
     const body = await mbAmdEdge('ping', {});
-    if (typeof toast === 'function') toast(body.ok ? 'AMI hazır' : ('AMI yok: ' + (body.error || '')), body.ok ? 'ok' : 'err', 2800);
+    const say = (key, fb) => (typeof t === 'function' ? t(key) : fb);
+    if (typeof toast === 'function') toast(body.ok ? say('dial.x.ami_ready', 'AMI hazır') : (say('dial.x.ami_missing', 'AMI yok: ') + (body.error || '')), body.ok ? 'ok' : 'err', 2800);
   } catch (e) {
-    if (typeof toast === 'function') toast('AMI yok: ' + (e?.message || ''), 'err', 3200);
+    if (typeof toast === 'function') toast((typeof t === 'function' ? t('dial.x.ami_missing') : 'AMI yok: ') + (e?.message || ''), 'err', 3200);
   }
 }
 

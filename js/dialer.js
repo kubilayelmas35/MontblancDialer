@@ -661,7 +661,7 @@ async function mbDialerAdminSpeed(id, value) {
       : `Hız ${speed}`;
     if (typeof toast === 'function') toast(msg, 'ok');
   } catch (e) {
-    if (typeof toast === 'function') toast(e?.message || 'Hız kaydedilemedi', 'err');
+    if (typeof toast === 'function') toast(e?.message || (typeof t === 'function' ? t('dial.x.speed_save_fail') : 'Hız kaydedilemedi'), 'err');
   }
 }
 
@@ -768,7 +768,7 @@ function mbApplyCampWarning() {
   if (span) {
     if (!selected) {
       span.setAttribute('data-tr', 'Aramaya başlamadan önce sağdan bir kampanya seçin');
-      span.setAttribute('data-de', 'Wählen Sie rechts eine Kampagne bevor Sie starten');
+      span.setAttribute('data-de', 'Wählen Sie rechts eine Kampagne, bevor Sie starten');
     } else if (!active) {
       span.setAttribute('data-tr', 'Kampanya seçili ama aktif değil. Sağdaki anahtarı açın.');
       span.setAttribute('data-de', 'Kampagne ist gewählt, aber nicht aktiv. Schalter rechts einschalten.');

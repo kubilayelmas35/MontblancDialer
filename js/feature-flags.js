@@ -9,10 +9,10 @@ const FEATURE_FLAG_DEFS = [
   { key: 'dialer_enabled', tr: 'Dialer aktif', de: 'Dialer an' },
   { key: 'qc_dialer_enabled', tr: 'QC dialer aktif', de: 'QC-Dialer an' },
   { key: 'admin_dialer_enabled', tr: 'Admin dialer aktif', de: 'Admin-Dialer an' },
-  { key: 'field_module_enabled', tr: 'Saha modülü aktif', de: 'Feldmodul an' },
+  { key: 'field_module_enabled', tr: 'Saha modülü aktif', de: 'Außendienstmodul an' },
   { key: 'chat_enabled', tr: 'Sohbet aktif', de: 'Chat an' },
-  { key: 'notification_center_enabled', tr: 'Bildirim merkezi aktif', de: 'Hinweiszentrum an' },
-  { key: 'job_market_enabled', tr: 'İş platformu aktif', de: 'Jobbörse an' }
+  { key: 'notification_center_enabled', tr: 'Bildirim merkezi aktif', de: 'Meldungszentrum an' },
+  { key: 'job_market_enabled', tr: 'İş platformu aktif', de: 'Auftragsplattform an' }
 ];
 
 function defaultFeatureFlags() {

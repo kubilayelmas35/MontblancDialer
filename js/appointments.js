@@ -483,8 +483,8 @@ function _renderCustomerField(ctx, selectId) {
   ).join('');
   if (!ctx.customers?.length || !ctx.canSelect) return '';
   return `<div class="form-row" style="grid-column:1/-1;">
-    <label class="form-label">Müşteri *</label>
-    <select class="form-input" id="${selectId}"><option value="">Seçin...</option>${opts}</select>
+    <label class="form-label">${t('cal.detail.customer')} *</label>
+    <select class="form-input" id="${selectId}"><option value="">${t('field.pick')}...</option>${opts}</select>
   </div>`;
 }
 
@@ -864,7 +864,7 @@ async function loadTakvimPage() {
       if (agentCamps.length > 1) {
         lbl.innerHTML = `<select class="form-input" id="takvim-camp-select-agent" style="font-size:12px;padding:5px 10px;max-width:220px;" onchange="onTakvimCampChange(this.value)">${agentCamps.map((c) => `<option value="${esc(c.id)}"${c.id === takvimCampId ? ' selected' : ''}>${esc(c.name || '')}</option>`).join('')}</select>`;
       } else {
-        lbl.textContent = agentCamps[0]?.name || 'Kampanya seçin';
+        lbl.textContent = agentCamps[0]?.name || t('dial.health.need.camp');
       }
     }
   }
@@ -1363,7 +1363,7 @@ function renderTakvimSlotsMonth() {
         div.insertAdjacentHTML('afterbegin', badge);
       }
     } else {
-      div.textContent = `${s.baslangic_saat.slice(0, 5)} Boş`;
+      div.textContent = `${s.baslangic_saat.slice(0, 5)} ${t('cal.filter.empty')}`;
     }
     if (!own) {
       div.style.cursor = 'default';
@@ -1397,7 +1397,8 @@ function takvimSlotMoveMarkup(slotId, reserveBottom = false) {
 }
 
 function takvimSlotQuickAddMarkup(slotId) {
-  return `<button type="button" class="btn-tak-slot-add" title="Aynı başlangıç saatinde yeni boş slot ekle" onmousedown="event.stopPropagation()" onclick="event.stopPropagation();addAdjacentEmptySlot('${slotId}')"><i class="ph ph-plus" style="font-size:13px;font-weight:800;"></i></button>`;
+  const esc = typeof escapeHtml === 'function' ? escapeHtml : (v) => String(v ?? '');
+  return `<button type="button" class="btn-tak-slot-add" title="${esc(t('appt.slot.addSame'))}" onmousedown="event.stopPropagation()" onclick="event.stopPropagation();addAdjacentEmptySlot('${slotId}')"><i class="ph ph-plus" style="font-size:13px;font-weight:800;"></i></button>`;
 }
 
 function _takvimApptCardName(appt) {
@@ -1431,12 +1432,12 @@ function takvimSlotCallMarkup(slot, appt) {
     window._takvimCallAppt[aid] = appt;
   }
   const call = canCall
-    ? `<button type="button" class="btn-tak-dist" title="Ara" onclick="event.stopPropagation();openDialerForContact('${esc(id)}', window._takvimCallAppt['${esc(aid)}'])"><i class="ph ph-phone" style="font-size:12px;"></i></button>`
+    ? `<button type="button" class="btn-tak-dist" title="${esc(t('field.call'))}" onclick="event.stopPropagation();openDialerForContact('${esc(id)}', window._takvimCallAppt['${esc(aid)}'])"><i class="ph ph-phone" style="font-size:12px;"></i></button>`
     : '';
   const mail = aid
     ? `<button type="button" class="btn-tak-dist" title="Mail" onclick="event.stopPropagation();openMailForAppt(window._takvimCallAppt['${esc(aid)}'])"><i class="ph ph-envelope" style="font-size:12px;"></i></button>`
     : '';
-  const dist = `<button type="button" class="btn-tak-dist" title="Bu randevudan diğer randevulara uzaklık" onclick="event.stopPropagation();toggleTakvimDistAll('${esc(slot?.id || '')}')"><i class="ph ph-path" style="font-size:12px;"></i></button>`;
+  const dist = `<button type="button" class="btn-tak-dist" title="${esc(t('appt.dist.all'))}" onclick="event.stopPropagation();toggleTakvimDistAll('${esc(slot?.id || '')}')"><i class="ph ph-path" style="font-size:12px;"></i></button>`;
   return `<div class="tak-slot-dist" onmousedown="event.stopPropagation()" style="position:absolute;bottom:2px;right:2px;z-index:22;display:flex;gap:4px;align-items:center;">
 ${call}${mail}${dist}
 </div>`;
@@ -1631,7 +1632,7 @@ function takvimStatusMeta(key) {
 
 function takvimCustomerChipLabel(key) {
   if (key === '__none__') return typeof t === 'function' ? t('cal.filter.nocust') : 'Müşterisiz';
-  return window._takvimCustomerNameById?.[key] || 'Müşteri';
+  return window._takvimCustomerNameById?.[key] || t('cal.detail.customer');
 }
 
 async function takvimLoadCustomerNames(appts) {
@@ -1642,7 +1643,7 @@ async function takvimLoadCustomerNames(appts) {
   (rows || []).forEach((c) => {
     if (!c?.id) return;
     const name = String(c.name || '').trim();
-    window._takvimCustomerNameById[c.id] = c.code ? `${c.code} · ${name}` : (name || 'Müşteri');
+    window._takvimCustomerNameById[c.id] = c.code ? `${c.code} · ${name}` : (name || t('cal.detail.customer'));
   });
 }
 
@@ -1966,8 +1967,8 @@ async function takvimCellClickMovePick(ds, hh) {
   const end = takvimAddHours(start, takvimSlotDurHours());
   if (
     !(await mbConfirm(
-      `${ds} · ${start}–${String(end).slice(0, 5)} için yeni boş slot oluşturulup randevu buraya taşınsın mı?`,
-      'Randevuyu taşı'
+      tReplace('appt.move.newSlotAsk', { when: `${ds} · ${start}–${String(end).slice(0, 5)}` }),
+      t('cal.move.title')
     ))
   )
     return;

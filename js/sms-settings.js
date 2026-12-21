@@ -47,7 +47,7 @@ async function _renderSmsSettingsForm() {
   if (keyEl) {
     const saved = cfg.telnyx_api_key === '__mb_saved__';
     keyEl.value = saved ? '' : cfg.telnyx_api_key || '';
-    keyEl.placeholder = saved ? '•••••• kayıtlı' : '';
+    keyEl.placeholder = saved ? t('qcx.sms.key_saved') : '';
   }
   if (fromEl) fromEl.value = cfg.from_number || '';
   if (tplEl) tplEl.value = cfg.template || 'Sayin {isim}, randevunuz {tarih} tarihinde saat {saat} icin onaylandi. Iyi gunler, Montblanc CS.';
@@ -57,7 +57,7 @@ async function saveSmsSettings() {
   if (!document.getElementById('sms-template')) return;
   if (!(typeof mbIsSuperAdmin === 'function' && mbIsSuperAdmin())) return;
   const fid = _smsSettingsFirmId || currentUser?.firm_id;
-  if (!fid) { toast('Firma bulunamadi', 'err'); return; }
+  if (!fid) { toast(t('field.set.no_firm'), 'err'); return; }
 
   const enabled = document.getElementById('sms-enabled-chk')?.checked || false;
   const apiKey  = document.getElementById('sms-telnyx-key')?.value.trim() || '';
@@ -71,7 +71,7 @@ async function saveSmsSettings() {
   await sb(`firms?id=eq.${fid}`, { method: 'PATCH', prefer: 'return=minimal', body: JSON.stringify({ settings: updated }) });
 
   _smsCachedConfig = updated.sms_reminder;
-  toast('SMS ayarlari kaydedildi', 'ok');
+  toast(t('qcx.sms.saved'), 'ok');
 }
 
 // ── Get config (cached or fresh) ──────────────
@@ -110,7 +110,7 @@ async function _mbPostJson(path, body) {
   let data = {};
   try { data = await resp.json(); } catch (e) {}
   if (!resp.ok) {
-    const detail = data?.details?.errors?.[0]?.detail || data?.details?.errors?.[0]?.title || data?.error || 'gönderilemedi';
+    const detail = data?.details?.errors?.[0]?.detail || data?.details?.errors?.[0]?.title || data?.error || t('qcx.sms.send_fail');
     throw new Error(String(detail));
   }
   return data;
@@ -198,7 +198,7 @@ async function mbDeliverApptNotice(info) {
   const preview = document.getElementById('qc-sms-preview');
   const toEl = document.getElementById('qc-sms-to');
   if (preview) preview.textContent = message;
-  if (toEl) toEl.textContent = [pending.to_phone ? `Alici: ${pending.to_phone}` : '', channels.join(', ')].filter(Boolean).join(' · ');
+  if (toEl) toEl.textContent = [pending.to_phone ? tReplace('qcx.sms.to', { phone: pending.to_phone }) : '', channels.join(', ')].filter(Boolean).join(' · ');
   if (typeof openModal === 'function') openModal('m-qc-sms');
 }
 
@@ -221,7 +221,7 @@ async function showQcSmsPrompt(contactPhone, contactName, apptDate, apptTime, op
   const preview = document.getElementById('qc-sms-preview');
   const toEl    = document.getElementById('qc-sms-to');
   if (preview) preview.textContent = message;
-  if (toEl)    toEl.textContent = `Alici: ${contactPhone}`;
+  if (toEl)    toEl.textContent = tReplace('qcx.sms.to', { phone: contactPhone });
 
   openModal('m-qc-sms');
 }
@@ -231,7 +231,7 @@ async function sendQcSmsConfirm() {
   const pending = _pendingQcSms;
   const channels = pending.channels || ['sms'];
   const btn = document.querySelector('#m-qc-sms .btn-primary');
-  if (btn) { btn.disabled = true; btn.textContent = 'Gonderiliyor…'; }
+  if (btn) { btn.disabled = true; btn.textContent = t('qcx.sms.sending'); }
   const errors = [];
   try {
     if (channels.includes('sms') && pending.to_phone) {
@@ -248,7 +248,7 @@ async function sendQcSmsConfirm() {
   } finally {
     _pendingQcSms = null;
     closeModal('m-qc-sms');
-    if (btn) { btn.disabled = false; btn.innerHTML = '<i class="ph ph-paper-plane-tilt"></i> SMS Gönder'; }
+    if (btn) { btn.disabled = false; btn.innerHTML = '<i class="ph ph-paper-plane-tilt"></i> ' + t('camp.notif.sms'); }
   }
 }
 

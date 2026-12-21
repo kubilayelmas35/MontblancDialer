@@ -266,10 +266,10 @@ function attSyncChrome(range) {
   if (sub) {
     if (!sub.dataset.attTr) {
       sub.dataset.attTr = sub.dataset.tr || 'Kim geldi, ne zaman girdi, ne zaman çıktı, arada ne yaptı.';
-      sub.dataset.attDe = sub.dataset.de || 'Wer da war, wann gekommen, wann gegangen, was dazwischen.';
+      sub.dataset.attDe = sub.dataset.de || 'Wer da war, wann gekommen und gegangen ist und was dazwischen geschah.';
     }
-    const tr = attOwnOnly() ? 'Kendi giriş, çıkış ve gün akışın.' : sub.dataset.attTr;
-    const de = attOwnOnly() ? 'Dein Kommen, Gehen und der Tagesverlauf.' : sub.dataset.attDe;
+    const tr = attOwnOnly() ? 'Kendi giriş, çıkış ve gün akışınız.' : sub.dataset.attTr;
+    const de = attOwnOnly() ? 'Ihr Kommen, Gehen und Tagesverlauf.' : sub.dataset.attDe;
     sub.dataset.tr = tr;
     sub.dataset.de = de;
     sub.textContent = attDe() ? de : tr;

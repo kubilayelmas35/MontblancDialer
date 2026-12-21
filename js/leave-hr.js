@@ -168,13 +168,13 @@ function leaveMoney(days, unit, rules) {
 }
 
 function leaveKindLabel(k) {
-  const m = { annual: 'Yıllık', sick: 'Hastalık', unpaid: 'Ücretsiz', other: 'Diğer' };
-  return m[k] || k || '—';
+  const m = { annual: 'hrx.kind.annual', sick: 'hrx.kind.sick', unpaid: 'hrx.kind.unpaid', other: 'hrx.kind.other' };
+  return m[k] ? t(m[k]) : (k || '—');
 }
 
 function leaveStatusLabel(s) {
-  const m = { pending: 'Bekliyor', approved: 'Onaylı', rejected: 'Red' };
-  return m[s] || s;
+  const m = { pending: 'hrx.status.pending', approved: 'hrx.status.approved', rejected: 'hrx.status.rejected' };
+  return m[s] ? t(m[s]) : s;
 }
 
 function calendarDaysInclusive(fromStr, toStr) {
@@ -508,7 +508,7 @@ async function refreshLeaveStats(fid) {
     bits.push(de
       ? `Anspruch ${num(earned)} · bezahlt ${num(paidUsed)} · unbezahlt ${num(unpaidUsed)}`
       : `Hak ${num(earned)} · ücretli kullanılan ${num(paidUsed)} · ücretsiz ${num(unpaidUsed)}`);
-    if (hr.saturday_bridge) bits.push(de ? 'Samstag nach Freitag ist Pflicht, wenn zwei Wochenenden verbunden werden.' : 'İki tatil birleşince Cuma’dan sonraki Cumartesi zorunlu.');
+    if (hr.saturday_bridge) bits.push(de ? 'Werden zwei Urlaubsblöcke verbunden, zählt der Samstag nach dem Freitag mit.' : 'İki izin birleşince Cuma’dan sonraki Cumartesi de sayılır.');
     if (!hr.count_sunday) bits.push(de ? 'Sonntag zählt nicht.' : 'Pazar sayılmaz.');
     if (hr.late_to_saturday && Number(hr.late_threshold) > 0) {
       bits.push(de
@@ -701,14 +701,14 @@ function leaveRefreshPick() {
     const day = [..._leavePick][0];
     preview.textContent = day
       ? (de ? `Verspätung am ${leaveFmtDay(day)}` : `Geç kalma: ${leaveFmtDay(day)}`)
-      : (de ? 'Tag im Kalender wählen.' : 'Takvimden gün seç.');
+      : (de ? 'Tag im Kalender wählen.' : 'Takvimden gün seçin.');
     return;
   }
   daysEl.value = String(Math.round(plan.adding * 100) / 100);
   if (!plan.days.length) {
     preview.textContent = _leavePick.size
       ? (de ? 'Keine zählenden Tage.' : 'Seçilen günler sayılmıyor.')
-      : (de ? 'Tage im Kalender antippen.' : 'Takvimden günlere bas.');
+      : (de ? 'Tage im Kalender antippen.' : 'Takvimden günleri seçin.');
     return;
   }
   const parts = [];
@@ -717,7 +717,7 @@ function leaveRefreshPick() {
   }
   const kind = document.getElementById('lr-kind')?.value || 'annual';
   if (!plan.uses && kind !== 'unpaid') {
-    parts.push(de ? `${plan.adding} Tage, Anspruch bleibt` : `${plan.adding} gün, yıllık haktan düşmez`);
+    parts.push(de ? `${plan.adding} Tage, Urlaubsanspruch bleibt unberührt` : `${plan.adding} gün, yıllık haktan düşmez`);
   } else if (plan.uses && plan.unpaidUnits > 0.001 && plan.paidUnits > 0.001) {
     parts.push(de ? `${plan.paidUnits} bezahlt + ${plan.unpaidUnits} unbezahlt` : `${plan.paidUnits} gün ücretli, ${plan.unpaidUnits} gün ücretsiz`);
   } else if (!plan.uses || plan.paidUnits <= 0.001) {
@@ -871,7 +871,7 @@ async function submitLeaveRequest() {
     const split = groups.some((g) => g.kind === 'unpaid') && groups.some((g) => g.kind !== 'unpaid');
     toast(split
       ? (de ? 'Antrag geteilt: bezahlt und unbezahlt.' : 'Talep bölündü: ücretli ve ücretsiz.')
-      : (de ? 'Antrag gesendet.' : 'İzin talebi gönderildi'), 'ok');
+      : (de ? 'Urlaubsantrag gesendet.' : 'İzin talebi gönderildi'), 'ok');
     document.getElementById('lr-reason').value = '';
     await loadMyLeaveRequests();
     await loadAdminLeaveTables(fid);
@@ -879,8 +879,8 @@ async function submitLeaveRequest() {
   } catch (e) {
     const raw = String(e?.message || '');
     const friendly = raw.includes('leave_requests_dates')
-      ? 'Bitiş tarihi başlangıçtan önce olamaz'
-      : (raw.includes('not_authenticated') ? 'Oturum süresi doldu. Yeniden giriş yapın.' : raw);
+      ? t('hrx.err.date_order')
+      : (raw.includes('not_authenticated') ? t('hrx.err.session') : raw);
     toast(friendly, 'err');
   }
 }
@@ -898,13 +898,13 @@ async function loadMyLeaveRequests() {
     });
     const rows = _leaveMyRows.filter((r) => r.status === _leaveMyTab);
     if (!rows.length) {
-      box.innerHTML = '<div style="color:var(--text-3);font-size:12px;">Bu sekmede kayıt yok</div>';
+      box.innerHTML = `<div style="color:var(--text-3);font-size:12px;">${t('hrx.empty.tab')}</div>`;
       return;
     }
     box.innerHTML = `
 <table class="data-table" style="width:100%;font-size:12px;border-collapse:collapse;">
 <thead><tr style="text-align:left;color:var(--text-3);">
-<th>Başlangıç</th><th>Bitiş</th><th>Gün</th><th>Tür</th><th>Durum</th><th>Not</th><th></th>
+<th>${t('hrx.col.from')}</th><th>${t('hrx.col.to')}</th><th>${t('hrx.col.days')}</th><th>${t('hrx.col.kind')}</th><th>${t('hrx.col.status')}</th><th>${t('hrx.col.note')}</th><th></th>
 </tr></thead>
 <tbody>
 ${rows
@@ -916,7 +916,7 @@ ${rows
 <td>${_leaveEsc(leaveKindLabel(r.kind))}</td>
 <td>${_leaveEsc(leaveStatusLabel(r.status))}</td>
 <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;">${_leaveEsc(r.admin_comment || r.reason || '—')}</td>
-<td>${r.status === 'pending' ? `<button type="button" class="btn btn-ghost btn-sm" onclick="leaveCancelRequest('${r.id}')">Sil</button>` : ''}</td>
+<td>${r.status === 'pending' ? `<button type="button" class="btn btn-ghost btn-sm" onclick="leaveCancelRequest('${r.id}')">${t('hrx.btn.delete')}</button>` : ''}</td>
 </tr>`
   )
   .join('')}
@@ -938,12 +938,12 @@ async function loadAdminLeaveTables(fid) {
     const pendU = await _userMapByIds(pendingRows.map((r) => r.user_id));
     if (pend) {
       if (!pendingRows.length) {
-        pend.innerHTML = '<div style="color:var(--text-3);font-size:12px;">Bekleyen talep yok</div>';
+        pend.innerHTML = `<div style="color:var(--text-3);font-size:12px;">${t('hrx.empty.pending')}</div>`;
       } else {
         pend.innerHTML = `
 <table class="data-table" style="width:100%;font-size:12px;border-collapse:collapse;">
 <thead><tr style="text-align:left;color:var(--text-3);">
-<th>${typeof t === 'function' ? t('agent.role.agent') : 'Temsilci'}</th><th>Başlangıç</th><th>Bitiş</th><th>Gün</th><th>Tür</th><th>Açıklama</th><th></th>
+<th>${typeof t === 'function' ? t('agent.role.agent') : 'Temsilci'}</th><th>${t('hrx.col.from')}</th><th>${t('hrx.col.to')}</th><th>${t('hrx.col.days')}</th><th>${t('hrx.col.kind')}</th><th>${t('hrx.col.reason')}</th><th></th>
 </tr></thead>
 <tbody>
 ${pendingRows
@@ -956,8 +956,8 @@ ${pendingRows
 <td>${_leaveEsc(leaveKindLabel(r.kind))}</td>
 <td style="max-width:120px;">${_leaveEsc(r.reason || '—')}</td>
 <td style="white-space:nowrap;">
-<button type="button" class="btn btn-primary btn-sm" onclick="approveLeaveRequest('${r.id}')">Onayla</button>
-<button type="button" class="btn btn-ghost btn-sm" onclick="rejectLeaveRequest('${r.id}')">Red</button>
+<button type="button" class="btn btn-primary btn-sm" onclick="approveLeaveRequest('${r.id}')">${t('hrx.btn.approve')}</button>
+<button type="button" class="btn btn-ghost btn-sm" onclick="rejectLeaveRequest('${r.id}')">${t('hrx.btn.reject')}</button>
 </td>
 </tr>`
   )
@@ -971,12 +971,12 @@ ${pendingRows
     const allU = await _userMapByIds(allRows.map((r) => r.user_id));
     if (all) {
       if (!allRows.length) {
-        all.innerHTML = '<div style="color:var(--text-3);font-size:12px;">Kayıt yok</div>';
+        all.innerHTML = `<div style="color:var(--text-3);font-size:12px;">${t('ui.no_records')}</div>`;
       } else {
         all.innerHTML = `
 <table class="data-table" style="width:100%;font-size:12px;border-collapse:collapse;">
 <thead><tr style="text-align:left;color:var(--text-3);">
-<th>${typeof t === 'function' ? t('agent.role.agent') : 'Temsilci'}</th><th>Başlangıç</th><th>Bitiş</th><th>Gün</th><th>Durum</th><th>Tarih</th>
+<th>${typeof t === 'function' ? t('agent.role.agent') : 'Temsilci'}</th><th>${t('hrx.col.from')}</th><th>${t('hrx.col.to')}</th><th>${t('hrx.col.days')}</th><th>${t('hrx.col.status')}</th><th>${t('hrx.col.date')}</th>
 </tr></thead>
 <tbody>
 ${allRows
@@ -1025,7 +1025,7 @@ async function approveLeaveRequest(id) {
 async function rejectLeaveRequest(id) {
   const fid = _leaveFirmId();
   if (!fid || !isLeaveAdmin()) return;
-  const c = await mbPrompt('Red notu (isteğe bağlı):', '', 'Talebi Reddet');
+  const c = await mbPrompt(t('hrx.reject_prompt'), '', t('hrx.reject_title'));
   if (c === null) return;
   try {
     await sb(`leave_requests?id=eq.${id}`, {
@@ -1038,7 +1038,7 @@ async function rejectLeaveRequest(id) {
         admin_comment: c || null,
       }),
     });
-    toast('Talep reddedildi', 'ok');
+    toast(t('hrx.rejected'), 'ok');
     await loadAdminLeaveTables(fid);
   } catch (e) {
     toast('Hata: ' + e.message, 'err');
@@ -1051,7 +1051,7 @@ function leaveSetMyTab(tab) {
 }
 
 async function leaveCancelRequest(id) {
-  const ok = await mbConfirm('Bekleyen kayıt silinsin mi?', 'Kaydı sil');
+  const ok = await mbConfirm(t('hrx.del_ask'), t('hrx.del_title'));
   if (!ok) return;
   const fid = _leaveFirmId();
   try {
@@ -1079,10 +1079,10 @@ async function fillLateUserSelect(fid) {
     const users = await sb(`users?firm_id=eq.${fid}&role=in.(agent,qc,firm_admin,admin)&select=id,name,email&order=name.asc`).catch(() => []);
     const opts = (users || []).map((u) => `<option value="${u.id}">${_leaveEsc(u.name || u.email)}</option>`).join('');
     if (sel) sel.innerHTML = `<option value="">${typeof t === 'function' ? t('agent.assign.pick_one') : 'Temsilci seçin...'}</option>` + opts;
-    if (ent) ent.innerHTML = `<option value="">Kullanıcı seç…</option>` + opts;
-    if (who) who.innerHTML = `<option value="">Kendim</option>` + opts;
+    if (ent) ent.innerHTML = `<option value="">${t('hrx.pick_user')}</option>` + opts;
+    if (who) who.innerHTML = `<option value="">${t('hrx.myself')}</option>` + opts;
   } catch (e) {
-    if (sel) sel.innerHTML = '<option value="">Yüklenemedi</option>';
+    if (sel) sel.innerHTML = `<option value="">${t('ui.load_failed')}</option>`;
   }
 }
 
@@ -1094,7 +1094,7 @@ async function submitLateArrival() {
   const mins = Number(document.getElementById('late-mins')?.value);
   const note = document.getElementById('late-note')?.value?.trim() || '';
   if (!uid || !day) {
-    toast(typeof t === 'function' ? `${t('agent.role.agent')} ve tarih seçin` : 'Temsilci ve tarih seçin', 'err');
+    toast(t('hrx.pick_agent_date'), 'err');
     return;
   }
   if (mins == null || mins < 0) {
@@ -1135,13 +1135,13 @@ async function loadLateAdminTable(fid) {
       ).catch(() => [])) || [];
     const umap = await _userMapByIds(rows.map((r) => r.user_id));
     if (!rows.length) {
-      box.innerHTML = '<div style="color:var(--text-3);font-size:12px;">Bu yıl kayıt yok</div>';
+      box.innerHTML = `<div style="color:var(--text-3);font-size:12px;">${t('hrx.empty.year')}</div>`;
       return;
     }
     box.innerHTML = `
 <table class="data-table" style="width:100%;font-size:12px;border-collapse:collapse;">
 <thead><tr style="text-align:left;color:var(--text-3);">
-<th>Tarih</th><th>${typeof t === 'function' ? t('agent.role.agent') : 'Temsilci'}</th><th>Dakika</th><th>Not</th>
+<th>${t('hrx.col.date')}</th><th>${typeof t === 'function' ? t('agent.role.agent') : 'Temsilci'}</th><th>${t('hrx.col.minutes')}</th><th>${t('hrx.col.note')}</th>
 </tr></thead>
 <tbody>
 ${rows
@@ -1217,11 +1217,11 @@ async function loadEntitlementsTable(fid) {
       const filtered = rows.filter((r) => firmUserIds.has(r.user_id));
       const nameById = Object.fromEntries((users || []).map((u) => [u.id, u.name || u.email]));
       if (!filtered.length) {
-        box.innerHTML = '<div style="color:var(--text-3);font-size:12px;">Bu yıl ek gün tanımı yok</div>';
+        box.innerHTML = `<div style="color:var(--text-3);font-size:12px;">${t('hrx.empty.extra')}</div>`;
       } else {
         box.innerHTML = `
 <table class="data-table" style="width:100%;font-size:12px;border-collapse:collapse;">
-<thead><tr style="text-align:left;color:var(--text-3);"><th>Kullanıcı</th><th>Yıl</th><th>Ek gün</th></tr></thead>
+<thead><tr style="text-align:left;color:var(--text-3);"><th>${t('hrx.col.user')}</th><th>${t('hrx.col.year')}</th><th>${t('hrx.col.extra')}</th></tr></thead>
 <tbody>
 ${filtered
   .map(

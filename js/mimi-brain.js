@@ -162,7 +162,7 @@
     const tr = _lang() === 'tr';
     const msgs = tr
       ? ['Mola. Kısa bir esneme.', 'Mola bitince aramaya dönersin.']
-      : ['Pause. Kurzes Strecken.', 'Nach der Pause geht der Anruf weiter.'];
+      : ['Pause. Kurzes Strecken.', 'Nach der Pause geht es mit den Anrufen weiter.'];
     _bubble(_pick(msgs), 'break');
     if (typeof _wanderSpeedMult !== 'undefined') _wanderSpeedMult = 2.2;
     setTimeout(() => {
@@ -186,7 +186,7 @@
     if (typeof _wanderPauseUntil !== 'undefined') _wanderPauseUntil = 0;
     const tr = _lang() === 'tr';
     const msgs = tr
-      ? ['Randevu kaydedildi.', 'Termin oluşturuldu.', 'Randevu kaydı tamam.']
+      ? ['Randevu kaydedildi.', 'Randevu oluşturuldu.', 'Randevu kaydı tamam.']
       : ['Termin gespeichert.', 'Termin angelegt.', 'Termineintrag abgeschlossen.'];
     _bubble(_pick(msgs), 'appt');
     setTimeout(() => {
@@ -280,7 +280,7 @@
       const tr = _lang() === 'tr';
       let greeting;
       if (h < 12) greeting = tr ? 'Günaydın. Arama ekranı hazır.' : 'Guten Morgen. Der Dialer ist bereit.';
-      else if (h < 18) greeting = tr ? 'İyi günler. Kaldığın kayıttan devam edebilirsin.' : 'Guten Tag. Du kannst beim letzten Eintrag weitermachen.';
+      else if (h < 18) greeting = tr ? 'İyi günler. Kaldığın kayıttan devam edebilirsin.' : 'Guten Tag. Sie können beim letzten Eintrag weitermachen.';
       else greeting = tr ? 'İyi akşamlar. Gün sonu kayıtlarını kontrol et.' : 'Guten Abend. Tageseinträge prüfen.';
       _bubble(greeting, 'greet');
       const b = document.getElementById('cust-empty-bubble');

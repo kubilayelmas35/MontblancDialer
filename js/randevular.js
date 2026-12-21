@@ -27,7 +27,7 @@ const _RD_STD_FIELDS = [
   ['heizung', 'Heizung', 'Isıtma'],
   ['alter_der_heizung', 'Alter der Heizung', 'Isıtma yaşı'],
   ['verbrauch_pro_jahr', 'Verbrauch pro Jahr', 'Tüketim/yıl'],
-  ['personen', 'Personen im Haushalt', 'Kişi'],
+  ['personen', 'Personen im Haushalt', 'Kişi sayısı'],
   ['interesse_an_pv', 'Interesse an PV', 'PV ilgisi'],
 ];
 
@@ -83,12 +83,13 @@ function _rdNormDurum(raw) {
 
 function _rdDurumLabel(key, firmId) {
   const list = (firmId && _rdResultsByFirm[firmId]) || _rdResults;
+  const shown = (row) => (typeof mbResultLabel === 'function' ? mbResultLabel(row.key, row.label, row.label_de) : row.label);
   const d = (list || []).find((x) => x.key === key);
-  if (d?.label) return d.label;
-  const any = Object.values(_rdResultsByFirm)
-    .map((rows) => (rows || []).find((x) => x.key === key)?.label)
+  if (d?.label) return shown(d);
+  const hit = Object.values(_rdResultsByFirm)
+    .map((rows) => (rows || []).find((x) => x.key === key && x.label))
     .find(Boolean);
-  return any || key || '—';
+  return (hit && shown(hit)) || key || '—';
 }
 
 function _rdBadgeColor(key) {
@@ -475,7 +476,7 @@ function _rdPaintHead() {
 ${th(_rdSay('Randevu', 'Termin'), 'termin')}
 ${th(_rdSay('Kayıt', 'Erfasst am'), 'created')}
 ${th(_rdSay('Ad Soyad', 'Name/Nachname'), 'name')}
-${th(_rdSay('Cadde', 'Strasse & Hausnummer'))}
+${th(_rdSay('Sokak ve No', 'Strasse & Hausnummer'))}
 ${th('PLZ', 'plz')}
 ${th(_rdSay('Şehir', 'Ortschaft'))}
 ${th(_rdSay('Telefon', 'Telefonnummer'), 'phone')}
@@ -595,7 +596,7 @@ function _rdExportHeaders() {
     _rdSay('Randevu', 'Termin'),
     _rdSay('Kayıt', 'Erfasst am'),
     _rdSay('Ad Soyad', 'Name/Nachname'),
-    _rdSay('Cadde', 'Strasse & Hausnummer'),
+    _rdSay('Sokak ve No', 'Strasse & Hausnummer'),
     'PLZ',
     _rdSay('Şehir', 'Ortschaft'),
     _rdSay('Telefon', 'Telefonnummer'),
@@ -692,7 +693,7 @@ async function loadRandevularPage() {
   } catch (e) {
     console.error(e);
     const tb = document.getElementById('rd-tbody');
-    if (tb) tb.innerHTML = `<tr><td colspan="${_rdColSpan()}" style="text-align:center;padding:28px;color:var(--red);">${_rdEsc(e.message || 'Hata')}</td></tr>`;
+    if (tb) tb.innerHTML = `<tr><td colspan="${_rdColSpan()}" style="text-align:center;padding:28px;color:var(--red);">${_rdEsc(e.message || _rdSay('Hata', 'Fehler'))}</td></tr>`;
   } finally {
     _rdShowLoading(false);
     _rdBusy = false;

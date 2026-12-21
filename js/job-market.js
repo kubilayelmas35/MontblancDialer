@@ -116,21 +116,21 @@ function defaultJobPermissions() {
 }
 
 const JOB_PERMISSION_DEFS = [
-  { key: 'can_publish_job', label: 'İlan yayınlayabilir' },
-  { key: 'can_join_job', label: 'İlana katılabilir' },
-  { key: 'can_submit_job', label: 'Teslim girebilir' },
-  { key: 'can_qc_job', label: 'QC onayı verebilir' },
-  { key: 'can_manage_wallet', label: 'Cüzdan hareketlerini yönetebilir' }
+  { key: 'can_publish_job', label: 'jm.perm.publish' },
+  { key: 'can_join_job', label: 'jm.perm.join' },
+  { key: 'can_submit_job', label: 'jm.perm.submit' },
+  { key: 'can_qc_job', label: 'jm.perm.qc' },
+  { key: 'can_manage_wallet', label: 'jm.perm.wallet' }
 ];
 
 const JM_APPT_CAT_LABELS = {
-  heat_pump: 'Isı pompası',
-  solar: 'Solar / PV',
-  gas_boiler: 'Kombi / doğalgaz',
-  ac: 'Klima',
-  energy_audit: 'Enerji danışmanlığı',
-  other: 'Diğer',
-  general: 'Genel randevu'
+  heat_pump: 'jm.cat.heat_pump',
+  solar: 'jm.cat.solar',
+  gas_boiler: 'jm.cat.gas_boiler',
+  ac: 'jm.cat.ac',
+  energy_audit: 'jm.cat.energy_audit',
+  other: 'jm.cat.other',
+  general: 'jm.cat.general'
 };
 
 function _jmAppointmentCategoryKeyFromRequirements(req) {
@@ -141,7 +141,7 @@ function _jmAppointmentCategoryKeyFromRequirements(req) {
 function _jmAppointmentCategoryLabelFromRequirements(req) {
   const k = _jmAppointmentCategoryKeyFromRequirements(req);
   if (!k) return '';
-  return JM_APPT_CAT_LABELS[k] || k.replace(/_/g, ' ');
+  return JM_APPT_CAT_LABELS[k] ? t(JM_APPT_CAT_LABELS[k]) : k.replace(/_/g, ' ');
 }
 
 function syncJobMarketFilterUi() {
@@ -228,9 +228,9 @@ function onJobCapacityChange() {
   const qty = document.getElementById('jm-qty-wrap');
   if (qty) qty.style.display = cap === 'calendar' ? 'none' : '';
   const priceLabel = document.getElementById('jm-price-label');
-  if (priceLabel) priceLabel.textContent = cap === 'calendar' ? 'Randevu başı (€)' : 'İşlem başı (€)';
+  if (priceLabel) priceLabel.textContent = cap === 'calendar' ? t('jm.price.per_appt') : t('jm.price.per_unit');
   const priceInput = document.getElementById('jm-unit-price');
-  if (priceInput) priceInput.placeholder = cap === 'calendar' ? 'Randevu başı (€)' : 'İşlem başı (€)';
+  if (priceInput) priceInput.placeholder = cap === 'calendar' ? t('jm.price.per_appt') : t('jm.price.per_unit');
   const ownCal = document.getElementById('jm-calendar-section');
   if (ownCal) ownCal.style.display = 'none';
   const campCal = document.getElementById('jm-camp-cal');
@@ -281,10 +281,10 @@ function jmRenderBrief() {
   const type = document.getElementById('jm-work-type')?.value || 'custom';
   const brief = JM_WORK_BRIEFS[type];
   const defaults = new Set((brief?.questions || []).map((q) => q.key));
-  const hint = brief ? (de ? brief.hint.de : brief.hint.tr) : (de ? 'Eigene Fragen, eine pro Zeile.' : 'Kendi sorularını ekle. Türün varsayılanları işaretli gelir.');
+  const hint = brief ? (de ? brief.hint.de : brief.hint.tr) : (de ? 'Eigene Fragen hinzufügen. Die Standardfragen der Art sind vorausgewählt.' : 'Kendi sorularını ekle. Türün varsayılanları işaretli gelir.');
   const boxes = jmAllQuestions().map((q) => `<label class="jm-check"><input type="checkbox" data-jm-q="${q.key}" data-jm-label="${_jmEsc(de ? q.de : q.tr)}" ${defaults.has(q.key) ? 'checked' : ''}> ${_jmEsc(de ? q.de : q.tr)}</label>`).join('');
   const extras = _jmCustomQuestions.map((text) => `<label class="jm-check"><input type="checkbox" data-jm-q="custom" data-jm-label="${_jmEsc(text)}" checked> ${_jmEsc(text)}</label>`).join('');
-  host.innerHTML = `<div class="jm-hint">${_jmEsc(hint)}</div><div class="jm-kicker">${de ? 'Der Mitarbeiter fragt' : 'Temsilci şunları sorar'}</div>${boxes}${extras}<div class="jm-add-q"><input class="form-input" id="jm-q-add" placeholder="${de ? 'Eigene Frage' : 'Kendi sorun'}"><button type="button" class="btn btn-ghost btn-sm" onclick="jmAddCustomQuestion()">${de ? 'Hinzufügen' : 'Ekle'}</button></div>`;
+  host.innerHTML = `<div class="jm-hint">${_jmEsc(hint)}</div><div class="jm-kicker">${de ? 'Der Agent fragt' : 'Temsilci şunları sorar'}</div>${boxes}${extras}<div class="jm-add-q"><input class="form-input" id="jm-q-add" placeholder="${de ? 'Eigene Frage' : 'Kendi sorun'}"><button type="button" class="btn btn-ghost btn-sm" onclick="jmAddCustomQuestion()">${de ? 'Hinzufügen' : 'Ekle'}</button></div>`;
 }
 
 let _jmPlzTimer = null;
@@ -298,10 +298,10 @@ function jmLookupPlz() {
   clearTimeout(_jmPlzTimer);
   if (city) city.value = '';
   if (raw.length !== 5) {
-    if (place) place.textContent = '5 haneli Almanya PLZ yazın. Şehir buradan gelir.';
+    if (place) place.textContent = t('jm.plz.hint');
     return;
   }
-  if (place) place.textContent = 'PLZ aranıyor…';
+  if (place) place.textContent = t('jm.plz.searching');
   _jmPlzTimer = setTimeout(async () => {
     try {
       const res = await fetch(`https://openplzapi.org/de/Localities?postalCode=${raw}`);
@@ -309,9 +309,9 @@ function jmLookupPlz() {
       const name = rows?.[0]?.name || '';
       const state = rows?.[0]?.federalState?.name || '';
       if (city) city.value = name;
-      if (place) place.textContent = name ? `${raw} ${name}${state ? ' · ' + state : ''}` : 'Bu PLZ Almanya’da bulunamadı';
+      if (place) place.textContent = name ? `${raw} ${name}${state ? ' · ' + state : ''}` : t('jm.plz.not_found');
     } catch (e) {
-      if (place) place.textContent = 'PLZ servisi yanıt vermedi';
+      if (place) place.textContent = t('jm.plz.no_service');
     }
   }, 280);
 }
@@ -412,7 +412,7 @@ async function jmOpenRealJobCalendar() {
   if (!id) { toast('Önce kampanya seçin', 'warn'); return; }
   window._jmCalPick = { on: true, campaignId: id, ids: new Set(_jmPickedSlotIds), prevCamp: typeof takvimCampId !== 'undefined' ? takvimCampId : null };
   if (typeof takvimCampId !== 'undefined') takvimCampId = id;
-  if (typeof openTakvimOverlay !== 'function') { toast('Takvim açılamadı', 'err'); return; }
+  if (typeof openTakvimOverlay !== 'function') { toast(t('jm.cal.open_fail'), 'err'); return; }
   await openTakvimOverlay();
   if (typeof takvimCampId !== 'undefined') takvimCampId = id;
   const sel = document.getElementById('takvim-camp-select-ov');
@@ -471,7 +471,7 @@ async function jmCreateOfferedSlot() {
   const start = String(document.getElementById('jm-new-slot-start')?.value || '10:00').trim();
   const end = String(document.getElementById('jm-new-slot-end')?.value || '12:00').trim();
   if (!campId) { toast('Önce kampanya seçin', 'warn'); return; }
-  if (!date) { toast('Slot günü gerekli', 'warn'); return; }
+  if (!date) { toast(t('jm.slot.need_day'), 'warn'); return; }
   const camp = (Array.isArray(campaigns) ? campaigns : []).find((row) => String(row.id) === campId);
   const pad = (value) => (value.length === 5 ? `${value}:00` : value);
   try {
@@ -494,7 +494,7 @@ async function jmCreateOfferedSlot() {
       _jmPickedSlotIds.add(created.id);
       jmPaintCampSlots();
     }
-    toast('Slot kampanya takvimine eklendi', 'ok');
+    toast(t('jm.slot.added'), 'ok');
   } catch (e) {
     toast('Slot oluşturulamadı: ' + (e.message || ''), 'err');
   }
@@ -580,6 +580,20 @@ let _jmAppliedSlots = [];
 
 const JM_WD_TR = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
 const JM_MONTH_TR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+const JM_WD_DE = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+const JM_MONTH_DE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+
+function jmWd() {
+  return typeof currentLang !== 'undefined' && currentLang === 'de' ? JM_WD_DE : JM_WD_TR;
+}
+
+function jmMonths() {
+  return typeof currentLang !== 'undefined' && currentLang === 'de' ? JM_MONTH_DE : JM_MONTH_TR;
+}
+
+function jmLocale() {
+  return typeof mbLocale === 'function' ? mbLocale() : 'tr-TR';
+}
 
 function syncJmSlotSummary() {
   const el = document.getElementById('jm-slot-summary');
@@ -589,11 +603,11 @@ function syncJmSlotSummary() {
   const t1 = String(document.getElementById('jm-slot-end')?.value || '').trim();
   if (_jmAppliedSlots.length > 1) {
     const first = _jmAppliedSlots[0];
-    el.textContent = `${_jmAppliedSlots.length} slot seçildi · ilki ${String(first.date || '').split('-').reverse().join('.')} ${String(first.start || '').slice(0, 5)}`;
+    el.textContent = tReplace('jm.slot.picked_first', { n: _jmAppliedSlots.length, when: `${String(first.date || '').split('-').reverse().join('.')} ${String(first.start || '').slice(0, 5)}` });
     return;
   }
   if (!date || !t0 || !t1) {
-    el.textContent = 'Henüz seçilmedi — Takvimden slot oluştur’a tıklayın.';
+    el.textContent = t('jm.slot.none_yet_cta');
     return;
   }
   const [y, m, d] = date.split('-').map(Number);
@@ -606,7 +620,7 @@ function renderSelectedSlotsEditor() {
   if (!box) return;
   const sorted = [..._jmCalSelections].sort((a, b) => (a.ymd + a.hh).localeCompare(b.ymd + b.hh));
   if (!sorted.length) {
-    box.innerHTML = `<div style="font-size:11px;color:var(--text-3);">Henüz slot seçilmedi.</div>`;
+    box.innerHTML = `<div style="font-size:11px;color:var(--text-3);">${t('jm.slot.none_picked')}</div>`;
     return;
   }
   box.innerHTML = sorted.map((s, i) => {
@@ -614,7 +628,7 @@ function renderSelectedSlotsEditor() {
     const eh = String(Math.min(23, h + _jmCalSlotHours)).padStart(2, '0');
     return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;border-bottom:1px dashed var(--border);">
 <span style="font-size:11px;">${i + 1}) ${_jmEsc(s.ymd)} ${_jmEsc(s.hh.slice(0, 5))}–${eh}:00</span>
-<button type="button" class="btn btn-ghost btn-sm" onclick="jmRemoveSelection('${s.ymd}','${s.hh}')" style="padding:2px 6px;">Sil</button>
+<button type="button" class="btn btn-ghost btn-sm" onclick="jmRemoveSelection('${s.ymd}','${s.hh}')" style="padding:2px 6px;">${t('cal.detail.delete')}</button>
 </div>`;
   }).join('');
 }
@@ -670,40 +684,40 @@ function openJobMarketSlotCalendarModal() {
   ov.id = 'jm-cal-modal';
   ov.className = 'modal-overlay open';
   ov.innerHTML = `<div class="modal" style="max-width:980px;width:95vw;">
-<div class="modal-hdr"><div class="modal-title">İş İlanı Takvimi</div><button type="button" class="modal-close" onclick="document.getElementById('jm-cal-modal').remove()">&times;</button></div>
+<div class="modal-hdr"><div class="modal-title">${t('jm.cal.title')}</div><button type="button" class="modal-close" onclick="document.getElementById('jm-cal-modal').remove()">&times;</button></div>
 <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--border);background:var(--bg-3);">
-  <button type="button" class="btn btn-ghost btn-sm" onclick="jmCalSetView('day')">Gün</button>
-  <button type="button" class="btn btn-ghost btn-sm" onclick="jmCalSetView('week')">Hafta</button>
-  <button type="button" class="btn btn-ghost btn-sm" onclick="jmCalSetView('month')">Ay</button>
+  <button type="button" class="btn btn-ghost btn-sm" onclick="jmCalSetView('day')">${t('tb.res.span.day')}</button>
+  <button type="button" class="btn btn-ghost btn-sm" onclick="jmCalSetView('week')">${t('tb.res.span.week')}</button>
+  <button type="button" class="btn btn-ghost btn-sm" onclick="jmCalSetView('month')">${t('tb.res.span.month')}</button>
   <button type="button" class="btn btn-ghost btn-sm" onclick="jmCalMove(-1)">◀</button>
   <span id="jm-cal-range" style="font-size:12px;font-weight:700;min-width:160px;text-align:center;">—</span>
   <button type="button" class="btn btn-ghost btn-sm" onclick="jmCalMove(1)">▶</button>
-  <button type="button" class="btn btn-ghost btn-sm" onclick="jmCalToday()">Bugün</button>
-  <label style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text-2);margin-left:8px;"><input type="checkbox" id="jm-cal-show-sat" ${_jmCalShowSat ? 'checked' : ''} onchange="jmCalToggleWeekend()">Cmt</label>
-  <label style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text-2);"><input type="checkbox" id="jm-cal-show-sun" ${_jmCalShowSun ? 'checked' : ''} onchange="jmCalToggleWeekend()">Paz</label>
+  <button type="button" class="btn btn-ghost btn-sm" onclick="jmCalToday()">${t('tb.res.today')}</button>
+  <label style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text-2);margin-left:8px;"><input type="checkbox" id="jm-cal-show-sat" ${_jmCalShowSat ? 'checked' : ''} onchange="jmCalToggleWeekend()">${jmWd()[5]}</label>
+  <label style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text-2);"><input type="checkbox" id="jm-cal-show-sun" ${_jmCalShowSun ? 'checked' : ''} onchange="jmCalToggleWeekend()">${jmWd()[6]}</label>
 </div>
 <div id="jm-cal-modal-body" style="padding:12px 16px;max-height:62vh;overflow:auto;"></div>
 <div id="jm-slot-selected-list" style="margin:0 16px 8px 16px;padding:8px 10px;background:var(--bg-3);border:1px solid var(--border);border-radius:8px;"></div>
 <div class="modal-footer" style="flex-wrap:wrap;gap:8px;align-items:end;">
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;min-width:260px;">
-<div><label class="form-label" style="font-size:11px;">Başlangıç saati</label><input type="time" class="form-input" id="jm-cal-t0" value="${String(document.getElementById('jm-slot-start')?.value || '10:00').slice(0, 5)}"></div>
-<div><label class="form-label" style="font-size:11px;">Bitiş saati</label><input type="time" class="form-input" id="jm-cal-t1" value="${String(document.getElementById('jm-slot-end')?.value || '11:00').slice(0, 5)}"></div>
+<div><label class="form-label" style="font-size:11px;">${t('jm.cal.start_time')}</label><input type="time" class="form-input" id="jm-cal-t0" value="${String(document.getElementById('jm-slot-start')?.value || '10:00').slice(0, 5)}"></div>
+<div><label class="form-label" style="font-size:11px;">${t('jm.cal.end_time')}</label><input type="time" class="form-input" id="jm-cal-t1" value="${String(document.getElementById('jm-slot-end')?.value || '11:00').slice(0, 5)}"></div>
 </div>
 <div style="min-width:140px;">
-<label class="form-label" style="font-size:11px;">Slot adedi</label>
+<label class="form-label" style="font-size:11px;">${t('jm.cal.slot_count')}</label>
 <input type="number" class="form-input" id="jm-cal-count" min="1" max="48" value="${Math.max(1, Number(document.getElementById('jm-quantity')?.value || 1))}" readonly>
 </div>
 <div style="min-width:120px;">
-<label class="form-label" style="font-size:11px;">Slot süresi</label>
+<label class="form-label" style="font-size:11px;">${t('jm.cal.slot_len')}</label>
 <select class="form-input" id="jm-cal-slot-hours" onchange="jmCalOnSlotHoursChange()">
-  <option value="1">1 saat</option>
-  <option value="2" selected>2 saat</option>
-  <option value="3">3 saat</option>
-  <option value="4">4 saat</option>
+  <option value="1">${tReplace('jm.cal.hours', { n: 1 })}</option>
+  <option value="2" selected>${tReplace('jm.cal.hours', { n: 2 })}</option>
+  <option value="3">${tReplace('jm.cal.hours', { n: 3 })}</option>
+  <option value="4">${tReplace('jm.cal.hours', { n: 4 })}</option>
 </select>
 </div>
-<button type="button" class="btn btn-ghost" onclick="jmClearSelections()">Seçimi Temizle</button>
-<button type="button" class="btn btn-primary" onclick="jmCalApply()">Slotu Uygula</button>
+<button type="button" class="btn btn-ghost" onclick="jmClearSelections()">${t('jm.cal.clear')}</button>
+<button type="button" class="btn btn-primary" onclick="jmCalApply()">${t('jm.cal.apply')}</button>
 </div>
 </div>`;
   ov.onclick = (e) => { if (e.target === ov) ov.remove(); };
@@ -734,8 +748,11 @@ function jmGetMonday(d) {
 function jmCalSetView(view) {
   _jmCalView = view;
   document.querySelectorAll('#jm-cal-modal .btn.btn-ghost.btn-sm').forEach((b) => {
-    if (['Gün', 'Hafta', 'Ay'].includes(String(b.textContent || '').trim())) {
-      const active = (view === 'day' && b.textContent.includes('Gün')) || (view === 'week' && b.textContent.includes('Hafta')) || (view === 'month' && b.textContent.includes('Ay'));
+    const dayLbl = t('tb.res.span.day');
+    const weekLbl = t('tb.res.span.week');
+    const monthLbl = t('tb.res.span.month');
+    if ([dayLbl, weekLbl, monthLbl].includes(String(b.textContent || '').trim())) {
+      const active = (view === 'day' && b.textContent.includes(dayLbl)) || (view === 'week' && b.textContent.includes(weekLbl)) || (view === 'month' && b.textContent.includes(monthLbl));
       b.style.background = active ? 'var(--accent)' : '';
       b.style.color = active ? '#fff' : '';
       b.style.borderColor = active ? 'var(--accent)' : '';
@@ -807,7 +824,7 @@ function renderJobMarketCalendarGrid() {
     const startPad = (first.getDay() + 6) % 7;
     const dim = new Date(_jmCalYear, _jmCalMonth + 1, 0).getDate();
     const todayYmd = jmFmtDate(today);
-    if (rangeEl) rangeEl.textContent = `${JM_MONTH_TR[_jmCalMonth]} ${_jmCalYear}`;
+    if (rangeEl) rangeEl.textContent = `${jmMonths()[_jmCalMonth]} ${_jmCalYear}`;
     let cells = '';
     for (let i = 0; i < startPad; i++) cells += '<div style="padding:6px;"></div>';
     for (let d = 1; d <= dim; d++) {
@@ -822,9 +839,9 @@ function renderJobMarketCalendarGrid() {
       cells += `<div class="jm-cal-day" data-ymd="${ymd}" style="${st}" onclick="jmCalPickDay('${ymd}')">${d}</div>`;
     }
     body.innerHTML = `
-<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:8px;font-size:10px;color:var(--text-3);text-align:center;">${JM_WD_TR.map((w) => `<div>${w}</div>`).join('')}</div>
+<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:8px;font-size:10px;color:var(--text-3);text-align:center;">${jmWd().map((w) => `<div>${w}</div>`).join('')}</div>
 <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">${cells}</div>
-<div class="jm-hint" style="margin-top:8px;">Ay görünümünde gün seçin. Hafta/Gün görünümünde saat satırından seçim yapabilirsiniz.</div>`;
+<div class="jm-hint" style="margin-top:8px;">${t('jm.cal.month_hint')}</div>`;
     return;
   }
   const startDt = _jmCalView === 'day' ? new Date(_jmCalDate) : jmGetMonday(_jmCalDate);
@@ -836,8 +853,8 @@ function renderJobMarketCalendarGrid() {
   endDt.setDate(endDt.getDate() + (dayOffsets[dayOffsets.length - 1] || 0));
   if (rangeEl) {
     rangeEl.textContent = _jmCalView === 'day'
-      ? startDt.toLocaleDateString('tr-TR', { weekday: 'long', day: '2-digit', month: 'short' })
-      : `${startDt.toLocaleDateString('tr-TR', { day: '2-digit', month: 'short' })} – ${endDt.toLocaleDateString('tr-TR', { day: '2-digit', month: 'short' })}`;
+      ? startDt.toLocaleDateString(jmLocale(), { weekday: 'long', day: '2-digit', month: 'short' })
+      : `${startDt.toLocaleDateString(jmLocale(), { day: '2-digit', month: 'short' })} – ${endDt.toLocaleDateString(jmLocale(), { day: '2-digit', month: 'short' })}`;
   }
   let html = `<div style="display:grid;grid-template-columns:52px repeat(${daysCount},1fr);">`;
   html += '<div style="background:var(--bg-3);border-bottom:1px solid var(--border);border-right:1px solid var(--border);padding:8px 4px;"></div>';
@@ -847,7 +864,7 @@ function renderJobMarketCalendarGrid() {
     const ds = jmFmtDate(dt);
     const isToday = ds === jmFmtDate(today);
     html += `<div style="background:${isToday ? 'rgba(37,99,235,.08)' : 'var(--bg-3)'};border-bottom:1px solid var(--border);border-right:1px solid var(--border);padding:6px 4px;text-align:center;font-size:10px;font-weight:800;color:${isToday ? 'var(--accent)' : 'var(--text-2)'};">
-${JM_WD_TR[(dt.getDay() + 6) % 7]}<br><span style="font-size:13px;font-weight:900;">${dt.getDate()}</span></div>`;
+${jmWd()[(dt.getDay() + 6) % 7]}<br><span style="font-size:13px;font-weight:900;">${dt.getDate()}</span></div>`;
   }
   for (let hr = 8; hr <= 20; hr++) {
     const hh = String(hr).padStart(2, '0');
@@ -872,8 +889,8 @@ ${JM_WD_TR[(dt.getDay() + 6) % 7]}<br><span style="font-size:13px;font-weight:90
       .sort((a, b) => (a.ymd + a.hh).localeCompare(b.ymd + b.hh))
       .map((s, i) => `${i + 1}) ${s.ymd} ${s.hh.slice(0, 5)}–${String(Math.min(23, Number(s.hh.slice(0, 2)) + _jmCalSlotHours)).padStart(2, '0')}:00`)
       .join(' · ')
-    : 'Henüz seçim yok';
-  body.innerHTML = `${html}<div class="jm-hint" style="margin-top:8px;">Kampanya takvimi gibi görünüm: saat satırına tıklayarak birden çok slot seçebilirsiniz.</div><div class="jm-hint" style="margin-top:6px;"><b>Seçilen slotlar:</b> ${preview}</div>`;
+    : t('jm.cal.no_pick');
+  body.innerHTML = `${html}<div class="jm-hint" style="margin-top:8px;">${t('jm.cal.week_hint')}</div><div class="jm-hint" style="margin-top:6px;"><b>${t('jm.cal.picked')}</b> ${preview}</div>`;
   renderSelectedSlotsEditor();
 }
 
@@ -1013,9 +1030,9 @@ function refreshJobSlotPreview() {
       const label = parts.length === 3 ? `${parts[2]}.${parts[1]}.${parts[0]}` : s.date;
       return `${i + 1}. ${label} ${String(s.start || '').slice(0, 5)} – ${String(s.end || '').slice(0, 5)}`;
     });
-    if (_jmAppliedSlots.length > 24) lines.push(`… ve ${_jmAppliedSlots.length - 24} slot daha`);
+    if (_jmAppliedSlots.length > 24) lines.push(tReplace('jm.slot.more', { n: _jmAppliedSlots.length - 24 }));
     wrap.style.display = '';
-    wrap.innerHTML = `<div style="font-weight:700;margin-bottom:6px;font-size:11px;color:var(--text-2);">Kaydedilecek slotlar</div>${lines.map((l) => `<div style="padding:2px 0;">${_jmEsc(l)}</div>`).join('')}`;
+    wrap.innerHTML = `<div style="font-weight:700;margin-bottom:6px;font-size:11px;color:var(--text-2);">${t('jm.slot.to_save')}</div>${lines.map((l) => `<div style="padding:2px 0;">${_jmEsc(l)}</div>`).join('')}`;
     return;
   }
   const date = String(document.getElementById('jm-slot-date')?.value || '').trim();
@@ -1053,46 +1070,47 @@ function refreshJobSlotPreview() {
     const b = fromMin(startMin + i * durMin + durMin);
     lines.push(`${i + 1}. ${dayLabel(date, a.day)} ${a.label} – ${b.label}`);
   }
-  if (qty > 24) lines.push(`… ve ${qty - 24} slot daha (önizleme)`);
+  if (qty > 24) lines.push(tReplace('jm.slot.more_preview', { n: qty - 24 }));
   wrap.style.display = '';
-  wrap.innerHTML = `<div style="font-weight:700;margin-bottom:6px;font-size:11px;color:var(--text-2);">Oluşacak slot önizlemesi</div>${lines.map((l) => `<div style="padding:2px 0;">${_jmEsc(l)}</div>`).join('')}`;
+  wrap.innerHTML = `<div style="font-weight:700;margin-bottom:6px;font-size:11px;color:var(--text-2);">${t('jm.slot.preview')}</div>${lines.map((l) => `<div style="padding:2px 0;">${_jmEsc(l)}</div>`).join('')}`;
 }
 
 function openJobSlotsModal(jobPostId) {
   document.getElementById('jm-slots-modal')?.remove();
   const post = (_jobPosts || []).find((p) => p.id === jobPostId);
   const slots = (_jobPostSlots || []).filter((s) => s.job_post_id === jobPostId).sort((a, b) => new Date(a.slot_start_at) - new Date(b.slot_start_at));
-  const title = post?.title || 'Müsait slotlar';
+  const title = post?.title || t('jm.slots.title');
   const canManage = post && (post.requester_firm_id === (getActiveFirmId() || currentUser?.firm_id) || mbIsSuperAdmin());
   const rows = slots.length
     ? slots.map((s) => {
       const st = s.status || 'open';
       const a = typeof mbFormatWall === 'function'
         ? mbFormatWall(s.slot_start_at, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
-        : new Date(s.slot_start_at).toLocaleString('tr-TR', { timeZone: 'Europe/Berlin' });
+        : new Date(s.slot_start_at).toLocaleString(jmLocale(), { timeZone: 'Europe/Berlin' });
       const b = typeof mbFormatWall === 'function'
         ? mbFormatWall(s.slot_end_at, { hour: '2-digit', minute: '2-digit' })
-        : new Date(s.slot_end_at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' });
+        : new Date(s.slot_end_at).toLocaleTimeString(jmLocale(), { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' });
+      const stLbl = ({ open: t('jm.slot.st.open'), cancelled: t('jm.slot.st.cancelled') })[st] || st;
       const act = canManage && st === 'open'
-        ? `<button class="btn btn-ghost btn-sm" type="button" style="padding:2px 6px;" onclick="editJobSlot('${s.id}')">Düzenle</button>
-           <button class="btn btn-ghost btn-sm" type="button" style="padding:2px 6px;color:var(--red);border-color:var(--red);" onclick="deleteJobSlot('${s.id}','${jobPostId}')">Sil</button>`
+        ? `<button class="btn btn-ghost btn-sm" type="button" style="padding:2px 6px;" onclick="editJobSlot('${s.id}')">${t('cal.detail.edit')}</button>
+           <button class="btn btn-ghost btn-sm" type="button" style="padding:2px 6px;color:var(--red);border-color:var(--red);" onclick="deleteJobSlot('${s.id}','${jobPostId}')">${t('cal.detail.delete')}</button>`
         : '';
-      return `<tr><td style="padding:6px 8px;font-size:12px;">${_jmEsc(a)}</td><td style="padding:6px 8px;font-size:12px;">${_jmEsc(b)}</td><td style="padding:6px 8px;font-size:12px;">${_jmEsc(st)}</td><td style="padding:6px 8px;font-size:12px;">${act}</td></tr>`;
+      return `<tr><td style="padding:6px 8px;font-size:12px;">${_jmEsc(a)}</td><td style="padding:6px 8px;font-size:12px;">${_jmEsc(b)}</td><td style="padding:6px 8px;font-size:12px;">${_jmEsc(stLbl)}</td><td style="padding:6px 8px;font-size:12px;">${act}</td></tr>`;
     }).join('')
-    : '<tr><td colspan="4" style="padding:12px;font-size:12px;color:var(--text-3);">Bu ilan için slot yok veya henüz yüklenmedi.</td></tr>';
+    : `<tr><td colspan="4" style="padding:12px;font-size:12px;color:var(--text-3);">${t('jm.slots.empty')}</td></tr>`;
   const ov = document.createElement('div');
   ov.id = 'jm-slots-modal';
   ov.className = 'modal-overlay open';
   ov.innerHTML = `<div class="modal" style="max-width:560px;">
 <div class="modal-hdr"><div class="modal-title">${_jmEsc(title)}</div><button type="button" class="modal-close" onclick="document.getElementById('jm-slots-modal').remove()">&times;</button></div>
 <div style="padding:12px 16px;max-height:62vh;overflow:auto;">
-<div class="jm-hint" style="margin-bottom:10px;">Randevu ilanlarında ilan sahibinin açtığı müsait zamanlar. Gerçek randevu ataşmanız kendi süreçinize (teslim / CRM) bağlıdır.</div>
+<div class="jm-hint" style="margin-bottom:10px;">${t('jm.slots.hint')}</div>
 <table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr style="text-align:left;border-bottom:1px solid var(--border);">
-<th style="padding:6px 8px;">Başlangıç</th><th style="padding:6px 8px;">Bitiş (saat)</th><th style="padding:6px 8px;">Durum</th><th style="padding:6px 8px;">İşlem</th>
+<th style="padding:6px 8px;">${t('cal.when.start')}</th><th style="padding:6px 8px;">${t('jm.slots.end_col')}</th><th style="padding:6px 8px;">${t('cal.detail.status')}</th><th style="padding:6px 8px;">${t('qc.action')}</th>
 </tr></thead><tbody>${rows}</tbody></table>
 </div>
 <div class="modal-footer">
-<button type="button" class="btn btn-ghost" onclick="document.getElementById('jm-slots-modal').remove()">Kapat</button>
+<button type="button" class="btn btn-ghost" onclick="document.getElementById('jm-slots-modal').remove()">${t('cal.detail.close')}</button>
 </div>
 </div>`;
   ov.onclick = (e) => { if (e.target === ov) ov.remove(); };
@@ -1108,12 +1126,12 @@ function openJobRegionModal(jobPostId) {
   ov.id = 'jm-region-modal';
   ov.className = 'modal-overlay open';
   ov.innerHTML = `<div class="modal" style="max-width:760px;">
-<div class="modal-hdr"><div class="modal-title">İş Bölgesi</div><button type="button" class="modal-close" onclick="document.getElementById('jm-region-modal').remove()">&times;</button></div>
+<div class="modal-hdr"><div class="modal-title">${t('jm.region.title')}</div><button type="button" class="modal-close" onclick="document.getElementById('jm-region-modal').remove()">&times;</button></div>
 <div style="padding:10px 14px;">
-  <div style="font-size:12px;color:var(--text-3);margin-bottom:8px;">${_jmEsc(post.country || '')} ${_jmEsc(post.city || '')} ${_jmEsc(post.postal_code || '')} · Radius: ${Number(geo.radius_km || 0).toFixed(1)} km</div>
+  <div style="font-size:12px;color:var(--text-3);margin-bottom:8px;">${_jmEsc(post.country || '')} ${_jmEsc(post.city || '')} ${_jmEsc(post.postal_code || '')} · ${t('jm.region.radius')}: ${Number(geo.radius_km || 0).toFixed(1)} km</div>
   <div id="jm-region-map" style="height:320px;border:1px solid var(--border);border-radius:8px;"></div>
 </div>
-<div class="modal-footer"><button type="button" class="btn btn-ghost" onclick="document.getElementById('jm-region-modal').remove()">Kapat</button></div>
+<div class="modal-footer"><button type="button" class="btn btn-ghost" onclick="document.getElementById('jm-region-modal').remove()">${t('cal.detail.close')}</button></div>
 </div>`;
   ov.onclick = (e) => { if (e.target === ov) ov.remove(); };
   document.body.appendChild(ov);
@@ -1143,7 +1161,7 @@ async function deleteJobSlot(slotId, jobPostId) {
     await loadJobPosts();
     openJobSlotsModal(jobPostId);
   } catch (e) {
-    toast('Slot silinemedi', 'err');
+    toast(t('jm.slot.del_fail'), 'err');
   }
 }
 
@@ -1152,9 +1170,9 @@ async function editJobSlot(slotId) {
   if (!slot) return;
   const startRaw = new Date(slot.slot_start_at);
   const endRaw = new Date(slot.slot_end_at);
-  const newStart = await mbPrompt('Yeni başlangıç (YYYY-MM-DD HH:MM)', `${startRaw.getFullYear()}-${String(startRaw.getMonth() + 1).padStart(2, '0')}-${String(startRaw.getDate()).padStart(2, '0')} ${String(startRaw.getHours()).padStart(2, '0')}:${String(startRaw.getMinutes()).padStart(2, '0')}`, 'Slot Düzenle');
+  const newStart = await mbPrompt('Yeni başlangıç (YYYY-MM-DD HH:MM)', `${startRaw.getFullYear()}-${String(startRaw.getMonth() + 1).padStart(2, '0')}-${String(startRaw.getDate()).padStart(2, '0')} ${String(startRaw.getHours()).padStart(2, '0')}:${String(startRaw.getMinutes()).padStart(2, '0')}`, t('jm.slot.edit_title'));
   if (!newStart) return;
-  const newEnd = await mbPrompt('Yeni bitiş (YYYY-MM-DD HH:MM)', `${endRaw.getFullYear()}-${String(endRaw.getMonth() + 1).padStart(2, '0')}-${String(endRaw.getDate()).padStart(2, '0')} ${String(endRaw.getHours()).padStart(2, '0')}:${String(endRaw.getMinutes()).padStart(2, '0')}`, 'Slot Düzenle');
+  const newEnd = await mbPrompt('Yeni bitiş (YYYY-MM-DD HH:MM)', `${endRaw.getFullYear()}-${String(endRaw.getMonth() + 1).padStart(2, '0')}-${String(endRaw.getDate()).padStart(2, '0')} ${String(endRaw.getHours()).padStart(2, '0')}:${String(endRaw.getMinutes()).padStart(2, '0')}`, t('jm.slot.edit_title'));
   if (!newEnd) return;
   const s = new Date(newStart.replace(' ', 'T'));
   const e = new Date(newEnd.replace(' ', 'T'));
@@ -1186,7 +1204,7 @@ async function loadJobPermissionsSettings() {
   const card = document.getElementById('job-permissions-card');
   const list = document.getElementById('job-permissions-list');
   if (!card || !list) return;
-  list.innerHTML = `<div style="font-size:12px;color:var(--text-3);padding:6px 2px;">Yükleniyor...</div>`;
+  list.innerHTML = `<div style="font-size:12px;color:var(--text-3);padding:6px 2px;">${t('ui.loading')}</div>`;
   const role = currentUser?.role || '';
   const canView = mbIsFirmAdmin(role);
   card.style.display = canView ? '' : 'none';
@@ -1209,13 +1227,13 @@ async function loadJobPermissionsSettings() {
     _jobPermissionsFirmId = currentUser?.firm_id || null;
   }
   if (!_jobPermissionsFirmId) {
-    list.innerHTML = `<div style="font-size:12px;color:var(--text-3);padding:6px 2px;">Firma bulunamadı. Lütfen önce firma seçin.</div>`;
+    list.innerHTML = `<div style="font-size:12px;color:var(--text-3);padding:6px 2px;">${t('jm.perm.no_firm')}</div>`;
     return;
   }
   const perms = await getJobPermissions(_jobPermissionsFirmId);
   list.innerHTML = JOB_PERMISSION_DEFS.map((d) => `<label style="display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--bg-3);border-radius:8px;font-size:12px;cursor:pointer;">
 <input type="checkbox" data-jp-key="${d.key}" ${perms[d.key] !== false ? 'checked' : ''} style="width:15px;height:15px;">
-<span>${d.label}</span>
+<span>${t(d.label)}</span>
 </label>`).join('');
 }
 
@@ -1251,13 +1269,13 @@ async function loadJobMarketPage() {
   const list = document.getElementById('job-market-list');
   if (!list) return;
   if (!_jmCanManage()) {
-    list.innerHTML = `<div style="font-size:12px;color:var(--text-3);padding:10px;">Bu sayfa için yetkiniz yok</div>`;
+    list.innerHTML = `<div style="font-size:12px;color:var(--text-3);padding:10px;">${t('jm.page.no_perm')}</div>`;
     return;
   }
   if (typeof isFeatureEnabledForCurrentFirm === 'function') {
     const enabled = await isFeatureEnabledForCurrentFirm('job_market_enabled');
     if (!enabled) {
-      list.innerHTML = `<div style="font-size:12px;color:var(--text-3);padding:10px;">Bu firma için iş platformu kapalı</div>`;
+      list.innerHTML = `<div style="font-size:12px;color:var(--text-3);padding:10px;">${t('jm.page.disabled')}</div>`;
       return;
     }
   }
@@ -1321,14 +1339,14 @@ async function loadJobPosts() {
   if (!list) return;
   const fid = getActiveFirmId() || currentUser?.firm_id;
   if (!fid) {
-    list.innerHTML = `<div style="font-size:12px;color:var(--text-3);padding:10px;">Önce firma seçin</div>`;
+    list.innerHTML = `<div style="font-size:12px;color:var(--text-3);padding:10px;">${t('ui.select_firm_first')}</div>`;
     return;
   }
   list.innerHTML = `<div style="font-size:12px;color:var(--text-3);padding:10px;">${typeof t === 'function' ? t('ui.loading') : 'Yükleniyor...'}</div>`;
   try {
     void runJobMarketAutoWithdrawals();
     const posts = await sb(`job_posts?order=created_at.desc&limit=80`);
-    if (!posts) throw new Error('İlan listesi alınamadı');
+    if (!posts) throw new Error(t('jm.list.fetch_fail'));
     const ids = (posts || []).map((p) => p.id).filter((id) => typeof isValidUUID !== 'function' || isValidUUID(id));
     const inList = ids.join(',');
     const [workers, subs, slots, geoRules, applications] = ids.length
@@ -1357,7 +1375,7 @@ async function loadJobPosts() {
     renderJobPostList();
     if (typeof loadJobMarketKpi === 'function') loadJobMarketKpi();
   } catch (e) {
-    list.innerHTML = `<div style="font-size:12px;color:var(--red);padding:10px;">Liste yüklenemedi: ${_jmEsc(e.message || e)}</div>`;
+    list.innerHTML = `<div style="font-size:12px;color:var(--red);padding:10px;">${t('jm.list.load_fail')} ${_jmEsc(e.message || e)}</div>`;
   }
 }
 
@@ -1400,7 +1418,7 @@ function renderJobMarketSummary() {
     ? Object.entries(byCur).map(([c, v]) => (typeof formatMoney === 'function' ? formatMoney(v, c) : `${Number(v).toFixed(2)} ${c}`)).join(' · ')
     : '—';
   const cells = [
-    [de ? 'Offene Anzeigen' : 'Açık ilan', String(open)],
+    [de ? 'Offene Inserate' : 'Açık ilan', String(open)],
     [de ? 'Lieferungen' : 'Teslim', String(apps)],
     [de ? 'Zeitfenster' : 'Slot', String(slots)],
     [de ? 'Budget' : 'Bütçe', mix],
@@ -1442,7 +1460,7 @@ function renderJobPostList() {
   }
   if (!items.length) {
     const de = (typeof currentLang !== 'undefined' && currentLang === 'de');
-    list.innerHTML = `<div class="jm-empty">${de ? 'In dieser Ansicht keine Anzeigen.' : 'Bu görünüm için ilan yok.'}</div>`;
+    list.innerHTML = `<div class="jm-empty">${de ? 'In dieser Ansicht keine Inserate.' : 'Bu görünüm için ilan yok.'}</div>`;
     syncJobMarketFilterUi();
     return;
   }
@@ -1476,9 +1494,9 @@ function renderJobPostList() {
     const statusLabel = ({
       published: deCard ? 'Offen' : 'Yayında',
       in_progress: deCard ? 'Läuft' : 'Sürüyor',
-      pending_qc: deCard ? 'QC' : 'QC bekliyor',
-      completed: deCard ? 'Fertig' : 'Tamamlandı',
-      cancelled: deCard ? 'Zu' : 'Kapandı',
+      pending_qc: deCard ? 'QC ausstehend' : 'QC bekliyor',
+      completed: deCard ? 'Abgeschlossen' : 'Tamamlandı',
+      cancelled: deCard ? 'Geschlossen' : 'Kapandı',
     })[p.status] || p.status || (deCard ? 'Offen' : 'Yayında');
     const reservedN = jmHeldUnits(p.id);
     const applyOpen = Math.max(0, qty - reservedN);
@@ -1540,12 +1558,12 @@ async function createJobPost() {
   const radiusKm = Number(document.getElementById('jm-radius')?.value || 0);
   const shareQueue = !!document.getElementById('jm-share-queue')?.checked;
   if (workType === 'custom' && !customLabel) {
-    toast('Tür adını yazın', 'warn');
+    toast(t('jm.form.need_type'), 'warn');
     return;
   }
   const campEarly = String(document.getElementById('jm-campaign')?.value || '').trim();
   if (!campEarly) {
-    toast('Kampanya zorunlu', 'warn');
+    toast(t('jm.form.need_camp'), 'warn');
     return;
   }
   let offeredIds = [];
@@ -1553,7 +1571,7 @@ async function createJobPost() {
     if (!_jmCampOpenSlots.length) await jmLoadCampaignOpenSlots(campEarly);
     offeredIds = _jmCampOpenSlots.map((slot) => slot.id).filter((id) => _jmPickedSlotIds.has(id));
     if (!offeredIds.length) {
-      toast('Takvimden slot seçin veya oluşturun', 'warn');
+      toast(t('jm.form.need_slot'), 'warn');
       return;
     }
     quantity = offeredIds.length;
@@ -1568,7 +1586,7 @@ async function createJobPost() {
   const plz = String(document.getElementById('jm-postal-code')?.value || '').replace(/\D/g, '');
   const placeName = String(document.getElementById('jm-city')?.value || '').trim();
   if (!/^\d{5}$/.test(plz) || !placeName) {
-    toast('Geçerli bir Almanya PLZ girin', 'warn');
+    toast(t('jm.form.need_plz'), 'warn');
     return;
   }
   const questions = jmSelectedQuestions();
@@ -1659,7 +1677,7 @@ async function createJobPost() {
 
 async function withdrawJobPost(jobPostId) {
   if (!jobPostId) return;
-  if (!confirm('Açık kontenjan kapanır, kalan rezerv iade edilir. Onaylanmış birim ücretleri durur. Onaylıyor musunuz?')) return;
+  if (!(await mbConfirm(t('jm.withdraw.confirm')))) return;
   try {
     const res = await fetch(`${SB_URL}/rest/v1/rpc/withdraw_job_post`, {
       method: 'POST',
@@ -1678,15 +1696,15 @@ async function withdrawJobPost(jobPostId) {
     if (!row?.ok) {
       const msg = String(row?.message || '');
       const friendly = {
-        not_authenticated: 'Oturum gerekli',
-        not_allowed: 'Yetkiniz yok',
-        job_not_found: 'İlan bulunamadı',
-        job_not_withdrawable: 'Bu ilan geri çekilemez',
-        retraction_not_yet_allowed: 'Geri çekme zamanı henüz gelmedi',
-        job_has_approved_submission: 'Onaylı teslim var; geri çekilemez',
-        appointment_already_linked: 'Randevuya bağlı teslim var; geri çekilemez'
+        not_authenticated: t('jm.withdraw.err.auth'),
+        not_allowed: t('jm.withdraw.err.not_allowed'),
+        job_not_found: t('jm.withdraw.err.not_found'),
+        job_not_withdrawable: t('jm.withdraw.err.not_withdrawable'),
+        retraction_not_yet_allowed: t('jm.withdraw.err.too_early'),
+        job_has_approved_submission: t('jm.withdraw.err.approved'),
+        appointment_already_linked: t('jm.withdraw.err.linked')
       };
-      toast(friendly[msg] || msg || 'Geri çekilemedi', 'warn');
+      toast(friendly[msg] || msg || t('jm.withdraw.fail'), 'warn');
       return;
     }
     toast('İlan geri çekildi', 'ok');
@@ -1940,7 +1958,7 @@ async function submitJobSubmission(jobPostId) {
   const flight = _jmFlightFor(jobPostId);
   if (flight.busy) return;
   const perms = await getJobPermissions();
-  if (!perms.can_submit_job) { toast('Teslim girme yetkiniz yok', 'err'); return; }
+  if (!perms.can_submit_job) { toast(t('jm.submit.no_perm'), 'err'); return; }
   const type = String(document.getElementById('jm-submit-type')?.value || 'custom').trim();
   const appointmentId = String(document.getElementById('jm-submit-appointment')?.value || '').trim() || null;
   const note = String(document.getElementById('jm-submit-note')?.value || '').trim();
@@ -2041,10 +2059,10 @@ async function openJobDetail(jobPostId) {
 <div class="jm-kicker">${de ? 'Bewerbung' : 'Başvuru'}</div>
 <label class="jm-check"><input type="checkbox" id="jm-apply-solo" onchange="onApplyModeChange()"> ${de ? 'Ich arbeite allein' : 'Tek başıma çalışacağım'}</label>
 <div id="jm-apply-staff-wrap">
-<label class="form-label">${de ? 'Personal' : 'Personel sayısı'}</label>
+<label class="form-label">${de ? 'Anzahl Mitarbeiter' : 'Personel sayısı'}</label>
 <input class="form-input" id="jm-apply-staff" type="number" min="1" value="1">
 </div>
-<label class="form-label">${de ? 'Plätze' : 'Üstleneceğim yer'}</label>
+<label class="form-label">${de ? 'Übernommene Plätze' : 'Üstleneceğim yer'}</label>
 <input class="form-input" id="jm-apply-units" type="number" min="1" max="${applyOpen}" value="${Math.max(1, Math.min(applyOpen || 1, 1))}">
 <div class="jm-hint">${de ? 'Offen für neue Bewerbungen' : 'Yeni başvuruya açık yer'}: ${applyOpen}</div>
 <textarea class="form-input" id="jm-apply-note" rows="2" placeholder="${de ? 'Kurze Notiz' : 'Kısa not'}"></textarea>
@@ -2059,11 +2077,11 @@ async function openJobDetail(jobPostId) {
       if (!mine.solo && !post.campaign_id) {
         const options = (Array.isArray(campaigns) ? campaigns : []).map((row) => `<option value="${_jmEsc(row.id)}">${_jmEsc(row.name || '')}</option>`).join('');
         camp = `<label class="form-label">${de ? 'Kampagne für das Team' : 'Ekibin göreceği kampanya'}</label>
-<select class="form-input" id="jm-bind-campaign"><option value="">${de ? 'Wählen' : 'Kampanya seçin'}</option>${options}</select>
+<select class="form-input" id="jm-bind-campaign"><option value="">${de ? 'Kampagne wählen' : 'Kampanya seçin'}</option>${options}</select>
 <button class="btn btn-ghost btn-sm" type="button" onclick="bindJobCampaign('${mine.id}')">${de ? 'Kampagne verbinden' : 'Kampanyayı bağla'}</button>
-<div class="jm-hint">${de ? 'Ohne Kampagne der Anzeige sucht der Admin hier eine. Danach sehen alle dieselbe Kampagne.' : 'İlanda kampanya yoksa kabul eden admin buradan seçer. Sonra herkes aynı kampanyayı görür.'}</div>`;
+<div class="jm-hint">${de ? 'Hat das Inserat keine Kampagne, wählt der annehmende Admin sie hier. Danach sehen alle dieselbe Kampagne.' : 'İlanda kampanya yoksa kabul eden admin buradan seçer. Sonra herkes aynı kampanyayı görür.'}</div>`;
       } else if (post.campaign_id) {
-        camp = `<div class="jm-hint">${de ? 'Kampagne der Anzeige. Nur Personal und Tempo, nichts anderes.' : 'İş ilanı kampanyası. Yalnız personel ve hız. Başka bir şey değişmez.'} ${_jmEsc((window._jmCampNames || {})[post.campaign_id] || '')}</div>
+        camp = `<div class="jm-hint">${de ? 'Kampagne des Inserats. Nur Personal und Tempo, sonst ändert sich nichts.' : 'İş ilanı kampanyası. Yalnız personel ve hız. Başka bir şey değişmez.'} ${_jmEsc((window._jmCampNames || {})[post.campaign_id] || '')}</div>
 <button class="btn btn-ghost btn-sm" type="button" onclick="jmOpenJobCampaign('${post.campaign_id}')">${de ? 'Kampagne öffnen' : 'Kampanyaya git'}</button>
 <div class="jm-kicker">${de ? 'QC-Aufnahme' : 'Kalite kaydı'}</div>
 <div id="jm-detail-recs" class="jm-slot-checks"><span class="jm-hint">${de ? 'Aufnahme wird geladen' : 'Kayıt yükleniyor'}</span></div>`;
@@ -2071,7 +2089,7 @@ async function openJobDetail(jobPostId) {
       action = `<div class="jm-apply">
 <div class="jm-note">${de ? 'Angenommen' : 'Kabul edildi'} · ${used}/${mine.requested_units}</div>
 ${camp}
-${room > 0 ? `<button class="btn btn-primary btn-sm" type="button" onclick="document.getElementById('jm-detail-modal')?.remove();openJobSubmissionModal('${post.id}')">${de ? 'Liefern' : 'Teslim gir'}</button>` : `<div class="jm-hint">${de ? 'Ihr Kontingent ist voll.' : 'Diliminiz doldu.'}</div>`}
+${room > 0 ? `<button class="btn btn-primary btn-sm" type="button" onclick="document.getElementById('jm-detail-modal')?.remove();openJobSubmissionModal('${post.id}')">${de ? 'Liefern' : 'Teslim gir'}</button>` : `<div class="jm-hint">${de ? 'Ihr Kontingent ist voll.' : 'Kontenjanınız doldu.'}</div>`}
 </div>`;
     }
   }
@@ -2126,7 +2144,7 @@ async function applyJobPost(jobPostId) {
   const staff = solo ? 1 : Number(document.getElementById('jm-apply-staff')?.value || 1);
   const units = Number(document.getElementById('jm-apply-units')?.value || 0);
   const note = String(document.getElementById('jm-apply-note')?.value || '').trim();
-  if (units <= 0) { toast('Yer sayısı gerekli', 'warn'); return; }
+  if (units <= 0) { toast(t('jm.apply.need_units'), 'warn'); return; }
   try {
     const res = await fetch(`${SB_URL}/rest/v1/rpc/apply_job_post`, {
       method: 'POST',
@@ -2140,11 +2158,11 @@ async function applyJobPost(jobPostId) {
       })
     });
     if (!res.ok) throw new Error(await res.text());
-    toast('Başvuru gönderildi', 'ok');
+    toast(t('jm.apply.sent'), 'ok');
     document.getElementById('jm-detail-modal')?.remove();
     await loadJobPosts();
   } catch (e) {
-    toast('Başvuru gönderilemedi: ' + (e.message || ''), 'err');
+    toast(t('jm.apply.send_fail') + ' ' + (e.message || ''), 'err');
   }
 }
 
@@ -2156,11 +2174,11 @@ async function reviewJobApplication(applicationId, accept) {
       body: JSON.stringify({ p_application_id: applicationId, p_accept: !!accept, p_note: null })
     });
     if (!res.ok) throw new Error(await res.text());
-    toast(accept ? 'Başvuru kabul edildi' : 'Başvuru reddedildi', 'ok');
+    toast(accept ? t('jm.apply.accepted') : t('jm.apply.rejected'), 'ok');
     document.getElementById('jm-detail-modal')?.remove();
     await loadJobPosts();
   } catch (e) {
-    toast('Başvuru güncellenemedi: ' + (e.message || ''), 'err');
+    toast(t('jm.apply.update_fail') + ' ' + (e.message || ''), 'err');
   }
 }
 
@@ -2174,11 +2192,11 @@ async function bindJobCampaign(applicationId) {
       body: JSON.stringify({ p_application_id: applicationId, p_campaign_id: campaignId })
     });
     if (!res.ok) throw new Error(await res.text());
-    toast('Kampanya bağlandı', 'ok');
+    toast(t('jm.camp.bound'), 'ok');
     document.getElementById('jm-detail-modal')?.remove();
     await loadJobPosts();
   } catch (e) {
-    toast('Kampanya bağlanamadı: ' + (e.message || ''), 'err');
+    toast(t('jm.camp.bind_fail') + ' ' + (e.message || ''), 'err');
   }
 }
 
@@ -2259,7 +2277,7 @@ async function loadJobMarketKpi() {
 
 function exportJobPolygon() {
   const text = document.getElementById('jm-polygon')?.value || '';
-  if (!text.trim()) { toast('Polygon yok', 'warn'); return; }
+  if (!text.trim()) { toast(t('jm.polygon.none'), 'warn'); return; }
   const blob = new Blob([text], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -2434,9 +2452,9 @@ async function jmGuestPersonnel(camp, userId, on) {
     camp.agent_campaigns = camp.agent_campaigns || [];
     if (on) camp.agent_campaigns.push({ agent_id: userId, campaign_id: camp.id, firm_id: firmId });
     else camp.agent_campaigns = camp.agent_campaigns.filter((row) => String(row.agent_id) !== String(userId));
-    toast('Personel kaydedildi', 'ok');
+    toast(t('jm.staff.saved'), 'ok');
   } catch (e) {
-    toast(e.message || 'Personel kaydedilemedi', 'err');
+    toast(e.message || t('jm.staff.save_fail'), 'err');
     if (typeof loadCampPersonnel === 'function') loadCampPersonnel();
   }
 }
@@ -2450,5 +2468,5 @@ async function jmToggleLocalQueue(campaignId, queueId) {
   await jmSaveLocalPref(campaignId, { paused_queue_ids: next });
   const camp = (campaigns || []).find((row) => row.id === campaignId);
   if (camp && typeof renderCampQueues === 'function') renderCampQueues(camp);
-  toast(current.includes(id) ? 'Kuyruk sende açıldı' : 'Kuyruk sende kapandı', 'ok');
+  toast(current.includes(id) ? t('jm.queue.on') : t('jm.queue.off'), 'ok');
 }

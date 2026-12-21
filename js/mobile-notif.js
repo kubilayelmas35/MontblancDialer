@@ -13,7 +13,7 @@ const MB_MOBILE_SIDE_LABEL = {
   pause: ['Mola', 'Pause'],
   busy: ['Meşgul', 'Belegt'],
   today: ['Bugün', 'Heute'],
-  hour: ['Bu saat', 'Stunde'],
+  hour: ['Bu saat', 'Diese Stunde'],
   off: ['Boş', 'Leer'],
 };
 const MB_MOBILE_COLORS = {
@@ -414,7 +414,7 @@ function mbMobilePaintChrome() {
   if (hint && on) {
     const de = typeof currentLang === 'string' && currentLang === 'de';
     hint.textContent = de
-      ? 'Nur für die Leitung. Die Zahlen stehen mittig. Die Schriftgröße bleibt, wie du sie wählst.'
+      ? 'Nur für die Leitung. Die Zahlen stehen mittig. Die Schriftgröße bleibt so, wie Sie sie wählen.'
       : 'Yalnız yöneticide. Sayılar ortaya dizilir. Yazı boyutu seçtiğin ölçüde kalır.';
   }
 }

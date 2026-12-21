@@ -83,8 +83,8 @@ function mbToggleLiveMenu(ev, agentId) {
   const isAi = typeof _supIsAiAgent === 'function' && _supIsAiAgent(aid);
   const watched = mbLiveAiWatchGet(aid);
   const aiBits = isAi ? `
-    ${item(watched ? say('İzlemeyi kaldır', 'Beobachtung aus') : say('İzleniyor işaretle', 'Als beobachtet'), say('YZ hattını işaretle', 'KI-Leitung markieren'), `mbLiveAiWatchToggle('${aid}');`)}
-    ${item(say('Not ekle', 'Notiz'), say('YZ için kısa not', 'Kurze Notiz zur KI'), `mbLiveAiWatchNote('${aid}');`)}
+    ${item(watched ? say('İzlemeyi kaldır', 'Beobachtung beenden') : say('İzleniyor işaretle', 'Als beobachtet markieren'), say('YZ hattını işaretle', 'KI-Leitung markieren'), `mbLiveAiWatchToggle('${aid}');`)}
+    ${item(say('Not ekle', 'Notiz hinzufügen'), say('YZ için kısa not', 'Kurze Notiz zur KI'), `mbLiveAiWatchNote('${aid}');`)}
     <div class="live-menu-gap"></div>` : '';
   const menu = document.createElement('div');
   menu.id = 'mb-live-menu';
@@ -193,7 +193,7 @@ async function mbCoachCall(agentId, role) {
       await mbSpyCall(agentId, role);
       return;
     }
-    toast(de ? 'Die Leitung dieser Anrufs ist noch nicht bereit' : 'Bu çağrının hat kimliği henüz yok', 'warn');
+    toast(de ? 'Die Leitung dieses Anrufs ist noch nicht bereit' : 'Bu çağrının hat kimliği henüz yok', 'warn');
     return;
   }
   if (window._mbCoachCall) {
@@ -224,9 +224,9 @@ async function mbCoachCall(agentId, role) {
   window._mbCoachExpect = null;
   const err = String(out?.error || '');
   if (err === 'line') {
-    toast(de ? 'Firmenleitung ist unvollständig' : 'Firma hat ayarı eksik', 'warn');
+    toast(de ? 'Die Leitungseinstellung der Firma ist unvollständig' : 'Firma hat ayarı eksik', 'warn');
   } else if (err === 'did') {
-    toast(de ? 'Kampagne hat keine Leitung' : 'Kampanyanın hattı yok', 'warn');
+    toast(de ? 'Die Kampagne hat keine Leitung' : 'Kampanyanın hattı yok', 'warn');
   } else {
     const detail = String(out?.detail || '');
     toast((de ? 'Beitritt fehlgeschlagen' : 'Katılım olmadı') + (detail ? `: ${detail}` : ''), 'err', 4200);
@@ -237,7 +237,7 @@ function mbCoachLabel(role) {
   const de = typeof currentLang !== 'undefined' && currentLang === 'de';
   if (role === 'whisper') return de ? 'Flüstern' : 'Fısıltı';
   if (role === 'barge') return de ? 'Beigetreten' : 'Katıldın';
-  return de ? 'Zuhören' : 'Dinliyorsun';
+  return de ? 'Sie hören mit' : 'Dinliyorsun';
 }
 
 // Asterisk ChanSpy: yöneticinin kendi hattı çalar; açık dinlemede mod tuşla değişir (4 dinle, 5 fısılda, 6 katıl).
@@ -268,7 +268,7 @@ async function mbSpyCall(agentId, role) {
     }
   }
   if (typeof telnyxReady !== 'undefined' && !telnyxReady) {
-    toast(de ? 'Deine Leitung ist nicht verbunden' : 'Önce kendi hattını bağla', 'warn');
+    toast(de ? 'Ihre Leitung ist nicht verbunden' : 'Önce kendi hattını bağla', 'warn');
     return;
   }
   window._mbCoachExpect = { role, agentId: String(agentId), until: Date.now() + 30000 };
@@ -288,7 +288,7 @@ async function mbSpyCall(agentId, role) {
       window._mbCoachExpect = null;
       if (live) { try { live.hangup(); } catch (e) {} }
       window._mbCoachCall = null;
-      toast(de ? 'Mithören kam nicht an. Ist deine Leitung verbunden?' : 'Dinleme bağlanamadı. Kendi hattın açık mı?', 'err', 5000);
+      toast(de ? 'Mithören kam nicht zustande. Ist Ihre Leitung verbunden?' : 'Dinleme bağlanamadı. Kendi hattın açık mı?', 'err', 5000);
     }, 8000);
     return;
   }
@@ -298,9 +298,9 @@ async function mbSpyCall(agentId, role) {
   const msg = {
     idle: de ? 'Mitarbeiter ist gerade nicht im Gespräch' : 'Temsilci şu an görüşmede değil',
     agent_ext: de ? 'Mitarbeiter hat keine Durchwahl' : 'Temsilcinin dahili hattı yok',
-    my_ext: de ? 'Du hast keine eigene Durchwahl' : 'Senin dahili hattın yok',
-    my_offline: de ? 'Deine Leitung ist nicht registriert. Seite neu laden und warten, bis die Leitung bereit ist.' : 'Kendi hattın santralde kayıtlı değil. Sayfayı yenile, hat hazır yazısını bekle.',
-    no_answer: de ? 'Deine Leitung hat nicht geklingelt. Seite neu laden und warten, bis die Leitung bereit ist.' : 'Hat çalmadı. Sayfayı yenile, hat hazır yazısını bekle, sonra tekrar Dinle.',
+    my_ext: de ? 'Sie haben keine eigene Durchwahl' : 'Senin dahili hattın yok',
+    my_offline: de ? 'Ihre Leitung ist nicht registriert. Laden Sie die Seite neu und warten Sie, bis die Leitung bereit ist.' : 'Kendi hattın santralde kayıtlı değil. Sayfayı yenile, hat hazır yazısını bekle.',
+    no_answer: de ? 'Ihre Leitung hat nicht geklingelt. Laden Sie die Seite neu, warten Sie, bis die Leitung bereit ist, und tippen Sie dann erneut auf Hören.' : 'Hat çalmadı. Sayfayı yenile, hat hazır yazısını bekle, sonra tekrar Dinle.',
     role: de ? 'Keine Berechtigung' : 'Bu işlem için yetkin yok',
     session: de ? 'Mitarbeiter nicht gefunden' : 'Temsilci bulunamadı',
   }[err];
@@ -373,18 +373,18 @@ function mbLiveAiWatchToggle(agentId) {
   const de = typeof currentLang !== 'undefined' && currentLang === 'de';
   if (typeof toast === 'function') {
     toast(map[id]
-      ? (de ? 'Als beobachtet markiert' : 'Izleniyor isaretlendi')
-      : (de ? 'Beobachtung entfernt' : 'Izleme kaldirildi'), 'ok');
+      ? (de ? 'Als beobachtet markiert' : 'İzleniyor olarak işaretlendi')
+      : (de ? 'Beobachtung entfernt' : 'İzleme kaldırıldı'), 'ok');
   }
 }
 
-function mbLiveAiWatchNote(agentId) {
+async function mbLiveAiWatchNote(agentId) {
   const id = String(agentId || '');
   if (!id) return;
   const map = mbLiveAiWatchMap();
   const prev = map[id]?.note || '';
   const de = typeof currentLang !== 'undefined' && currentLang === 'de';
-  const next = window.prompt(de ? 'Notiz zur KI-Leitung' : 'YZ hatti icin not', prev);
+  const next = await mbPrompt(de ? 'Notiz zur KI-Leitung' : 'YZ hattı için not', prev);
   if (next == null) return;
   map[id] = {
     at: Date.now(),
@@ -403,7 +403,7 @@ function mbLiveAiWatchBadge(agentId) {
   const de = typeof currentLang !== 'undefined' && currentLang === 'de';
   const tip = w.note
     ? (typeof escapeHtml === 'function' ? escapeHtml(w.note) : String(w.note).replace(/"/g, '&quot;'))
-    : (de ? 'Beobachtet' : 'Izleniyor');
+    : (de ? 'Beobachtet' : 'İzleniyor');
   const lab = de ? 'KI' : 'YZ';
   return `<span class="live-ai-watch" title="${tip}">${lab}</span>`;
 }

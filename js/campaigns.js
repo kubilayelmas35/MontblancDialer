@@ -778,7 +778,7 @@ const ncFirmSel = document.getElementById('nc-firm-id');
 if (ncFirmRow && ncFirmSel) {
 if (isSuperAdmin()) {
 ncFirmRow.style.display = '';
-ncFirmSel.innerHTML = '<option value="">Firma seçin...</option>' +
+ncFirmSel.innerHTML = `<option value="">${campEsc(campT('campx.firm.pick', 'Firma seçin…'))}</option>` +
 _allFirms.map(f=>`<option value="${f.id}" ${f.id===(_selectedFirmId||'')?'selected':''}>${f.name}</option>`).join('');
 } else {
 ncFirmRow.style.display = 'none';
@@ -981,9 +981,9 @@ ondrop="ncDropField(${i})"
 style="display:flex;align-items:center;gap:5px;padding:5px 7px;background:var(--bg-2);border:1px solid var(--border);border-radius:6px;cursor:grab;">
 <span style="color:var(--text-3);font-size:14px;cursor:grab;user-select:none;">⠿</span>
 <input type="checkbox" ${f.show?'checked':''} ${f.locked?'disabled':''}
-onchange="_ncFields[${i}].show=this.checked;updateCampPreview()" title="Göster/Gizle">
+onchange="_ncFields[${i}].show=this.checked;updateCampPreview()" title="${campEsc(campT('campx.fields.toggle', 'Göster/Gizle'))}">
 <input class="form-input" value="${ncLabelShown(f.label)}" style="flex:1;font-size:12px;padding:3px 7px;"
-oninput="_ncFields[${i}].label=ncLabelCanonical(this.value);updateCampPreview()" placeholder="Alan adı">
+oninput="_ncFields[${i}].label=ncLabelCanonical(this.value);updateCampPreview()" placeholder="${campEsc(campT('campx.fields.name_ph', 'Alan adı'))}">
 <select class="form-input" style="width:152px;flex-shrink:0;font-size:11px;padding:3px;"
 onchange="_ncFields[${i}].type=this.value;updateCampPreview()">
 <option value="text" ${f.type==='text'?'selected':''} data-tr="Metin" data-de="Text">Metin</option>
@@ -1039,7 +1039,7 @@ mbSaveFieldTemplates(tpls);
 }
 
 async function ncSaveTemplate() {
-const name = await mbPrompt('Şablon adı:', 'Varsayılan', 'Şablon Kaydet');
+const name = await mbPrompt(campT('campx.tpl.name', 'Şablon adı:'), campT('campx.tpl.default', 'Varsayılan'), campT('campx.tpl.save', 'Şablonu kaydet'));
 if (!name) return;
 const tpls = getFieldTemplates();
 tpls[name] = _ncFields.map(f=>({...f}));
@@ -1056,13 +1056,13 @@ const names = Object.keys(tpls);
 if (!names.length) { wrap.innerHTML = ''; return; }
 wrap.innerHTML = `
 <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-<span style="font-size:11px;color:var(--text-3);font-weight:700;">Şablon:</span>
+<span style="font-size:11px;color:var(--text-3);font-weight:700;">${campEsc(campT('campx.tpl.label', 'Şablon:'))}</span>
 <select class="form-input" id="nc-template-sel" style="font-size:11px;padding:3px 8px;max-width:150px;">
-<option value="">Seç...</option>
+<option value="">${campEsc(campT('campx.tpl.pick', 'Seçin…'))}</option>
 ${names.map(n=>`<option value="${n}">${n}</option>`).join('')}
 </select>
-<button class="btn btn-ghost btn-sm" onclick="ncLoadTemplate()" style="font-size:11px;">Yükle</button>
-<button class="btn btn-ghost btn-sm" onclick="ncDeleteTemplate()" style="font-size:11px;color:var(--red);">Sil</button>
+<button class="btn btn-ghost btn-sm" onclick="ncLoadTemplate()" style="font-size:11px;">${campEsc(campT('campx.tpl.load', 'Yükle'))}</button>
+<button class="btn btn-ghost btn-sm" onclick="ncDeleteTemplate()" style="font-size:11px;color:var(--red);">${campEsc(campT('camp.delete', 'Sil'))}</button>
 </div>`;
 }
 
@@ -1081,7 +1081,7 @@ toast(currentLang === 'de' ? `Vorlage „${name}“ geladen` : `"${name}" şablo
 async function ncDeleteTemplate() {
 const sel = document.getElementById('nc-template-sel');
 const name = sel?.value;
-if (!name || !(await mbConfirm(`"${name}" şablonu silinsin?`, 'Şablon Sil'))) return;
+if (!name || !(await mbConfirm(tReplace('campx.tpl.delete.ask', { name }), campT('campx.tpl.delete', 'Şablonu sil')))) return;
 const tpls = getFieldTemplates();
 delete tpls[name];
 saveFieldTemplates(tpls);
@@ -1100,7 +1100,7 @@ const el = document.getElementById('nc-preview');
 if (!el) return;
 const visible = _ncFields.filter(f => f.show);
 if (!visible.length) {
-el.innerHTML = '<div style="color:var(--text-3);text-align:center;padding:20px;font-size:12px;">Alan seçilmedi</div>';
+el.innerHTML = `<div style="color:var(--text-3);text-align:center;padding:20px;font-size:12px;">${campEsc(campT('campx.fields.none', 'Alan seçilmedi'))}</div>`;
 return;
 }
 const dePrev = typeof currentLang !== 'undefined' && currentLang === 'de';
@@ -1185,7 +1185,7 @@ if (row?.id) openCampDetail(row.id);
 async function toggleCampStatus(id, status) {
 const camp = (campaigns || []).find((c) => c.id === id);
 if (camp && typeof jmIsGuestCampaign === 'function' && jmIsGuestCampaign(camp)) {
-  toast('İş ilanı kampanyasının durumu değişmez', 'warn');
+  toast(campT('campx.job.status_locked', 'İş ilanı kampanyasının durumu değiştirilemez'), 'warn');
   return;
 }
 const ns = status==='active'?'paused':'active';
@@ -1198,7 +1198,7 @@ loadCampaigns({ force: true });
 async function deleteCampaign(id) {
 const camp = (campaigns || []).find((c) => c.id === id);
 if (camp && typeof jmIsGuestCampaign === 'function' && jmIsGuestCampaign(camp)) {
-  toast('İş ilanı kampanyası silinmez', 'warn');
+  toast(campT('campx.job.no_delete', 'İş ilanı kampanyası silinemez'), 'warn');
   return;
 }
 if (!(await mbConfirm(
@@ -1706,7 +1706,7 @@ async function saveCampIdentity() {
   const camp = campaigns.find((c) => c.id === currentCampId);
   if (!camp) return;
   if (typeof jmIsGuestCampaign === 'function' && jmIsGuestCampaign(camp)) {
-    toast('İş ilanı kampanyası değişmez', 'warn');
+    toast(campT('campx.job.locked', 'İş ilanı kampanyası değiştirilemez'), 'warn');
     return;
   }
   const nameEl = document.getElementById('cd-edit-name');

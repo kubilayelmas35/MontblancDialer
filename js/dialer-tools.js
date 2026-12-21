@@ -458,7 +458,7 @@ function mbFillIntegForms(cfg) {
     if (!el) return;
     const saved = value === MB_SAVED_SECRET;
     el.value = saved ? '' : value || '';
-    if (saved) el.placeholder = '•••••• kayıtlı';
+    if (saved) el.placeholder = typeof t === 'function' ? t('dial.x.secret_saved') : '•••••• kayıtlı';
   };
   set('s-google-key', line.google_key);
   set('s-tomtom-key', line.tomtom_key || (typeof DEFAULT_TOMTOM_KEY !== 'undefined' ? DEFAULT_TOMTOM_KEY : ''));
@@ -687,19 +687,19 @@ function isCallAllowed(dateStr, timeStr) {
   const holidayCheck = ch.holiday_check   !== false;
 
   if (day === 0 && !sunAllowed)
-    return {allowed:false, reason:'Pazar günü arama yapılamaz'};
+    return {allowed:false, reason:t('dial.x.cr_sunday')};
   if (isCustomHoliday(dateStr))
-    return {allowed:false, reason:'Özel tatil günü arama yapılamaz'};
+    return {allowed:false, reason:t('dial.x.cr_custom_holiday')};
   if (holidayCheck && isGermanHoliday(dateStr))
-    return {allowed:false, reason:'Tatil günü arama yapılamaz'};
+    return {allowed:false, reason:t('dial.x.cr_holiday')};
   if (day === 6) {
     if (!satAllowed)
-      return {allowed:false, reason:'Cumartesi arama yapılamaz'};
+      return {allowed:false, reason:t('dial.x.cr_saturday')};
     if (nowMin < toMin(satStart) || nowMin >= toMin(satEnd))
-      return {allowed:false, reason:`Cumartesi ${satStart}–${satEnd} arası arama yapılabilir`};
+      return {allowed:false, reason:tReplace('dial.x.cr_saturday_window', { start: satStart, end: satEnd })};
   } else if (day !== 0) {
     if (nowMin < toMin(wdStart) || nowMin >= toMin(wdEnd))
-      return {allowed:false, reason:`Sessizlik saati (${wdStart}–${wdEnd} arası arama yapılabilir)`};
+      return {allowed:false, reason:tReplace('dial.x.cr_quiet_hours', { start: wdStart, end: wdEnd })};
   }
   return {allowed:true};
 }
@@ -1651,7 +1651,7 @@ async function saveIncomingCallsSettings() {
     const oldDialer = oldSettings.dialer || {};
     const locked = !oldDialer.incoming_super_enabled;
     if (locked) {
-      toast(typeof t === 'function' ? t('dial.superadmin_incoming_locked') : 'Süper admin bu özelliği henüz açmadı', 'warn');
+      toast(typeof t === 'function' ? t('dial.x.superadmin_incoming_locked') : 'Süper admin bu özelliği henüz açmadı', 'warn');
       return;
     }
     const dialer = {
@@ -1817,7 +1817,7 @@ async function testToggleReady() {
   // Test modunda bile en az bir izinli/aktif kampanya olmadan arama başlamasın.
   const allowed = getAutoDialCampaignIds();
   if (!selectedCampId) { toast(typeof t === 'function' ? t('dial.pick_camp_first') : 'Önce kampanya seçin', 'err'); return; }
-  if (!allowed.length) { toast(typeof t === 'function' ? t('dial.activate_camps') : 'Önce en az bir kampanyayı aktif edin', 'err'); return; }
+  if (!allowed.length) { toast(typeof t === 'function' ? t('dial.x.activate_camps') : 'Önce en az bir kampanyayı aktif edin', 'err'); return; }
   if (dialerStatus === 'offline' || dialerStatus === 'break') {
     window._mbBreakHeld = false;
     window._mbManualHome = '';

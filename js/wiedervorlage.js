@@ -26,7 +26,7 @@ function wvCampName(id) {
 
 function wvAgentLabel(sel, id) {
   const opt = [...(sel?.options || [])].find((o) => o.value === id);
-  return String(opt?.textContent || '').replace(/\s*\(Ben\)\s*$/, '').trim();
+  return String(opt?.textContent || '').replace(/\s*\((Ben|ich)\)\s*$/, '').trim();
 }
 
 async function wvFillAgents() {
@@ -42,7 +42,7 @@ async function wvFillAgents() {
   const agents = await sb(`users?role=in.(agent,firm_admin,admin)&is_active=eq.true&select=id,name&order=name.asc${firmQ}`).catch(() => []);
   const keep = sel.value || '';
   sel.innerHTML = `<option value="">${wvEsc(wvSay('wv.all_agents', 'Tüm temsilciler'))}</option>` +
-    `<option value="${wvEsc(currentUser.id)}">${wvEsc(currentUser.name)} (Ben)</option>` +
+    `<option value="${wvEsc(currentUser.id)}">${wvEsc(currentUser.name)} (${wvEsc(wvSay('ctx.wv.me', 'Ben'))})</option>` +
     (agents || []).filter((a) => a.id !== currentUser.id).map((a) =>
       `<option value="${wvEsc(a.id)}">${wvEsc(a.name || a.id)}</option>`
     ).join('');
@@ -489,10 +489,10 @@ ${agentCell}
 <td style="font-size:11px;color:var(--text-2);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${wvEsc(w.notiz || '')}">${wvEsc(w.notiz || '—')}</td>
 <td>
 <div style="display:flex;gap:4px;align-items:center;">
-<button class="icon-btn" onclick="openWvEditModal('${w.id}')" title="Düzenle"><i class="ph ph-pencil-simple"></i></button>
+<button class="icon-btn" onclick="openWvEditModal('${w.id}')" title="${wvEsc(wvSay('cal.detail.edit', 'Düzenle'))}"><i class="ph ph-pencil-simple"></i></button>
 <button class="icon-btn" style="border-color:var(--green);color:var(--green);" onclick="wvMarkDone('${w.id}')" title="${wvEsc(wvSay('wv.called', 'Arandı'))}"><i class="ph ph-check"></i></button>
-<button class="icon-btn" style="border-color:var(--red);color:var(--red);" onclick="wvMarkOlumsuz('${w.id}')" title="Olumsuz"><i class="ph ph-trash"></i></button>
-<button class="icon-btn" style="border-color:var(--accent);color:var(--accent);" onclick="wvCallNow('${w.id}')" title="Ara"><i class="ph ph-phone"></i></button>
+<button class="icon-btn" style="border-color:var(--red);color:var(--red);" onclick="wvMarkOlumsuz('${w.id}')" title="${wvEsc(wvSay('ctx.wv.negative', 'Olumsuz işaretle'))}"><i class="ph ph-trash"></i></button>
+<button class="icon-btn" style="border-color:var(--accent);color:var(--accent);" onclick="wvCallNow('${w.id}')" title="${wvEsc(wvSay('wv.due.call', 'Ara'))}"><i class="ph ph-phone"></i></button>
 </div>
 </td>
 </tr>`;
@@ -501,7 +501,7 @@ ${agentCell}
 
 function openWvModal(prefill) {
   wvEditId = null;
-  document.getElementById('wv-form-title').textContent = 'Aranacak Ekle';
+  document.getElementById('wv-form-title').textContent = wvSay('ctx.wv.add', 'Aranacak ekle');
   document.getElementById('wv-name').value = prefill?.nachname||prefill?.first_name&&prefill?.last_name?`${prefill.first_name} ${prefill.last_name}`.trim():prefill?.first_name||'';
   document.getElementById('wv-tel').value = prefill?.phone||prefill?.telefon||'';
   document.getElementById('wv-tel2').value = prefill?.phone2||prefill?.telefon2||'';
@@ -522,7 +522,7 @@ function openWvEditModal(id) {
   const w = (wvList||[]).find(x => x.id === id);
   if (!w) return;
   wvEditId = id;
-  document.getElementById('wv-form-title').textContent = 'Aranacak Düzenle';
+  document.getElementById('wv-form-title').textContent = wvSay('ctx.wv.edit', 'Aranacağı düzenle');
   document.getElementById('wv-name').value = w.nachname||'';
   document.getElementById('wv-tel').value = w.telefon||'';
   document.getElementById('wv-tel2').value = w.telefon2||'';
@@ -585,7 +585,7 @@ async function saveWv() {
 }
 
 async function wvMarkOlumsuz(id) {
-  if (!window.confirm(wvSay('wv.confirm_negative', 'Bu kayıt olumsuz işaretlensin mi?'))) return;
+  if (!(await mbConfirm(wvSay('wv.confirm_negative', 'Bu kayıt olumsuz işaretlensin mi?')))) return;
   try {
     await sb(`wiedervorlage?id=eq.${id}`, { method: 'PATCH', prefer: 'return=minimal', body: JSON.stringify({ durum: 'olumsuz' }) });
     await refreshWvList();
@@ -850,12 +850,12 @@ function checkWvReminders() {
       const key = `${w.id}:15`;
       if (_wvPing.has(key)) return;
       _wvPing.add(key);
-      const soonText = `${w.nachname || '?'} — ${min} dk sonra aranacak`;
+      const soonText = wvSay('ctx.wv.soon', '{name} — {n} dk sonra aranacak').replace('{name}', w.nachname || '?').replace('{n}', String(min));
       toast(soonText, 'ok', 6000);
       if (typeof opsCue === 'function') opsCue('soon');
       if (typeof opsRememberNotice === 'function') {
         const soonColor = typeof opsSoundEntry === 'function' ? opsSoundEntry('soon').color : '#64748b';
-        opsRememberNotice('15 dk kala', soonText, soonColor, 'wv');
+        opsRememberNotice(wvSay('ctx.wv.soon_title', '15 dk kala'), soonText, soonColor, 'wv');
       }
     });
   }

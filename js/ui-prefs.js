@@ -1172,7 +1172,7 @@ function mbPaintTypeDeviceToggle() {
       hint.setAttribute('data-de', live === 'mobile'
         ? 'Mobileinstellungen — gelten jetzt auf diesem Gerät.'
         : 'Mobileinstellungen — gelten auf Telefon / schmalem Bildschirm.');
-      hint.textContent = hint.getAttribute('data-tr');
+      hint.textContent = hint.getAttribute(typeof currentLang !== 'undefined' && currentLang === 'de' ? 'data-de' : 'data-tr');
     } else {
       hint.setAttribute('data-tr', live === 'desktop'
         ? 'Masaüstü ayarları düzenleniyor — bu ekranda hemen uygulanır.'
@@ -1180,7 +1180,7 @@ function mbPaintTypeDeviceToggle() {
       hint.setAttribute('data-de', live === 'desktop'
         ? 'Desktop-Einstellungen — gelten jetzt auf diesem Bildschirm.'
         : 'Desktop-Einstellungen — gelten auf breitem Bildschirm.');
-      hint.textContent = hint.getAttribute('data-tr');
+      hint.textContent = hint.getAttribute(typeof currentLang !== 'undefined' && currentLang === 'de' ? 'data-de' : 'data-tr');
     }
   }
 }

@@ -40,7 +40,7 @@ const MB_PAGES = [
   { key: 'maasim', label: 'Maaşım', roles: ['agent', 'qc', 'field_agent', 'super_admin', 'admin', 'firm_admin'] },
   { key: 'performansim', label: 'Performansım', roles: ['agent', 'qc', 'field_agent', 'super_admin', 'admin', 'firm_admin'] },
   { key: 'export', label: 'Dışa aktarım', roles: ['super_admin', 'admin', 'firm_admin'] },
-  { key: 'performance', label: 'Personel performans', roles: ['super_admin', 'admin', 'firm_admin'] },
+  { key: 'performance', label: 'Personel performansı', roles: ['super_admin', 'admin', 'firm_admin'] },
   { key: 'supervisor', label: 'Canlı ekran', roles: ['super_admin', 'admin', 'firm_admin'] },
   { key: 'jobmarket', label: 'İş platformu', roles: ['super_admin', 'admin', 'firm_admin'] },
   { key: 'fieldops', label: 'Saha operasyon', roles: ['super_admin', 'admin', 'firm_admin'] },
@@ -76,7 +76,53 @@ const BUILTIN_ROLES = MB_ROLES.map((role) => ({
   perms: MB_PAGES.filter((page) => page.inPerms !== false && page.roles.includes(role.key)).map((page) => page.key),
 }));
 
-const ALL_PAGES = MB_PAGES.filter((page) => page.inPerms !== false).map((page) => ({ key: page.key, label: page.label }));
+const MB_PAGE_LABEL_KEYS = {
+  dashboard: 'uix.page.dashboard',
+  campaigns: 'uix.page.campaigns',
+  queues: 'uix.page.queues',
+  callhistory: 'uix.page.callhistory',
+  stats: 'uix.page.stats',
+  agents: 'uix.page.agents',
+  firms: 'uix.page.firms',
+  spend: 'uix.page.spend',
+  firmdesk: 'uix.page.firmdesk',
+  diagnose: 'uix.page.diagnose',
+  settings: 'uix.page.settings',
+  takvim: 'uix.page.takvim',
+  toplanti: 'uix.page.toplanti',
+  randevular: 'uix.page.randevular',
+  qc: 'uix.page.qc',
+  wiedervorlage: 'uix.page.wiedervorlage',
+  blacklist: 'uix.page.blacklist',
+  field: 'uix.page.field',
+  myhistory: 'uix.page.myhistory',
+  leave: 'uix.page.leave',
+  attendance: 'uix.page.attendance',
+  competition: 'uix.page.competition',
+  muhasebe: 'uix.page.muhasebe',
+  maasim: 'uix.page.maasim',
+  performansim: 'uix.page.performansim',
+  export: 'uix.page.export',
+  performance: 'uix.page.performance',
+  supervisor: 'uix.page.supervisor',
+  jobmarket: 'uix.page.jobmarket',
+  fieldops: 'uix.page.fieldops',
+};
+
+function mbPageLabel(page) {
+  const k = MB_PAGE_LABEL_KEYS[page?.key];
+  if (k && typeof t === 'function') {
+    const s = t(k);
+    if (s && s !== k) return s;
+  }
+  return page?.label || page?.key || '';
+}
+
+const ALL_PAGES = MB_PAGES.filter((page) => page.inPerms !== false).map((page) => ({
+  key: page.key,
+  get label() { return mbPageLabel(page); },
+  set label(v) { page.label = v; },
+}));
 
 function mbRoleLabel(role) {
   const key = String(role || '');

@@ -95,8 +95,8 @@ function mbDashScopeLine(role) {
     return firm?.name || mbDashTr('Seçili firma', 'Gewählte Firma');
   }
   if (role === 'firm') return mbDashTr('Kendi firman', 'Eigene Firma');
-  if (role === 'qc') return mbDashTr('Firmanın Kalite kontrol kuyruğu', 'QC-Warteschlange der Firma');
-  if (role === 'field') return mbDashTr('Sana atanan saha görevleri', 'Dir zugewiesene Außentermine');
+  if (role === 'qc') return mbDashTr('Firmanın kalite kontrol kuyruğu', 'QC-Warteschlange der Firma');
+  if (role === 'field') return mbDashTr('Sana atanan saha görevleri', 'Ihnen zugewiesene Außentermine');
   return mbDashTr('Kendi aramaların', 'Eigene Anrufe');
 }
 
@@ -505,10 +505,10 @@ function mbDashPaintPills(ops) {
   host.innerHTML = [
     pill('open', mbDashTr('Açık kampanya', 'Offene Kampagne'), ops.open),
     pill('ring', mbDashTr('Çalıyor', 'Klingelt'), ops.ringing),
-    pill('target', mbDashTr('Hedef hat', 'Zielleitung'), ops.target),
-    pill('wait', mbDashTr('Hatta', 'In der Leitung'), ops.onCall),
+    pill('target', mbDashTr('Hedef hat', 'Ziel-Leitungen'), ops.target),
+    pill('wait', mbDashTr('Hatta', 'Im Gespräch'), ops.onCall),
     pill('pool', mbDashTr('Kuyrukta bekleyen', 'In der Warteschlange'), ops.pool),
-    pill('abandon', mbDashTr('Bağlanamadan kapanan', 'Ohne Verbindung'), ops.abandon),
+    pill('abandon', mbDashTr('Bağlanamadan kapanan', 'Ohne Verbindung beendet'), ops.abandon),
   ].join('');
   mbDashPaintLiveSpeeds(ops);
 }
@@ -562,7 +562,7 @@ function mbDashAlertBox(items) {
 function mbDashBehindAlert(done, daily) {
   const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
   if (!(hour >= 14 && daily > 0 && done < daily * 0.4)) return '';
-  return mbDashAlertRow('behind', `${mbDashTr('Gün hedefinin gerisinde', 'Tagesziel liegt zurück')} · ${done} / ${daily}`);
+  return mbDashAlertRow('behind', `${mbDashTr('Gün hedefinin gerisinde', 'Hinter dem Tagesziel')} · ${done} / ${daily}`);
 }
 
 function mbDashAlertHtml(ops, goals, todayAppts) {
@@ -577,7 +577,7 @@ function mbDashAlertHtml(ops, goals, todayAppts) {
     items.push(mbDashAlertRow('empty-more', `${empty.length} ${mbDashTr('kampanyada aranacak kalmadı', 'Kampagnen ohne Kontakte')}`, `mbDashOpenPage('campaigns')`));
   }
   if (ops.ready > 0 && ops.target === 0) {
-    items.push(mbDashAlertRow('pace', mbDashTr('Hazır temsilci var, hedef hat 0', 'Mitarbeiter bereit, Zielleitung 0'), `mbDashOpenPage('campaigns')`));
+    items.push(mbDashAlertRow('pace', mbDashTr('Hazır temsilci var, hedef hat 0', 'Mitarbeiter bereit, Ziel-Leitungen 0'), `mbDashOpenPage('campaigns')`));
   }
   items.push(mbDashBehindAlert(todayAppts, goals?.daily));
   return mbDashAlertBox(items);
@@ -739,7 +739,7 @@ async function mbDashRankInner(logs, ff, usersReady, from, to) {
     const rate = row.calls ? Math.round((row.appt / row.calls) * 100) : 0;
     const min = Math.floor(row.talk / 60);
     const width = Math.round((row.calls / maxCalls) * 100);
-    return `<button type="button" class="dash-camp" onclick="mbDashOpenAgent('${row.id}')"><span class="dash-camp-name">${mbDashEsc(names[row.id] || row.id.slice(0, 8))}</span><b>${row.appt}</b><span class="dash-meter"><i style="width:${width}%;background:#34d399"></i></span><small>${row.calls} ${mbDashTr('arama', 'Anrufe')} · ${min}dk · %${rate}</small></button>`;
+    return `<button type="button" class="dash-camp" onclick="mbDashOpenAgent('${row.id}')"><span class="dash-camp-name">${mbDashEsc(names[row.id] || row.id.slice(0, 8))}</span><b>${row.appt}</b><span class="dash-meter"><i style="width:${width}%;background:#34d399"></i></span><small>${row.calls} ${mbDashTr('arama', 'Anrufe')} · ${min}${mbDashTr('dk', ' Min')} · %${rate}</small></button>`;
   }).join('');
   const scroll = rows.length > 3 ? ' dash-camps-scroll' : '';
   return `<div class="dash-camps${scroll}">${body}</div>`;
@@ -750,7 +750,7 @@ function mbSyncRankTitle() {
   const title = body?.closest('.dash-brief-card')?.querySelector('.card-title > span');
   if (!title) return;
   const n = body.querySelectorAll('.dash-camp').length;
-  const base = mbDashTr('Temsilci sırası', 'Mitarbeiterliste');
+  const base = mbDashTr('Temsilci sırası', 'Mitarbeiter-Rangliste');
   title.textContent = n > 3 ? `${base} · ${n}` : base;
 }
 
@@ -761,7 +761,7 @@ async function mbDashNextBlock(ff, agentQ) {
     sb(`appointments?select=id,nachname,telefonnummer,termin_tarih&termin_tarih=gte.${today}T00:00:00&order=termin_tarih.asc&limit=5${ff}${agentQ}`).catch(() => []),
   ]);
   const cbRows = (callbacks || []).map((row) => `<div class="dash-mini-row is-link" onclick="mbDashOpenPage('wiedervorlage')"><span>${mbDashEsc(row.nachname || row.telefon || '—')}</span><b>${mbDashWhen(row.termin_zaman)}</b></div>`).join('')
-    || `<div class="dash-mini-row">${mbDashTr('Bekleyen geri arama yok', 'Keine Rückrufe')}</div>`;
+    || `<div class="dash-mini-row">${mbDashTr('Bekleyen geri arama yok', 'Keine offenen Rückrufe')}</div>`;
   const apRows = (appts || []).map((row) => `<div class="dash-mini-row is-link" onclick="mbDashOpenPage('takvim')"><span>${mbDashEsc(row.nachname || row.telefonnummer || '—')}</span><b>${mbDashWhen(row.termin_tarih)}</b></div>`).join('')
     || `<div class="dash-mini-row">${mbDashTr('Yaklaşan randevu yok', 'Keine anstehenden Termine')}</div>`;
   return mbDashCard(
@@ -783,11 +783,11 @@ async function mbDashMyRank(ff) {
   });
   const mine = bag[currentUser?.id] || 0;
   if (!mine) {
-    return mbDashCard(mbDashTr('Senin sıran', 'Dein Platz'), `<div class="dash-mini-row">${mbDashTr('Bugün henüz randevun yok', 'Heute noch kein Termin')}</div>`, '', '', 'mine');
+    return mbDashCard(mbDashTr('Senin sıran', 'Ihr Platz'), `<div class="dash-mini-row">${mbDashTr('Bugün henüz randevun yok', 'Heute noch kein Termin')}</div>`, '', '', 'mine');
   }
   const higher = Object.values(bag).filter((n) => n > mine).length;
   const place = higher + 1;
-  return mbDashCard(mbDashTr('Senin sıran', 'Dein Platz'), `<div class="dash-mini-row"><span>${mbDashTr('Bugün randevuda', 'Heute bei Terminen')}</span><b>${place}. ${mbDashTr('sıradasın', 'Platz')}</b></div>`, '', '', 'mine');
+  return mbDashCard(mbDashTr('Senin sıran', 'Ihr Platz'), `<div class="dash-mini-row"><span>${mbDashTr('Bugün randevuda', 'Heute bei Terminen')}</span><b>${place}. ${mbDashTr('sıradasın', 'Platz')}</b></div>`, '', '', 'mine');
 }
 
 async function mbDashQcBlock(ff) {
@@ -798,11 +798,11 @@ async function mbDashQcBlock(ff) {
     sb(`call_logs?select=id,phone,qc_at,qc_result&qc_at=not.is.null${mine}&order=qc_at.desc&limit=5${ff}`).catch(() => []),
   ]);
   const waitRows = (waiting || []).map((row) => `<div class="dash-mini-row is-link" onclick="mbDashOpenPage('qc')"><span>${mbDashEsc(row.nachname || row.telefonnummer || '—')}</span><b>${mbDashWhen(row.termin_tarih)}</b></div>`).join('')
-    || `<div class="dash-mini-row">${mbDashTr('Bekleyen Kalite kontrol yok', 'Keine offene QC')}</div>`;
+    || `<div class="dash-mini-row">${mbDashTr('Bekleyen kalite kontrol yok', 'Keine offene QC')}</div>`;
   const doneRows = (closed || []).map((row) => `<div class="dash-mini-row is-link" onclick="mbDashOpenPage('qc')"><span>${mbDashEsc(row.phone || '—')}</span><b>${mbDashEsc(row.qc_result || '—')} · ${mbDashWhen(row.qc_at)}</b></div>`).join('')
-    || `<div class="dash-mini-row">${mbDashTr('Henüz kapattığın Kalite kontrol yok', 'Noch keine abgeschlossene QC')}</div>`;
-  return mbDashCard(`${mbDashTr('Bekleyen Kalite kontrol', 'Offene QC')} · ${pending == null ? '—' : pending}`, waitRows, '', '', 'qc-wait')
-    + mbDashCard(mbDashTr('Senin kapattıkların', 'Von dir abgeschlossen'), doneRows, '', '', 'qc-done');
+    || `<div class="dash-mini-row">${mbDashTr('Henüz kapattığın kalite kontrol yok', 'Noch keine abgeschlossene QC')}</div>`;
+  return mbDashCard(`${mbDashTr('Bekleyen kalite kontrol', 'Offene QC')} · ${pending == null ? '—' : pending}`, waitRows, '', '', 'qc-wait')
+    + mbDashCard(mbDashTr('Senin kapattıkların', 'Von Ihnen abgeschlossen'), doneRows, '', '', 'qc-done');
 }
 
 function mbDashLabel(valueId, text) {
@@ -889,7 +889,7 @@ async function mbDashFieldBlock(rangeKey, from, to) {
     <span>${mbDashTr('Sahada', 'Vor Ort')} ${count('in_progress')}</span>
     <span>${mbDashTr('Bu aralıkta bitti', 'Im Zeitraum erledigt')} ${doneInRange}</span>
   </div>`;
-  return mbDashCard(mbDashTr('Saha görevlerin', 'Deine Außentermine'), summary + list, '', '', 'field');
+  return mbDashCard(mbDashTr('Saha görevlerin', 'Ihre Außentermine'), summary + list, '', '', 'field');
 }
 
 async function mbDashDeltas(logs, ff, agentQ, rangeKey, from, to) {
@@ -1088,7 +1088,7 @@ async function loadDashBrief(ctx) {
     const calls = document.getElementById('stat-lbl-calls');
     if (calls) calls.textContent = mbDashTr('Kalite kontrol kayıtları', 'QC-Einträge');
     const apptLbl = document.getElementById('d-appt')?.closest('.stat-card')?.querySelector('.stat-lbl');
-    if (apptLbl) apptLbl.textContent = mbDashTr('Kapanan Kalite kontrol', 'Abgeschlossene QC');
+    if (apptLbl) apptLbl.textContent = mbDashTr('Kapanan kalite kontrol', 'Abgeschlossene QC');
   }
   if (!host.querySelector('.dash-brief')) {
     host.innerHTML = `<div class="dash-brief-scope">${mbDashEsc(scopeText)}</div><div class="mb-empty-hint">${mbDashTr('Yükleniyor...', 'Laden...')}</div>`;
@@ -1147,7 +1147,7 @@ async function loadDashBrief(ctx) {
       : mbDashTr('Açık kampanyalar', 'Offene Kampagnen');
     parts.push(mbDashCard(campTitle, mbDashCampInner(liveLogs, ops), '', 'dash-camp-body', 'camps'));
     const rankInner = ready ? await mbDashRankInner(liveLogs, ff, await usersP, from, to) : `<div class="dash-mini-row">${mbDashTr('Yükleniyor...', 'Laden...')}</div>`;
-    parts.push(mbDashCard(mbDashTr('Temsilci sırası', 'Mitarbeiterliste'), rankInner, '', 'dash-rank-body', 'rank'));
+    parts.push(mbDashCard(mbDashTr('Temsilci sırası', 'Mitarbeiter-Rangliste'), rankInner, '', 'dash-rank-body', 'rank'));
   }
   if (qcHtml) parts.push(qcHtml);
   if (role !== 'agent') parts.push(mbDashCard(role === 'qc' ? mbDashTr('Kalite kontrol sonuçları', 'QC-Ergebnisse') : mbDashTr('Arama sonuçları', 'Anrufergebnisse'), mbDashOutcomeHtml(liveLogs), '', 'dash-out-body', 'out'));

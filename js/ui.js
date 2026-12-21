@@ -417,9 +417,9 @@ function mbSyncSettingsTabs() {
   const sub = document.getElementById('settings-role-sub');
   if (sub) {
     const copy = {
-      staff: ['Tema, renk, maskot ve kendi bildirim sesin.', 'Thema, Farbe, Maskottchen und dein eigener Hinweiston.'],
-      firm: ['Firmanın iletişimi, kalitesi, takvimi, hedefi, mesaisi ve sahası. Fiyat ve hat süper adminde.', 'Kommunikation, Qualität, Kalender, Ziel, Schicht und Feld der Firma. Tarif und Leitung liegen beim Superadmin.'],
-      super: ['Tüm ayarlar, hat ve sistem. Fiyat Firmalar sayfasında, firmanın Ücret düğmesinde.', 'Alle Einstellungen, Leitung und System. Der Tarif steht bei Firmen, Knopf Tarif.'],
+      staff: ['Tema, renk, maskot ve kendi bildirim sesin.', 'Thema, Farbe, Maskottchen und Ihr eigener Hinweiston.'],
+      firm: ['Firmanın iletişimi, kalitesi, takvimi, hedefi, mesaisi ve sahası. Fiyat ve hat süper adminde.', 'Kommunikation, Qualität, Kalender, Ziel, Schicht und Außendienst der Firma. Tarif und Leitungen verwaltet der Super-Admin.'],
+      super: ['Tüm ayarlar, hat ve sistem. Fiyat Firmalar sayfasında, firmanın Ücret düğmesinde.', 'Alle Einstellungen, Leitungen und System. Den Tarif finden Sie unter Firmen, Schaltfläche „Tarif“ der Firma.'],
     }[tier];
     sub.dataset.tr = copy[0];
     sub.dataset.de = copy[1];
@@ -610,7 +610,7 @@ async function loadAppointmentResultsSettings() {
   }
   const fid = getActiveFirmId() || currentUser?.firm_id;
   if (!fid) {
-    wrap.innerHTML = `<div style="font-size:12px;color:var(--text-3);padding:8px 0;">Randevu sonuçlarını görmek için firma seçin.</div>`;
+    wrap.innerHTML = `<div style="font-size:12px;color:var(--text-3);padding:8px 0;">${_uiEsc(t('uix.res.need_firm'))}</div>`;
     const bosHost = document.getElementById('s-bos-color-row');
     if (bosHost) bosHost.innerHTML = '';
     return;
@@ -635,15 +635,15 @@ function renderAppointmentResultRows(rows) {
         <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="7" r="1.4"/><circle cx="15" cy="7" r="1.4"/><circle cx="9" cy="12" r="1.4"/><circle cx="15" cy="12" r="1.4"/><circle cx="9" cy="17" r="1.4"/><circle cx="15" cy="17" r="1.4"/></svg>
       </button>
       <div class="form-row">
-        <label class="form-label">Sonuç tipi</label>
+        <label class="form-label">${_uiEsc(t('uix.res.type'))}</label>
         <select class="form-input" id="ar-type-${i}" onchange="syncAppointmentResultLabel(${i})">
-          <option value="qc_bekleniyor" ${r.key==='qc_bekleniyor'?'selected':''}>Kalite kontrol bekliyor</option>
-          <option value="basarili" ${r.key==='basarili'?'selected':''}>Başarılı</option>
-          <option value="basarisiz" ${r.key==='basarisiz'?'selected':''}>Başarısız</option>
-          <option value="beklemede" ${r.key==='beklemede'?'selected':''}>Beklemede</option>
-          <option value="ulasilamadi" ${r.key==='ulasilamadi'?'selected':''}>Ulaşılamadı</option>
-          <option value="iptal" ${r.key==='iptal'?'selected':''}>İptal</option>
-          <option value="__custom" ${!['qc_bekleniyor','basarili','basarisiz','beklemede','ulasilamadi','iptal'].includes(r.key)?'selected':''}>Özel ad</option>
+          <option value="qc_bekleniyor" ${r.key==='qc_bekleniyor'?'selected':''}>${_uiEsc(t('res.qc_bekleniyor'))}</option>
+          <option value="basarili" ${r.key==='basarili'?'selected':''}>${_uiEsc(t('res.basarili'))}</option>
+          <option value="basarisiz" ${r.key==='basarisiz'?'selected':''}>${_uiEsc(t('res.basarisiz'))}</option>
+          <option value="beklemede" ${r.key==='beklemede'?'selected':''}>${_uiEsc(t('res.beklemede'))}</option>
+          <option value="ulasilamadi" ${r.key==='ulasilamadi'?'selected':''}>${_uiEsc(t('res.ulasilamadi'))}</option>
+          <option value="iptal" ${r.key==='iptal'?'selected':''}>${_uiEsc(t('res.iptal'))}</option>
+          <option value="__custom" ${!['qc_bekleniyor','basarili','basarisiz','beklemede','ulasilamadi','iptal'].includes(r.key)?'selected':''}>${_uiEsc(t('uix.res.custom'))}</option>
         </select>
       </div>
       <div class="form-row"><label class="form-label" data-tr="Görünen ad" data-de="Anzeigename">${nameLabel}</label><div class="ar-lang"><input class="form-input" id="ar-label-${i}" placeholder="TR" value="${_uiEsc(pair.tr)}"><input class="form-input" id="ar-label-de-${i}" placeholder="DE" value="${_uiEsc(pair.de)}"></div></div>
@@ -655,8 +655,8 @@ function renderAppointmentResultRows(rows) {
           <span class="ar-grad-bar"></span>
         </div>
       </div>
-      <label class="ar-move"><input type="checkbox" id="ar-move-${i}" ${r.auto_move_down?'checked':''}> Otomatik alta taşı</label>
-      <button class="btn btn-ghost btn-sm" type="button" onclick="removeAppointmentResultRow(${i})">Sil</button>
+      <label class="ar-move"><input type="checkbox" id="ar-move-${i}" ${r.auto_move_down?'checked':''}> ${_uiEsc(t('uix.res.auto_down'))}</label>
+      <button class="btn btn-ghost btn-sm" type="button" onclick="removeAppointmentResultRow(${i})">${_uiEsc(t('uix.res.remove'))}</button>
     </div>
   `;
   }).join('');
@@ -673,8 +673,8 @@ function renderBosSlotColor(tk) {
   const storedFrom = /^#[0-9A-Fa-f]{6}$/.test(String(tk?.bos_color_from || '').trim()) ? String(tk.bos_color_from).trim() : '';
   host.innerHTML = `<div class="ar-row ar-row-bos">
     <span class="ar-grip" aria-hidden="true"></span>
-    <div class="form-row"><label class="form-label">Sonuç tipi</label><input class="form-input" value="${_uiEsc(say('qc.color.bos'))}" disabled></div>
-    <div class="form-row"><label class="form-label">Görünen ad</label><input class="form-input" value="${_uiEsc(say('cal.filter.empty'))}" disabled></div>
+    <div class="form-row"><label class="form-label">${_uiEsc(say('uix.res.type'))}</label><input class="form-input" value="${_uiEsc(say('qc.color.bos'))}" disabled></div>
+    <div class="form-row"><label class="form-label">${_uiEsc(say('uix.res.name'))}</label><input class="form-input" value="${_uiEsc(say('cal.filter.empty'))}" disabled></div>
     <div class="form-row ar-colors">
       <label class="form-label">${_uiEsc(say('qc.color.pair'))}</label>
       <div class="ar-grad">
@@ -1286,7 +1286,7 @@ window.addEventListener('message', (e) => {
 if (!e.data?.type) return;
 if (e.data.type === 'TAKVIM_BOOKED') {
 closeTakvimPopup();
-toast('🗓️ Randevu takvime kaydedildi ✓', 'ok');
+toast(typeof t === 'function' ? t('uix.takvim.booked') : '🗓️ Randevu takvime kaydedildi ✓', 'ok');
 if (currentContact && dialerStatus === 'on_call') {
 selectedOutcome = 'appointment';
 const map = {appointment:'.ob-appointment'};

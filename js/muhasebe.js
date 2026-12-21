@@ -384,7 +384,7 @@ async function loadMuhasebePage() {
   if (isSuperAdmin() && !fid) {
     if (noAccess) {
       noAccess.style.display = '';
-      noAccess.textContent = 'Muhasebe için firma seçin.';
+      noAccess.textContent = t('muhx.pick_firm');
     }
     if (main) main.style.display = 'none';
     return;
@@ -394,7 +394,7 @@ async function loadMuhasebePage() {
   const periodInput = document.getElementById('muhasebe-period');
   if (periodInput) periodInput.lang = (typeof currentLang !== 'undefined' && currentLang === 'de') ? 'de' : 'tr';
   if (sub) {
-    sub.textContent = 'Maaş, prim, kesinti, müşteri ve bordro yönetimi';
+    sub.textContent = t('muhx.sub');
   }
 
   const period = _mGetPeriod();
@@ -424,7 +424,7 @@ async function testFxRateNow() {
   const rate = await _getMonthFxRate(fid, ym, Number(rules.exchange_rate || 1), rules);
   const rateInput = document.getElementById('pr-rate');
   if (rateInput) rateInput.value = String(Number(rate || 1));
-  toast(currentLang === 'de' ? `Kurs aktualisiert: 1 EUR = ${_mFmt(rate)} TRY` : `Kur güncellendi: 1 EUR = ${_mFmt(rate)} TRY`, 'ok');
+  toast(currentLang === 'de' ? `Wechselkurs aktualisiert: 1 EUR = ${_mFmt(rate)} TRY` : `Kur güncellendi: 1 EUR = ${_mFmt(rate)} TRY`, 'ok');
   updatePayrollPreview();
 }
 
@@ -445,8 +445,8 @@ function setMuhasebeTab(tab) {
   const ct = document.getElementById('muh-personel-card-title');
   const cs = document.getElementById('muh-personel-card-sub');
   if (ex) ex.style.display = '';
-  if (ct) ct.textContent = 'Aylık personel muhasebesi';
-  if (cs) cs.textContent = 'Baz maaş, prim, kesintiler, manuel ekleme/kesme, ödenen/kalan';
+  if (ct) ct.textContent = t('muhx.staff_title');
+  if (cs) cs.textContent = t('muhx.staff_sub');
 }
 
 async function loadMaasimPage() {
@@ -463,7 +463,7 @@ async function loadMaasimPage() {
   if (isSuperAdmin() && !fid) {
     if (noAccess) {
       noAccess.style.display = '';
-      noAccess.textContent = 'Firma seçin.';
+      noAccess.textContent = t('muhx.need_firm');
     }
     if (main) main.style.display = 'none';
     return;
@@ -502,14 +502,14 @@ async function loadPerformansimPage() {
     if (isSuperAdmin() && !fid) {
       if (noAccess) {
         noAccess.style.display = '';
-        noAccess.textContent = 'Firma seçin.';
+        noAccess.textContent = t('muhx.need_firm');
       }
       if (main) main.style.display = 'none';
       return;
     }
     if (noAccess) noAccess.style.display = 'none';
     if (main) main.style.display = 'flex';
-    if (sub) sub.textContent = 'Seçili ay randevu ve çağrı özeti';
+    if (sub) sub.textContent = t('muhx.perf_sub');
     const period = _mGetPeriod();
     const rules = await loadFirmPayrollRules(fid);
     const liveRate = await _getMonthFxRate(fid, period, Number(rules.exchange_rate || 1), rules);
@@ -525,7 +525,7 @@ async function loadPerformansimPage() {
     const host = document.getElementById('muh-agent-perf-wrap');
     if (host) {
       host.style.display = '';
-      host.innerHTML = `<div class="card" style="padding:14px;color:var(--red);font-size:13px;">Performans verisi yüklenemedi: ${_uiEsc(e?.message || 'bilinmeyen hata')}</div>`;
+      host.innerHTML = `<div class="card" style="padding:14px;color:var(--red);font-size:13px;">${_mEsc(t('muhx.perf_fail'))} ${_uiEsc(e?.message || t('ui.unknown_error'))}</div>`;
     }
     if (typeof toast === 'function') toast('Performansım yüklenemedi: ' + (e?.message || ''), 'err');
   }
@@ -586,20 +586,20 @@ function renderPayrollTierRows(type, rows) {
     ${safe.map((r, i) => `<div style="display:grid;grid-template-columns:90px 90px 1fr ${type==='bonus'?'170px ':''}90px auto;gap:6px;align-items:end;">
       <div><label class="form-label">Min</label><input class="form-input" type="number" id="pr-${type}-min-${i}" value="${Number(r.min||0)}" oninput="updatePayrollPreview()"></div>
       <div><label class="form-label">Max</label><input class="form-input" type="number" id="pr-${type}-max-${i}" value="${Number(r.max||0)}" oninput="updatePayrollPreview()"></div>
-      <div><label class="form-label">${type==='bonus'?'Kademe Primi':'Net Maaş'}</label><input class="form-input" type="number" step="0.01" id="pr-${type}-amount-${i}" value="${Number(r.amount||0)}" oninput="updatePayrollPreview()"></div>
-      ${type==='bonus' ? `<div><label class="form-label">Prim tipi</label>
+      <div><label class="form-label">${type==='bonus'?t('muhx.tier.bonus_amt'):t('muhx.tier.net_salary')}</label><input class="form-input" type="number" step="0.01" id="pr-${type}-amount-${i}" value="${Number(r.amount||0)}" oninput="updatePayrollPreview()"></div>
+      ${type==='bonus' ? `<div><label class="form-label">${t('muhx.tier.calc')}</label>
         <select class="form-input" id="pr-${type}-calc-${i}" onchange="updatePayrollPreview()">
-          <option value="fixed" ${(r.calc_type||'fixed')==='fixed'?'selected':''}>Sabit</option>
-          <option value="per_appointment" ${(r.calc_type||'fixed')==='per_appointment'?'selected':''}>Randevu Başı</option>
+          <option value="fixed" ${(r.calc_type||'fixed')==='fixed'?'selected':''}>${t('muh.cat.fixed')}</option>
+          <option value="per_appointment" ${(r.calc_type||'fixed')==='per_appointment'?'selected':''}>${t('muh.cat.per')}</option>
         </select>
       </div>` : ''}
-      <div><label class="form-label">Para</label>
+      <div><label class="form-label">${t('muh.cur')}</label>
         <select class="form-input" id="pr-${type}-currency-${i}" onchange="updatePayrollPreview()">
           <option value="EUR" ${String(r.currency||'EUR').toUpperCase()==='EUR'?'selected':''}>EUR</option>
           <option value="TRY" ${String(r.currency||'').toUpperCase()==='TRY'?'selected':''}>TRY</option>
         </select>
       </div>
-      <button class="btn btn-ghost btn-sm" type="button" onclick="removePayrollTierRow('${type}',${i})">Sil</button>
+      <button class="btn btn-ghost btn-sm" type="button" onclick="removePayrollTierRow('${type}',${i})">${t('muh.del')}</button>
     </div>`).join('')}
   </div>`;
   wrap.dataset.count = String(safe.length);
@@ -656,7 +656,7 @@ function updatePayrollPreview() {
   const revenue = success * revenuePerSuccess;
   const matrah = Math.max(0, revenue - net);
   const companyTax = gov ? 0 : matrah * (taxRate / 100);
-  out.innerHTML = `Başarılı: <b>${success}</b> · Baz(Net): <b>${_mFmt(salary)} ${currency}</b> · Prim: <b>${_mFmt(bonus)} ${currency}</b> · Personel Hakedişi: <b>${_mFmt(net)} ${currency}</b> · Şirket Geliri: <b>${_mFmt(revenue)} ${currency}</b> · Şirket Vergisi: <b>${_mFmt(companyTax)} ${currency}</b><div style="margin-top:4px;font-size:11px;color:var(--text-3);">Prim tipi: Sabit = kademeye girince tek tutar. Randevu başı = her kademedeki randevu kendi tutarıyla toplanır.</div>`;
+  out.innerHTML = `${t('muh.success')}: <b>${success}</b> · ${t('muhx.pv.base')}: <b>${_mFmt(salary)} ${currency}</b> · ${t('muh.bonus')}: <b>${_mFmt(bonus)} ${currency}</b> · ${t('muhx.pv.staff_net')}: <b>${_mFmt(net)} ${currency}</b> · ${t('muhx.pv.revenue')}: <b>${_mFmt(revenue)} ${currency}</b> · ${t('muh.tax')}: <b>${_mFmt(companyTax)} ${currency}</b><div style="margin-top:4px;font-size:11px;color:var(--text-3);">${t('muhx.pv.hint')}</div>`;
 }
 
 async function savePayrollRules() {
@@ -740,7 +740,7 @@ function renderCustomerRateTable(rules) {
   const fid = muhasebeFirmId();
   const customers = (window._customersCacheByFirm[fid] || []).filter(c => c?.id);
   if (!customers.length) {
-    box.innerHTML = `<div style="padding:10px;color:var(--text-3);">Önce müşteri ekleyin.</div>`;
+    box.innerHTML = `<div style="padding:10px;color:var(--text-3);">${t('muhx.cust.add_first')}</div>`;
     box.dataset.count = '0';
     return;
   }
@@ -750,18 +750,18 @@ function renderCustomerRateTable(rules) {
     ${rows.map((r, i) => `
       <div style="display:grid;grid-template-columns:1fr 150px 90px auto;gap:8px;align-items:end;">
         <div class="form-row">
-          <label class="form-label">Müşteri</label>
+          <label class="form-label">${t('muhx.cust.col')}</label>
           <select class="form-input" id="mcr-customer-${i}">
             ${customers.map(c => `<option value="${c.id}" ${c.id === r.customer_id ? 'selected' : ''}>${_mEsc(c.name)}</option>`).join('')}
           </select>
         </div>
-        <div class="form-row"><label class="form-label">Onaylı Randevu Geliri</label><input class="form-input" id="mcr-amount-${i}" type="number" step="0.01" value="${Number(r.amount || 0)}"></div>
-        <div class="form-row"><label class="form-label">Para</label><select class="form-input" id="mcr-currency-${i}"><option value="EUR" ${String(r.currency || 'EUR').toUpperCase() === 'EUR' ? 'selected' : ''}>EUR</option><option value="TRY" ${String(r.currency || '').toUpperCase() === 'TRY' ? 'selected' : ''}>TRY</option></select></div>
-        <button class="btn btn-ghost btn-sm" type="button" onclick="removeCustomerRateRow(${i})">Sil</button>
+        <div class="form-row"><label class="form-label">${t('muhx.cust.rate')}</label><input class="form-input" id="mcr-amount-${i}" type="number" step="0.01" value="${Number(r.amount || 0)}"></div>
+        <div class="form-row"><label class="form-label">${t('muh.cur')}</label><select class="form-input" id="mcr-currency-${i}"><option value="EUR" ${String(r.currency || 'EUR').toUpperCase() === 'EUR' ? 'selected' : ''}>EUR</option><option value="TRY" ${String(r.currency || '').toUpperCase() === 'TRY' ? 'selected' : ''}>TRY</option></select></div>
+        <button class="btn btn-ghost btn-sm" type="button" onclick="removeCustomerRateRow(${i})">${t('muh.del')}</button>
       </div>
     `).join('')}
-    <div style="font-size:11px;color:var(--text-3);">Müşteriye özel satır yoksa genel "Başarılı randevu gelir tutarı" kullanılır.</div>
-    <div><button class="btn btn-ghost btn-sm" type="button" onclick="addCustomerRateRow()">+ Tarife ekle</button></div>
+    <div style="font-size:11px;color:var(--text-3);">${t('muhx.cust.rate_hint')}</div>
+    <div><button class="btn btn-ghost btn-sm" type="button" onclick="addCustomerRateRow()">${t('muhx.cust.add_rate')}</button></div>
   </div>`;
   box.dataset.count = String(rows.length);
 }
@@ -810,7 +810,9 @@ function _muhPaintFxBanner(rate, source, dateStr) {
   const metaEl = document.getElementById('muh-fx-meta');
   if (rateEl) rateEl.textContent = n > 0 ? `1 € = ${_mFmt(n)} ₺` : '1 € = — ₺';
   const raw = source || '';
-  const src = raw === 'live' ? (de ? 'Live-Kurs' : 'canlı kur') : (raw || (de ? 'manuell' : 'manuel'));
+  const src = raw === 'live'
+    ? (de ? 'Live-Kurs' : 'canlı kur')
+    : (raw === 'manuel' || !raw ? (de ? 'manuell' : 'manuel') : (raw === 'özel API' ? (de ? 'Eigene API' : 'özel API') : raw));
   const tip = `${src} · ${dateStr || '—'}`;
   if (metaEl) metaEl.textContent = tip;
   const banner = document.getElementById('muh-fx-banner');
@@ -976,25 +978,25 @@ async function renderMuhasebeCustomers() {
     const rows = list || [];
     window._customersCacheByFirm[fid] = rows.filter(r => r.is_active);
     if (!rows.length) {
-      box.innerHTML = `<div style="color:var(--text-3);padding:10px;">Müşteri yok</div>`;
+      box.innerHTML = `<div style="color:var(--text-3);padding:10px;">${t('muhx.cust.none')}</div>`;
       return;
     }
     box.innerHTML = `<div class="tbl-wrap"><table><thead><tr>
-      <th>Müşteri</th><th>Kod</th><th>Durum</th><th>Not</th><th>İşlem</th>
+      <th>${t('muhx.cust.col')}</th><th>${t('muhx.cust.code')}</th><th>${t('muhx.col.status')}</th><th>${t('muhx.col.note')}</th><th>${t('muhx.col.action')}</th>
     </tr></thead><tbody>${
       rows.map(r => `<tr>
         <td>${_mEsc(r.name)}</td>
         <td>${_mEsc(r.code || '—')}</td>
-        <td>${r.is_active ? '<span class="muh-badge ok">Aktif</span>' : '<span class="muh-badge warn">Pasif</span>'}</td>
+        <td>${r.is_active ? `<span class="muh-badge ok">${t('muhx.active')}</span>` : `<span class="muh-badge warn">${t('muhx.passive')}</span>`}</td>
         <td>${_mEsc(r.notes || '—')}</td>
         <td>
-          <button class="btn btn-ghost btn-sm" onclick="toggleMuhasebeCustomer('${r.id}',${!r.is_active})">${r.is_active ? 'Pasif' : 'Aktif'}</button>
-          <button class="btn btn-ghost btn-sm" style="color:var(--red);" onclick="deleteMuhasebeCustomer('${r.id}')">Sil</button>
+          <button class="btn btn-ghost btn-sm" onclick="toggleMuhasebeCustomer('${r.id}',${!r.is_active})">${r.is_active ? t('muhx.set_passive') : t('muhx.set_active')}</button>
+          <button class="btn btn-ghost btn-sm" style="color:var(--red);" onclick="deleteMuhasebeCustomer('${r.id}')">${t('muh.del')}</button>
         </td>
       </tr>`).join('')
     }</tbody></table></div>`;
   } catch (e) {
-    box.innerHTML = `<div style="color:var(--red);padding:10px;">Hata: ${_mEsc(e.message)}</div>`;
+    box.innerHTML = `<div style="color:var(--red);padding:10px;">${t('ui.error_prefix')}${_mEsc(e.message)}</div>`;
   }
 }
 
@@ -1036,12 +1038,12 @@ async function toggleMuhasebeCustomer(id, toActive) {
 
 async function deleteMuhasebeCustomer(id) {
   if (!isMuhasebeAdmin()) return;
-  if (!(await mbConfirm('Müşteri silinsin mi?', 'Müşteri Sil'))) return;
+  if (!(await mbConfirm(t('muhx.cust.del_ask'), t('muhx.cust.del_title')))) return;
   try {
     await sb(`customers?id=eq.${id}`, { method: 'DELETE', prefer: 'return=minimal' });
     await renderMuhasebeCustomers();
   } catch (e) {
-    toast('Silinemedi: ' + e.message, 'err');
+    toast(t('muhx.del_fail') + ' ' + e.message, 'err');
   }
 }
 
@@ -1302,10 +1304,10 @@ function renderMaasimSummary(row, rules) {
   if (Number(row.officePay) || Number(row.officeDays)) {
     lines.push(line(t('muh.office'), `${money(row.officePay)} · ${_mFmt(row.officeDays)} ${de ? 'Tage' : 'gün'}`));
   }
-  if (Number(row.manualAdd)) lines.push(line(de ? 'Manuell plus' : 'Manuel ekleme', money(row.manualAdd)));
-  if (Number(row.manualDeduct)) lines.push(line(de ? 'Manuell minus' : 'Manuel kesinti', money(row.manualDeduct)));
-  if (Number(row.latePenalty)) lines.push(line(de ? 'Verspätung' : 'Geç kalma', `${money(row.latePenalty)} · ${row.lateCount}`));
-  if (Number(row.leavePenalty)) lines.push(line(de ? 'Urlaub über Kontingent' : 'İzin aşımı', money(row.leavePenalty)));
+  if (Number(row.manualAdd)) lines.push(line(de ? 'Manueller Zuschlag' : 'Manuel ekleme', money(row.manualAdd)));
+  if (Number(row.manualDeduct)) lines.push(line(de ? 'Manueller Abzug' : 'Manuel kesinti', money(row.manualDeduct)));
+  if (Number(row.latePenalty)) lines.push(line(de ? 'Abzug Verspätung' : 'Geç kalma', `${money(row.latePenalty)} · ${row.lateCount}`));
+  if (Number(row.leavePenalty)) lines.push(line(de ? 'Urlaubsüberschreitung' : 'İzin aşımı', money(row.leavePenalty)));
   if (Number(row.sgkCost)) lines.push(line(t('muh.sgk'), money(row.sgkCost)));
   const acts = isMuhasebeAdmin() ? `<div class="maa-acts">
     <button class="btn btn-ghost btn-sm" type="button" onclick="openPayCategoryMonths('${row.user_id}')">${_mEsc(t('muh.cat.col'))}</button>
@@ -1342,16 +1344,16 @@ function renderMuhasebeSummaryCards(rows, rules) {
   const v = (n) => _mFmt(_mViewAmt(n, rules));
   _mPaintCurToggle();
   box.innerHTML = `
-    <div class="stat-card"><div class="stat-lbl">Gelir (${cur})</div><div class="stat-val">${v(totalRevenue)}</div><div class="stat-meta">${sum.success} başarılı randevu</div></div>
-    <div class="stat-card"><div class="stat-lbl">Baz Maaş (${cur})</div><div class="stat-val">${v(sum.base)}</div></div>
-    <div class="stat-card stat-green"><div class="stat-lbl">Prim (${cur})</div><div class="stat-val">${v(sum.bonus)}</div></div>
+    <div class="stat-card"><div class="stat-lbl">${_mEsc(t('muh.income'))} (${cur})</div><div class="stat-val">${v(totalRevenue)}</div><div class="stat-meta">${_mEsc(tReplace('muhx.sum.success_n', { n: sum.success }))}</div></div>
+    <div class="stat-card"><div class="stat-lbl">${_mEsc(t('muh.cat.base'))} (${cur})</div><div class="stat-val">${v(sum.base)}</div></div>
+    <div class="stat-card stat-green"><div class="stat-lbl">${_mEsc(t('muh.bonus'))} (${cur})</div><div class="stat-val">${v(sum.bonus)}</div></div>
     <div class="stat-card"><div class="stat-lbl">${_mEsc(t('muh.office'))} (${cur})</div><div class="stat-val">${v(sum.office)}</div></div>
     <div class="stat-card"><div class="stat-lbl">${_mEsc(t('muh.sgk'))} (${cur})</div><div class="stat-val">${v(sum.sgk)}</div></div>
-    <div class="stat-card stat-red"><div class="stat-lbl">Toplam Kesinti (${cur})</div><div class="stat-val">${v(sum.pen)}</div></div>
-    <div class="stat-card"><div class="stat-lbl">Şirket Vergisi (${cur})</div><div class="stat-val">${v(companyTax)}</div><div class="stat-meta">Matrah: ${v(taxBase)} ${cur}</div></div>
-    <div class="stat-card stat-blue"><div class="stat-lbl">Hakediş (${cur})</div><div class="stat-val">${v(sum.pay)}</div></div>
-    <div class="stat-card stat-purple"><div class="stat-lbl">Kalan (${cur})</div><div class="stat-val">${v(sum.rem)}</div><div class="stat-meta">Ödenen: ${v(sum.paid)} ${cur}</div></div>
-    <div class="stat-card"><div class="stat-lbl">Net Kar (${cur})</div><div class="stat-val" style="color:${netProfit>=0?'var(--green)':'var(--red)'}">${v(netProfit)}</div>${pack ? `<div class="stat-meta">${_mEsc(t('muh.profit_same'))}</div>` : ''}</div>
+    <div class="stat-card stat-red"><div class="stat-lbl">${_mEsc(t('muhx.sum.total_cut'))} (${cur})</div><div class="stat-val">${v(sum.pen)}</div></div>
+    <div class="stat-card"><div class="stat-lbl">${_mEsc(t('muh.tax'))} (${cur})</div><div class="stat-val">${v(companyTax)}</div><div class="stat-meta">${_mEsc(t('muh.tax_base'))}: ${v(taxBase)} ${cur}</div></div>
+    <div class="stat-card stat-blue"><div class="stat-lbl">${_mEsc(t('muh.net'))} (${cur})</div><div class="stat-val">${v(sum.pay)}</div></div>
+    <div class="stat-card stat-purple"><div class="stat-lbl">${_mEsc(t('muh.left'))} (${cur})</div><div class="stat-val">${v(sum.rem)}</div><div class="stat-meta">${_mEsc(t('muh.paid'))}: ${v(sum.paid)} ${cur}</div></div>
+    <div class="stat-card"><div class="stat-lbl">${_mEsc(t('muh.profit'))} (${cur})</div><div class="stat-val" style="color:${netProfit>=0?'var(--green)':'var(--red)'}">${v(netProfit)}</div>${pack ? `<div class="stat-meta">${_mEsc(t('muh.profit_same'))}</div>` : ''}</div>
   `;
 }
 
@@ -1371,16 +1373,16 @@ function renderMuhasebeFinancePanels(rows, rules) {
   const taxBox = document.getElementById('muh-tax-summary');
   if (incomeBox) {
     incomeBox.innerHTML = `<div style="display:grid;grid-template-columns:repeat(3,minmax(180px,1fr));gap:10px;">
-      <div class="stat-card"><div class="stat-lbl">Toplam Gelir (${cur})</div><div class="stat-val">${_mFmt(totals.rev)}</div></div>
-      <div class="stat-card"><div class="stat-lbl">Toplam Hakediş (${cur})</div><div class="stat-val">${_mFmt(totals.pay)}</div></div>
-      <div class="stat-card"><div class="stat-lbl">Ödenen (${cur})</div><div class="stat-val">${_mFmt(totals.paid)}</div></div>
+      <div class="stat-card"><div class="stat-lbl">${_mEsc(t('muhx.fin.revenue'))} (${cur})</div><div class="stat-val">${_mFmt(totals.rev)}</div></div>
+      <div class="stat-card"><div class="stat-lbl">${_mEsc(t('muhx.fin.net'))} (${cur})</div><div class="stat-val">${_mFmt(totals.pay)}</div></div>
+      <div class="stat-card"><div class="stat-lbl">${_mEsc(t('muh.paid'))} (${cur})</div><div class="stat-val">${_mFmt(totals.paid)}</div></div>
     </div>`;
   }
   if (taxBox) {
     taxBox.innerHTML = `<div style="display:grid;grid-template-columns:repeat(3,minmax(180px,1fr));gap:10px;">
-      <div class="stat-card"><div class="stat-lbl">Vergi Matrahı (${cur})</div><div class="stat-val">${_mFmt(taxBase)}</div></div>
-      <div class="stat-card"><div class="stat-lbl">Şirket Vergisi (${cur})</div><div class="stat-val">${_mFmt(tax)}</div></div>
-      <div class="stat-card"><div class="stat-lbl">Vergi Sonrası Kar (${cur})</div><div class="stat-val">${_mFmt(profit)}</div></div>
+      <div class="stat-card"><div class="stat-lbl">${_mEsc(t('muh.tax_base'))} (${cur})</div><div class="stat-val">${_mFmt(taxBase)}</div></div>
+      <div class="stat-card"><div class="stat-lbl">${_mEsc(t('muh.tax'))} (${cur})</div><div class="stat-val">${_mFmt(tax)}</div></div>
+      <div class="stat-card"><div class="stat-lbl">${_mEsc(t('muhx.fin.after_tax'))} (${cur})</div><div class="stat-val">${_mFmt(profit)}</div></div>
     </div>`;
   }
 }
@@ -1389,7 +1391,7 @@ function renderMuhasebeRowsTable(rows, rules) {
   const wrap = _mPayrollTableWrap();
   if (!wrap) return;
   if (!rows.length) {
-    wrap.innerHTML = `<div style="padding:20px;color:var(--text-3);">Bu dönemde kayıt yok.</div>`;
+    wrap.innerHTML = `<div style="padding:20px;color:var(--text-3);">${t('muhx.no_period')}</div>`;
     return;
   }
   const admin = isMuhasebeAdmin();
@@ -1398,15 +1400,15 @@ function renderMuhasebeRowsTable(rows, rules) {
   const roleOf = (role) => (typeof firmRoleLabel === 'function' ? firmRoleLabel(role) : (role || ''));
   const meta = (text) => (text ? `<span class="muh-meta"> · ${_mEsc(text)}</span>` : '');
   wrap.innerHTML = `<div class="muh-pay-note">${_mEsc(t('muh.pay_note'))} ${cur}</div><table class="muh-pay-table"><thead><tr>
-    <th>Personel</th><th>${_mEsc(t('muh.cat.col'))}</th><th>Başarılı</th><th>Baz</th><th>Prim</th><th>${_mEsc(t('muh.office'))}</th><th>${_mEsc(t('muh.sgk'))}</th><th>Geç</th><th>İzin</th>
-    <th>Manuel</th><th>Hakediş</th><th>Ödenen</th><th>Kalan</th>${admin ? '<th></th>' : ''}
+    <th>${_mEsc(t('muh.person'))}</th><th>${_mEsc(t('muh.cat.col'))}</th><th>${_mEsc(t('muh.success'))}</th><th>${_mEsc(t('muh.base'))}</th><th>${_mEsc(t('muh.bonus'))}</th><th>${_mEsc(t('muh.office'))}</th><th>${_mEsc(t('muh.sgk'))}</th><th>${_mEsc(t('muhx.col.late'))}</th><th>${_mEsc(t('muhx.col.leave'))}</th>
+    <th>${_mEsc(t('muhx.col.manual'))}</th><th>${_mEsc(t('muh.net'))}</th><th>${_mEsc(t('muh.paid'))}</th><th>${_mEsc(t('muh.left'))}</th>${admin ? '<th></th>' : ''}
   </tr></thead><tbody>${
     rows.map(r => {
       const manualNet = r.manualAdd - r.manualDeduct;
       const manualClass = manualNet > 0 ? 'ok' : (manualNet < 0 ? 'err' : '');
-      const officeMeta = Number(r.officeDays) ? `${_mFmt(r.officeDays)} gün` : '';
-      const lateMeta = Number(r.lateCount) ? `${r.lateCount} kez` : '';
-      const leaveMeta = Number(r.leaveOverflow) ? `${_mFmt(r.leaveOverflow)} gün` : '';
+      const officeMeta = Number(r.officeDays) ? tReplace('muhx.n_days', { n: _mFmt(r.officeDays) }) : '';
+      const lateMeta = Number(r.lateCount) ? tReplace('muhx.n_times', { n: r.lateCount }) : '';
+      const leaveMeta = Number(r.leaveOverflow) ? tReplace('muhx.n_days', { n: _mFmt(r.leaveOverflow) }) : '';
       return `<tr>
         <td><span class="muh-pay-person"><strong>${_mEsc(r.user_name)}</strong><span class="muh-meta">${_mEsc(roleOf(r.role))}</span></span></td>
         <td>${_mEsc(r.categoryName || '—')}</td>
@@ -1424,9 +1426,9 @@ function renderMuhasebeRowsTable(rows, rules) {
         ${admin ? `<td><div class="muh-row-acts">
           <button class="btn btn-ghost btn-sm" onclick="openPayCategoryMonths('${r.user_id}')">${_mEsc(t('muh.cat.col'))}</button>
           <button class="btn btn-ghost btn-sm" onclick="setPayrollOfficeDays('${r.user_id}')">${_mEsc(t('muh.office_days'))}</button>
-          <button class="btn btn-ghost btn-sm" onclick="openPayrollOverride('${r.user_id}')">Özel</button>
+          <button class="btn btn-ghost btn-sm" onclick="openPayrollOverride('${r.user_id}')">${_mEsc(t('muhx.btn.override'))}</button>
           <button class="btn btn-ghost btn-sm" onclick="addPayrollAdjustment('${r.user_id}')">${_mEsc(t('muh.adj.btn'))}</button>
-          <button class="btn btn-ghost btn-sm" onclick="savePayrollPayment('${r.user_id}')">Ödeme</button>
+          <button class="btn btn-ghost btn-sm" onclick="savePayrollPayment('${r.user_id}')">${_mEsc(t('muhx.btn.payment'))}</button>
         </div></td>` : ''}
       </tr>`;
     }).join('')
@@ -1457,14 +1459,14 @@ async function openPayrollOverride(uid) {
   const fid = muhasebeFirmId();
   const rows = await sb(`payroll_employee_overrides?firm_id=eq.${fid}&user_id=eq.${uid}&select=*`).catch(() => []);
   const cur = rows?.[0] || {};
-  const noTermin = await mbConfirm('Bu personel randevu yapmıyor olarak işaretlensin mi?', 'Personel Tipi');
-  const base = await mbPrompt('Baz maaş özel ayarı (boş bırak = varsayılan)', cur.base_salary_amount ?? '', 'Kişiye Özel Ayar');
+  const noTermin = await mbConfirm(t('muhx.ovr.no_termin'), t('muhx.ovr.type_title'));
+  const base = await mbPrompt(t('muhx.ovr.base'), cur.base_salary_amount ?? '', t('muhx.ovr.title'));
   if (base === null) return;
-  const tax = await mbPrompt('Vergi % özel ayarı (boş bırak = varsayılan)', cur.tax_rate_percent ?? '', 'Kişiye Özel Ayar');
+  const tax = await mbPrompt(t('muhx.ovr.tax'), cur.tax_rate_percent ?? '', t('muhx.ovr.title'));
   if (tax === null) return;
-  const mode = await mbPrompt('Maaş modu (net / gross_minimum)', cur.base_salary_mode || '', 'Kişiye Özel Ayar');
+  const mode = await mbPrompt(t('muhx.ovr.mode'), cur.base_salary_mode || '', t('muhx.ovr.title'));
   if (mode === null) return;
-  const notes = await mbPrompt('Not', cur.notes || '', 'Kişiye Özel Ayar');
+  const notes = await mbPrompt(t('muhx.col.note'), cur.notes || '', t('muhx.ovr.title'));
   if (notes === null) return;
   const body = {
     firm_id: fid,
@@ -1560,7 +1562,7 @@ async function savePayrollPayment(uid) {
   if (!isMuhasebeAdmin()) return;
   const row = (window._muhasebeRows || []).find(r => r.user_id === uid);
   if (!row) return;
-  const amountIn = await mbPrompt(`Ödenen tutar (${row.currency})`, String(row.paidAmount || 0), 'Ödeme');
+  const amountIn = await mbPrompt(tReplace('muhx.pay.prompt', { cur: row.currency }), String(row.paidAmount || 0), t('muhx.btn.payment'));
   if (amountIn === null) return;
   const amount = Number(amountIn);
   if (isNaN(amount) || amount < 0) return;
@@ -1593,13 +1595,18 @@ async function savePayrollPayment(uid) {
   }
 }
 
+function _mExportHead() {
+  return ['period', 'person', 'role', 'success', 'base', 'bonus', 'late', 'leave', 'manual_add', 'manual_cut', 'tax', 'net', 'paid', 'left', 'currency']
+    .map((k) => t(`muhx.csv.${k}`));
+}
+
 function exportMuhasebeCsv() {
   const rows = window._muhasebeRows || [];
   if (!rows.length) {
     toast('Dışa aktarılacak satır yok', 'warn');
     return;
   }
-  const h = ['Dönem', 'Personel', 'Rol', 'Başarılı', 'Baz', 'Prim', 'GeçKalmaKes', 'IzinKes', 'ManuelEkle', 'ManuelKes', 'Vergi', 'Hakediş', 'Ödenen', 'Kalan', 'ParaBirimi'];
+  const h = _mExportHead();
   const esc = v => {
     const s = String(v ?? '');
     return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
@@ -1629,7 +1636,7 @@ function exportMuhasebeXlsx() {
     toast('XLSX kütüphanesi bulunamadı', 'err');
     return;
   }
-  const head = ['Dönem', 'Personel', 'Rol', 'Başarılı', 'Baz', 'Prim', 'GeçKalmaKes', 'IzinKes', 'ManuelEkle', 'ManuelKes', 'Vergi', 'Hakediş', 'Ödenen', 'Kalan', 'ParaBirimi'];
+  const head = _mExportHead();
   const aoa = [head];
   rows.forEach(r => aoa.push([r.ym, r.user_name, r.role, r.success, r.baseSalary, r.bonus, r.latePenalty, r.leavePenalty, r.manualAdd, r.manualDeduct, r.taxAmount, r.netPayable, r.paidAmount, r.remaining, r.currency]));
   const ws = XLSX.utils.aoa_to_sheet(aoa);

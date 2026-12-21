@@ -118,7 +118,7 @@ errEl.textContent = (typeof t === 'function' ? t('login.err.bad') : (currentLang
 errEl.style.display = 'block';
 btn.disabled = false;
 if (_lbl) _lbl.textContent = (typeof t === 'function' ? t('login.btn') : 'Giriş Yap');
-else btn.textContent = 'Giriş Yap';
+else btn.textContent = (typeof t === 'function' ? t('login.btn') : 'Giriş Yap');
 return;
 }
 const u = data[0];
@@ -127,7 +127,7 @@ errEl.textContent = (typeof t === 'function' ? t('login.err.conn') : 'Bağlantı
 errEl.style.display = 'block';
 btn.disabled = false;
 if (_lbl) _lbl.textContent = (typeof t === 'function' ? t('login.btn') : 'Giriş Yap');
-else btn.textContent = 'Giriş Yap';
+else btn.textContent = (typeof t === 'function' ? t('login.btn') : 'Giriş Yap');
 return;
 }
 if (remember) saveLoginRemember(email, pass);
@@ -156,7 +156,7 @@ errEl.textContent = (typeof t === 'function' ? t('login.err.conn') : 'Bağlantı
 errEl.style.display = 'block';
 btn.disabled = false;
 if (_lbl) _lbl.textContent = (typeof t === 'function' ? t('login.btn') : 'Giriş Yap');
-else btn.textContent = 'Giriş Yap';
+else btn.textContent = (typeof t === 'function' ? t('login.btn') : 'Giriş Yap');
 }
 }
 
@@ -420,7 +420,7 @@ function mbPaintTopFirm() {
   const roleName = typeof mbRoleLabel === 'function' ? mbRoleLabel(currentUser.role) : (currentUser.role || '');
   const firm = mbFirmLabel();
   const suffix = firm ? ` · ${firm}` : '';
-  const imp = _impersonation ? ' · Temsil Modu' : '';
+  const imp = _impersonation ? ` · ${typeof t === 'function' ? t('authx.imp.mode') : 'Temsil Modu'}` : '';
   roleEl.textContent = roleName + suffix + imp;
 }
 
@@ -550,33 +550,34 @@ async function openImpersonationModal() {
   const activeFirmId = _impersonation?.firm_id || _selectedFirmId || '';
   const allLabel = typeof t === 'function' ? t('nav.firm_all') : 'Tüm firmalar';
   const hint = typeof t === 'function' ? t('imp.hint') : 'Firma seçince temsil olmadan o firmanın verisinde çalışırsınız. Kullanıcı seçip temsil başlatırsanız o kişi olursunuz.';
+  const say = (k, fb) => (typeof t === 'function' ? t(k) : fb);
   const ov = document.createElement('div');
   ov.id = 'm-impersonation';
   ov.className = 'modal-overlay open';
   ov.innerHTML = `<div class="modal" style="max-width:560px;">
 <div class="modal-hdr">
-  <div class="modal-title">Süper Admin Test Temsili</div>
+  <div class="modal-title">${_escHtml(say('authx.imp.title', 'Süper Admin Test Temsili'))}</div>
   <button class="modal-close" onclick="closeImpersonationModal()">✕</button>
 </div>
 <div style="padding:14px 20px;display:flex;flex-direction:column;gap:10px;">
   <div class="jm-hint" style="margin:0;">${_escHtml(hint)}</div>
   <div class="form-row">
-    <label class="form-label">Firma</label>
+    <label class="form-label">${_escHtml(say('authx.imp.firm', 'Firma'))}</label>
     <select id="imp-firm" class="form-input" onchange="onImpersonationFirmChange(true)">
       <option value="" data-tr="Tüm firmalar" data-de="Alle Firmen" ${activeFirmId ? '' : 'selected'}>${_escHtml(allLabel)}</option>
       ${_allFirms.map((f) => `<option value="${_escHtml(f.id)}" ${String(f.id)===String(activeFirmId)?'selected':''}>${_escHtml(f.name || f.id)}</option>`).join('')}
     </select>
   </div>
   <div class="form-row">
-    <label class="form-label">Kullanıcı</label>
-    <select id="imp-user" class="form-input"><option value="">Yükleniyor...</option></select>
+    <label class="form-label">${_escHtml(say('authx.imp.user', 'Kullanıcı'))}</label>
+    <select id="imp-user" class="form-input"><option value="">${_escHtml(say('ui.loading', 'Yükleniyor…'))}</option></select>
   </div>
   <div id="imp-info" style="font-size:12px;color:var(--text-3);"></div>
 </div>
 <div class="modal-footer">
-  <button class="btn btn-ghost" onclick="navigate('settings'); closeImpersonationModal();">Ayarlar</button>
-  <button class="btn btn-ghost" onclick="stopImpersonation()" ${_impersonation ? '' : 'disabled'}>Temsili Durdur</button>
-  <button class="btn btn-primary" onclick="applyImpersonation()">Temsili Başlat</button>
+  <button class="btn btn-ghost" onclick="navigate('settings'); closeImpersonationModal();">${_escHtml(say('uix.page.settings', 'Ayarlar'))}</button>
+  <button class="btn btn-ghost" onclick="stopImpersonation()" ${_impersonation ? '' : 'disabled'}>${_escHtml(say('authx.imp.stop', 'Temsili Durdur'))}</button>
+  <button class="btn btn-primary" onclick="applyImpersonation()">${_escHtml(say('authx.imp.start', 'Temsili Başlat'))}</button>
 </div>
 </div>`;
   ov.onclick = (e) => { if (e.target === ov) closeImpersonationModal(); };
@@ -598,19 +599,26 @@ async function onImpersonationFirmChange(applyFirm) {
     const wait = typeof t === 'function' ? t('imp.user_all') : 'Temsil için önce bir firma seçin';
     userSel.innerHTML = `<option value="">${_escHtml(wait)}</option>`;
     if (info) info.textContent = _impersonation
-      ? `Aktif: ${_impersonation.name} (${_impersonation.role})`
+      ? _mbImpActiveText()
       : (typeof t === 'function' ? t('imp.watching_all') : 'Temsil yok. Tüm firmalara kendi hesabınızla bakıyorsunuz.');
     return;
   }
-  userSel.innerHTML = '<option value="">Yükleniyor...</option>';
+  userSel.innerHTML = `<option value="">${_escHtml(typeof t === 'function' ? t('ui.loading') : 'Yükleniyor…')}</option>`;
   const users = await sb(`users?firm_id=eq.${firmId}&is_active=eq.true&select=id,name,email,role,firm_id&order=name.asc`).catch(() => []);
   userSel.innerHTML = (users || []).map((u) => {
     const selected = _impersonation?.user_id === u.id ? 'selected' : '';
     return `<option value="${_escHtml(u.id)}" ${selected}>${_escHtml(u.name)} · ${_escHtml(u.role)} · ${_escHtml(u.email || '')}</option>`;
-  }).join('') || '<option value="">Aktif kullanıcı yok</option>';
+  }).join('') || `<option value="">${_escHtml(typeof t === 'function' ? t('authx.imp.no_users') : 'Aktif kullanıcı yok')}</option>`;
   if (info) info.textContent = _impersonation
-    ? `Aktif: ${_impersonation.name} (${_impersonation.role})`
+    ? _mbImpActiveText()
     : (typeof t === 'function' ? t('imp.watching_firm') : 'Temsil yok. Bu firmanın verisine kendi hesabınızla bakıyorsunuz.');
+}
+
+function _mbImpActiveText() {
+  const role = _impersonation?.role || '';
+  const vars = { name: _impersonation?.name || '', role: typeof mbRoleLabel === 'function' ? mbRoleLabel(role) : role };
+  if (typeof tReplace === 'function') return tReplace('authx.imp.active', vars);
+  return `Aktif: ${vars.name} (${vars.role})`;
 }
 
 function persistImpersonationState() {

@@ -135,7 +135,8 @@ function formatChatUserLabel(u) {
   const fn = u.firms;
   const firmName = typeof fn === 'object' && fn && fn.name ? fn.name : null;
   if (firmName) return `${u.name} · ${firmName}`;
-  return `${u.name} (${u.role || '—'})`;
+  const role = u.role && typeof mbRoleLabel === 'function' ? mbRoleLabel(u.role) : u.role;
+  return `${u.name} (${role || '—'})`;
 }
 
 async function getSupabaseClient() {
@@ -372,7 +373,7 @@ async function refreshTeamChatGroups() {
   if (!fid) {
     _chatGroups = [];
     _chatActiveGroupId = null;
-    if (listEl) listEl.innerHTML = '<div class="team-chat-muted">Firma seçin</div>';
+    if (listEl) listEl.innerHTML = `<div class="team-chat-muted">${escapeHtml(t('chatx.pick_firm'))}</div>`;
     return;
   }
   if (fid !== _chatLastFirmId) {
@@ -387,7 +388,7 @@ async function refreshTeamChatGroups() {
   const gids = (mems || []).map((m) => m.group_id);
   if (!gids.length) {
     _chatGroups = [];
-    if (listEl) listEl.innerHTML = '<div class="team-chat-muted">Grup yok</div>';
+    if (listEl) listEl.innerHTML = `<div class="team-chat-muted">${escapeHtml(t('chatx.no_groups'))}</div>`;
     return;
   }
   const inList = gids.join(',');
@@ -399,12 +400,12 @@ async function refreshTeamChatGroups() {
         const sel = g.id === _chatActiveGroupId ? ' selected' : '';
         const canGear = _canManageChatGroups() && g.slug !== 'firm_wide';
         const gear = canGear
-          ? `<button type="button" class="team-chat-group-gear" data-gid="${g.id}" title="Üyeler"><i class="ph ph-users-three"></i></button>`
+          ? `<button type="button" class="team-chat-group-gear" data-gid="${g.id}" title="${escapeHtml(t('chatx.members'))}"><i class="ph ph-users-three"></i></button>`
           : _canManageChatGroups() && g.slug === 'firm_wide'
-            ? `<button type="button" class="team-chat-group-gear" data-gid="${g.id}" title="Üyeler (salt okunur)"><i class="ph ph-users-three"></i></button>`
+            ? `<button type="button" class="team-chat-group-gear" data-gid="${g.id}" title="${escapeHtml(t('chatx.members_ro'))}"><i class="ph ph-users-three"></i></button>`
             : '';
         return `<div class="team-chat-group-row${sel}">
-<button type="button" class="team-chat-group-item" data-gid="${g.id}">${escapeHtml(g.name)}</button>${gear}</div>`;
+<button type="button" class="team-chat-group-item" data-gid="${g.id}">${escapeHtml(g.slug === 'firm_wide' ? t('chatx.group_all') : g.name)}</button>${gear}</div>`;
       })
       .join('');
     listEl.querySelectorAll('.team-chat-group-item').forEach((btn) => {
@@ -477,7 +478,7 @@ function renderGlobalFeed() {
   const box = document.getElementById('team-chat-global-list');
   if (!box) return;
   if (!_globalFeed.length) {
-    box.innerHTML = '<div class="team-chat-empty"><i class="ph ph-globe-hemisphere-west"></i><p>Henüz mesaj yok</p></div>';
+    box.innerHTML = `<div class="team-chat-empty"><i class="ph ph-globe-hemisphere-west"></i><p>${escapeHtml(t('chatx.empty'))}</p></div>`;
     return;
   }
   box.innerHTML = _globalFeed
@@ -538,7 +539,7 @@ function renderTeamChatMessages() {
   if (!box) return;
   if (!_chatMessages.length) {
     box.innerHTML =
-      '<div class="team-chat-empty"><i class="ph ph-chat-circle-dots"></i><p>Henüz mesaj yok<br><span class="team-chat-muted">Sohbete başlayın</span></p></div>';
+      `<div class="team-chat-empty"><i class="ph ph-chat-circle-dots"></i><p>${escapeHtml(t('chatx.empty'))}<br><span class="team-chat-muted">${escapeHtml(t('chatx.empty_start'))}</span></p></div>`;
     return;
   }
   let lastDay = '';
@@ -549,7 +550,7 @@ function renderTeamChatMessages() {
     if (dayKey !== lastDay) {
       lastDay = dayKey;
       parts.push(
-        `<div class="team-chat-daysep"><span>${d.toLocaleDateString('tr-TR', { weekday: 'short', day: 'numeric', month: 'long' })}</span></div>`
+        `<div class="team-chat-daysep"><span>${d.toLocaleDateString(mbLocale(), { weekday: 'short', day: 'numeric', month: 'long' })}</span></div>`
       );
     }
     const mine = m.sender_id === currentUser.id;
@@ -563,9 +564,9 @@ function renderTeamChatMessages() {
     } else if (m.content_type === 'audio' && m.file_url) {
       inner = `<audio controls class="team-chat-audio" src="${escapeAttr(m.file_url)}"></audio>`;
     } else if (m.content_type === 'file' && m.file_url) {
-      inner = `<a href="${escapeAttr(m.file_url)}" target="_blank" rel="noopener" class="team-chat-filelink"><i class="ph ph-file"></i> ${escapeHtml(m.file_name || 'Dosya')}</a>`;
+      inner = `<a href="${escapeAttr(m.file_url)}" target="_blank" rel="noopener" class="team-chat-filelink"><i class="ph ph-file"></i> ${escapeHtml(m.file_name || t('chatx.file'))}</a>`;
     } else {
-      inner = `<div class="team-chat-bubble-txt">${escapeHtml(m.body || '(mesaj)')}</div>`;
+      inner = `<div class="team-chat-bubble-txt">${escapeHtml(m.body || t('chatx.msg_ph'))}</div>`;
     }
     parts.push(`<div class="team-chat-row ${mine ? 'mine' : ''}">
 ${mine ? '' : `<div class="team-chat-avatar" aria-hidden="true">${escapeHtml(initial)}</div>`}
@@ -582,7 +583,7 @@ ${mine ? '' : `<div class="team-chat-avatar" aria-hidden="true">${escapeHtml(ini
 function formatTeamChatTime(iso) {
   try {
     const d = new Date(iso);
-    return d.toLocaleString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+    return d.toLocaleString(mbLocale(), { hour: '2-digit', minute: '2-digit' });
   } catch (e) {
     return '';
   }
@@ -700,9 +701,9 @@ async function showChatInboundPreview(row) {
     name = u?.[0]?.name || '—';
   } catch (e) {}
   let snippet = row.body || row.file_name || '';
-  if (row.content_type === 'audio') snippet = snippet || 'Sesli mesaj';
-  if (row.content_type === 'image') snippet = snippet || 'Görsel';
-  if (!snippet) snippet = 'Yeni mesaj';
+  if (row.content_type === 'audio') snippet = snippet || t('chatx.voice_msg');
+  if (row.content_type === 'image') snippet = snippet || t('chatx.image');
+  if (!snippet) snippet = t('chatx.new_msg');
   snippet = String(snippet);
   if (snippet.length > 80) snippet = snippet.slice(0, 78) + '…';
   const pop = document.getElementById('team-chat-fab-pop');
@@ -819,7 +820,7 @@ async function sendTeamChatFile(inputEl) {
       file_name: f.name,
       mime_type: f.type || null
     })
-  }).catch(() => toast('Mesaj kaydedilemedi', 'err'));
+  }).catch(() => toast(t('chatx.msg_save_fail'), 'err'));
   await loadTeamChatMessages(true);
 }
 
@@ -855,7 +856,7 @@ async function toggleTeamChatVoice() {
     if (micBtn) micBtn.classList.add('recording');
     toast('Kayıt… Tekrar tıklayınca gönderilir', 'ok');
   } catch (e) {
-    toast('Mikrofon izni gerekli', 'warn');
+    toast(t('chatx.mic_needed'), 'warn');
   }
 }
 
@@ -948,7 +949,7 @@ async function openQuickDmModal() {
   const modal = document.getElementById('team-chat-quick-modal');
   const sel = document.getElementById('team-chat-quick-user');
   if (modal) modal.style.display = 'flex';
-  if (sel) sel.innerHTML = '<option value="">Kişi seçin…</option>';
+  if (sel) sel.innerHTML = `<option value="">${escapeHtml(t('chatx.pick_person'))}</option>`;
   fetchUsersForChatPicker(fid).then((users) => {
     _firmUsersCache = users || [];
     if (!sel) return;
@@ -1065,7 +1066,7 @@ async function openGroupMembersModal(groupId) {
   const title = document.getElementById('team-chat-members-title');
   const list = document.getElementById('team-chat-members-list');
   const addWrap = document.getElementById('team-chat-members-add');
-  if (title) title.textContent = isWide ? 'Tüm ekip üyeleri (otomatik)' : 'Grup üyeleri';
+  if (title) title.textContent = isWide ? t('chatx.wide_members') : t('chatx.group_members');
   if (modal) modal.style.display = 'flex';
   const mems = await sb(`chat_group_members?group_id=eq.${groupId}&select=user_id`).catch(() => []);
   const uids = (mems || []).map((m) => m.user_id);
@@ -1078,9 +1079,9 @@ async function openGroupMembersModal(groupId) {
       .map((u) => {
         const rm =
           !isWide && u.id !== currentUser.id
-            ? `<button type="button" class="team-chat-member-rm" data-uid="${u.id}">Çıkar</button>`
+            ? `<button type="button" class="team-chat-member-rm" data-uid="${u.id}">${escapeHtml(t('chatx.remove'))}</button>`
             : '';
-        return `<div class="team-chat-member-row"><span>${escapeHtml(u.name)}</span><span class="team-chat-muted">${u.role}</span>${rm}</div>`;
+        return `<div class="team-chat-member-row"><span>${escapeHtml(u.name)}</span><span class="team-chat-muted">${escapeHtml(typeof mbRoleLabel === 'function' ? mbRoleLabel(u.role) : u.role)}</span>${rm}</div>`;
       })
       .join('');
     list.querySelectorAll('.team-chat-member-rm').forEach((b) => {
@@ -1089,14 +1090,14 @@ async function openGroupMembersModal(groupId) {
   }
   if (addWrap) {
     if (isWide) {
-      addWrap.innerHTML = '<p class="team-chat-muted" style="margin:0;font-size:12px;">Bu grupta üyelik firma kullanıcılarıyla senkrondur.</p>';
+      addWrap.innerHTML = `<p class="team-chat-muted" style="margin:0;font-size:12px;">${escapeHtml(t('chatx.wide_sync'))}</p>`;
     } else {
       const firmUsers = (await fetchUsersForChatPicker(fid)) || [];
       const avail = firmUsers.filter((u) => !uids.includes(u.id));
       addWrap.innerHTML =
-        `<label class="form-label" style="font-size:11px;">Üye ekle</label><select id="team-chat-add-user" class="form-input" style="width:100%;margin-top:4px;">
-<option value="">Seçin…</option>${avail.map((u) => `<option value="${u.id}">${escapeHtml(formatChatUserLabel(u))}</option>`).join('')}
-</select><button type="button" class="btn btn-primary btn-sm" style="margin-top:8px;width:100%;" id="team-chat-add-user-btn">Ekle</button>`;
+        `<label class="form-label" style="font-size:11px;">${escapeHtml(t('chatx.add_member'))}</label><select id="team-chat-add-user" class="form-input" style="width:100%;margin-top:4px;">
+<option value="">${escapeHtml(t('chatx.pick'))}</option>${avail.map((u) => `<option value="${u.id}">${escapeHtml(formatChatUserLabel(u))}</option>`).join('')}
+</select><button type="button" class="btn btn-primary btn-sm" style="margin-top:8px;width:100%;" id="team-chat-add-user-btn">${escapeHtml(t('chatx.add'))}</button>`;
       const btn = document.getElementById('team-chat-add-user-btn');
       if (btn)
         btn.onclick = async () => {
@@ -1107,7 +1108,7 @@ async function openGroupMembersModal(groupId) {
             method: 'POST',
             prefer: 'resolution=ignore-duplicates,return=minimal',
             body: JSON.stringify({ group_id: groupId, user_id: uid })
-          }).catch(() => toast('Eklenemedi', 'err'));
+          }).catch(() => toast(t('chatx.add_fail'), 'err'));
           toast('Üye eklendi', 'ok');
           openGroupMembersModal(groupId);
           refreshTeamChatGroups();

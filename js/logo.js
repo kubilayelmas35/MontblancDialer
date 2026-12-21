@@ -415,7 +415,7 @@ async function mbSaveLogoSettings() {
         body: JSON.stringify({ settings: { ...prev, logo: cfg } })
       });
     }
-    if (typeof toast === 'function') toast('Logo kaydedildi', 'success');
+    if (typeof toast === 'function') toast(typeof t === 'function' ? t('uix.logo.saved') : 'Logo kaydedildi', 'success');
   } catch (e) {
     if (typeof toast === 'function') toast('Logo bu oturumda duruyor, kayıt yazılamadı', 'warn');
   }

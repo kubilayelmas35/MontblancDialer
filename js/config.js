@@ -157,28 +157,37 @@ const DEFAULT_OUTCOMES = [
 {key:'voicemail',   label:'Telesekreter',  enabled:true,  color:'#2563eb'},
 ];
 
+function mbCfgLabel(key, fallback) {
+  if (typeof t !== 'function') return fallback;
+  const s = t(key);
+  return s && s !== key ? s : fallback;
+}
+
 const IA_FIELDS = [
-{key:'nachname',     label:'Ad Soyad *',      required:true},
-{key:'telefon',      label:'Telefon *',        required:true},
-{key:'telefon2',     label:'Telefon 2',        required:false},
-{key:'strasse',      label:'Adres/Sokak',      required:false},
-{key:'plz',          label:'PLZ',              required:false},
-{key:'ort',          label:'Şehir',            required:false},
-{key:'termin_tarih', label:'Randevu Tarihi *',  required:true},
-{key:'termin_saat',  label:'Randevu Saati',     required:false},
-{key:'notiz',        label:'Not',              required:false},
-{key:'durum',        label:'QC sonucu',        required:false},
-{key:'kampanya',     label:'Kampanya',         required:false},
-{key:'personel',     label:'Personel',         required:false},
-{key:'musteri',      label:'Müşteri',          required:false},
-{key:'hausart',      label:'Ev tipi',          required:false},
-{key:'baujahr',      label:'Yapım yılı',       required:false},
-{key:'qm',           label:'m²',               required:false},
-{key:'heizung',      label:'Isıtma',           required:false},
-{key:'alter_der_heizung', label:'Isıtma yaşı', required:false},
-{key:'verbrauch_pro_jahr', label:'Tüketim/yıl', required:false},
-{key:'personen',     label:'Kişi sayısı',      required:false},
-];
+{key:'nachname',     labelKey:'uix.ia.fullname',   tr:'Ad Soyad *',      required:true},
+{key:'telefon',      labelKey:'uq.field.phone',    tr:'Telefon *',        required:true},
+{key:'telefon2',     labelKey:'uq.field.phone2',   tr:'Telefon 2',        required:false},
+{key:'strasse',      labelKey:'uix.ia.street',     tr:'Adres/Sokak',      required:false},
+{key:'plz',          labelKey:'uq.field.plz',      tr:'PLZ',              required:false},
+{key:'ort',          labelKey:'uq.field.city',     tr:'Şehir',            required:false},
+{key:'termin_tarih', labelKey:'uix.ia.appt_date',  tr:'Randevu Tarihi *',  required:true},
+{key:'termin_saat',  labelKey:'uix.ia.appt_time',  tr:'Randevu Saati',     required:false},
+{key:'notiz',        labelKey:'uq.field.notes',    tr:'Not',              required:false},
+{key:'durum',        labelKey:'uix.ia.qc_result',  tr:'QC sonucu',        required:false},
+{key:'kampanya',     labelKey:'uix.ia.campaign',   tr:'Kampanya',         required:false},
+{key:'personel',     labelKey:'uix.ia.staff',      tr:'Personel',         required:false},
+{key:'musteri',      labelKey:'uix.ia.customer',   tr:'Müşteri',          required:false},
+{key:'hausart',      labelKey:'field.house.hausart', tr:'Ev tipi',        required:false},
+{key:'baujahr',      labelKey:'field.house.baujahr', tr:'Yapım yılı',     required:false},
+{key:'qm',           labelKey:'field.house.qm',    tr:'m²',               required:false},
+{key:'heizung',      labelKey:'field.house.heizung', tr:'Isıtma',         required:false},
+{key:'alter_der_heizung', labelKey:'field.house.alter_der_heizung', tr:'Isıtma yaşı', required:false},
+{key:'verbrauch_pro_jahr', labelKey:'field.house.verbrauch_pro_jahr', tr:'Tüketim/yıl', required:false},
+{key:'personen',     labelKey:'field.house.personen', tr:'Kişi sayısı',   required:false},
+].map((f) => Object.defineProperty(f, 'label', {
+  enumerable: true,
+  get() { return mbCfgLabel(f.labelKey, f.tr); },
+}));
 
 const NC_DEFAULT_FIELDS = [
 {key:'phone',   label:'Telefon',      type:'text',   show:true,  locked:true},
@@ -405,7 +414,7 @@ function mbAttachEuroDate(el) {
   face.className = 'mb-euro-date__face';
   face.autocomplete = 'off';
   const de = typeof currentLang !== 'undefined' && currentLang === 'de';
-  face.placeholder = el.type === 'time' ? 'ss:dd' : (el.type === 'date' ? (de ? 'tt.mm.jjjj' : 'gg.aa.yyyy') : (de ? 'tt.mm.jjjj ss:mm' : 'gg.aa.yyyy ss:dd'));
+  face.placeholder = el.type === 'time' ? (de ? 'hh:mm' : 'ss:dd') : (el.type === 'date' ? (de ? 'tt.mm.jjjj' : 'gg.aa.yyyy') : (de ? 'tt.mm.jjjj hh:mm' : 'gg.aa.yyyy ss:dd'));
   face.value = mbEuroFaceText(el);
   el._mbEuroFace = face;
   wrap.appendChild(face);

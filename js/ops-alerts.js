@@ -300,7 +300,7 @@ function opsPaintApptStrip(items) {
     bar.textContent = '';
     return;
   }
-  bar.textContent = rows.map(({ w, min }) => `${w?.nachname || '—'} · ${min} dk`).join('   ·   ');
+  bar.textContent = rows.map(({ w, min }) => `${w?.nachname || '—'} · ${min} ${opsSay('callin.desk.kpi.min', 'dk')}`).join('   ·   ');
   bar.hidden = false;
   let fresh = false;
   rows.forEach(({ w, min }) => {
@@ -309,7 +309,7 @@ function opsPaintApptStrip(items) {
     if (!w?.id || _opsHourSeen.has(key)) return;
     _opsHourSeen.add(key);
     fresh = true;
-    opsRememberNotice('Aranacaklar', `${w?.nachname || '—'} · ${min} dk`, opsSoundEntry('hour').color, 'wv');
+    opsRememberNotice(opsSay('notif.cat.wv', 'Aranacaklar'), `${w?.nachname || '—'} · ${min} ${opsSay('callin.desk.kpi.min', 'dk')}`, opsSoundEntry('hour').color, 'wv');
   });
   if (fresh) opsCue('hour');
 }
@@ -660,7 +660,7 @@ function opsPaintCampWarn() {
   if (sentence !== _opsWrongSig) {
     _opsWrongSig = sentence;
     opsCue('wrong');
-    if (opsSoundOn('wrong')) opsRememberNotice('Yanlış kampanya', sentence, opsSoundEntry('wrong').color, 'camp');
+    if (opsSoundOn('wrong')) opsRememberNotice(opsSay('opsx.wrong.title', 'Yanlış kampanya'), sentence, opsSoundEntry('wrong').color, 'camp');
   }
   const text = document.createElement('span');
   text.className = 'ops-camp-warn-text';
@@ -1003,7 +1003,7 @@ function opsFillNotifSettings() {
       OPS_TONE_IDS.forEach((id) => {
         const opt = document.createElement('option');
         opt.value = id;
-        opt.textContent = OPS_TONE_LABELS[id] || id;
+        opt.textContent = OPS_TONE_LABELS[id] ? opsSay(`opsx.tone.${id}`, OPS_TONE_LABELS[id]) : id;
         sel.appendChild(opt);
       });
       sel.value = picked;
@@ -1070,24 +1070,24 @@ async function opsFillResultRows() {
     const title = document.createElement('b');
     title.textContent = r.label || key;
     const hint = document.createElement('small');
-    hint.textContent = 'Bu sonuç girilince kart ve ses.';
+    hint.textContent = opsSay('opsx.result.hint', 'Bu sonuç girilince kart ve ses.');
     text.append(title, hint);
     const tone = document.createElement('select');
     tone.dataset.tone = `result:${key}`;
     OPS_TONE_IDS.forEach((id) => {
       const opt = document.createElement('option');
       opt.value = id;
-      opt.textContent = OPS_TONE_LABELS[id] || id;
+      opt.textContent = OPS_TONE_LABELS[id] ? opsSay(`opsx.tone.${id}`, OPS_TONE_LABELS[id]) : id;
       tone.appendChild(opt);
     });
     tone.value = entry.tone;
     const listen = document.createElement('button');
     listen.type = 'button';
-    listen.textContent = 'Dinle';
+    listen.textContent = opsSay('qc.listen', 'Dinle');
     listen.onclick = () => opsPreviewSound(`result:${key}`);
     const sample = document.createElement('button');
     sample.type = 'button';
-    sample.textContent = 'Örnek';
+    sample.textContent = opsSay('fieldops.sample', 'Örnek');
     sample.onclick = () => opsShowSample(`result:${key}`);
     label.append(box, text, tone, listen, sample);
     opsPaintColor(label, key, entry.color, 'result');
@@ -1158,6 +1158,9 @@ function opsMountWrongSample(sentence) {
   opsMountStripSample(sentence, effect, false);
 }
 function opsShowSample(kind) {
+  const demoWhen = opsSay('opsx.sample.when', '20.10 saat 16:00');
+  const demoWhen2 = opsSay('opsx.sample.when2', '21.10 saat 10:00');
+  const demoWrong = (pick) => `${opsSay('ops.warn.wrong', 'Yanlış kampanyadasın.')} ${opsSay('ops.warn.pick', 'Seçmelisin:')} ${pick}. ${opsSay('ops.warn.close', 'Kapatmalısın:')} ${opsSay('opsx.sample.oldCamp', 'Eski Kampanya')}.`;
   opsPreviewSound(kind);
   document.getElementById('ops-sample-host')?.remove();
   if (_opsSampleTimer) clearTimeout(_opsSampleTimer);
@@ -1169,16 +1172,16 @@ function opsShowSample(kind) {
     if (picked) entry.color = opsHex(picked, entry.color);
     const label = document.querySelector(`#ops-qc-rows [data-result="${key}"]`)?.closest('.ops-note-row')?.querySelector('b')?.textContent || opsResultLabel(key);
     opsFloorPush(kind, 'qc', opsFloorText('qc', {
-      actor: currentUser?.name || 'Kubilay', who: 'Ziya', camp: '69', when: '20.10 saat 16:00', result: label,
+      actor: currentUser?.name || 'Kubilay', who: 'Ziya', camp: '69', when: demoWhen, result: label,
     }), true, false, entry);
     return;
   }
   const floorDemo = {
-    pick: { kind: 'pick', actor: 'Gökhan', camp: '69', when: '20.10 saat 16:00' },
-    drop: { kind: 'drop', actor: 'Gökhan', camp: '69', when: '20.10 saat 16:00' },
-    slot: { kind: 'book', actor: 'Gökhan', who: 'Ziya', camp: '69', when: '20.10 saat 16:00' },
-    clear: { kind: 'clear', who: 'Ziya', camp: '69', when: '20.10 saat 16:00' },
-    move: { kind: 'move', who: 'Ziya', camp: '69', from: '20.10 saat 16:00', to: '21.10 saat 10:00' },
+    pick: { kind: 'pick', actor: 'Gökhan', camp: '69', when: demoWhen },
+    drop: { kind: 'drop', actor: 'Gökhan', camp: '69', when: demoWhen },
+    slot: { kind: 'book', actor: 'Gökhan', who: 'Ziya', camp: '69', when: demoWhen },
+    clear: { kind: 'clear', who: 'Ziya', camp: '69', when: demoWhen },
+    move: { kind: 'move', who: 'Ziya', camp: '69', from: demoWhen, to: demoWhen2 },
   };
   if (floorDemo[kind]) {
     const demo = floorDemo[kind];
@@ -1190,13 +1193,13 @@ function opsShowSample(kind) {
   }
   if (kind === 'soon' || kind === 'slot' || kind === 'ok' || kind === 'bad') {
     const msg = {
-      soon: 'Örnek Müşteri — 15 dk sonra aranacak',
-      slot: 'Örnek: randevu kaydedildi',
-      ok: 'Örnek: başarılı sonuç',
-      bad: 'Örnek: olumsuz sonuç',
+      soon: opsSay('opsx.sample.soon', 'Örnek Müşteri — 15 dk sonra aranacak'),
+      slot: opsSay('opsx.sample.slot', 'Örnek: randevu kaydedildi'),
+      ok: opsSay('opsx.sample.ok', 'Örnek: başarılı sonuç'),
+      bad: opsSay('opsx.sample.bad', 'Örnek: olumsuz sonuç'),
     }[kind];
     toast(msg, kind === 'bad' ? 'err' : 'ok', 4000);
-    opsKeepSample(kind === 'soon' ? '15 dk kala' : 'Örnek', msg, opsPickedColor(kind, opsSoundEntry(kind).color), opsNoticeCat(kind));
+    opsKeepSample(kind === 'soon' ? opsSay('opsx.sample.soonTitle', '15 dk kala') : opsSay('fieldops.sample', 'Örnek'), msg, opsPickedColor(kind, opsSoundEntry(kind).color), opsNoticeCat(kind));
     return;
   }
   if (kind === 'due') {
@@ -1225,9 +1228,9 @@ function opsShowSample(kind) {
     opsRememberNotice(title, body, opsPickedColor('camp', opsSoundEntry('camp').color), 'camp');
     _opsSampleWrongTimer = setTimeout(() => {
       _opsSampleWrongTimer = null;
-      const sentence = 'Yanlış kampanyadasın. Seçmelisin: 85, 96. Kapatmalısın: Eski Kampanya.';
+      const sentence = demoWrong('85, 96');
       opsMountWrongSample(sentence);
-      opsRememberNotice('Yanlış kampanya', sentence, opsPickedColor('wrong', opsSoundEntry('wrong').color), 'camp');
+      opsRememberNotice(opsSay('opsx.wrong.title', 'Yanlış kampanya'), sentence, opsPickedColor('wrong', opsSoundEntry('wrong').color), 'camp');
     }, 15000);
     return;
   }
@@ -1254,9 +1257,9 @@ function opsShowSample(kind) {
     return;
   }
   if (kind === 'wrong') {
-    const sentence = 'Yanlış kampanyadasın. Seçmelisin: Örnek Kampanya. Kapatmalısın: Eski Kampanya.';
+    const sentence = demoWrong(opsSay('opsx.sample.camp', 'Örnek Kampanya'));
     opsMountWrongSample(sentence);
-    opsRememberNotice('Yanlış kampanya', sentence, opsPickedColor('wrong', opsSoundEntry('wrong').color), 'camp');
+    opsRememberNotice(opsSay('opsx.wrong.title', 'Yanlış kampanya'), sentence, opsPickedColor('wrong', opsSoundEntry('wrong').color), 'camp');
     return;
   }
   const host = document.createElement('div');
@@ -1266,9 +1269,9 @@ function opsShowSample(kind) {
     host.className = 'ops-sample-host';
     const bar = document.createElement('div');
     bar.className = 'ops-appt-strip';
-    bar.textContent = 'Aranacaklar · Örnek Müşteri · 45 dk';
+    bar.textContent = `${opsSay('notif.cat.wv', 'Aranacaklar')} · ${opsSay('opsx.sample.customer', 'Örnek Müşteri')} · ${opsSay('opsx.sample.mins45', '45 dk')}`;
     host.appendChild(bar);
-    opsKeepSample('Aranacaklar', bar.textContent, opsPickedColor('hour', opsSoundEntry('hour').color), 'wv');
+    opsKeepSample(opsSay('notif.cat.wv', 'Aranacaklar'), bar.textContent, opsPickedColor('hour', opsSoundEntry('hour').color), 'wv');
   } else {
     host.className = 'ops-sample-host';
     const card = document.createElement('article');
@@ -1829,14 +1832,14 @@ function opsWhenFromIso(iso) {
     timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
   }).formatToParts(d);
   const get = (type) => parts.find((p) => p.type === type)?.value || '';
-  return `${get('day')}.${get('month')} saat ${get('hour')}:${get('minute')}`;
+  return `${get('day')}.${get('month')} ${opsSay('opsx.when.at', 'saat')} ${get('hour')}:${get('minute')}`;
 }
 
 function opsWhenFromSlot(tarih, saat) {
   const bits = String(tarih || '').split('-');
   const hm = String(saat || '').slice(0, 5) || '00:00';
-  if (bits.length < 3) return `saat ${hm}`;
-  return `${bits[2]}.${bits[1]} saat ${hm}`;
+  if (bits.length < 3) return `${opsSay('opsx.when.at', 'saat')} ${hm}`;
+  return `${bits[2]}.${bits[1]} ${opsSay('opsx.when.at', 'saat')} ${hm}`;
 }
 
 function opsResultLabel(key) {
@@ -2051,7 +2054,7 @@ async function opsTickData() {
       const id = String(camp.id);
       /* Boş kuyruk (0) = fiilen bitmiş — gürültü yapma. Yalnız 0 < n < min uyar. */
       if (n > 0 && n < min) {
-        lowNow.push({ id, name: String(camp.name || '').trim() || 'Kampanya', n });
+        lowNow.push({ id, name: String(camp.name || '').trim() || opsSay('tb.camp.title', 'Kampanya'), n });
       } else {
         _opsDataLow.delete(id);
       }
@@ -2152,9 +2155,9 @@ function opsLeftText(mins) {
   const left = Math.max(0, Math.round(Number(mins) || 0));
   const hour = Math.floor(left / 60);
   const minute = left % 60;
-  if (hour && minute) return `${hour}s ${minute}dk`;
-  if (hour) return `${hour}s`;
-  return `${minute}dk`;
+  if (hour && minute) return tReplace('opsx.left.hm', { h: hour, m: minute });
+  if (hour) return tReplace('opsx.left.h', { h: hour });
+  return tReplace('opsx.left.m', { m: minute });
 }
 
 function opsLeftClock(totalSeconds) {

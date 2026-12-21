@@ -49,7 +49,7 @@ function resetUploadQueueForm() {
   const file = document.getElementById('uq-file');
   if (file) file.value = '';
   const fname = document.getElementById('uq-fname');
-  if (fname) fname.textContent = '.xlsx, .csv — maks. 50.000 satır';
+  if (fname) fname.textContent = uqSay('uqx.file_hint', '.xlsx, .csv — maks. 50.000 satır');
   const section = document.getElementById('uq-mapping-section');
   if (section) section.style.display = 'none';
   const sheet = document.getElementById('uq-sheet-wrap');
@@ -1024,9 +1024,9 @@ async function uploadQueue() {
     let queue = foundTarget ? foundTarget.queue : null;
     let reusedQueue = false;
     if (queue) {
-      setProgress(5, uqSay('uq.adding', 'Kuyruğa ekleniyor...'), `${contacts.length.toLocaleString()} kişi hazırlanıyor`);
+      setProgress(5, uqSay('uq.adding', 'Kuyruğa ekleniyor...'), uqSay('uqx.preparing', '{n} kişi hazırlanıyor', { n: contacts.length.toLocaleString() }));
     } else {
-      setProgress(5, 'Kuyruk oluşturuluyor...', `${contacts.length.toLocaleString()} kişi hazırlanıyor`);
+      setProgress(5, uqSay('uqx.creating', 'Kuyruk oluşturuluyor...'), uqSay('uqx.preparing', '{n} kişi hazırlanıyor', { n: contacts.length.toLocaleString() }));
       if (typeof mbIsManualQueue === 'function' && mbIsManualQueue({ name })) {
         const camp = (campaigns || []).find((c) => c.id === campId);
         queue = (camp?.queues || []).find((q) => mbIsManualQueue(q)) || null;
@@ -1046,7 +1046,7 @@ async function uploadQueue() {
         const found = await sb(`queues?campaign_id=eq.${campId}&name=eq.${encodeURIComponent(name)}&order=created_at.desc&limit=1`);
         queue = Array.isArray(found) ? found[0] : found;
       }
-      if (!queue?.id) throw new Error('Kuyruk oluşturulamadı — ID alınamadı');
+      if (!queue?.id) throw new Error(uqSay('uqx.no_queue_id', 'Kuyruk oluşturulamadı — ID alınamadı'));
     }
     const withQ = contacts.map(c => {
       const row = mbAddrExport({ ...c, queue_id: queue.id });
@@ -1059,7 +1059,7 @@ async function uploadQueue() {
       const batchNum = Math.floor(i/batchSize) + 1;
       const uploaded = Math.min(i+batchSize, withQ.length);
       const pct = Math.round(5 + (i/withQ.length)*90);
-      setProgress(pct, `Yükleniyor... (${batchNum}/${totalBatches} batch)`, `${uploaded.toLocaleString()} / ${withQ.length.toLocaleString()} kişi`);
+      setProgress(pct, uqSay('uqx.batch', 'Yükleniyor... ({i}/{total} paket)', { i: batchNum, total: totalBatches }), uqSay('uqx.progress', '{done} / {total} kişi', { done: uploaded.toLocaleString(), total: withQ.length.toLocaleString() }));
       await sb('contacts', { method:'POST', body: JSON.stringify(withQ.slice(i, i+batchSize)), prefer:'return=minimal' });
     }
     if (foundTarget || reusedQueue) {
@@ -1080,7 +1080,7 @@ async function uploadQueue() {
     closeModal('m-upload-q');
     uploadFile = null; uploadParsedRows = []; uploadHeaders = []; uploadHeaderLabels = [];
     _uqWorkbook = null;
-    document.getElementById('uq-fname').textContent = '.xlsx, .csv — maks. 50.000 satır';
+    document.getElementById('uq-fname').textContent = uqSay('uqx.file_hint', '.xlsx, .csv — maks. 50.000 satır');
     document.getElementById('uq-name').value = '';
     document.getElementById('uq-name').readOnly = false;
     _uqTargetQueueId = '';

@@ -66,7 +66,7 @@
 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
 <div style="font-size:12px;font-weight:800;color:var(--text-2);"><i class="ph ph-list-bullets"></i> <span data-tr="Çağrı Ekranı Alanları" data-de="Anruffelder">Çağrı Ekranı Alanları</span></div>
 <div style="display:flex;gap:4px;">
-<button class="btn btn-ghost btn-sm" onclick="ncSaveTemplate()" title="Bu düzeni şablon olarak kaydet"><i class="ph ph-floppy-disk"></i> Kaydet</button>
+<button class="btn btn-ghost btn-sm" onclick="ncSaveTemplate()" title="Bu düzeni şablon olarak kaydet" data-tr-title="Bu düzeni şablon olarak kaydet" data-de-title="Dieses Layout als Vorlage speichern"><i class="ph ph-floppy-disk"></i> <span data-tr="Kaydet" data-de="Speichern">Kaydet</span></button>
 <button class="btn btn-ghost btn-sm" onclick="ncLoadDefault()" title="Varsayılana dön" data-tr-title="Varsayılana dön" data-de-title="Zurück zum Standard">↺</button>
 </div>
 </div>
@@ -108,7 +108,7 @@
 </div>
 <div class="form-row">
 <label class="form-label" data-tr="Kuyruk Adı" data-de="Listenname">Kuyruk Adı</label>
-<input class="form-input" id="uq-name" placeholder="Liste A, Bölge Berlin...">
+<input class="form-input" id="uq-name" placeholder="Liste A, Bölge Berlin..." data-tr="Liste A, Bölge Berlin..." data-de="Liste A, Region Berlin...">
 <div id="uq-target-note" hidden style="font-size:11px;color:var(--text-2);margin-top:6px;line-height:1.4;"></div>
 </div>
 <div class="upload-area" id="uq-area" onclick="document.getElementById('uq-file').click()"
@@ -218,7 +218,7 @@ ondrop="handleDrop(event)">
 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="color:var(--accent);flex-shrink:0;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
 <div>
 <div style="font-size:13px;font-weight:700;" id="ia-file-name" data-tr="Dosya seçmek için tıkla" data-de="Zum Auswählen tippen">Dosya seçmek için tıkla</div>
-<div style="font-size:11px;color:var(--text-3);">.xlsx, .xls, .csv desteklenir</div>
+<div style="font-size:11px;color:var(--text-3);" data-tr=".xlsx, .xls, .csv desteklenir" data-de=".xlsx, .xls, .csv werden unterstützt">.xlsx, .xls, .csv desteklenir</div>
 </div>
 <input type="file" id="ia-file" accept=".xlsx,.xls,.csv" style="display:none;" onchange="onImportFileChange(this)">
 </label>
@@ -260,8 +260,8 @@ ondrop="handleDrop(event)">
 <label class="form-label" data-tr="Tarih Formatı" data-de="Datumsformat">Tarih Formatı</label>
 <select class="form-input" id="ia-date-fmt">
 <option value="dd.mm.yyyy">GG.AA.YYYY (01.12.2024)</option>
-<option value="yyyy-mm-dd">YYYY-AA-GG (2024-12-01)</option>
-<option value="dd/mm/yyyy">GG/AA/YYYY (01/12/2024)</option>
+<option value="yyyy-mm-dd" data-tr="YYYY-AA-GG (2024-12-01)" data-de="JJJJ-MM-TT (2024-12-01)">YYYY-AA-GG (2024-12-01)</option>
+<option value="dd/mm/yyyy" data-tr="GG/AA/YYYY (01/12/2024)" data-de="TT/MM/JJJJ (01/12/2024)">GG/AA/YYYY (01/12/2024)</option>
 </select>
 </div>
 </div>
@@ -347,7 +347,7 @@ ondrop="handleDrop(event)">
 <div style="padding:16px 20px;display:flex;flex-direction:column;gap:10px;">
 <div class="form-row"><label class="form-label" data-tr="Firma Adı *" data-de="Firmenname *">Firma Adı *</label>
 <input class="form-input" id="firm-name" placeholder="Montblanc Call Center"></div>
-<div class="form-row"><label class="form-label">Slug * (URL dostu, örn: montblanc)</label>
+<div class="form-row"><label class="form-label" data-tr="Slug * (URL dostu, örn: montblanc)" data-de="Slug * (URL-freundlich, z. B. montblanc)">Slug * (URL dostu, örn: montblanc)</label>
 <input class="form-input" id="firm-slug" placeholder="montblanc"></div>
 <div class="form-row"><label class="form-label">Plan</label>
 <select class="form-input" id="firm-plan">
@@ -355,7 +355,7 @@ ondrop="handleDrop(event)">
 <option value="pro">Pro</option>
 <option value="enterprise" selected>Enterprise</option>
 </select></div>
-<div class="form-row"><label class="form-label">Para Birimi</label>
+<div class="form-row"><label class="form-label" data-tr="Para Birimi" data-de="Währung">Para Birimi</label>
 <select class="form-input" id="firm-currency">
 <option value="EUR" selected>EUR (€)</option>
 <option value="USD">USD ($)</option>
@@ -387,20 +387,20 @@ ondrop="handleDrop(event)">
 <button class="modal-close" onclick="closeModal('m-user')">✕</button>
 </div>
 <div style="padding:16px 20px;display:flex;flex-direction:column;gap:10px;">
-<div class="form-row"><label class="form-label">Ad Soyad *</label>
+<div class="form-row"><label class="form-label" data-tr="Ad Soyad *" data-de="Vor- und Nachname *">Ad Soyad *</label>
 <input class="form-input" id="user-name" placeholder="Kürşat Şahan" data-tr="Kürşat Şahan" data-de="Name"></div>
 <div class="form-row"><label class="form-label" data-tr="Kullanıcı adı *" data-de="Benutzername *">Kullanıcı adı *</label>
 <input class="form-input" id="user-email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="kursat" data-tr="kursat" data-de="max.mueller"></div>
-<div class="form-row"><label class="form-label">Şifre *</label>
+<div class="form-row"><label class="form-label" data-tr="Şifre *" data-de="Passwort *">Şifre *</label>
 <input class="form-input" id="user-pass" type="password" placeholder="••••••••"></div>
-<div class="form-row"><label class="form-label">Rol *</label>
+<div class="form-row"><label class="form-label" data-tr="Rol *" data-de="Rolle *">Rol *</label>
 <select class="form-input" id="user-role">
 <option value="agent" data-tr="Temsilci" data-de="Mitarbeiter">Temsilci</option>
 <option value="qc">QC</option>
-<option value="field_agent">Saha Elemanı</option>
-<option value="firm_admin">Firma Admin</option>
+<option value="field_agent" data-tr="Saha Elemanı" data-de="Außendienst">Saha Elemanı</option>
+<option value="firm_admin" data-tr="Firma Admin" data-de="Firmen-Admin">Firma Admin</option>
 <option value="admin">Admin</option>
-<option value="super_admin">Süper Admin</option>
+<option value="super_admin" data-tr="Süper Admin" data-de="Super-Admin">Süper Admin</option>
 </select></div>
 <div id="user-paycat-wrap"></div>
 <input type="hidden" id="user-firm-id">
@@ -417,7 +417,7 @@ ondrop="handleDrop(event)">
 <div class="takvim-toolbar takvim-toolbar--overlay" role="toolbar">
 <div class="takvim-ov-head">
 <div class="takvim-toolbar-brand"><i class="ph ph-calendar-blank"></i><span data-tr="Takvim" data-de="Kalender">Takvim</span></div>
-<button type="button" class="btn btn-ghost btn-sm takvim-ov-close" onclick="closeTakvimOverlay()" title="Kapat" aria-label="Kapat">✕</button>
+<button type="button" class="btn btn-ghost btn-sm takvim-ov-close" onclick="closeTakvimOverlay()" title="Kapat" aria-label="Kapat" data-tr-aria="Kapat" data-de-aria="Schließen" data-tr-title="Kapat" data-de-title="Schließen">✕</button>
 </div>
 <div class="takvim-toolbar-actions">
 <div class="takvim-toolbar-cluster takvim-toolbar-cluster--left">
@@ -427,9 +427,9 @@ ondrop="handleDrop(event)">
 <button type="button" id="tvo-month" onclick="setTakvimView('month')" data-tr="Ay" data-de="Monat">Ay</button>
 </div>
 <div class="takvim-nav">
-<button type="button" class="btn btn-ghost btn-sm tk-nav-btn" onclick="takvimPrev()" aria-label="Önceki"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polyline points="15 18 9 12 15 6"/></svg></button>
+<button type="button" class="btn btn-ghost btn-sm tk-nav-btn" onclick="takvimPrev()" aria-label="Önceki" data-tr-aria="Önceki" data-de-aria="Zurück"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polyline points="15 18 9 12 15 6"/></svg></button>
 <span id="takvim-week-label-ov">—</span>
-<button type="button" class="btn btn-ghost btn-sm tk-nav-btn" onclick="takvimNext()" aria-label="Sonraki"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polyline points="9 18 15 12 9 6"/></svg></button>
+<button type="button" class="btn btn-ghost btn-sm tk-nav-btn" onclick="takvimNext()" aria-label="Sonraki" data-tr-aria="Sonraki" data-de-aria="Weiter"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polyline points="9 18 15 12 9 6"/></svg></button>
 <button type="button" class="btn btn-ghost btn-sm" onclick="takvimGoToday()" data-tr="Bugün" data-de="Heute">Bugün</button>
 </div>
 <span class="takvim-plz-measure">
@@ -445,7 +445,7 @@ ondrop="handleDrop(event)">
 <button type="button" class="btn btn-ghost btn-sm" id="takvim-filter-btn-ov" onclick="takvimToggleFilters()" data-tr="Filtreler" data-de="Filter">Filtreler</button>
 <div id="takvim-overlay-admin" class="takvim-overlay-admin" style="display:none;">
 <div id="takvim-overlay-firm-selector"></div>
-<button type="button" class="btn btn-ghost btn-sm" id="takvim-paused-btn-ov" onclick="takvimTogglePaused()" data-tr="Pasif kampanyalar" data-de="Pausierte Kampagnen" title="Pasif kampanyalar">Pasif kampanyalar</button>
+<button type="button" class="btn btn-ghost btn-sm" id="takvim-paused-btn-ov" onclick="takvimTogglePaused()" data-tr="Pasif kampanyalar" data-de="Pausierte Kampagnen" title="Pasif kampanyalar" data-tr-title="Pasif kampanyalar" data-de-title="Pausierte Kampagnen">Pasif kampanyalar</button>
 <select class="form-input" id="takvim-camp-select-ov" onchange="onTakvimCampChange(this.value)">
 <option value="__all__" data-tr="Tümü" data-de="Alle">Tümü</option>
 </select>
@@ -627,7 +627,7 @@ Duyuru metni burada görünecek
 <div class="modal" style="max-width:440px;">
 <div class="modal-hdr">
 <div class="modal-title">
-<i class="ph ph-chat-dots"></i> SMS Hatırlatma
+<i class="ph ph-chat-dots"></i> <span data-tr="SMS Hatırlatma" data-de="SMS-Erinnerung">SMS Hatırlatma</span>
 </div>
 <button class="modal-close" onclick="closeModal('m-qc-sms')">✕</button>
 </div>
@@ -639,7 +639,7 @@ Duyuru metni burada görünecek
 <div class="modal-footer">
 <button class="btn btn-ghost" onclick="closeModal('m-qc-sms')" data-tr="İptal" data-de="Abbrechen">İptal</button>
 <button class="btn btn-primary" onclick="sendQcSmsConfirm()">
-<i class="ph ph-paper-plane-tilt"></i> SMS Gönder
+<i class="ph ph-paper-plane-tilt"></i> <span data-tr="SMS Gönder" data-de="SMS senden">SMS Gönder</span>
 </button>
 </div>
 </div>
@@ -672,7 +672,7 @@ Duyuru metni burada görünecek
 <div class="contact-drawer-title" id="cdr-name">—</div>
 <div class="contact-drawer-sub" id="cdr-phone">—</div>
 </div>
-<button class="contact-drawer-close" onclick="closeContactDrawer()" title="Kapat">
+<button class="contact-drawer-close" onclick="closeContactDrawer()" title="Kapat" data-tr-title="Kapat" data-de-title="Schließen">
 <i class="ph ph-x"></i>
 </button>
 </div>
@@ -694,7 +694,7 @@ Duyuru metni burada görünecek
 </div>
 <div class="contact-drawer-footer" id="cdr-footer" style="display:none;">
 <button class="btn btn-primary" style="width:100%;" id="cdr-call-btn" onclick="drawerCallContact()">
-<i class="ph ph-phone"></i> Ara
+<i class="ph ph-phone"></i> <span data-tr="Ara" data-de="Anrufen">Ara</span>
 </button>
 </div>
 </div>

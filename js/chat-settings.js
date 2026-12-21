@@ -67,7 +67,7 @@ async function renderChatSettingsForm() {
   const fid = _chatSettingsFirmId;
 
   if (!fid) {
-    if (listEl) listEl.innerHTML = '<div style="color:var(--text-3);font-size:12px;text-align:center;padding:12px;">Firma seçin veya firma atanmış hesap kullanın</div>';
+    if (listEl) listEl.innerHTML = `<div style="color:var(--text-3);font-size:12px;text-align:center;padding:12px;">${_chatSetEsc(t('chatx.set.need_firm'))}</div>`;
     return;
   }
 
@@ -95,7 +95,7 @@ async function renderChatSettingsForm() {
 
   if (!listEl) return;
   if (!users.length) {
-    listEl.innerHTML = '<div style="color:var(--text-3);font-size:12px;text-align:center;padding:12px;">Bu firmada aktif kullanıcı yok</div>';
+    listEl.innerHTML = `<div style="color:var(--text-3);font-size:12px;text-align:center;padding:12px;">${_chatSetEsc(t('chatx.set.no_users'))}</div>`;
     return;
   }
 
@@ -105,8 +105,8 @@ async function renderChatSettingsForm() {
       const isHidden = hidden.has(u.id);
       return `<label style="display:flex;align-items:center;gap:8px;padding:6px 8px;background:var(--bg-2);border-radius:6px;cursor:pointer;font-size:12px;">
 <input type="checkbox" class="chat-set-user-vis" data-uid="${u.id}" ${isHidden ? '' : 'checked'} style="width:15px;height:15px;cursor:pointer;flex-shrink:0;">
-<span style="flex:1;min-width:0;"><strong>${_chatSetEsc(u.name)}</strong> <span style="color:var(--text-3);font-size:11px;">${_chatSetEsc(u.role)}</span></span>
-<span style="font-size:10px;color:var(--text-3);white-space:nowrap;">${isHidden ? 'gizli' : 'listede'}</span>
+<span style="flex:1;min-width:0;"><strong>${_chatSetEsc(u.name)}</strong> <span style="color:var(--text-3);font-size:11px;">${_chatSetEsc(typeof mbRoleLabel === 'function' ? mbRoleLabel(u.role) : u.role)}</span></span>
+<span style="font-size:10px;color:var(--text-3);white-space:nowrap;">${_chatSetEsc(t(isHidden ? 'chatx.set.hidden' : 'chatx.set.listed'))}</span>
 </label>`;
     })
     .join('');
@@ -115,7 +115,7 @@ async function renderChatSettingsForm() {
 async function saveChatSettings() {
   const fid = _chatSettingsFirmId;
   if (!fid) {
-    toast('Firma yok', 'warn');
+    toast(t('chatx.no_firm'), 'warn');
     return;
   }
   const role = currentUser?.role || '';
@@ -164,6 +164,6 @@ async function saveChatSettings() {
     toast('Sohbet ayarları kaydedildi', 'ok');
     if (typeof refreshTeamChatGroups === 'function') await refreshTeamChatGroups();
   } catch (e) {
-    toast('Kaydedilemedi', 'err');
+    toast(t('chatx.save_fail'), 'err');
   }
 }

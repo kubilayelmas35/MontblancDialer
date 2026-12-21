@@ -212,7 +212,7 @@ function _aspRenderSalaryTierTable(success, tiers, rules) {
   const rate = Number(rules?.exchange_rate || 1);
   const norm = _aspNormTiers(tiers);
   if (!norm.length) {
-    return `<p style="font-size:12px;color:var(--text-3);margin:0;">Baz maaş kademesi yok; tek tutar baz maaş uygulanıyor.</p>`;
+    return `<p style="font-size:12px;color:var(--text-3);margin:0;">${t('perfx.salary.noTiers')}</p>`;
   }
   const rows = norm.map((t) => {
     const active = success >= t.min && success <= t.max;
@@ -220,9 +220,9 @@ function _aspRenderSalaryTierTable(success, tiers, rules) {
     let amt = Number(t.amount || 0);
     if (ccy !== cur) amt = _aspConvertCurrency(amt, ccy, cur, rate);
     const rng = `${t.min}–${t.max === 999999 ? '∞' : t.max}`;
-    return `<tr style="${active ? 'background:var(--accent-soft);' : ''}"><td class="td-mono">${_uiEsc(rng)}</td><td><strong>${_aspFmt(amt)} ${_uiEsc(cur)}</strong> net baz</td><td>${active ? '<span class="badge badge-green">Bu aralıktasınız</span>' : '—'}</td></tr>`;
+    return `<tr style="${active ? 'background:var(--accent-soft);' : ''}"><td class="td-mono">${_uiEsc(rng)}</td><td><strong>${_aspFmt(amt)} ${_uiEsc(cur)}</strong> ${window.t('perfx.salary.netBase')}</td><td>${active ? `<span class="badge badge-green">${window.t('perfx.tier.inRange')}</span>` : '—'}</td></tr>`;
   }).join('');
-  return `<div class="tbl-wrap" style="margin-top:8px;"><table style="font-size:12px;min-width:100%;"><thead><tr><th>Başarılı randevu aralığı</th><th>Net baz maaş</th><th>Durum</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  return `<div class="tbl-wrap" style="margin-top:8px;"><table style="font-size:12px;min-width:100%;"><thead><tr><th>${t('perfx.salary.thRange')}</th><th>${t('perfx.salary.thNet')}</th><th>${t('agent.col.status')}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 function _aspRenderBonusTierTable(success, tiers, rules) {
@@ -231,11 +231,11 @@ function _aspRenderBonusTierTable(success, tiers, rules) {
   const ruleCcy = cur;
   const norm = _aspNormTiers(tiers);
   if (!norm.length) {
-    return `<p style="font-size:12px;color:var(--text-3);margin:0;">Prim kademesi tanımlı değil; prim yalnızca manuel veya başka kural ile oluşabilir.</p>`;
+    return `<p style="font-size:12px;color:var(--text-3);margin:0;">${t('perfx.bonus.noTiers')}</p>`;
   }
   const rows = norm.map((t) => {
     const rng = `${t.min}–${t.max === 999999 ? '∞' : t.max}`;
-    const tip = t.calc_type === 'per_appointment' ? 'Randevu başına' : 'Sabit (kademeye girince)';
+    const tip = t.calc_type === 'per_appointment' ? window.t('perfx.bonus.perAppt') : window.t('perfx.bonus.fixedTier');
     const ccy = (t.currency || ruleCcy).toUpperCase();
     const showAmt = Number(t.amount || 0);
     const inPay = _aspConvertCurrency(showAmt, ccy, cur, rate);
@@ -243,19 +243,19 @@ function _aspRenderBonusTierTable(success, tiers, rules) {
       ? `${_aspFmt(showAmt)} ${_uiEsc(ccy)} (~ ${_aspFmt(inPay)} ${_uiEsc(cur)})`
       : `${_aspFmt(showAmt)} ${_uiEsc(cur)}`;
     const { portion, countInTier, active } = _aspTierBonusPortion(success, t, ruleCcy, cur, rate);
-    let buDonem = 'Bu aralıkta değilsiniz';
+    let buDonem = window.t('perfx.tier.notInRange');
     if (active) {
       if (t.calc_type === 'per_appointment') {
         const unit = countInTier > 0 ? portion / countInTier : inPay;
-        buDonem = `${countInTier} randevu × ${_aspFmt(unit)} ${cur} = ${_aspFmt(portion)} ${cur}`;
+        buDonem = `${countInTier} ${window.t('agent.today.appts')} × ${_aspFmt(unit)} ${cur} = ${_aspFmt(portion)} ${cur}`;
       } else {
-        buDonem = `Sabit prim: ${_aspFmt(portion)} ${cur}`;
+        buDonem = `${window.t('perfx.bonus.fixedLbl')}: ${_aspFmt(portion)} ${cur}`;
       }
     }
     return `<tr style="${active ? 'background:var(--accent-soft);' : ''}"><td class="td-mono">${_uiEsc(rng)}</td><td>${disp}</td><td>${_uiEsc(tip)}</td><td>${_uiEsc(buDonem)}</td></tr>`;
   }).join('');
-  return `<div class="tbl-wrap" style="margin-top:8px;"><table style="font-size:12px;min-width:100%;"><thead><tr><th>Başarılı randevu</th><th>Tutar</th><th>Hesap tipi</th><th>Bu ay sizin durumunuz</th></tr></thead><tbody>${rows}</tbody></table></div>
-<p style="font-size:11px;color:var(--text-3);margin:10px 0 0;line-height:1.45;"><strong>Randevu başına:</strong> Örneğin 21–25 aralığı ve 46 ${cur} ise, bu aralıktaki her başarılı randevu için 46 ${cur} esas alınır (bu ay kaç başarınız bu aralığa düşüyorsa çarpılır). <strong>Sabit:</strong> Başarılı sayınız aralığa girince tek seferde gösterilen prim.</p>`;
+  return `<div class="tbl-wrap" style="margin-top:8px;"><table style="font-size:12px;min-width:100%;"><thead><tr><th>${t('perfx.bonus.thSuccess')}</th><th>${t('perfx.bonus.thAmount')}</th><th>${t('perfx.bonus.thCalc')}</th><th>${t('perfx.bonus.thYours')}</th></tr></thead><tbody>${rows}</tbody></table></div>
+<p style="font-size:11px;color:var(--text-3);margin:10px 0 0;line-height:1.45;"><strong>${t('perfx.bonus.perAppt')}:</strong> ${tReplace('perfx.bonus.helpPerAppt', { cur })} <strong>${t('perfx.bonus.fixed')}:</strong> ${t('perfx.bonus.helpFixed')}</p>`;
 }
 
 function loadAgentSalaryDash(fid, ym, rules, payrollRow, bonusTiersRaw, salaryTiersRaw) {
@@ -272,13 +272,13 @@ function loadAgentSalaryDash(fid, ym, rules, payrollRow, bonusTiersRaw, salaryTi
   const noTermin = !!pr.noTermin;
 
   const noteNoTermin = noTermin
-    ? `<div class="card" style="padding:12px;margin-bottom:12px;background:var(--bg-3);border:1px solid var(--border);font-size:13px;">Randevu primi hesabı sizin için kapalı (sabit personel). Aşağıdaki kademe tabloları yalnızca firma politikasını gösterir.</div>`
+    ? `<div class="card" style="padding:12px;margin-bottom:12px;background:var(--bg-3);border:1px solid var(--border);font-size:13px;">${t('perfx.salary.noTerminNote')}</div>`
     : '';
 
   const de = typeof currentLang !== 'undefined' && currentLang === 'de';
   host.innerHTML = `<div class="maa-panel">
 <div class="asp-sum-title"><i class="ph ph-stairs"></i> ${de ? 'Stufen' : 'Kademeler'}</div>
-<div class="card-sub" style="margin:0 0 12px;">${de ? 'Zeitraum' : 'Dönem'}: <strong>${_uiEsc(ym)}</strong> · ${de ? 'Tarif, der für dich gilt' : 'Sana uygulanan tarife'} · ${noTermin ? '—' : success} ${de ? 'erfolgreich' : 'başarılı'}</div>
+<div class="card-sub" style="margin:0 0 12px;">${de ? 'Zeitraum' : 'Dönem'}: <strong>${_uiEsc(ym)}</strong> · ${de ? 'Für Sie geltender Tarif' : 'Size uygulanan tarife'} · ${noTermin ? '—' : success} ${de ? 'erfolgreich' : 'başarılı'}</div>
 ${noteNoTermin}
 <div class="form-label" style="margin-bottom:6px;">${de ? 'Prämienstufen' : 'Prim kademeleri'}</div>
 ${_aspRenderBonusTierTable(noTermin ? 0 : success, bonusTiersRaw, rules)}
@@ -444,7 +444,7 @@ async function loadAgentSelfPerformanceDash(fid, ym, rules) {
     ? _uiEsc(watchName)
     : firmWide
     ? (de ? 'Ganze Firma' : 'Firma geneli')
-    : (de ? 'Nur deine Zahlen' : 'Yalnız senin sayıların');
+    : (de ? 'Nur Ihre Zahlen' : 'Yalnız sizin sayılarınız');
   const createdLbl = de ? 'Erfassungstag' : 'Kayıt günü';
   const terminLbl = de ? 'Termintag' : 'Randevu günü';
   host.innerHTML = `<div class="card asp-shell">
@@ -458,7 +458,7 @@ async function loadAgentSelfPerformanceDash(fid, ym, rules) {
 <button type="button" class="${apptMode === 'created' ? 'is-on' : ''}" onclick="window._aspApptMode='created';loadPerformansimPage()">${createdLbl}</button>
 </div>
 </div>
-<div id="asp-body" style="color:var(--text-3);font-size:13px;">Yükleniyor…</div>
+<div id="asp-body" style="color:var(--text-3);font-size:13px;">${t('ui.loading')}</div>
 </div>`;
   document.getElementById('asp-ym-label').textContent = ym;
 
@@ -580,7 +580,7 @@ ${delta ? `<small>${_uiEsc(delta)}</small>` : ''}
 </div>`;
 
   const loc = currentLang === 'de' ? 'de-DE' : 'tr-TR';
-  const om = { appointment: 'Randevu', appointment_done: 'Randevu', negative: 'Olumsuz', callback: 'Geri Ara', voicemail: 'VM', no_answer: 'Yok', dnc: 'DNC' };
+  const om = { appointment: t('perfx.out.appt'), appointment_done: t('perfx.out.appt'), negative: t('perfx.out.negative'), callback: t('perfx.out.callback'), voicemail: 'VM', no_answer: t('perfx.out.noAnswer'), dnc: 'DNC' };
 
   const tbAp = document.getElementById('asp-tbody-ap');
   if (tbAp) {
@@ -602,7 +602,7 @@ ${delta ? `<small>${_uiEsc(delta)}</small>` : ''}
           : '—';
       const dateCell =
         apptMode === 'created'
-          ? `<div class="td-mono">${dcs}</div><div style="font-size:10px;color:var(--text-3);margin-top:2px;">Randevu: ${_uiEsc(ds)}</div>`
+          ? `<div class="td-mono">${dcs}</div><div style="font-size:10px;color:var(--text-3);margin-top:2px;">${t('perfx.out.appt')}: ${_uiEsc(ds)}</div>`
           : `<span class="td-mono">${ds}</span>`;
       return `<tr><td>${dateCell}</td><td>${_uiEsc(a.nachname || '—')}</td><td>${_aspStatusHtml(a.durum, de)}</td><td>${_uiEsc(a.plz || '—')}</td></tr>`;
     }).join('') : `<tr><td colspan="4" style="text-align:center;padding:16px;">—</td></tr>`;

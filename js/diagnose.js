@@ -154,10 +154,10 @@ async function loadDiagnosePage() {
     <div class="card-title">${mbDiagSay('diag.net', 'Bağlantı')}</div>
     ${mbDiagRow(mbDiagSay('diag.ping', 'Sunucu gecikmesi'), pingTxt, pingOk)}
     ${mbDiagRow(mbDiagSay('diag.pool', 'Havuz bekleyen'), waitTxt, pool ? pool.waiting === 0 : null)}
-    ${mbDiagRow('WebRTC', flags.hasRTC ? 'OK' : 'YOK', flags.hasRTC)}
-    ${mbDiagRow('WebSocket', flags.hasWS ? 'OK' : 'YOK', flags.hasWS)}
-    ${mbDiagRow('WebAudio', flags.hasAudio ? 'OK' : 'YOK', flags.hasAudio)}
-    ${mbDiagRow('getUserMedia', flags.hasMedia ? 'OK' : 'YOK', flags.hasMedia)}
+    ${mbDiagRow('WebRTC', flags.hasRTC ? 'OK' : mbDiagSay('aix.diag.none', 'YOK'), flags.hasRTC)}
+    ${mbDiagRow('WebSocket', flags.hasWS ? 'OK' : mbDiagSay('aix.diag.none', 'YOK'), flags.hasWS)}
+    ${mbDiagRow('WebAudio', flags.hasAudio ? 'OK' : mbDiagSay('aix.diag.none', 'YOK'), flags.hasAudio)}
+    ${mbDiagRow('getUserMedia', flags.hasMedia ? 'OK' : mbDiagSay('aix.diag.none', 'YOK'), flags.hasMedia)}
   </div>
   <div class="card diag-card">
     <div class="card-title">${mbDiagSay('diag.browser', 'Tarayıcı')}</div>

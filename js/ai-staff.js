@@ -792,9 +792,9 @@ function callinTab(name) {
     const text = mbAiSay(key, fallback);
     desc.textContent = text;
     const deMap = {
-      auto: 'Wählt die Kampagne am freien Tag, füllt die Reihe nach und öffnet einen Platz, wenn ein Termin nach unten geht.',
-      staff: 'Hier legst du Termin- und Qualitäts-KI an: Stimme, Sprache, Anweisung und Kampagnen-Erlaubnis.',
-      run: 'Startet das eingerichtete Personal. Hier steuerst du, in welcher Kampagne es heute anruft und welche Leitungen offen sind.',
+      auto: 'Wählt die Kampagne für den freien Tag, füllt die Reihe nach, wenn sie schrumpft, und öffnet einen Platz, wenn ein Termin nach unten verschoben wird.',
+      staff: 'Hier legen Sie Termin- und Qualitäts-KI an: Stimme, Sprache, Anweisung und Kampagnen-Freigabe.',
+      run: 'Startet das eingerichtete Personal. Hier steuern Sie, in welcher Kampagne es heute anruft und welche Leitungen offen sind.',
     };
     desc.setAttribute('data-tr', fallback);
     desc.setAttribute('data-de', deMap[tab] || '');

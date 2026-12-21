@@ -163,7 +163,7 @@ async function mbRedialCurrentContact() {
   const outcomeOpen = dialerStatus === 'wrapping' || (document.getElementById('outcome-dock') && !document.getElementById('outcome-dock').hidden);
   if (outcomeOpen) {
     const ask = typeof t === 'function' ? t('dial.redial_ask') : 'Tekrar aramak istiyor musunuz?';
-    if (!window.confirm(ask)) return;
+    if (!(await mbConfirm(ask))) return;
     window._mbAllowClearWrap = true;
     if (dialerStatus === 'wrapping') setDialerStatus('ready');
   } else if (typeof mbAgentOpenGate === 'function' && await mbAgentOpenGate({ force: true })) return;

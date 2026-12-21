@@ -356,7 +356,7 @@ async function mailSend(event) {
   const form = mailReadForm();
   const status = document.getElementById('mail-status');
   if (!form.ad || !form.email.includes('@') || !form.tarih || !form.saat || !form.adres) {
-    if (status) status.textContent = mailSay('Ad, e-posta, tarih, saat ve adres gerekli', 'Name, E-Mail, Datum, Uhrzeit und Adresse fehlen');
+    if (status) status.textContent = mailSay('Ad, e-posta, tarih, saat ve adres gerekli', 'Name, E-Mail, Datum, Uhrzeit und Adresse sind nötig');
     return;
   }
   const btn = document.getElementById('mail-send-btn');

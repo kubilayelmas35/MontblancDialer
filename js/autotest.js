@@ -245,7 +245,7 @@ function mbAtStartSeat(agent) {
     });
     ua.on('registrationFailed', (e) => {
       seat.state = 'error';
-      seat.last = String(e?.cause || 'kayıt hatası');
+      seat.last = String(e?.cause || mbAtT('aix.at.reg_err', 'kayıt hatası'));
       mbAtNote(seat, `${mbAtT('autotest.reg_fail', 'SIP kayıt hatası')}: ${seat.last}`, true);
     });
     ua.on('disconnected', () => {
@@ -680,9 +680,9 @@ async function mbAutoTestStart() {
   if (!picked.length) { toast(mbAtT('autotest.pick_agents', 'En az bir temsilci seçin'), 'warn'); return; }
   if (!MB_AT.campIds.length) { toast(mbAtT('autotest.pick_camps', 'En az bir aktif kampanya seçin'), 'warn'); return; }
   const clash = picked.filter((a) => a.online);
-  if (clash.length && !window.confirm(`${mbAtT('autotest.clash', 'Bu temsilciler şu an çevrimiçi, hatları çakışır')}: ${clash.map((a) => a.name).join(', ')}\n\n${mbAtT('autotest.clash_go', 'Yine de başlatılsın mı?')}`)) return;
+  if (clash.length && !(await mbConfirm(`${mbAtT('autotest.clash', 'Bu temsilciler şu an çevrimiçi, hatları çakışır')}: ${clash.map((a) => a.name).join(', ')}\n\n${mbAtT('autotest.clash_go', 'Yine de başlatılsın mı?')}`))) return;
   const blocked = picked.filter((a) => a.dueCb > 0);
-  if (blocked.length && !window.confirm(`${mbAtT('autotest.due_cb_warn', 'Bu temsilcilerin vakti geçmiş geri araması var; geri arama kapanana kadar havuz çağrısı düşmez')}: ${blocked.map((a) => `${a.name} (${a.dueCb})`).join(', ')}\n\n${mbAtT('autotest.clash_go', 'Yine de başlatılsın mı?')}`)) return;
+  if (blocked.length && !(await mbConfirm(`${mbAtT('autotest.due_cb_warn', 'Bu temsilcilerin vakti geçmiş geri araması var; geri arama kapanana kadar havuz çağrısı düşmez')}: ${blocked.map((a) => `${a.name} (${a.dueCb})`).join(', ')}\n\n${mbAtT('autotest.clash_go', 'Yine de başlatılsın mı?')}`))) return;
   mbAtSilentStream();
   MB_AT.running = true;
   MB_AT.seats = [];

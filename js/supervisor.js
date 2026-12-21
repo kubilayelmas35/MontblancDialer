@@ -188,7 +188,7 @@ function _supRenderCards() {
     return `
 <div class="sup-card sup-card--${tone}${deep}" data-live-id="${sid}" data-since="${sinceAttr}" style="--live-age:${Number(age).toFixed(3)}">
   <div class="sup-card-top">
-    <div class="sup-avatar${agentAi ? ' is-ai' : ''}"${agentAi ? ' title="YZ"' : ''}>${avatar}</div>
+    <div class="sup-avatar${agentAi ? ' is-ai' : ''}"${agentAi ? ` title="${de ? 'KI' : 'YZ'}"` : ''}>${avatar}</div>
     <div class="sup-agent-info">
       <div class="sup-agent-name" data-full="${fullAttr}">${agentName}${agentAi && typeof mbLiveAiWatchBadge === 'function' ? mbLiveAiWatchBadge(s.agent_id) : ''}</div>
       <span class="sup-status ${info.cls}">${label}</span>
@@ -319,7 +319,7 @@ async function _supFetchSessions() {
       try { _supRenderCards(); _supUpdateSummary(); } catch (_) {}
       return;
     }
-    if (grid) grid.innerHTML = `<div class="sup-empty">${escapeHtml(e?.message || 'Yüklenemedi')}</div>`;
+    if (grid) grid.innerHTML = `<div class="sup-empty">${escapeHtml(e?.message || t('ui.load_failed'))}</div>`;
     return;
   }
   if (!rows.length && _supSessions.length) {
@@ -331,7 +331,7 @@ async function _supFetchSessions() {
     _supRenderCards();
     _supUpdateSummary();
   } catch (e) {
-    if (grid) grid.innerHTML = `<div class="sup-empty">${escapeHtml(e?.message || 'Yüklenemedi')}</div>`;
+    if (grid) grid.innerHTML = `<div class="sup-empty">${escapeHtml(e?.message || t('ui.load_failed'))}</div>`;
     return;
   }
 }

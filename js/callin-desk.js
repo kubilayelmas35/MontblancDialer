@@ -607,8 +607,8 @@ function callinDeskBar(ai, human, key) {
   return `<div class="callin-cmp-row">
     <span class="callin-cmp-lab">${callinDeskEsc(callinDeskSay(`callin.desk.cmp.${key}`, key))}</span>
     <div class="callin-cmp-bars">
-      <div class="callin-cmp-bar is-ai" style="width:${Math.round((a / max) * 100)}%" title="YZ ${a}"></div>
-      <div class="callin-cmp-bar is-hu" style="width:${Math.round((h / max) * 100)}%" title="İnsan ${h}"></div>
+      <div class="callin-cmp-bar is-ai" style="width:${Math.round((a / max) * 100)}%" title="${callinDeskEsc(callinDeskSay('callin.desk.cmp.aiTip', 'YZ {n}').replace('{n}', String(a)))}"></div>
+      <div class="callin-cmp-bar is-hu" style="width:${Math.round((h / max) * 100)}%" title="${callinDeskEsc(callinDeskSay('callin.desk.cmp.humanTip', 'İnsan {n}').replace('{n}', String(h)))}"></div>
     </div>
     <span class="callin-cmp-num">${a}<small>/</small>${h}</span>
   </div>`;

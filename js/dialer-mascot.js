@@ -1129,8 +1129,8 @@ function loadMascotSettingsForm() {
   }
   if (coefHint) {
     coefHint.textContent = adminLike
-      ? 'Firma geneli katsayıdır.'
-      : 'Bu katsayıyı sadece admin değiştirebilir.';
+      ? t('dial.x.mascot_coef_firm')
+      : t('dial.x.mascot_coef_admin_only');
   }
   const mood = document.getElementById('s-mascot-mood-color');
   if (mood) mood.checked = isMascotMoodColorOn();
