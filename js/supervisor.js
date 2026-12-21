@@ -337,23 +337,10 @@ async function _supFetchSessions() {
 }
 
 let _supRtDebounce = null;
-async function _supStartRealtime() {
-  if (_supRealtimeSub) return;
-  const client = typeof getSupabaseClient === 'function' ? await getSupabaseClient() : null;
-  if (!client) return;
-  _supRealtimeSub = client
-    .channel('supervisor-sessions')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'agent_sessions' }, () => {
-      // last_seen nabızları fırtına yapmasın — 2.5 sn birleştir.
-      if (typeof mbSbCongested === 'function' && mbSbCongested()) return;
-      if (_supRtDebounce) return;
-      _supRtDebounce = setTimeout(() => {
-        _supRtDebounce = null;
-        _supFetchSessions();
-      }, 2500);
-    })
-    .subscribe();
-}
+// agent_sessions Realtime'dan çıkarıldı: her 20 sn'lik last_seen nabzı Realtime'ı
+// meşgul ediyordu (tablodaki ~72 bin güncellemenin neredeyse hepsi). Canlı ekran
+// mbStartLiveWatch ile zaten yenileniyor; burada abonelik açmaya gerek yok.
+async function _supStartRealtime() {}
 
 async function _supStopRealtime() {
   if (_supRtDebounce) {
