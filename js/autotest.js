@@ -573,6 +573,21 @@ function mbAtDbStat() {
   return sb('rpc/mb_autotest_dbstat', { method: 'POST', body: '{}' }).catch(() => null);
 }
 
+// Seçili kampanyaların aktif kuyruklarında aranabilir kişi kalmadıysa arama motoru durur; bu hata değildir.
+async function mbAtCheckLeft() {
+  if (MB_AT.ranOutAt || !MB_AT.campIds?.length) return;
+  const raw = await sb('rpc/mb_camp_counts', { method: 'POST', timeoutMs: 8000, body: JSON.stringify({ p_firm: MB_AT.firmId }) }).catch(() => null);
+  const pack = raw && raw.camps ? raw : (Array.isArray(raw) ? raw[0] : null);
+  if (!Array.isArray(pack?.camps)) return;
+  const left = pack.camps
+    .filter((c) => MB_AT.campIds.includes(c.id))
+    .reduce((sum, c) => sum + (Number(c.left) || 0), 0);
+  if (left > 0) return;
+  MB_AT.ranOutAt = Date.now();
+  MB_AT.log.unshift({ at: Date.now(), who: '', text: mbAtT('autotest.ran_out', 'Aktif kuyruklarda aranacak kişi kalmadı; yeni arama açılmayacak'), bad: true });
+  mbAtPaintSoon();
+}
+
 function mbAtPendingLegs(engine) {
   const b = engine?.breakdown || {};
   return (Number(b.ringing) || 0) + (Number(b.waiting) || 0);
@@ -585,12 +600,14 @@ async function mbAtFinishReport() {
     mbAtEngineCall(MB_AT.firmId, new Date(MB_AT.startedAt).toISOString(), new Date(MB_AT.endedAt || Date.now()).toISOString()).catch(() => ({})),
     sb('rpc/mb_ops_timeline', { method: 'POST', timeoutMs: 20000, body: JSON.stringify({ p_from: from, p_to: to, p_firm: MB_AT.firmId }) }).catch(() => null),
     mbAtDbStat(),
+    mbAtCheckLeft(),
   ]);
   const events = Array.isArray(timeline?.events) ? timeline.events : [];
   const byKind = {};
   events.forEach((ev) => { byKind[ev.kind] = (byKind[ev.kind] || 0) + 1; });
   const db = mbAtDbLoad(MB_AT.db0, db1, timeline?.series);
-  const run = mbAtRunPayload({ engine: { ...(engine || {}), events: byKind, event_rows: events.slice(0, 300), db } });
+  const ranOut = MB_AT.ranOutAt ? new Date(MB_AT.ranOutAt).toISOString() : null;
+  const run = mbAtRunPayload({ engine: { ...(engine || {}), events: byKind, event_rows: events.slice(0, 300), db, ran_out_at: ranOut } });
   mbAtApplyWaits(run);
   MB_AT.report = { ...run, firm: '' };
   await mbAtSave({ engine: run.engine, calls: run.calls, seats: run.seats, summary: run.summary });
@@ -676,8 +693,10 @@ async function mbAutoTestStart() {
   MB_AT.endedAt = 0;
   MB_AT.startedAt = Date.now();
   MB_AT.db0 = null;
+  MB_AT.ranOutAt = 0;
   void mbAtDbStat().then((v) => { MB_AT.db0 = v; });
   MB_AT.saveTimer = setInterval(() => { void mbAtSave(); }, 60000);
+  MB_AT.leftTimer = setInterval(() => { void mbAtCheckLeft(); }, 30000);
   if (typeof mbAtSimReset === 'function') mbAtSimReset();
   picked.forEach((a, index) => {
     const seat = mbAtStartSeat(a);
@@ -714,6 +733,7 @@ function mbAutoTestStop() {
   clearInterval(MB_AT.beatTimer);
   clearInterval(MB_AT.presenceTimer);
   clearInterval(MB_AT.saveTimer);
+  clearInterval(MB_AT.leftTimer);
   MB_AT.seats.forEach((seat) => {
     const live = seat.session;
     if (typeof mbAtSimStopSeat === 'function') mbAtSimStopSeat(seat);
@@ -872,6 +892,10 @@ function mbAtVerdicts(rep) {
     out.push(['bad', `${mbAtT('autotest.v_wait', 'Müşteri açtıktan sonra temsilciye bağlanma ortalama')} ${mbAtSec(e.avg_human_to_bridge_ms)} (${mbAtT('autotest.v_max', 'en fazla')} ${mbAtSec(e.max_human_to_bridge_ms)}). ${mbAtT('autotest.v_wait_tip', 'Temsilci sayısına göre arama hızı yüksek olabilir.')}`]);
   } else if (e.avg_human_to_bridge_ms != null) {
     out.push(['ok', `${mbAtT('autotest.v_wait', 'Müşteri açtıktan sonra temsilciye bağlanma ortalama')} ${mbAtSec(e.avg_human_to_bridge_ms)}`]);
+  }
+  if (e.ran_out_at) {
+    const at = new Date(e.ran_out_at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    out.push(['bad', `${at}: ${mbAtT('autotest.v_ran_out', 'aktif kuyruklarda aranacak kişi kalmadı, sonrasında arama açılmadı (sistem hatası değil). Durdurulmuş kuyruğu açın veya kişi ekleyin.')}`]);
   }
   const afterEnd = Number(e.breakdown?.after_end) || 0;
   if (afterEnd) out.push(['info', `${afterEnd} ${mbAtT('autotest.v_after_end', 'arama test durdurulduktan sonra açıldı; bağlanacak temsilci kalmamıştı (test kaynaklı)')}`]);
