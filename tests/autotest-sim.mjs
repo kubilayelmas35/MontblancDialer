@@ -23,10 +23,17 @@ const parent = {
   },
 };
 const doc = { dispatchEvent() {} };
-const win = { location: { search: `?mb_sim=${agent}` }, parent, document: doc, setInterval, setTimeout };
+const counted = [];
+parent.MB_AT.simCount = (ms, ok) => counted.push(ok);
+const fakeFetch = (url) => Promise.resolve({ status: String(url).includes('boom') ? 503 : 200 });
+const win = { location: { search: `?mb_sim=${agent}` }, parent, document: doc, setInterval, setTimeout, fetch: fakeFetch };
 win.window = win;
-const ctx = vm.createContext({ window: win, document: doc, location: win.location, URLSearchParams, Event: class { constructor(t) { this.type = t; } }, Date, JSON, Object, Map, Array, String, Number, Math });
+const ctx = vm.createContext({ window: win, document: doc, location: win.location, URLSearchParams, Event: class { constructor(t) { this.type = t; } }, Date, JSON, Object, Map, Array, String, Number, Math, performance: { now: () => 0 } });
 vm.runInContext(embed, ctx);
+await win.fetch('https://x.supabase.co/rest/v1/contacts?select=id');
+await win.fetch('https://x.supabase.co/functions/v1/boom');
+await win.fetch('/css/styles.css');
+if (counted.join(',') !== 'true,false') fail.push(`frame fetch count ${counted.join(',')}`);
 if (!win.MB_PASSIVE_VIEW) fail.push('passive flag');
 const ls = win.localStorage;
 if (!ls || ls === parentLs) fail.push('storage not isolated');

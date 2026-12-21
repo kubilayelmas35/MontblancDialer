@@ -28,22 +28,33 @@ function mbAtSimLoad() {
   return MB_AT.sim;
 }
 
+function mbAtSimRecord(ms, ok) {
+  const st = mbAtSimLoad();
+  st.n += 1;
+  if (!ok) st.fail += 1;
+  if (st.ms.length < 20000) st.ms.push(ms);
+  st.max = Math.max(st.max, ms);
+  if (ms >= 3000) st.slow += 1;
+}
+
 async function mbAtSimReq(seat, path, opts) {
   if (seat.netDown || seat.state === 'stopped') return;
-  const st = mbAtSimLoad();
   const t0 = performance.now();
-  st.n += 1;
+  let ok = true;
   try {
     await mbAtRest(seat, path, opts);
   } catch (_) {
-    st.fail += 1;
+    ok = false;
   } finally {
-    const ms = Math.round(performance.now() - t0);
-    if (st.ms.length < 20000) st.ms.push(ms);
-    st.max = Math.max(st.max, ms);
-    if (ms >= 3000) st.slow += 1;
+    mbAtSimRecord(Math.round(performance.now() - t0), ok);
   }
 }
+
+// Gerçek ekran çerçevesi (js/sim-embed.js) her sunucu isteğini buraya bildirir.
+MB_AT.simCount = (ms, ok) => {
+  if (!MB_AT.running) return;
+  mbAtSimRecord(Math.max(0, Math.round(Number(ms) || 0)), !!ok);
+};
 
 function mbAtSimRpc(seat, fn, body) {
   return mbAtSimReq(seat, `rpc/${fn}`, { method: 'POST', body: JSON.stringify(body || {}) });

@@ -44,6 +44,25 @@
     Object.defineProperty(window, 'sessionStorage', { value: makeStore({}), configurable: true });
   } catch (_) {}
 
+  // Ekranın sunucu istekleri rapora sayılır: süre, ağ hatası, 5xx ve 429 başarısız.
+  const realFetch = typeof window.fetch === 'function' ? window.fetch.bind(window) : null;
+  if (realFetch) window.fetch = function mbSimFetch(input, init) {
+    let url = '';
+    try { url = typeof input === 'string' ? input : (input?.url || String(input)); } catch (_) {}
+    if (!/\/(rest|functions|auth|storage)\/v1\//.test(url)) return realFetch(input, init);
+    const t0 = performance.now();
+    const report = (ok) => {
+      try { window.parent.MB_AT?.simCount?.(performance.now() - t0, ok); } catch (_) {}
+    };
+    return realFetch(input, init).then((res) => {
+      report(res.status < 500 && res.status !== 429);
+      return res;
+    }, (err) => {
+      report(false);
+      throw err;
+    });
+  };
+
   // Sekme davranışı ana sekmeden sürülür: arka plan = hidden.
   window.__mbSimHidden = false;
   try {
