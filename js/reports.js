@@ -1427,7 +1427,8 @@ async function repPaintStalls() {
   </div>`;
   const head = `<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;margin-bottom:10px;flex-wrap:wrap;"><div class="card-title" style="margin:0;">${statsEsc(t('nav.rep_stall'))}</div><div style="font-size:12px;color:var(--text-3);">${statsEsc(t('rep.stall.hint'))}</div></div>`;
   if (pack?.error) {
-    host.innerHTML = `<div class="card">${head}${filters}<div class="firm-none">${statsEsc(t('ui.error_prefix') + pack.error)}</div></div>`;
+    host.innerHTML = `<div id="mb-autotest-host"></div><div class="card">${head}${filters}<div class="firm-none">${statsEsc(t('ui.error_prefix') + pack.error)}</div></div>`;
+    if (typeof mbAutoTestMount === 'function') void mbAutoTestMount();
     return;
   }
   const tableHead = `<tr><th>${statsEsc(t('rep.stall.when'))}</th><th>${statsEsc(t('rep.stall.who'))}</th><th>${statsEsc(t('rep.stall.kind'))}</th><th>${statsEsc(t('rep.stall.ms'))}</th><th>${statsEsc(t('rep.stall.detail'))}</th></tr>`;
@@ -1440,12 +1441,13 @@ async function repPaintStalls() {
       return `<tr><td>${statsEsc(repStallWhen(row.t))}</td><td>${statsEsc(who)}</td><td>${statsEsc(repStallKind(row.kind))}</td><td>${statsEsc(ms)}</td><td>${statsEsc(row.detail || '')}</td></tr>`;
     }).join('')
     : `<tr><td colspan="5">${statsEsc(t('rep.stall.empty'))}</td></tr>`;
-  host.innerHTML = `<div class="card">${head}${filters}
+  host.innerHTML = `<div id="mb-autotest-host"></div><div class="card">${head}${filters}
     <div style="position:relative;height:300px;margin-bottom:14px;"><canvas id="rep-stall-chart"></canvas></div>
     <div style="font-size:12px;color:var(--text-3);margin-bottom:8px;">${statsEsc(t('rep.stall.chart_hint'))}</div>
     <div class="tbl-wrap"><table><thead>${tableHead}</thead><tbody>${body}</tbody></table></div>
   </div>`;
   repMountStallChart(pack, events);
+  if (typeof mbAutoTestMount === 'function') void mbAutoTestMount();
 }
 
 try {

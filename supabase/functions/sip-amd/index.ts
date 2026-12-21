@@ -2,7 +2,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-mb-session, x-mb-user-id, x-mb-firm-id, x-mb-role',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-mb-session, x-mb-user-id, x-mb-firm-id, x-mb-role, x-mb-seat',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
@@ -1414,11 +1414,22 @@ Deno.serve(async (req) => {
   if (token.length < 32) return json({ error: 'auth' }, 401);
   const { data: sess } = await admin.from('app_sessions').select('user_id, expires_at').eq('token', token).maybeSingle();
   if (!sess?.user_id || new Date(sess.expires_at).getTime() <= Date.now()) return json({ error: 'auth' }, 401);
-  const { data: user } = await admin.from('users').select('id, firm_id, role, is_active').eq('id', sess.user_id).maybeSingle();
+  let { data: user } = await admin.from('users').select('id, firm_id, role, is_active').eq('id', sess.user_id).maybeSingle();
   if (!user || user.is_active === false) return json({ error: 'auth' }, 401);
 
+  // Otomatik test: süper admin tek sekmeden birden çok temsilci hattını sürer.
+  const seatId = String(req.headers.get('x-mb-seat') || '').trim();
+  let seatMode = false;
+  if (seatId && String(user.role || '') === 'super_admin') {
+    if (!uuidRe.test(seatId)) return json({ error: 'seat' }, 400);
+    const { data: seat } = await admin.from('users').select('id, firm_id, role, is_active').eq('id', seatId).maybeSingle();
+    if (!seat || seat.is_active === false || !uuidRe.test(String(seat.firm_id || ''))) return json({ error: 'seat' }, 404);
+    user = seat;
+    seatMode = true;
+  }
+
   let firmId = String(user.firm_id || '');
-  if (String(user.role || '') === 'super_admin') {
+  if (!seatMode && String(user.role || '') === 'super_admin') {
     const asked = String(req.headers.get('x-mb-firm-id') || '').trim();
     if (uuidRe.test(asked)) firmId = asked;
   }
