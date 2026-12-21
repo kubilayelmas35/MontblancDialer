@@ -392,7 +392,8 @@ function mbAtTakeCall(seat, session, token) {
     call.contact = body.contact || null;
     call.campaignId = String(body.campaign_id || '');
     call.dest = String(body.dest || '');
-    call.humanAt = body.human_at || body.bridged_at || '';
+    call.humanAt = body.human_at || '';
+    call.bridgedAt = body.bridged_at || '';
     if (session.isEnded?.() && call.id && call.answeredAt) void mbAtEdge(seat, 'ack', { id: call.id }, 8000).catch(() => {});
   }).catch((e) => {
     mbAtNote(seat, `${mbAtT('autotest.claim_fail', 'Müşteri kartı alınamadı')}: ${e.message}`, true);
@@ -400,14 +401,16 @@ function mbAtTakeCall(seat, session, token) {
   });
 }
 
+// Bekleme iki sunucu zamanından: tarayıcı saati kayık olabilir.
 function mbAtRecord(seat, call, extra) {
-  const skew = typeof mbNow === 'function' ? mbNow() - Date.now() : 0;
   const humanMs = call.humanAt ? Date.parse(call.humanAt) : NaN;
-  const waitMs = call.answeredAt && Number.isFinite(humanMs) ? Math.max(0, call.answeredAt + skew - humanMs) : null;
+  const bridgedMs = call.bridgedAt ? Date.parse(call.bridgedAt) : NaN;
+  const waitMs = call.answeredAt && Number.isFinite(humanMs) && Number.isFinite(bridgedMs) ? Math.max(0, bridgedMs - humanMs) : null;
   if (waitMs != null) { seat.waitSum += waitMs; seat.waitN += 1; }
   const contact = call.contact || {};
   MB_AT.calls.push({
     at: new Date(call.inviteAt || Date.now()).toISOString(),
+    leg: call.token || '',
     agent: seat.name,
     ext: seat.ext,
     phone: call.dest || contact.phone || '',
@@ -480,21 +483,106 @@ async function mbAtSave(extra) {
   }
 }
 
+function mbAtEngineCall(firmId, startedIso, endedIso) {
+  const start = Date.parse(startedIso);
+  const end = Date.parse(endedIso || '') || Date.now();
+  return sb('rpc/mb_autotest_engine', {
+    method: 'POST',
+    body: JSON.stringify({
+      p_firm: firmId,
+      p_from: new Date(start - 60000).toISOString(),
+      p_to: new Date(end + 60000).toISOString(),
+      p_end: new Date(end).toISOString(),
+    }),
+  });
+}
+
+// Konuşma bekleme süreleri sunucudaki human_at → bridged_at farkıyla yazılır.
+function mbAtApplyWaits(rep) {
+  const waits = rep.engine?.waits || {};
+  // 18.31 öncesi raporlarda bacak kimliği yok; tarayıcı saatiyle ölçülen bekleme güvenilmez.
+  const hasLegs = (rep.calls || []).some((c) => c.leg);
+  (rep.calls || []).forEach((c) => {
+    if (!hasLegs) c.wait_ms = null;
+    else if (c.leg && waits[c.leg] != null && (c.result === 'ok' || c.result === 'audio_bad')) c.wait_ms = Number(waits[c.leg]);
+  });
+  (rep.seats || []).forEach((s) => {
+    const vals = (rep.calls || []).filter((c) => c.agent === s.name && c.ext === s.ext && Number.isFinite(Number(c.wait_ms)) && c.wait_ms != null && (c.result === 'ok' || c.result === 'audio_bad')).map((c) => Number(c.wait_ms));
+    s.avg_wait_ms = vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null;
+  });
+  if (rep.summary) {
+    const talked = (rep.calls || []).filter((c) => (c.result === 'ok' || c.result === 'audio_bad') && c.wait_ms != null);
+    const vals = talked.map((c) => Number(c.wait_ms)).filter((n) => Number.isFinite(n));
+    rep.summary.avg_wait_ms = vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null;
+    rep.summary.max_wait_ms = vals.length ? Math.max(...vals) : null;
+  }
+}
+
+const MB_AT_DB_CORES = 2;
+
+function mbAtDbLoad(d0, d1, series) {
+  if (!d0 || !d1) return null;
+  const ms = Date.parse(d1.at) - Date.parse(d0.at);
+  const exec = Number(d1.exec_ms) - Number(d0.exec_ms);
+  const queries = Number(d1.calls) - Number(d0.calls);
+  if (!(ms > 0) || !(exec >= 0) || !(queries >= 0)) return null;
+  const rows = Array.isArray(series) ? series : [];
+  const peak = (key) => rows.reduce((m, r) => Math.max(m, Number(r?.[key]) || 0), 0);
+  return {
+    exec_ms: Math.round(exec),
+    queries,
+    per_min: Math.round(queries / (ms / 60000)),
+    busy_pct: Math.round((exec / (ms * MB_AT_DB_CORES)) * 1000) / 10,
+    avg_query_ms: queries ? Math.round((exec / queries) * 100) / 100 : null,
+    conns: Number(d1.conns) || 0,
+    max_conns: Number(d1.max_conns) || null,
+    peak_active: Math.max(peak('db_active'), Number(d1.active) || 0),
+    peak_longest_ms: peak('longest_ms') || null,
+  };
+}
+
+function mbAtDbStat() {
+  return sb('rpc/mb_autotest_dbstat', { method: 'POST', body: '{}' }).catch(() => null);
+}
+
+function mbAtPendingLegs(engine) {
+  const b = engine?.breakdown || {};
+  return (Number(b.ringing) || 0) + (Number(b.waiting) || 0);
+}
+
 async function mbAtFinishReport() {
   const from = new Date(MB_AT.startedAt - 60000).toISOString();
   const to = new Date((MB_AT.endedAt || Date.now()) + 60000).toISOString();
-  const [engine, timeline] = await Promise.all([
-    sb('rpc/mb_autotest_engine', { method: 'POST', body: JSON.stringify({ p_firm: MB_AT.firmId, p_from: from, p_to: to }) }).catch(() => ({})),
+  const [engine, timeline, db1] = await Promise.all([
+    mbAtEngineCall(MB_AT.firmId, new Date(MB_AT.startedAt).toISOString(), new Date(MB_AT.endedAt || Date.now()).toISOString()).catch(() => ({})),
     sb('rpc/mb_ops_timeline', { method: 'POST', timeoutMs: 20000, body: JSON.stringify({ p_from: from, p_to: to, p_firm: MB_AT.firmId }) }).catch(() => null),
+    mbAtDbStat(),
   ]);
   const events = Array.isArray(timeline?.events) ? timeline.events : [];
   const byKind = {};
   events.forEach((ev) => { byKind[ev.kind] = (byKind[ev.kind] || 0) + 1; });
-  const run = mbAtRunPayload({ engine: { ...(engine || {}), events: byKind, event_rows: events.slice(0, 300) } });
+  const db = mbAtDbLoad(MB_AT.db0, db1, timeline?.series);
+  const run = mbAtRunPayload({ engine: { ...(engine || {}), events: byKind, event_rows: events.slice(0, 300), db } });
+  mbAtApplyWaits(run);
   MB_AT.report = { ...run, firm: '' };
-  await mbAtSave({ engine: run.engine });
+  await mbAtSave({ engine: run.engine, calls: run.calls, seats: run.seats, summary: run.summary });
   MB_AT.report.id = MB_AT.runId;
   mbAtPaint();
+  if (mbAtPendingLegs(run.engine)) void mbAtRefreshPending(MB_AT.runId, 0);
+}
+
+// Durdurulduğunda hâlâ çalan aramalar 40 sn içinde sonuçlanır; rapor dağılımı sonra tamamlanır.
+async function mbAtRefreshPending(runId, tries) {
+  await new Promise((done) => setTimeout(done, 25000));
+  const rep = MB_AT.report;
+  if (!rep || rep.id !== runId || MB_AT.running) return;
+  const engine = await mbAtEngineCall(MB_AT.firmId, rep.started_at, rep.ended_at).catch(() => null);
+  if (!engine) return;
+  rep.engine = { ...rep.engine, ...engine };
+  mbAtApplyWaits(rep);
+  await mbAtSave({ engine: rep.engine, calls: rep.calls, seats: rep.seats, summary: rep.summary });
+  mbAtPaint();
+  if (mbAtPendingLegs(engine) && tries < 3) void mbAtRefreshPending(runId, tries + 1);
 }
 
 async function mbAtDispose(seat, call) {
@@ -559,6 +647,8 @@ async function mbAutoTestStart() {
   MB_AT.report = null;
   MB_AT.endedAt = 0;
   MB_AT.startedAt = Date.now();
+  MB_AT.db0 = null;
+  void mbAtDbStat().then((v) => { MB_AT.db0 = v; });
   MB_AT.saveTimer = setInterval(() => { void mbAtSave(); }, 60000);
   picked.forEach((a) => {
     const seat = mbAtStartSeat(a);
@@ -680,6 +770,18 @@ function mbAutoTestCsv() {
     if (k === 'result') return cell(mbAtT(`autotest.r_${row.result}`, row.result));
     return cell(row[k]);
   }).join(';')));
+  const e = rep.engine || {};
+  const b = mbAtBreakdown(e, e.by_status);
+  lines.push('', `${cell(mbAtT('autotest.b_title', 'Açılan aramaların dağılımı'))};${e.legs ?? ''}`);
+  MB_AT_BUCKETS.forEach(([k]) => { if (Number(b[k]) > 0) lines.push(`${cell(mbAtT(`autotest.b_${k}`, MB_AT_BUCKET_FALLBACK[k]))};${b[k]}`); });
+  if (e.db) {
+    lines.push('', cell(mbAtT('autotest.db_title', 'Veritabanı yükü (tüm sistem, test süresince)')));
+    lines.push(`${cell(mbAtT('autotest.t_db_busy', 'Meşguliyet (2 çekirdek)'))};${e.db.busy_pct}`);
+    lines.push(`${cell(mbAtT('autotest.t_db_qpm', 'Sorgu / dk'))};${e.db.per_min}`);
+    lines.push(`${cell(mbAtT('autotest.t_db_avg', 'Ortalama sorgu'))};${e.db.avg_query_ms ?? ''}`);
+    lines.push(`${cell(mbAtT('autotest.t_db_longest', 'En uzun sorgu'))};${e.db.peak_longest_ms ?? ''}`);
+    lines.push(`${cell(mbAtT('autotest.t_db_active', 'Eşzamanlı sorgu (en fazla)'))};${e.db.peak_active ?? ''}`);
+  }
   mbAtDownload(`${mbAtFileStem(rep)}.csv`, `\uFEFF${lines.join('\r\n')}`, 'text/csv;charset=utf-8');
 }
 
@@ -704,6 +806,15 @@ async function mbAutoTestOpen(id) {
   if (!row) { toast(mbAtT('autotest.open_fail', 'Rapor açılamadı'), 'err'); return; }
   MB_AT.report = row;
   mbAtPaint();
+  // Eski raporlarda dağılım yok ya da çalan aramalar o an bitmemişti; motor verisi yeniden okunur.
+  if (row.started_at && row.ended_at && (!row.engine?.breakdown || mbAtPendingLegs(row.engine))) {
+    const engine = await mbAtEngineCall(row.firm_id, row.started_at, row.ended_at).catch(() => null);
+    if (engine && MB_AT.report === row) {
+      row.engine = { ...(row.engine || {}), ...engine };
+      mbAtApplyWaits(row);
+      mbAtPaint();
+    }
+  }
 }
 
 function mbAtVerdicts(rep) {
@@ -724,6 +835,14 @@ function mbAtVerdicts(rep) {
   } else if (e.avg_human_to_bridge_ms != null) {
     out.push(['ok', `${mbAtT('autotest.v_wait', 'Müşteri açtıktan sonra temsilciye bağlanma ortalama')} ${mbAtSec(e.avg_human_to_bridge_ms)}`]);
   }
+  const afterEnd = Number(e.breakdown?.after_end) || 0;
+  if (afterEnd) out.push(['info', `${afterEnd} ${mbAtT('autotest.v_after_end', 'arama test durdurulduktan sonra açıldı; bağlanacak temsilci kalmamıştı (test kaynaklı)')}`]);
+  const db = e.db;
+  if (db) {
+    const line = `%${db.busy_pct} · ${db.per_min} ${mbAtT('autotest.t_db_qpm', 'Sorgu / dk').toLowerCase()} · ${mbAtT('autotest.t_db_longest', 'En uzun sorgu').toLowerCase()} ${db.peak_longest_ms ? mbAtSec(db.peak_longest_ms) : '—'}`;
+    const heavy = db.busy_pct >= 50 || Number(db.peak_longest_ms) > 3000;
+    out.push([heavy ? 'bad' : 'ok', `${heavy ? mbAtT('autotest.v_db_bad', 'Veritabanı zorlandı') : mbAtT('autotest.v_db_ok', 'Veritabanı rahat')}: ${line}`]);
+  }
   if (Number(s.busy) > 0) out.push(['bad', `${s.busy} ${mbAtT('autotest.v_busy', 'çağrı temsilci meşgulken geldi')}`]);
   if (Number(s.not_connected) > 0) out.push(['bad', `${s.not_connected} ${mbAtT('autotest.v_nc', 'çağrı temsilciye ulaştı ama bağlanamadı')}`]);
   const cbBlocked = (rep.seats || []).filter((x) => Number(x.due_cb) > 0 && !x.calls);
@@ -741,6 +860,63 @@ function mbAtVerdicts(rep) {
   return out;
 }
 
+const MB_AT_BUCKETS = [
+  ['talked', '#16a34a'], ['voicemail', '#7c3aed'], ['no_answer', '#64748b'], ['unused', '#94a3b8'],
+  ['busy', '#d97706'], ['phone_off', '#475569'], ['hung_up', '#dc2626'], ['after_end', '#f97316'],
+  ['waiting', '#0ea5e9'], ['ringing', '#2563eb'], ['other', '#a1a1aa'],
+];
+
+const MB_AT_BUCKET_FALLBACK = {
+  talked: 'Temsilciyle konuştu', voicemail: 'Telesekreter', no_answer: 'Cevap vermedi', unused: 'Numara kullanılmıyor',
+  busy: 'Meşgul', phone_off: 'Telefon kapalı', hung_up: 'Açtı, bağlanmadan kapattı', after_end: 'Test bitince açtı (temsilci kalmamıştı)',
+  waiting: 'Rapor anında beklemedeydi', ringing: 'Rapor anında hâlâ çalıyordu', other: 'Diğer',
+};
+
+function mbAtBreakdown(e, st) {
+  if (e.breakdown && typeof e.breakdown === 'object') return e.breakdown;
+  const out = {};
+  Object.entries(st || {}).forEach(([k, n]) => {
+    const key = ['done', 'bridged'].includes(k) ? 'talked' : (k === 'stuck' || k === 'gone' ? 'hung_up' : (['queued', 'ringing'].includes(k) ? 'ringing' : (k === 'human' ? 'waiting' : (MB_AT_BUCKET_FALLBACK[k] ? k : 'other'))));
+    out[key] = (out[key] || 0) + Number(n || 0);
+  });
+  return out;
+}
+
+function mbAtBreakdownHtml(e, st) {
+  const b = mbAtBreakdown(e, st);
+  const total = Number(e.legs) || Object.values(b).reduce((a, n) => a + Number(n || 0), 0);
+  if (!total) return '';
+  const parts = MB_AT_BUCKETS.filter(([k]) => Number(b[k]) > 0);
+  const bar = parts.map(([k, color]) => `<div title="${mbAtEsc(mbAtT(`autotest.b_${k}`, MB_AT_BUCKET_FALLBACK[k]))}: ${b[k]}" style="width:${(Number(b[k]) / total) * 100}%;background:${color};"></div>`).join('');
+  const rows = parts.map(([k, color]) => `<div style="display:flex;align-items:center;gap:6px;font-size:13px;padding:2px 0;">
+      <span style="width:10px;height:10px;border-radius:2px;background:${color};display:inline-block;"></span>
+      <span style="min-width:34px;font-weight:700;text-align:right;">${b[k]}</span>
+      <span>${mbAtEsc(mbAtT(`autotest.b_${k}`, MB_AT_BUCKET_FALLBACK[k]))}</span>
+      <span style="color:var(--text-3);font-size:12px;">%${Math.round((Number(b[k]) / total) * 100)}</span></div>`).join('');
+  const pending = mbAtPendingLegs({ breakdown: b });
+  return `<div style="margin-bottom:14px;">
+      <div style="font-weight:600;font-size:13px;margin-bottom:6px;">${mbAtEsc(mbAtT('autotest.b_title', 'Açılan aramaların dağılımı'))} · ${total}</div>
+      <div style="display:flex;height:12px;border-radius:6px;overflow:hidden;margin-bottom:8px;">${bar}</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 16px;">${rows}</div>
+      ${pending ? `<div style="font-size:12px;color:var(--text-3);margin-top:4px;">${mbAtEsc(mbAtT('autotest.b_pending', 'Çalan aramalar bitince rapor kendini günceller'))}</div>` : ''}
+    </div>`;
+}
+
+function mbAtDbHtml(db, tile) {
+  if (!db) return '';
+  const color = db.busy_pct >= 50 ? '#dc2626' : (db.busy_pct >= 25 ? '#d97706' : '#16a34a');
+  return `<div style="margin-bottom:14px;">
+      <div style="font-weight:600;font-size:13px;margin-bottom:6px;">${mbAtEsc(mbAtT('autotest.db_title', 'Veritabanı yükü (tüm sistem, test süresince)'))}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        ${tile(mbAtT('autotest.t_db_busy', 'Meşguliyet (2 çekirdek)'), `%${db.busy_pct}`, color)}
+        ${tile(mbAtT('autotest.t_db_qpm', 'Sorgu / dk'), db.per_min)}
+        ${tile(mbAtT('autotest.t_db_avg', 'Ortalama sorgu'), db.avg_query_ms == null ? '—' : `${db.avg_query_ms} ms`)}
+        ${tile(mbAtT('autotest.t_db_longest', 'En uzun sorgu'), db.peak_longest_ms ? mbAtSec(db.peak_longest_ms) : '—', Number(db.peak_longest_ms) > 3000 ? '#dc2626' : '')}
+        ${tile(mbAtT('autotest.t_db_active', 'Eşzamanlı sorgu (en fazla)'), db.peak_active ?? '—')}
+        ${tile(mbAtT('autotest.t_db_conns', 'Bağlantı'), db.max_conns ? `${db.conns}/${db.max_conns}` : db.conns)}
+      </div></div>`;
+}
+
 function mbAtReportHtml(rep) {
   if (rep.pending) return `<div style="padding:16px 0;color:var(--text-3);">${mbAtEsc(mbAtT('autotest.preparing', 'Rapor hazırlanıyor…'))}</div>`;
   const s = rep.summary || {};
@@ -749,7 +925,9 @@ function mbAtReportHtml(rep) {
   const tile = (label, value, color) => `<div style="background:var(--bg-2,rgba(0,0,0,.03));border-radius:10px;padding:10px 12px;min-width:120px;">
       <div style="font-size:11px;color:var(--text-3);">${mbAtEsc(label)}</div>
       <div style="font-size:20px;font-weight:700;${color ? `color:${color};` : ''}">${mbAtEsc(value)}</div></div>`;
-  const verdicts = mbAtVerdicts(rep).map(([kind, text]) => `<div style="font-size:13px;padding:3px 0;color:${kind === 'ok' ? '#16a34a' : '#dc2626'};">${kind === 'ok' ? '✓' : '⚠'} ${mbAtEsc(text)}</div>`).join('');
+  const vColor = { ok: '#16a34a', bad: '#dc2626', info: '#64748b' };
+  const vIcon = { ok: '✓', bad: '⚠', info: 'ℹ' };
+  const verdicts = mbAtVerdicts(rep).map(([kind, text]) => `<div style="font-size:13px;padding:3px 0;color:${vColor[kind]};">${vIcon[kind]} ${mbAtEsc(text)}</div>`).join('');
   const seatRows = (rep.seats || []).map((x) => `<tr><td>${mbAtEsc(x.name)} <span style="color:var(--text-3);">· ${mbAtEsc(x.ext)}</span></td>
       <td>${x.calls}</td><td>${x.talked}</td><td><span style="color:#16a34a;">${x.audio_ok}</span> / <span style="color:#dc2626;">${x.audio_bad}</span></td>
       <td>${x.busy}</td><td>${mbAtEsc(mbAtSec(x.avg_wait_ms))}</td></tr>`).join('');
@@ -775,13 +953,13 @@ function mbAtReportHtml(rep) {
       ${tile(mbAtT('autotest.t_human', 'Müşteri açtı'), e.human ?? '—')}
       ${tile(mbAtT('autotest.t_talked', 'Temsilciye bağlandı'), s.talked ?? 0, '#16a34a')}
       ${tile(mbAtT('autotest.t_lost', 'Bağlanmadan kapattı'), e.human_not_bridged ?? '—', Number(e.human_not_bridged) ? '#dc2626' : '')}
-      ${tile(mbAtT('autotest.t_vm', 'Sesli mesaj'), st.voicemail ?? 0)}
-      ${tile(mbAtT('autotest.t_na', 'Cevap yok'), (Number(st.no_answer) || 0) + (Number(st.unused) || 0))}
       ${tile(mbAtT('autotest.t_wait', 'Müşteri bekleme ort.'), mbAtSec(e.avg_human_to_bridge_ms))}
       ${tile(mbAtT('autotest.t_audio', 'Ses iyi'), `${s.audio_ok ?? 0}/${s.talked ?? 0}`, s.audio_bad ? '#dc2626' : '#16a34a')}
       ${tile(mbAtT('autotest.t_loss', 'Paket kaybı ort.'), s.avg_loss_pct == null ? '—' : `%${s.avg_loss_pct}`)}
       ${tile(mbAtT('autotest.t_rate', 'Saatlik görüşme'), s.per_hour ?? 0)}
     </div>
+    ${mbAtBreakdownHtml(e, st)}
+    ${mbAtDbHtml(e.db, tile)}
     <div class="tbl-wrap" style="margin-bottom:14px;"><table><thead><tr>
       <th>${mbAtEsc(mbAtT('autotest.c_agent', 'Temsilci'))}</th><th>${mbAtEsc(mbAtT('autotest.c_calls', 'Gelen çağrı'))}</th>
       <th>${mbAtEsc(mbAtT('autotest.c_talked', 'Bağlandı'))}</th><th>${mbAtEsc(mbAtT('autotest.c_audio', 'Ses iyi / kötü'))}</th>

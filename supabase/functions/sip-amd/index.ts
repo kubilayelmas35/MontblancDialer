@@ -954,7 +954,17 @@ Deno.serve(async (req) => {
     // Gerçek terk: mb-cust-end stuck veya 90 sn / 4 dk süpürücü.
     if (incoming === 'gone') return json({ ok: true, status: current });
     const humanWins = incoming === 'human' && ['queued', 'ringing', 'no_answer', 'unused'].includes(current);
-    const leftBeforeTalk = incoming === 'stuck' && current === 'bridged';
+    let leftBeforeTalk = incoming === 'stuck' && current === 'bridged';
+    // Temsilci sonucu yazdıysa konuşma olmuştur; geç gelen stuck kişiyi kampanyaya geri atmasın.
+    if (leftBeforeTalk && row.agent_id && row.contact_id) {
+      const { data: wrote } = await admin.from('call_logs').select('id')
+        .eq('contact_id', row.contact_id).eq('agent_id', row.agent_id)
+        .gte('ended_at', String(row.created_at || new Date(0).toISOString())).limit(1);
+      if (wrote?.length) {
+        await admin.from('amd_legs').update({ status: 'done' }).eq('id', row.id).eq('status', 'bridged');
+        return json({ ok: true, status: 'done' });
+      }
+    }
     if ((current === 'bridged' || current === 'done') && !humanWins && !leftBeforeTalk) return json({ ok: true, status: current });
     const terminal = new Set(['voicemail', 'phone_off', 'busy', 'no_answer', 'unused', 'stuck', 'gone', 'done']);
     if (terminal.has(current) && incoming !== 'gone' && !humanWins) return json({ ok: true, status: current });
