@@ -3536,11 +3536,20 @@ async function statsOutcomeLabels(campIds) {
   return map;
 }
 
+function statsBuiltinLabel(key) {
+  const de = typeof currentLang !== 'undefined' && currentLang === 'de';
+  if (key === 'other') return de ? 'Sonstige' : 'Diğer';
+  if (typeof t !== 'function') return '';
+  const k = `camp.st.${key}`;
+  const v = t(k);
+  return v && v !== k ? v : '';
+}
+
 function statsExtraLabel(key, labelMap) {
   const labels = labelMap?.[key] || [];
   if (labels.length) return labels.join(' / ');
   if (!key) return (typeof currentLang !== 'undefined' && currentLang === 'de') ? 'Ohne Ergebnis' : 'Sonuç yok';
-  return key;
+  return statsBuiltinLabel(key) || key;
 }
 
 let _statsRows = [];
@@ -3896,7 +3905,8 @@ async function statsPaintDetail(logs, fid) {
   });
   const total = rows.length || 1;
   const outRows = Object.keys(byOut).sort((a, b) => byOut[b].n - byOut[a].n).map((key) => {
-    const label = (typeof chOutcomeText === 'function' ? chOutcomeText(key, window._statsLabelMap) : '') || key;
+    let label = (typeof chOutcomeText === 'function' ? chOutcomeText(key, window._statsLabelMap) : '') || key;
+    if (label === key) label = statsBuiltinLabel(key) || key;
     const share = Math.round(byOut[key].n / total * 100);
     return `<tr><td>${statsEsc(label)}</td><td>${byOut[key].n}</td><td>${statsEsc(statsHms(byOut[key].sec))}</td><td>${share}%</td></tr>`;
   }).join('');
