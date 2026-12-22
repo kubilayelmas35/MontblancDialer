@@ -364,9 +364,24 @@ max-width:100%;
   justify-content: center;
 }
 #page-dialer > .dialer-layout:has(#agent-camps-panel.is-collapsed) .dialer-side {
-  align-self: start;
   max-height: none;
   overflow: visible;
+}
+@container dialer (min-width: 1101px) {
+  #page-dialer > .dialer-layout:has(#agent-camps-panel.is-collapsed) {
+    position: relative;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #page-dialer > .dialer-layout:has(#agent-camps-panel.is-collapsed) .dialer-side {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 320px;
+    z-index: 2;
+  }
+  #page-dialer > .dialer-layout:has(#agent-camps-panel.is-collapsed) #daily-goal-bar {
+    margin-right: 336px;
+  }
 }
 #page-dialer #dialer-page-hdr:not(.is-collapsed) .dialer-fold-chevron,
 #page-dialer #daily-goal-bar:not(.is-collapsed) .dialer-fold-chevron,
