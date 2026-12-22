@@ -303,7 +303,7 @@ async function blFillFirmSelect() {
   if (!sel) return;
   const isSuper = typeof mbIsSuperAdmin === 'function' && mbIsSuperAdmin();
   const wrap = document.getElementById('bl-firm-wrap');
-  if (wrap) wrap.style.display = isSuper ? '' : 'none';
+  if (wrap) wrap.style.display = isSuper ? 'flex' : 'none';
   if (!isSuper) {
     sel.innerHTML = `<option value="${blEsc(currentUser?.firm_id || '')}">—</option>`;
     sel.value = currentUser?.firm_id || '';

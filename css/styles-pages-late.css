@@ -1969,3 +1969,21 @@ button.firm-bal:hover { border-color: var(--green); }
     radial-gradient(farthest-side at 100% 50%, rgba(15,23,42,.18), rgba(0,0,0,0)) right center / 10px 100% no-repeat scroll,
     var(--bg-2);
 }
+
+/* Çaðrý geçmiþi: filtreler baþlýðýn altýnda tek düzgün blok; sütun baþlýklarý kesilmesin */
+#page-callhistory .page-hdr > div:nth-child(2) { flex: 1 1 100%; margin-left: 0 !important; }
+#page-callhistory .tbl-wrap th { white-space: nowrap; }
+#page-callhistory .tbl-wrap td.td-mono { white-space: nowrap; }
+
+/* Geçmiþim: gün özeti */
+.mh-summary { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:10px; margin:0 0 12px; }
+.mh-summary[hidden] { display:none; }
+.mh-sum-card { border:1px solid var(--border); border-radius:12px; background:var(--bg-2); padding:8px 12px; display:flex; flex-direction:column; gap:2px; }
+.mh-sum-card span { font-size:11px; font-weight:700; color:var(--text-3); }
+.mh-sum-card b { font-size:20px; font-weight:800; color:var(--text); }
+
+/* Saha operasyon: filtreler baþlýðýn altýnda tek sýra, ayný yükseklik */
+#page-fieldops .page-hdr > #fieldops-tools { flex: 1 1 100%; justify-content: flex-start; }
+#page-fieldops #fieldops-tools > * { flex: 0 0 auto; }
+#page-fieldops #fieldops-tools .form-input { width: auto; min-width: 150px; height: 34px; }
+#page-fieldops #fieldops-tools #fieldops-search { flex: 1 1 220px; max-width: 320px; }

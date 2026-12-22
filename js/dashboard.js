@@ -4151,6 +4151,24 @@ function toggleCallHistoryRange() {
   if (wrap) wrap.style.display = 'flex';
 }
 
+function chQuickRange(key) {
+  const sel = document.getElementById('ch-date-f');
+  if (!sel) return;
+  if (key === 'yesterday') {
+    const base = new Date(`${chToday()}T12:00:00`);
+    base.setDate(base.getDate() - 1);
+    const day = `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, '0')}-${String(base.getDate()).padStart(2, '0')}`;
+    const df = document.getElementById('ch-date-from');
+    const dt = document.getElementById('ch-date-to');
+    if (df) df.value = day;
+    if (dt) dt.value = day;
+    sel.value = 'custom';
+  } else {
+    sel.value = key;
+  }
+  loadCallHistory();
+}
+
 function chSyncRange() {
   const today = chToday();
   const mode = document.getElementById('ch-date-f')?.value || 'today';
@@ -4470,7 +4488,15 @@ function chPaint() {
   });
   const span = cols.length + 1;
   if (!filtered.length) {
-    tbody.innerHTML = typeof mbEmptyRow === 'function' ? mbEmptyRow(span, 'ui.no_records') : `<tr><td colspan="${span}" class="mb-empty-hint">${t('ui.no_records')}</td></tr>`;
+    const deq = typeof currentLang !== 'undefined' && currentLang === 'de';
+    const mode = document.getElementById('ch-date-f')?.value || 'today';
+    const chip = (key, tr, de) => `<button type="button" class="btn btn-ghost btn-sm" onclick="chQuickRange('${key}')">${deq ? de : tr}</button>`;
+    const quick = `<div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:10px;">${[
+      chip('yesterday', 'Dün', 'Gestern'),
+      mode === 'week' ? '' : chip('week', 'Bu hafta', 'Diese Woche'),
+      mode === 'month' ? '' : chip('month', 'Bu ay', 'Dieser Monat'),
+    ].join('')}</div>`;
+    tbody.innerHTML = `<tr><td colspan="${span}" class="mb-empty-hint">${statsEsc(t('ui.no_records'))}${quick}</td></tr>`;
     return;
   }
   tbody.innerHTML = filtered.map((row) => {
@@ -4636,6 +4662,44 @@ async function loadCallHistory(keepPage) {
   }
 }
 
+function mhQuick(key) {
+  const today = typeof mbBusinessToday === 'function' ? mbBusinessToday() : new Date().toISOString().split('T')[0];
+  const shift = (day, n) => {
+    const d = new Date(`${day}T12:00:00`);
+    d.setDate(d.getDate() + n);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  let from = today;
+  let to = today;
+  if (key === 'yesterday') { from = shift(today, -1); to = from; }
+  else if (key === 'week') from = typeof statsMonday === 'function' ? statsMonday(today) : shift(today, -6);
+  const df = document.getElementById('mh-date-from');
+  const dt = document.getElementById('mh-date-to');
+  if (df) df.value = from;
+  if (dt) dt.value = to;
+  loadMyHistory();
+}
+
+function mhPaintSummary(rows, durOf) {
+  const host = document.getElementById('mh-summary');
+  if (!host) return;
+  const list = Array.isArray(rows) ? rows : [];
+  if (!list.length) { host.hidden = true; host.innerHTML = ''; return; }
+  const de = typeof currentLang !== 'undefined' && currentLang === 'de';
+  const talkSec = list.reduce((sum, l) => sum + durOf(l), 0);
+  const appts = list.filter((l) => l.outcome === 'appointment' || l.outcome === 'appointment_done').length;
+  const talked = list.filter((l) => durOf(l) >= 3).length;
+  const mm = Math.floor(talkSec / 60);
+  const cell = (label, value) => `<div class="mh-sum-card"><span>${label}</span><b>${value}</b></div>`;
+  host.innerHTML = [
+    cell(de ? 'Anrufe' : 'Çağrı', list.length),
+    cell(de ? 'Erreicht' : 'Konuşulan', talked),
+    cell(de ? 'Termine' : 'Randevu', appts),
+    cell(de ? 'Gesprächszeit' : 'Konuşma süresi', de ? `${mm} Min` : `${mm} dk`),
+  ].join('');
+  host.hidden = false;
+}
+
 async function loadMyHistory() {
 if (!currentUser) return;
 const tbody = document.getElementById('my-tbody');
@@ -4725,6 +4789,7 @@ if (search) {
   });
 }
 const tbody = document.getElementById('my-tbody');
+mhPaintSummary(filtered, logDurSec);
 if (!filtered.length) {
   tbody.innerHTML = typeof mbEmptyRow === 'function' ? mbEmptyRow(8, 'ui.no_records') : `<tr><td colspan="8" class="mb-empty-hint">${t('ui.no_records')}</td></tr>`;
   return;

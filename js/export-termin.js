@@ -260,7 +260,15 @@ function _etUpdateKampVisibility() {
     const name = item.dataset.name;
     const count = stats[name] || 0;
     const nEl = item.querySelector('.et-kamp-n');
-    if (nEl) nEl.textContent = String(count);
+    if (nEl) {
+      nEl.textContent = String(count);
+      nEl.title = (typeof currentLang !== 'undefined' && currentLang === 'de')
+        ? `${count} Termin(e) mit den aktuellen Filtern`
+        : `Mevcut filtrelerle ${count} randevu`;
+      nEl.style.opacity = count === 0 ? '.55' : '';
+      if (count === 0 && _etKampSel.has(name)) nEl.style.background = 'var(--text-3)';
+      else nEl.style.background = '';
+    }
     if (count === 0 && !_etKampSel.has(name)) item.style.display = 'none';
     else item.style.display = 'flex';
   });

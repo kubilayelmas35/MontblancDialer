@@ -2245,8 +2245,12 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 <div class="page-hdr">
 <div>
 <div class="page-title" data-tr="Geçmişim" data-de="Mein Verlauf">Geçmişim</div>
+<div class="page-sub" data-tr="Kendi çağrılarınız, tarihe göre" data-de="Ihre eigenen Anrufe nach Datum">Kendi çağrılarınız, tarihe göre</div>
 </div>
 <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+<button type="button" class="btn btn-ghost btn-sm" onclick="mhQuick('today')" data-tr="Bugün" data-de="Heute">Bugün</button>
+<button type="button" class="btn btn-ghost btn-sm" onclick="mhQuick('yesterday')" data-tr="Dün" data-de="Gestern">Dün</button>
+<button type="button" class="btn btn-ghost btn-sm" onclick="mhQuick('week')" data-tr="Bu hafta" data-de="Diese Woche">Bu hafta</button>
 <input type="text" class="form-input" id="mh-search" placeholder="İsim, numara..." data-tr="İsim, numara..." data-de="Name, Nummer..." style="width:160px;padding:5px 10px;font-size:12px;" oninput="loadMyHistory()">
 <select class="form-input" id="mh-outcome" style="width:130px;padding:5px 8px;font-size:12px;" onchange="loadMyHistory()">
 <option value="" data-tr="Tüm Sonuçlar" data-de="Alle Ergebnisse">Tüm Sonuçlar</option>
@@ -2263,6 +2267,7 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 </button>
 </div>
 </div>
+<div id="mh-summary" class="mh-summary" hidden></div>
 <div class="card">
 <div class="tbl-wrap">
 <table>
@@ -2290,10 +2295,11 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 <div class="page-sub" data-tr="Firma kara listesi, GDPR silme ve arayan numara sağlığı" data-de="Firmensperrliste, GDPR-Löschung und Anrufernummer-Gesundheit">Firma kara listesi, GDPR silme ve arayan numara sağlığı</div>
 </div>
 <div class="page-hdr-actions" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-<div id="bl-firm-wrap" style="display:none;">
+<div id="bl-firm-wrap" style="display:none;align-items:center;gap:6px;">
+<span style="font-size:11px;font-weight:700;color:var(--text-3);" data-tr="Liste firma bazlıdır:" data-de="Liste gilt pro Firma:">Liste firma bazlıdır:</span>
 <select class="form-input" id="bl-firm-select" style="min-width:180px;font-size:12px;" onchange="blSetTab(_blTab)"></select>
 </div>
-<button type="button" class="btn btn-ghost btn-sm" onclick="blSetTab(_blTab)" data-tr="Yenile" data-de="Aktualisieren">Yenile</button>
+<button type="button" class="btn btn-ghost btn-sm" onclick="blSetTab(_blTab)"><i class="ph ph-arrow-clockwise"></i> <span data-tr="Yenile" data-de="Aktualisieren">Yenile</span></button>
 </div>
 </div>
 <div style="display:flex;gap:4px;margin-bottom:14px;background:var(--bg-3);border-radius:var(--radius-sm);padding:3px;width:fit-content;">

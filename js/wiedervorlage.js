@@ -417,6 +417,19 @@ async function wvCallNear(id) {
   toast(opened, 'ok', 2600);
 }
 
+function wvOverdueText(dt, now) {
+  const de = typeof currentLang !== 'undefined' && currentLang === 'de';
+  const mins = Math.max(1, Math.round((now - dt) / 60000));
+  let n;
+  let tr;
+  let dee;
+  if (mins < 60) { n = mins; tr = 'dk'; dee = 'Min.'; }
+  else if (mins < 60 * 24) { n = Math.round(mins / 60); tr = 'sa'; dee = 'Std.'; }
+  else if (mins < 60 * 24 * 60) { n = Math.round(mins / 1440); tr = 'gün'; dee = n === 1 ? 'Tag' : 'Tage'; }
+  else { n = Math.round(mins / 43200); tr = 'ay'; dee = n === 1 ? 'Monat' : 'Monate'; }
+  return de ? `seit ${n} ${dee} überfällig` : `${n} ${tr} gecikti`;
+}
+
 function renderWvTable() {
   const tbody = document.getElementById('wv-tbody');
   if (!tbody) return;
@@ -483,7 +496,7 @@ function renderWvTable() {
       ? `<td style="font-size:12px;">${w.agent_name||w.agent||'—'}</td>`
       : '';
     return `<tr style="${rowStyle}">
-<td style="font-family:var(--mono);font-size:11px;${isOverdue?'color:var(--red);font-weight:700;':''}">${dtStr}</td>
+<td style="font-family:var(--mono);font-size:11px;${isOverdue?'color:var(--red);font-weight:700;':''}">${dtStr}${isOverdue ? `<div style="font-family:inherit;font-size:10px;font-weight:600;">${wvEsc(wvOverdueText(dt, now))}</div>` : ''}</td>
 <td style="font-weight:600;">${w.nachname||'—'}</td>
 <td><a href="tel:${w.telefon||''}" style="color:var(--accent);font-family:var(--mono);font-size:12px;">${w.telefon||'—'}</a>
 ${w.telefon2?`<br><a href="tel:${w.telefon2}" style="color:var(--text-3);font-family:var(--mono);font-size:11px;">${w.telefon2}</a>`:''}
