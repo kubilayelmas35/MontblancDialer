@@ -530,18 +530,30 @@ function mbSettingsFind(raw) {
     const targets = [];
     const title = card.querySelector('.card-title')?.textContent?.trim();
     if (title) targets.push({ el: card, text: title });
-    card.querySelectorAll('.form-label, label b').forEach((label) => {
+    card.querySelectorAll('.form-label, label b, [data-tr]').forEach((label) => {
+      if (label.matches('[data-tr]') && !label.matches('.form-label, label b')) {
+        if (label.children.length || label.closest('button, select, small, .btn, .form-hint, .card-sub, .card-title')) return;
+      }
       const text = label.textContent.trim();
-      const el = label.closest('.form-row') || label.closest('label') || label;
-      if (text && !_settingsHiddenInCard(el, card)) targets.push({ el, text });
+      if (!text || text.length > 48) return;
+      const el = label.closest('.form-row') || label.closest('label') || label.parentElement || label;
+      if (!_settingsHiddenInCard(el, card)) targets.push({ el, text });
     });
     targets.forEach((hit) => {
-      const key = `${tab}|${norm(hit.text)}`;
-      if (_settingsFindHits.length >= 12 || seen.has(key) || !norm(hit.text).includes(q)) return;
+      const text = norm(hit.text);
+      const key = `${tab}|${text}`;
+      const at = text.indexOf(q);
+      if (at < 0 || seen.has(key)) return;
       seen.add(key);
-      _settingsFindHits.push({ ...hit, tab, tabName: tabs[tab] });
+      const rank = at === 0 ? 0 : (/[\s(/–-]/.test(text[at - 1]) ? 1 : 2);
+      _settingsFindHits.push({ ...hit, tab, tabName: tabs[tab], rank });
     });
   });
+  _settingsFindHits = _settingsFindHits
+    .map((hit, i) => ({ hit, i }))
+    .sort((a, b) => a.hit.rank - b.hit.rank || a.i - b.i)
+    .slice(0, 12)
+    .map(({ hit }) => hit);
   if (!_settingsFindHits.length) {
     list.innerHTML = `<div class="settings-find-empty">${_uiEsc(t('settings.find.none'))}</div>`;
     list.hidden = false;

@@ -1080,7 +1080,9 @@ async function fillLateUserSelect(fid) {
     const opts = (users || []).map((u) => `<option value="${u.id}">${_leaveEsc(u.name || u.email)}</option>`).join('');
     if (sel) sel.innerHTML = `<option value="">${typeof t === 'function' ? t('agent.assign.pick_one') : 'Temsilci seçin...'}</option>` + opts;
     if (ent) ent.innerHTML = `<option value="">${t('hrx.pick_user')}</option>` + opts;
-    if (who) who.innerHTML = `<option value="">${t('hrx.myself')}</option>` + opts;
+    const others = (users || []).filter((u) => String(u.id) !== String(currentUser?.id))
+      .map((u) => `<option value="${u.id}">${_leaveEsc(u.name || u.email)}</option>`).join('');
+    if (who) who.innerHTML = `<option value="">${t('hrx.myself')}</option>` + others;
   } catch (e) {
     if (sel) sel.innerHTML = `<option value="">${t('ui.load_failed')}</option>`;
   }
