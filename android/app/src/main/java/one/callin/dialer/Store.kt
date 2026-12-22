@@ -82,7 +82,7 @@ data class MobilePrefs(
 
     fun colorHex(key: String): String {
         val raw = colors[key].orEmpty()
-        return if (raw.matches(Regex("#[0-9a-fA-F]{6}"))) raw else fallbackColor(key)
+        return if (raw.matches(Regex("#[0-9a-fA-F]{6}")) && !raw.equals("#e8b84a", true)) raw else fallbackColor(key)
     }
 
     fun toJson(): String {
@@ -124,7 +124,7 @@ data class MobilePrefs(
             val colors = HashMap<String, String>()
             METRICS.forEach { key ->
                 val value = colorObj?.optString(key).orEmpty()
-                colors[key] = if (value.matches(Regex("#[0-9a-fA-F]{6}"))) value else fallbackColor(key)
+                colors[key] = if (value.matches(Regex("#[0-9a-fA-F]{6}")) && !value.equals("#e8b84a", true)) value else fallbackColor(key)
             }
             return MobilePrefs(
                 events,
@@ -178,7 +178,7 @@ data class MobilePrefs(
             "wrap" -> "#fbbf24"
             "pause" -> "#a78bfa"
             "busy" -> "#f43f5e"
-            "today" -> "#e8b84a"
+            "today" -> "#60a5fa"
             "hour" -> "#2dd4bf"
             else -> "#22c55e"
         }
@@ -255,6 +255,12 @@ object Store {
     }
 
     fun widget(ctx: Context): String? = box(ctx).getString("widget", null)
+
+    fun saveWidgetTasks(ctx: Context, json: String) {
+        box(ctx).edit().putString("widget_tasks", json).apply()
+    }
+
+    fun widgetTasks(ctx: Context): String? = box(ctx).getString("widget_tasks", null)
 
     fun session(ctx: Context): Session? {
         val raw = box(ctx).getString(SESSION, null) ?: return null

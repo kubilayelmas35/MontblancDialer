@@ -2,4 +2,23 @@
 <resources>
     <string name="app_name">callin.one</string>
     <string name="widget_desc">Canlı salon ve sıradaki randevu / Live-Saal und nächster Termin</string>
+
+    <string name="wl_overview">Genel bakış / Übersicht</string>
+    <string name="wl_live">Canlı salon / Live-Saal</string>
+    <string name="wl_today">Bugünkü randevu / Termine heute</string>
+    <string name="wl_next">Sıradaki randevu / Nächster Termin</string>
+    <string name="wl_list">Randevu listesi / Terminliste</string>
+    <string name="wl_strip">Görüşme şeridi / Gesprächsleiste</string>
+    <string name="wl_grid">Temsilci durumları / Agentenstatus</string>
+    <string name="wl_tasks">Bekleyenler / Offene Aufgaben</string>
+    <string name="wl_quick">Hızlı eylemler / Schnellzugriff</string>
+
+    <string name="wd_live">Canlı temsilci sayısı, görüşmede ve hazır olanlar / Live-Agenten, im Gespräch und bereit</string>
+    <string name="wd_today">Bugünkü randevu sayısı / Anzahl der Termine heute</string>
+    <string name="wd_next">Sıradaki randevu: saat, kişi, kampanya / Nächster Termin: Zeit, Person, Kampagne</string>
+    <string name="wd_list">Sıradaki dört randevu / Die nächsten vier Termine</string>
+    <string name="wd_strip">Arıyor, görüşmede, bitiriyor, mola / Wählt, im Gespräch, Nachbearbeitung, Pause</string>
+    <string name="wd_grid">Salondaki tüm durumlar tek bakışta / Alle Status im Saal auf einen Blick</string>
+    <string name="wd_tasks">Kalite kontrol, izin talebi ve sistem uyarıları / Qualitätskontrolle, Urlaubsanträge und Systemhinweise</string>
+    <string name="wd_quick">Dialer, takvim, randevular ve hatırlatmalara tek dokunuş / Ein Tipp zu Dialer, Kalender, Terminen und Wiedervorlagen</string>
 </resources>

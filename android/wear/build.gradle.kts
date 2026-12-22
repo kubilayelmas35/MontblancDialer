@@ -19,8 +19,8 @@ android {
         applicationId = "one.callin.dialer"
         minSdk = 30
         targetSdk = 36
-        versionCode = 10012
-        versionName = "1.0.11"
+        versionCode = 10013
+        versionName = "1.0.12"
     }
 
     signingConfigs {

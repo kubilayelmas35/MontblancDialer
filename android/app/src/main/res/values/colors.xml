@@ -2,4 +2,18 @@
 <resources>
     <color name="notif_ink">#0F172A</color>
     <color name="notif_muted">#475569</color>
+
+    <!-- Widget teması: callin.one mavisi + lacivert (altın yok) -->
+    <color name="w_accent">#60A5FA</color>
+    <color name="w_brand">#2563EB</color>
+    <color name="w_text">#F1F5F9</color>
+    <color name="w_muted">#9DB0D0</color>
+    <color name="w_card">#1B2E5C</color>
+    <color name="w_live">#22C55E</color>
+    <color name="w_talk">#F87171</color>
+    <color name="w_ready">#38BDF8</color>
+    <color name="w_warn">#FBBF24</color>
+    <color name="w_pause">#A78BFA</color>
+    <color name="w_busy">#FB7185</color>
+    <color name="w_ring">#FB923C</color>
 </resources>

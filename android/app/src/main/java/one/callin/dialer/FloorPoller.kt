@@ -83,7 +83,7 @@ class FloorPoller {
             return FloorView(null, null, null, null, null, null, null, null, null, null, emptyList(), false, floor = false)
         }
         val list = upcoming(session, true)
-        return FloorView(null, null, null, null, null, null, null, null, null, null, ownNews(session, list), false, floor = false, appts = list)
+        return FloorView(null, null, null, null, null, null, null, null, countToday(session), countHour(session), ownNews(session, list), false, floor = false, appts = list)
     }
 
     fun poll(session: Session, prefs: MobilePrefs): FloorView {

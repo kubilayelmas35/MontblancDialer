@@ -8,7 +8,7 @@ object WatchPrefs {
     private const val FILE = "callin-watch"
     val METRICS = listOf("live", "ring", "talk", "calling", "ready", "wrap", "pause", "busy", "today", "hour")
     val EVENTS = listOf("pick", "book", "drop", "clear", "move", "online", "offline", "talk")
-    val PALETTE = listOf("#22c55e", "#38bdf8", "#f97316", "#ef4444", "#fb7185", "#a78bfa", "#e8b84a", "#fbbf24", "#2dd4bf", "#f43f5e")
+    val PALETTE = listOf("#22c55e", "#38bdf8", "#f97316", "#ef4444", "#fb7185", "#a78bfa", "#60a5fa", "#fbbf24", "#2dd4bf", "#f43f5e")
 
     data class Face(
         val custom: Boolean,
@@ -71,7 +71,7 @@ object WatchPrefs {
             "wrap" -> "#fbbf24"
             "pause" -> "#a78bfa"
             "busy" -> "#f43f5e"
-            "today" -> "#e8b84a"
+            "today" -> "#60a5fa"
             "hour" -> "#2dd4bf"
             else -> "#22c55e"
         }
@@ -89,7 +89,7 @@ object WatchPrefs {
             },
             METRICS.associateWith { key ->
                 val value = colors.optString(key)
-                if (value.startsWith("#") && value.length == 7) value else fallback(key)
+                if (value.startsWith("#") && value.length == 7 && !value.equals("#e8b84a", true)) value else fallback(key)
             },
             EVENTS.associateWith { key -> if (events.has(key)) events.optBoolean(key) else true },
         )

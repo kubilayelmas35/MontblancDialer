@@ -22,7 +22,9 @@ class LiveNotifService : Service() {
     private fun tasks(session: Session) {
         if (!session.isFloorAdmin() && session.role != "qc") return
         val de = session.lang == "de"
-        poller.pollTasks(session).forEach { task ->
+        val list = poller.pollTasks(session)
+        CallinWidget.pushTasks(this, list)
+        list.forEach { task ->
             val key = "${task.kind}:${task.id}"
             if (Store.seen(this, key)) return@forEach
             Store.markSeen(this, key)

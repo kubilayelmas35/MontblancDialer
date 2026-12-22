@@ -126,7 +126,7 @@ object Notifier {
         val id = taskId(task)
         val note = NotificationCompat.Builder(ctx, REMIND_CH)
             .setSmallIcon(R.drawable.ic_stat_callin)
-            .setColor(0xFFE8B84A.toInt())
+            .setColor(0xFF2563EB.toInt())
             .setContentTitle(task.title)
             .setContentText(task.body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(task.body))

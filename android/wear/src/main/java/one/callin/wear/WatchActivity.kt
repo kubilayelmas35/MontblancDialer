@@ -412,7 +412,7 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener {
     private fun chip(text: String, on: Boolean, tap: () -> Unit): TextView {
         return TextView(this).apply {
             this.text = text
-            setTextColor(if (on) Color.WHITE else GOLD)
+            setTextColor(if (on) Color.WHITE else ACCENT)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
@@ -494,7 +494,7 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener {
         if (whenText.isNotBlank()) {
             card.addView(TextView(this).apply {
                 text = whenText
-                setTextColor(GOLD)
+                setTextColor(ACCENT)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                 typeface = Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER_HORIZONTAL
@@ -572,7 +572,7 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener {
     }
 
     private fun wordmark(): TextView {
-        return centerText("callin", 13f, GOLD, true).apply { letterSpacing = 0.14f }
+        return centerText("callin", 13f, ACCENT, true).apply { letterSpacing = 0.14f }
     }
 
     private fun pill(text: String): TextView {
@@ -737,7 +737,7 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener {
         private val INK = Color.parseColor("#0B1220")
         private val CARD = Color.parseColor("#152033")
         private val BLUE = Color.parseColor("#2F6BFF")
-        private val GOLD = Color.parseColor("#E8B84A")
+        private val ACCENT = Color.parseColor("#60A5FA")
         private val MUTED = Color.parseColor("#9AA6BD")
     }
 }

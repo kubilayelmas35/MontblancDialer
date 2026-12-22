@@ -25,7 +25,7 @@ const MB_MOBILE_COLORS = {
   wrap: '#fbbf24',
   pause: '#a78bfa',
   busy: '#f43f5e',
-  today: '#e8b84a',
+  today: '#60a5fa',
   hour: '#2dd4bf',
 };
 const MB_MOBILE_DEFAULT = {
@@ -80,7 +80,7 @@ function mbMobileSlots(src) {
 
 function mbMobileColor(value, fallback) {
   const raw = String(value || '').trim();
-  return /^#[0-9a-fA-F]{6}$/.test(raw) ? raw.toLowerCase() : fallback;
+  return /^#[0-9a-fA-F]{6}$/.test(raw) && raw.toLowerCase() !== '#e8b84a' ? raw.toLowerCase() : fallback;
 }
 
 function mbMobileEvent(raw, fallback) {
