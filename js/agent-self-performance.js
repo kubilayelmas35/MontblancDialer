@@ -278,7 +278,7 @@ function loadAgentSalaryDash(fid, ym, rules, payrollRow, bonusTiersRaw, salaryTi
   const de = typeof currentLang !== 'undefined' && currentLang === 'de';
   host.innerHTML = `<div class="maa-panel">
 <div class="asp-sum-title"><i class="ph ph-stairs"></i> ${de ? 'Stufen' : 'Kademeler'}</div>
-<div class="card-sub" style="margin:0 0 12px;">${de ? 'Zeitraum' : 'Dönem'}: <strong>${_uiEsc(ym)}</strong> · ${de ? 'Für Sie geltender Tarif' : 'Size uygulanan tarife'} · ${noTermin ? '—' : success} ${de ? 'erfolgreich' : 'başarılı'}</div>
+<div class="card-sub" style="margin:0 0 12px;">${de ? 'Zeitraum' : 'Dönem'}: <strong>${_uiEsc((typeof _mbMonthFaceText === 'function' && _mbMonthFaceText(ym)) || ym)}</strong> · ${de ? 'Für Sie geltender Tarif' : 'Size uygulanan tarife'} · ${noTermin ? '—' : success} ${de ? 'erfolgreich' : 'başarılı'}</div>
 ${noteNoTermin}
 <div class="form-label" style="margin-bottom:6px;">${de ? 'Prämienstufen' : 'Prim kademeleri'}</div>
 ${_aspRenderBonusTierTable(noTermin ? 0 : success, bonusTiersRaw, rules)}

@@ -33,6 +33,7 @@ async function loadFirmDesk() {
   if (edit) {
     const canEdit = typeof mbIsSuperAdmin === 'function' && mbIsSuperAdmin();
     edit.hidden = !canEdit;
+    edit.style.display = canEdit ? '' : 'none';
     edit.textContent = mbFirmDeskSay('firm.desk.edit', 'Ücreti düzenle');
   }
   host.innerHTML = `<div class="firmdesk-note">${mbFirmDeskSay('tb.bal_loading', 'Hesaplanıyor…')}</div>`;
@@ -90,13 +91,13 @@ function mbPaintFirmDesk() {
 <div class="firmdesk-grid">
 <div class="firmdesk-card"><small>${escapeHtml(mbFirmDeskSay('tb.bal', 'Bakiye'))}</small><b>${escapeHtml(mbFirmDeskMoney(firm.balance, cur))}</b></div>
 <div class="firmdesk-card${due.days <= 7 ? ' is-due' : ''}"><small>${escapeHtml(mbFirmDeskSay('firm.desk.fee', 'Aylık kullanım'))}</small><b>${escapeHtml(mbFirmDeskMoney(plan.monthly_fee, cur))}</b><span>${escapeHtml(left)}</span></div>
-<div class="firmdesk-card"><small>${escapeHtml(mbFirmDeskSay('firm.desk.next', 'Sonraki kesim'))}</small><b>${escapeHtml(when)}</b><span>${escapeHtml(mbFirmDeskSay('firm.desk.grace', 'Ödeme süresi'))} ${plan.grace_days}</span></div>
+<div class="firmdesk-card"><small>${escapeHtml(mbFirmDeskSay('firm.desk.next', 'Sonraki kesim'))}</small><b>${escapeHtml(when)}</b><span>${escapeHtml(mbFirmDeskSay('firm.desk.grace', 'Ödeme süresi'))} ${escapeHtml(typeof tReplace === 'function' ? tReplace('firm.desk.days', { n: plan.grace_days }) : String(plan.grace_days))}</span></div>
 <div class="firmdesk-card"><small>${escapeHtml(mbFirmDeskSay('firm.desk.ops', 'Operatör'))}</small><b>${Number(window._firmDeskOps || 0)}${escapeHtml(cap)}</b><span>${escapeHtml(mbFirmDeskSay('firm.bill.overdraft', 'Eksi limit'))} ${escapeHtml(mbFirmDeskMoney(plan.overdraft, cur))}</span></div>
 </div>
 ${hold}
 <div class="firmdesk-card">
 <small>${escapeHtml(mbFirmDeskSay('firm.desk.rates', 'Hat ücretleri'))}</small>
-<table class="firmdesk-table"><thead><tr><th>Prefix</th><th>${escapeHtml(mbFirmDeskSay('firm.bill.dest', 'Hedef'))}</th><th>${escapeHtml(mbFirmDeskSay('firm.bill.rates', 'Ücret'))}</th></tr></thead><tbody>${rateRows}</tbody></table>
+<table class="firmdesk-table"><thead><tr><th>${escapeHtml(mbFirmDeskSay('firm.desk.prefix', 'Ön ek'))}</th><th>${escapeHtml(mbFirmDeskSay('firm.bill.dest', 'Hedef'))}</th><th>${escapeHtml(mbFirmDeskSay('firm.bill.rates', 'Ücret'))}</th></tr></thead><tbody>${rateRows}</tbody></table>
 </div>
 <p class="firmdesk-note">${escapeHtml(mbFirmDeskSay('tb.bal_note', ''))}</p>`;
   mbRemindBill(plan, cur);
