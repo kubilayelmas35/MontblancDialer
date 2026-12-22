@@ -74,7 +74,7 @@ async function hit(tag, as, path, opts) {
 
 const rpc = (tag, as, fn, body) => hit(tag, as, `rpc/${fn}`, { method: 'POST', body: JSON.stringify(body || {}) });
 
-// v2: 18.76 sonrası görüşme davranışı (touch 6 sn, takvim taraması 120 sn).
+// v2: 18.76 sonrası görüşme davranışı (touch 6 sn, takvim taraması 40 sn).
 let profile = 'v2';
 
 function agentTasks(i) {
@@ -97,7 +97,7 @@ function agentTasks(i) {
     [21, () => hit('agent.stale', rd, `contacts?status=eq.calling&or=(last_called_at.is.null,last_called_at.lt.${enc(new Date(Date.now() - 120000).toISOString())})&campaign_id=in.(${READ_CAMPS.join(',')})&select=id,locked_by&limit=80`)],
     [30, () => hit('agent.ticker', rd, `campaigns?id=in.(${READ_CAMPS.join(',')})&select=id,name,settings`)],
     [30, () => hit('agent.directive', rd, settings)],
-    [v2 ? 120 : 40, () => Promise.all([
+    [40, () => Promise.all([
       hit('agent.floor', rd, `takvim_slots?firm_id=eq.${fid}&gun_kapali=eq.false&tarih=gte.${day(-1)}&tarih=lte.${day(7)}&select=id,durum,kilitli_agent_id,appointment_id,campaign_id,tarih,baslangic_saat&order=tarih.asc,id.asc&limit=1000`),
       hit('agent.floor', rd, `appointments?firm_id=eq.${fid}&termin_tarih=gte.${day(-1)}T00:00:00&termin_tarih=lte.${day(7)}T23:59:59&select=id,nachname,durum,agent_id,campaign_id,termin_tarih,slot_id,contact_id&order=termin_tarih.asc,id.asc&limit=1000`),
     ])],
