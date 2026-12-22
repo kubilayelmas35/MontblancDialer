@@ -530,7 +530,11 @@ function mbBindSbScrollRail() {
   const thumb = document.getElementById('sb-scroll-thumb');
   if (!sc || !rail || !thumb) return;
   _mbSbRailBound = true;
-  const sync = () => mbSyncSbScrollRail();
+  let raf = 0;
+  const sync = () => {
+    if (raf) return;
+    raf = requestAnimationFrame(() => { raf = 0; mbSyncSbScrollRail(); });
+  };
   sc.addEventListener('scroll', sync, { passive: true });
   window.addEventListener('resize', sync);
   if (typeof ResizeObserver !== 'undefined') {

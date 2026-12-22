@@ -1955,6 +1955,8 @@ async function opsTickFloor() {
   if (typeof mbSbCongested === 'function' && mbSbCongested()) return;
   // Takvim tarama dialer’ı boğmasın: en erken 30 sn.
   if (Date.now() - _opsFloorAt < 30000) return;
+  // Görüşmede 2×1000 satırlık tarama 2 dakikada bire iner; değişiklikler sonraki taramada yine yakalanır.
+  if (typeof dialerStatus !== 'undefined' && dialerStatus === 'on_call' && Date.now() - _opsFloorAt < 120000) return;
   const keys = ['pick', 'drop', 'clear', 'move', 'slot'];
   const savedResults = _opsAlerts.sounds?.results || {};
   const resultOn = !Object.keys(savedResults).length || Object.values(savedResults).some((row) => row?.on !== false);

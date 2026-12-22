@@ -182,11 +182,54 @@ function attSegEndMs(seg) {
   return Number.isFinite(start) ? start : Date.now();
 }
 
+const _attDayBounds = new Map();
+function attDayBounds(day) {
+  let b = _attDayBounds.get(day);
+  if (!b) {
+    b = { from: new Date(mbInstantGte(day)).getTime(), to: new Date(mbInstantLte(day)).getTime() };
+    _attDayBounds.set(day, b);
+  }
+  return b;
+}
+
+const _attDayOfCache = new Map();
+function attDayOfCached(iso) {
+  const key = String(iso || '');
+  let d = _attDayOfCache.get(key);
+  if (d === undefined) {
+    d = attDayOf(key);
+    if (_attDayOfCache.size > 20000) _attDayOfCache.clear();
+    _attDayOfCache.set(key, d);
+  }
+  return d;
+}
+
+let _attByAgentSrc = null;
+let _attByAgent = null;
+function attRowsOf(userId) {
+  if (_attByAgentSrc !== _att.logs || !_attByAgent || _attByAgent.callsSrc !== _att.calls) {
+    const logs = new Map();
+    const calls = new Map();
+    const add = (map, row) => {
+      const k = String(row.agent_id);
+      if (!map.has(k)) map.set(k, []);
+      map.get(k).push(row);
+    };
+    (_att.logs || []).forEach((row) => add(logs, row));
+    (_att.calls || []).forEach((row) => add(calls, row));
+    _attByAgentSrc = _att.logs;
+    _attByAgent = { logs, calls, callsSrc: _att.calls };
+  }
+  const k = String(userId);
+  return { logs: _attByAgent.logs.get(k) || [], calls: _attByAgent.calls.get(k) || [] };
+}
+
 function attClip(seg, day) {
   const start = new Date(seg?.started_at || '').getTime();
   if (!Number.isFinite(start) || typeof mbInstantGte !== 'function' || typeof mbInstantLte !== 'function') return null;
-  const fromBound = new Date(mbInstantGte(day)).getTime();
-  const toBound = new Date(mbInstantLte(day)).getTime();
+  const bounds = attDayBounds(day);
+  const fromBound = bounds.from;
+  const toBound = bounds.to;
   const end = attSegEndMs(seg);
   const from = Math.max(start, fromBound);
   const to = Math.min(end, toBound);
@@ -195,15 +238,14 @@ function attClip(seg, day) {
 }
 
 function attPersonDays(userId, range) {
-  const logs = _att.logs.filter((row) => String(row.agent_id) === String(userId));
-  const calls = _att.calls.filter((row) => String(row.agent_id) === String(userId));
+  const { logs, calls } = attRowsOf(userId);
   return (range.days || []).map((day) => {
     const segs = logs.map((row) => {
       const clip = attClip(row, day);
       if (!clip) return null;
       return { ...row, clip };
     }).filter(Boolean).sort((a, b) => a.clip.from - b.clip.from);
-    const dayCalls = calls.filter((row) => attDayOf(row.started_at) === day)
+    const dayCalls = calls.filter((row) => attDayOfCached(row.started_at) === day)
       .sort((a, b) => String(a.started_at).localeCompare(String(b.started_at)));
     const work = segs.filter((row) => ATT_WORK.has(row.status));
     const breaks = segs.filter((row) => row.status === 'break');

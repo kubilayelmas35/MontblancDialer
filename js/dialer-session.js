@@ -960,7 +960,6 @@ function setDialerStatus(s) {
     startCallTimer();
     _startHangupUiTick();
     _applyMicSensitivityToLiveCall();
-    _startMicThresholdGate();
   } else if (s==='wrapping') {
     // Kişi yoksa beyaz ekranda kalma — hold varsa bağla, yoksa bekleme/hazıra dön
     if (!currentContact && !(window._mbLastContact)) {
@@ -1878,7 +1877,8 @@ async function mbServerPoolBeat(status, campaigns) {
     }
   }
   // Hazır nabzı 4 sn içinde yenisiyle ezilmesin. Durdur / mola bu aralıkta düşmesin.
-  const beatGap = _mbPoolFailStreak > 0 ? 1200 : 2500;
+  // Görüşmedeyken koltuk zaten çağrı almaz; durum değişince anahtar değişir ve nabız hemen gider.
+  const beatGap = _mbPoolFailStreak > 0 ? 1200 : (st === 'on_call' ? 12000 : 2500);
   const gate = mbPoolBeatGate(st, {
     n: _mbPoolBeatN,
     age: now - _mbPoolBeatAt,
@@ -1898,7 +1898,7 @@ async function mbServerPoolBeat(status, campaigns) {
   if (!stopping && _mbPoolBeatAt > 0) {
     const gap = now - _mbPoolBeatAt;
     const visible = typeof document === 'undefined' || document.visibilityState !== 'hidden';
-    if (visible && gap >= 8000 && now - (_mbStallGapAt || 0) > 60000 && typeof mbPoolNote === 'function') {
+    if (visible && gap >= 8000 && st !== 'on_call' && _mbPoolBeatKey.split('|')[0] !== 'on_call' && now - (_mbStallGapAt || 0) > 60000 && typeof mbPoolNote === 'function') {
       _mbStallGapAt = now;
       mbPoolNote('page_gap', '', `${gap}ms st=${st}`, gap);
     }

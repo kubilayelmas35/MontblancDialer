@@ -227,16 +227,23 @@ const GUNLER = [
 
 const TOMTOM_KEY = () => localStorage.getItem('mb_tomtom_key') || DEFAULT_TOMTOM_KEY;
 
+const _mbZonedFmt = new Map();
+
 function mbZonedParts(date, timeZone) {
-  const fmt = new Intl.DateTimeFormat('en-US', {
-    timeZone: timeZone || MB_BUSINESS_TZ,
-    hourCycle: 'h23',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  const tz = timeZone || MB_BUSINESS_TZ;
+  let fmt = _mbZonedFmt.get(tz);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat('en-US', {
+      timeZone: tz,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    _mbZonedFmt.set(tz, fmt);
+  }
   const parts = {};
   fmt.formatToParts(date).forEach((p) => {
     if (p.type !== 'literal') parts[p.type] = p.value;

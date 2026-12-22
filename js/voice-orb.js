@@ -206,7 +206,8 @@
         const band = sum / (i1 - i0) / 255;
 
         // Tiny sounds are easier to catch with RMS from time-domain data.
-        const td = new Uint8Array(this.analyser.fftSize);
+        if (!this.td || this.td.length !== this.analyser.fftSize) this.td = new Uint8Array(this.analyser.fftSize);
+        const td = this.td;
         this.analyser.getByteTimeDomainData(td);
         let sq = 0;
         for (let i = 0; i < td.length; i++) {
@@ -272,14 +273,13 @@
       return this.opt.baseRadius + radialPulse + wobble;
     }
 
-    drawFrame(dt) {
+    drawFrame(dt, vp) {
       if (!this.canvas || !this.ctx2d) return;
       this.resize();
       if (this.opt.mode === 'remote') this.tryReattachRemote();
 
       this._t += dt;
       const level = this._readLevel(dt);
-      const vp = getVoiceProgress01();
 
       const w = this.canvas.clientWidth || 112;
       const h = this.canvas.clientHeight || 112;
@@ -296,7 +296,10 @@
       const hueB = baseHue + 26;
       const vivid = this.opt.vivid ? 1.25 : 1;
 
-      const outer = (a) => this._outerR(a, level, vp);
+      if (!this._rs || this._rs.length !== n + 1) this._rs = new Float64Array(n + 1);
+      const rs = this._rs;
+      for (let i = 0; i <= n; i++) rs[i] = this._outerR((i / n) * TWO_PI, level, vp);
+      const outer = (a) => rs[Math.round((a / TWO_PI) * n)];
       const inner = (a) => Math.max(4, outer(a) - ringW);
 
       ctx.beginPath();
@@ -341,12 +344,19 @@
   let rafId = null;
   let lastTs = 0;
 
+  // Görüşme sırasında ana iş parçacığı ses/WebRTC ile paylaşılır; halkalar ~30 fps yeter.
+  const FRAME_MS = 32;
   function frame(ts) {
     if (!running) return;
-    const dt = lastTs ? Math.min(48, ts - lastTs) : 16;
+    if (lastTs && ts - lastTs < FRAME_MS) {
+      rafId = requestAnimationFrame(frame);
+      return;
+    }
+    const dt = lastTs ? Math.min(64, ts - lastTs) : 16;
     lastTs = ts;
-    timerRing?.drawFrame(dt);
-    custRing?.drawFrame(dt);
+    const vp = getVoiceProgress01();
+    timerRing?.drawFrame(dt, vp);
+    custRing?.drawFrame(dt, vp);
     rafId = requestAnimationFrame(frame);
   }
 

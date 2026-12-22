@@ -546,6 +546,11 @@ function _wanderFrame() {
     _wanderRaf = null;
     return;
   }
+  // Görüşmede maskot yerinde durur: her karede yerleşim ölçümü + localStorage okuması yapılmaz.
+  if (typeof dialerStatus !== 'undefined' && dialerStatus === 'on_call') {
+    _wanderRaf = requestAnimationFrame(_wanderFrame);
+    return;
+  }
   const pct = getMascotWanderPct();
   if (!isMascotWanderEnabled() || pct <= 0) {
     _stopGlobalMascotWander();

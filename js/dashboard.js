@@ -994,7 +994,12 @@ function mbPingBrowserTag() {
 
 function mbStartLinePing() {
   if (window._mbLinePingTimer) return;
+  let lastAt = 0;
   const tick = () => {
+    // Görüşmede her ölçüm santrale yeni bir TLS bağlantısı açar; 60 sn'de bir yeter.
+    const onCall = typeof dialerStatus !== 'undefined' && dialerStatus === 'on_call';
+    if (onCall && Date.now() - lastAt < 60000) return;
+    lastAt = Date.now();
     mbPingSample().then((ms) => mbPaintPing(ms)).catch(() => mbPaintPing('!'));
   };
   tick();
