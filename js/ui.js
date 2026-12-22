@@ -565,6 +565,10 @@ function mbSettingsFind(raw) {
     list.innerHTML = '';
     return;
   }
+  mbSettingsPrimeMesai(() => {
+    const cur = String(document.getElementById('settings-find')?.value || '');
+    if (cur.trim().length >= 2) mbSettingsFind(cur);
+  });
   _settingsFindHits = mbSettingsCollect(raw).slice(0, 12);
   if (!_settingsFindHits.length) {
     list.innerHTML = `<div class="settings-find-empty">${_uiEsc(t('settings.find.none'))}</div>`;
@@ -617,18 +621,24 @@ function mbSettingsFindGo(index) {
 
 let _mbSetPalHits = [];
 
+// Mesai kartı ilk açılışta geç yüklenir; aramada çıkması için bir kez arka planda hazırla.
+function mbSettingsPrimeMesai(done) {
+  if (window._mbMesaiPrimed || typeof loadMesaiPlanCard !== 'function') return;
+  if (document.querySelector('#settings-tabs .settings-tab-btn[data-tab="mesai"]')?.style.display === 'none') return;
+  window._mbMesaiPrimed = true;
+  Promise.resolve(loadMesaiPlanCard()).then(() => { if (typeof done === 'function') done(); }).catch(() => {});
+}
+
 function mbSettingsPalette(raw) {
   const pop = document.getElementById('sb-set-pop');
   if (!pop) return;
   _mbSetPalHits = [];
   const q = String(raw || '').trim();
-  if (q.length >= 2 && !window._mbMesaiPrimed && typeof loadMesaiPlanCard === 'function'
-    && document.querySelector('#settings-tabs .settings-tab-btn[data-tab="mesai"]')?.style.display !== 'none') {
-    window._mbMesaiPrimed = true;
-    Promise.resolve(loadMesaiPlanCard()).then(() => {
+  if (q.length >= 2) {
+    mbSettingsPrimeMesai(() => {
       const cur = String(document.getElementById('sb-nav-search')?.value || '').trim();
       if (cur.length >= 2) mbSettingsPalette(cur);
-    }).catch(() => {});
+    });
   }
   if (q.length >= 2 && !document.getElementById('sidebar')?.classList.contains('collapsed')) {
     _mbSetPalHits = mbSettingsCollect(q).slice(0, 5);

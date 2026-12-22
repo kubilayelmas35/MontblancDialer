@@ -658,6 +658,18 @@ function mbAddrRosterExtract(text) {
   return block.join('\n').trim();
 }
 
+// Kayıtlı notta duran "Bu adreste N kişi kayıtlı" / "An dieser Adresse ..." başlığını geçerli dile çevirir.
+function mbAddrRosterLocalizeText(text) {
+  const raw = String(text ?? '');
+  if (!raw) return raw;
+  const say = (n) => (n === 1
+    ? uqSay('uq.addr.roster.one', 'Bu adreste 1 kişi kayıtlı')
+    : uqSay('uq.addr.roster', 'Bu adreste {n} kişi kayıtlı', { n }));
+  return raw
+    .replace(/Bu adreste (\d+) kişi kayıtlı/g, (_, n) => say(Number(n)))
+    .replace(/An dieser Adresse (?:ist|sind) (\d+) Personen? eingetragen/g, (_, n) => say(Number(n)));
+}
+
 function mbAddrRosterDisplay(text) {
   const block = mbAddrRosterExtract(text);
   if (!block) return '';

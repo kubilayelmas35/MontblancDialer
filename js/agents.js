@@ -2010,7 +2010,7 @@ async function loadRolesPage() {
 <div style="border:1px solid var(--border);border-radius:8px;overflow:hidden;">
 <div style="display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--bg-3);">
 <span style="width:10px;height:10px;border-radius:50%;background:${role.color||'var(--text-3)'};flex-shrink:0;"></span>
-<span style="font-size:13px;font-weight:700;flex:1;">${role.label}</span>
+<span style="font-size:13px;font-weight:700;flex:1;">${role.builtin && typeof mbRoleLabel === 'function' ? mbRoleLabel(role.key) : role.label}</span>
 <span style="font-size:11px;color:var(--text-3);font-family:var(--mono);">${role.key}</span>
 <button class="btn btn-ghost btn-sm" type="button" onclick="openRolePermModal('${role.key}')"><i class="ph ph-pencil-simple"></i> ${t('firm.edit')}</button>
 ${(!role.builtin && isSuperAdmin()) ?

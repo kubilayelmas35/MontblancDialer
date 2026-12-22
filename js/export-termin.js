@@ -744,7 +744,7 @@ function _etDiscoverFields() {
   Object.values(_etCampById).forEach((camp) => {
     _etFormList(camp).forEach((field) => {
       const key = String(field.key || '').trim();
-      const label = String(field.label || field.l || key).trim();
+      const label = String((typeof terminLangLabel === 'function' ? terminLangLabel(field) : '') || field.label || field.l || key).trim();
       if (!key || !label) return;
       const prev = map.get(key);
       if (!prev) map.set(key, { label, on: field.enabled !== false });

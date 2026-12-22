@@ -284,9 +284,9 @@ function mbLineFirmBody(firm) {
       <div class="form-row">
         <label class="form-label">${mbLineEsc(mbLineT('line.fx', 'Kur kaynağı'))}</label>
         <select class="form-input" id="line-fx-provider" onchange="onFxProviderChange()">
-          <option value="frankfurter"${fxProvider === 'frankfurter' ? ' selected' : ''}>Canlı kur</option>
+          <option value="frankfurter"${fxProvider === 'frankfurter' ? ' selected' : ''}>${mbLineEsc(mbLineT('line.fx.live', 'Canlı kur'))}</option>
           <option value="exchangerate_host"${fxProvider === 'exchangerate_host' ? ' selected' : ''}>exchangerate.host</option>
-          <option value="custom"${fxProvider === 'custom' ? ' selected' : ''}>Özel API</option>
+          <option value="custom"${fxProvider === 'custom' ? ' selected' : ''}>${mbLineEsc(mbLineT('line.fx.custom', 'Özel API'))}</option>
         </select>
       </div>
       <div class="form-row" id="line-fx-url-row" style="display:none;"><label class="form-label">URL</label><input class="form-input" id="line-fx-url" autocomplete="off"></div>

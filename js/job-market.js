@@ -160,7 +160,9 @@ function jmWorkMeta(post) {
   const known = JM_WORK_TYPES.find((row) => row.key === type);
   const de = typeof currentLang !== 'undefined' && currentLang === 'de';
   const knownLabel = known ? (de ? known.de : known.tr) : '';
-  const label = post?.work_type_label || fromReq('JM_WORK_LABEL') || knownLabel || (type ? type.replace(/_/g, ' ') : '');
+  const storedLabel = String(post?.work_type_label || fromReq('JM_WORK_LABEL') || '').trim();
+  const storedIsStock = !!known && (storedLabel === known.tr || storedLabel === known.de);
+  const label = (storedIsStock ? knownLabel : storedLabel) || knownLabel || (type ? type.replace(/_/g, ' ') : '');
   const cap = post?.capacity_mode || fromReq('JM_CAPACITY') || (post?.job_type === 'appointment' ? 'calendar' : 'quota');
   return { type, label, cap };
 }

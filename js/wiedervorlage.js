@@ -4,6 +4,11 @@
 
 let _wvCamps = [];
 
+function _wvNoteShown(note) {
+  const s = String(note || '');
+  return typeof mbAddrRosterLocalizeText === 'function' ? mbAddrRosterLocalizeText(s) : s;
+}
+
 function wvEsc(v) {
   return typeof escapeHtml === 'function' ? escapeHtml(v) : String(v ?? '');
 }
@@ -486,7 +491,7 @@ ${w.telefon2?`<br><a href="tel:${w.telefon2}" style="color:var(--text-3);font-fa
 <td style="font-family:var(--mono);font-size:12px;">${w.plz||''} ${w.ort||''}</td>
 ${agentCell}
 <td style="font-size:12px;">${wvEsc(wvCampName(w.campaign_id))}</td>
-<td style="font-size:11px;color:var(--text-2);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${wvEsc(w.notiz || '')}">${wvEsc(w.notiz || '—')}</td>
+<td style="font-size:11px;color:var(--text-2);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${wvEsc(_wvNoteShown(w.notiz))}">${wvEsc(_wvNoteShown(w.notiz) || '—')}</td>
 <td>
 <div style="display:flex;gap:4px;align-items:center;">
 <button class="icon-btn" onclick="openWvEditModal('${w.id}')" title="${wvEsc(wvSay('cal.detail.edit', 'Düzenle'))}"><i class="ph ph-pencil-simple"></i></button>
