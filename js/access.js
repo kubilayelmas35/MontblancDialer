@@ -390,14 +390,16 @@ function mbNavRefreshEmpty() {
     return btn.style.display !== 'none' && !btn.classList.contains('is-nav-miss');
   }).length;
   const people = document.querySelectorAll('#sb-person-pop:not([hidden]) [data-person-id]').length;
+  const sets = document.querySelectorAll('#sb-set-pop:not([hidden]) [data-set-idx]').length;
   const waiting = typeof _personWait !== 'undefined' && _personWait;
   const empty = document.getElementById('sb-nav-empty');
-  if (empty) empty.hidden = !(searching && hits === 0 && people === 0 && !waiting);
+  if (empty) empty.hidden = !(searching && hits === 0 && people === 0 && sets === 0 && !waiting);
 }
 
 function mbNavQuery(raw) {
   mbFilterNav(raw);
   if (typeof mbPersonSearchInput === 'function') mbPersonSearchInput(raw);
+  if (typeof mbSettingsPalette === 'function') mbSettingsPalette(raw);
 }
 
 function mbNavSearchKey(e) {
@@ -408,6 +410,7 @@ function mbNavSearchKey(e) {
     if (had) {
       if (input) input.value = '';
       mbFilterNav('');
+      if (typeof mbSettingsPalette === 'function') mbSettingsPalette('');
       if (typeof mbPersonRecent === 'function') mbPersonRecent();
       else if (typeof mbPersonClose === 'function') mbPersonClose();
       return;
@@ -442,7 +445,8 @@ function mbNavSearchKey(e) {
   });
   if (hit) { hit.click(); return; }
   const person = document.querySelector('#sb-person-pop:not([hidden]) [data-person-id]');
-  if (person && typeof mbOpenPerson === 'function') mbOpenPerson(person.getAttribute('data-person-id'));
+  if (person && typeof mbOpenPerson === 'function') { mbOpenPerson(person.getAttribute('data-person-id')); return; }
+  if (document.querySelector('#sb-set-pop:not([hidden]) [data-set-idx]') && typeof mbSettingsPaletteGo === 'function') mbSettingsPaletteGo(0);
 }
 
 function mbClearNavSearch() {
@@ -450,6 +454,7 @@ function mbClearNavSearch() {
   if (input && input.value) input.value = '';
   if (document.getElementById('sidebar')?.classList.contains('is-nav-search')) mbFilterNav('');
   if (typeof mbPersonClose === 'function') mbPersonClose();
+  if (typeof mbSettingsPalette === 'function') mbSettingsPalette('');
 }
 
 function mbFocusNavSearch() {

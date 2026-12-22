@@ -62,7 +62,15 @@ function mailMergeLetter(saved, firmName, firmId) {
 }
 
 function mailFill(text, bag) {
-  return mailEsc(text).replace(/\{(ad|soyad|tarih|saat|adres|firma)\}/g, (_, key) => mailEsc(bag[key] || ''));
+  const de = typeof currentLang !== 'undefined' && currentLang === 'de';
+  const hint = de
+    ? { ad: 'Vorname', soyad: 'Nachname', tarih: 'Datum', saat: 'Uhrzeit', adres: 'Adresse', firma: 'Firma' }
+    : { ad: 'Ad', soyad: 'Soyad', tarih: 'Tarih', saat: 'Saat', adres: 'Adres', firma: 'Firma' };
+  return mailEsc(text).replace(/\{(ad|soyad|tarih|saat|adres|firma)\}/g, (_, key) => (
+    bag[key]
+      ? mailEsc(bag[key])
+      : `<span style="background:#fff4d6;color:#8a6d1d;border-radius:4px;padding:0 4px;font-size:.92em;">[${hint[key]}]</span>`
+  ));
 }
 
 function mailLetterHtml(letter, bag) {

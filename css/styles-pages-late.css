@@ -274,8 +274,13 @@
 #page-jobmarket .jm-price-sub { font-size: 11px; color: var(--text-3); font-weight: 650; }
 #page-jobmarket .jm-withdraw { color: var(--red); border-color: transparent; background: transparent; }
 #page-jobmarket .jm-market .jm-board { background: transparent; border: 0; box-shadow: none; padding: 0; }
-#page-jobmarket .jm-toolbar { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
-#page-jobmarket .jm-search { max-width: 420px; height: 42px; border-radius: 12px; }
+#page-jobmarket .jm-toolbar { display: flex; flex-flow: row wrap; align-items: center; gap: 8px 18px; margin-bottom: 14px; }
+#page-jobmarket .jm-toolbar .jm-pillbar { margin-bottom: 0; }
+#page-jobmarket .jm-toolbar .jm-pillbar + .jm-pillbar { padding-left: 18px; border-left: 1px solid var(--border); }
+#page-jobmarket .jm-search { width: 240px; max-width: 100%; height: 38px; border-radius: 12px; }
+@media (max-width: 900px) {
+  #page-jobmarket .jm-toolbar .jm-pillbar + .jm-pillbar { padding-left: 0; border-left: 0; }
+}
 #page-jobmarket .jm-pillbar { margin: 0; }
 #page-jobmarket .jm-summary { margin-bottom: 14px; }
 #page-jobmarket .jm-sum-card { border-radius: 14px; padding: 12px 14px; background: var(--bg); }
@@ -1714,8 +1719,11 @@ button.firm-bal:hover { border-color: var(--green); }
 .att-seg, .att-call { display: grid; grid-template-columns: 132px minmax(90px, auto) 1fr; gap: 8px; align-items: center; font-size: 12px; }
 .att-call { padding-left: 12px; color: var(--text-2); }
 .att-seg small, .att-call small { color: var(--text-3); }
+.att-bar .att-seg { display: flex; grid-template-columns: none; gap: 6px; font-size: 13px; }
+.att-bar .att-seg button { min-width: 64px; height: 32px; padding: 0 14px; font-size: 13px; line-height: 1; }
 @media (max-width: 720px) {
   .att-seg, .att-call { grid-template-columns: 1fr; gap: 2px; }
+  .att-bar .att-seg { grid-template-columns: none; gap: 6px; }
   #att-search { margin-left: 0; }
 }
 

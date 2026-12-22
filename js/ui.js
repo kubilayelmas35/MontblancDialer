@@ -361,7 +361,7 @@ function mbSettingsStaffRole() {
   return ['agent', 'qc', 'field_agent'].includes(String(currentUser?.role || ''));
 }
 
-function initSettingsTabs(preferTab) {
+function mbSettingsAssignGroups() {
   const page = document.getElementById('page-settings');
   if (!page) return;
   const cards = [...page.querySelectorAll('.settings-layout > .card')];
@@ -389,6 +389,12 @@ function initSettingsTabs(preferTab) {
       }
     }
   });
+}
+
+function initSettingsTabs(preferTab) {
+  const page = document.getElementById('page-settings');
+  if (!page) return;
+  mbSettingsAssignGroups();
   mbSyncSettingsTabs();
   const staff = mbSettingsStaffRole();
   const personal = ['general', 'mascot', 'notifications'];
@@ -504,20 +510,14 @@ function _settingsHiddenInCard(el, card) {
   return false;
 }
 
-function mbSettingsFind(raw) {
-  const list = document.getElementById('settings-find-list');
+function mbSettingsCollect(raw) {
   const page = document.getElementById('page-settings');
-  if (!list || !page) return;
   const loc = typeof currentLang !== 'undefined' && currentLang === 'de' ? 'de-DE' : 'tr-TR';
   const norm = (s) => String(s || '').toLocaleLowerCase(loc).replace(/\s+/g, ' ').trim();
   const q = norm(raw);
-  _settingsFindHits = [];
-  _settingsFindPick = 0;
-  if (q.length < 2) {
-    list.hidden = true;
-    list.innerHTML = '';
-    return;
-  }
+  if (!page || q.length < 2) return [];
+  mbSettingsAssignGroups();
+  let found = [];
   const tabs = {};
   page.querySelectorAll('#settings-tabs .settings-tab-btn').forEach((btn) => {
     if (btn.style.display === 'none' || btn.closest('.settings-nav-group')?.hidden) return;
@@ -546,14 +546,26 @@ function mbSettingsFind(raw) {
       if (at < 0 || seen.has(key)) return;
       seen.add(key);
       const rank = at === 0 ? 0 : (/[\s(/–-]/.test(text[at - 1]) ? 1 : 2);
-      _settingsFindHits.push({ ...hit, tab, tabName: tabs[tab], rank });
+      found.push({ ...hit, tab, tabName: tabs[tab], rank });
     });
   });
-  _settingsFindHits = _settingsFindHits
+  return found
     .map((hit, i) => ({ hit, i }))
     .sort((a, b) => a.hit.rank - b.hit.rank || a.i - b.i)
-    .slice(0, 12)
     .map(({ hit }) => hit);
+}
+
+function mbSettingsFind(raw) {
+  const list = document.getElementById('settings-find-list');
+  if (!list) return;
+  _settingsFindPick = 0;
+  if (String(raw || '').trim().length < 2) {
+    _settingsFindHits = [];
+    list.hidden = true;
+    list.innerHTML = '';
+    return;
+  }
+  _settingsFindHits = mbSettingsCollect(raw).slice(0, 12);
   if (!_settingsFindHits.length) {
     list.innerHTML = `<div class="settings-find-empty">${_uiEsc(t('settings.find.none'))}</div>`;
     list.hidden = false;
@@ -602,6 +614,76 @@ function mbSettingsFindGo(index) {
     setTimeout(() => hit.el.classList.remove('settings-find-hit'), 1800);
   });
 }
+
+let _mbSetPalHits = [];
+
+function mbSettingsPalette(raw) {
+  const pop = document.getElementById('sb-set-pop');
+  if (!pop) return;
+  _mbSetPalHits = [];
+  const q = String(raw || '').trim();
+  if (q.length >= 2 && !window._mbMesaiPrimed && typeof loadMesaiPlanCard === 'function'
+    && document.querySelector('#settings-tabs .settings-tab-btn[data-tab="mesai"]')?.style.display !== 'none') {
+    window._mbMesaiPrimed = true;
+    Promise.resolve(loadMesaiPlanCard()).then(() => {
+      const cur = String(document.getElementById('sb-nav-search')?.value || '').trim();
+      if (cur.length >= 2) mbSettingsPalette(cur);
+    }).catch(() => {});
+  }
+  if (q.length >= 2 && !document.getElementById('sidebar')?.classList.contains('collapsed')) {
+    _mbSetPalHits = mbSettingsCollect(q).slice(0, 5);
+  }
+  if (!_mbSetPalHits.length) {
+    pop.hidden = true;
+    pop.innerHTML = '';
+    if (typeof mbNavRefreshEmpty === 'function') mbNavRefreshEmpty();
+    return;
+  }
+  const rows = _mbSetPalHits.map((hit, i) => `<button type="button" class="sb-person-row" data-set-idx="${i}"><span class="sb-person-name">${_uiEsc(hit.text)}</span><span class="sb-person-meta">${_uiEsc(hit.tabName)}</span><span class="sb-person-open">${_uiEsc(t('settings.pal.open'))}</span></button>`).join('');
+  pop.innerHTML = `<div class="sb-person-label">${_uiEsc(t('settings.pal.title'))}</div>${rows}`;
+  pop.hidden = false;
+  mbSettingsPalettePlace();
+  if (typeof mbNavRefreshEmpty === 'function') mbNavRefreshEmpty();
+}
+
+function mbSettingsPalettePlace() {
+  const pop = document.getElementById('sb-set-pop');
+  const input = document.getElementById('sb-nav-search');
+  if (!pop || pop.hidden || !input) return;
+  if (input.offsetParent === null) { pop.hidden = true; return; }
+  const r = input.getBoundingClientRect();
+  const width = Math.max(160, Math.round(r.width));
+  pop.style.width = `${width}px`;
+  pop.style.left = `${Math.max(8, Math.min(Math.round(r.left), window.innerWidth - width - 8))}px`;
+  const height = pop.offsetHeight || 120;
+  const people = document.getElementById('sb-person-pop');
+  const pr = people && !people.hidden ? people.getBoundingClientRect() : null;
+  const above = (pr ? Math.min(pr.top, r.top) : r.top) - 6 - height;
+  pop.style.top = `${Math.round(above >= 8 ? above : (pr ? Math.max(pr.bottom, r.bottom) : r.bottom) + 6)}px`;
+}
+
+function mbSettingsPaletteGo(index) {
+  const hit = _mbSetPalHits[index];
+  if (!hit) return;
+  if (typeof mbClearNavSearch === 'function') mbClearNavSearch();
+  mbSettingsPalette('');
+  if (typeof navigate === 'function') navigate('settings');
+  setTimeout(() => {
+    _settingsFindHits = [hit];
+    mbSettingsFindGo(0);
+  }, 320);
+}
+
+document.getElementById('sb-set-pop')?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-set-idx]');
+  if (btn) mbSettingsPaletteGo(Number(btn.getAttribute('data-set-idx')));
+});
+window.addEventListener('resize', () => mbSettingsPalettePlace());
+document.addEventListener('click', (e) => {
+  const pop = document.getElementById('sb-set-pop');
+  if (!pop || pop.hidden || pop.contains(e.target) || document.getElementById('sb-nav-search')?.contains(e.target)) return;
+  mbSettingsPalette('');
+});
 
 function mbRenderSettingsJump(tabId) {
   const bar = document.getElementById('settings-jump');

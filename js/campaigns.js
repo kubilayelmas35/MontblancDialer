@@ -93,6 +93,19 @@ async function firmOutboundDid(firmId) {
   return String(settings?.dialer?.outbound_did || '').replace(/[\s()-]/g, '');
 }
 
+// Firmanın hat listesi tanımlıysa, kampanyanın arayan numarası o listede olmalı.
+async function mbDidOwnedByFirm(firmId, did) {
+  const want = typeof mbNormDid === 'function' ? mbNormDid(did) : String(did || '');
+  if (!firmId || !want) return true;
+  try {
+    const rows = await sb(`firms?id=eq.${firmId}&select=settings:settings_public`);
+    const numbers = typeof mbLineNumbersFromSettings === 'function' ? mbLineNumbersFromSettings(rows?.[0]?.settings || {}) : [];
+    return !numbers.length || numbers.includes(want);
+  } catch (e) {
+    return true;
+  }
+}
+
 async function attachCampaignPeople() {
   const ff = typeof getFirmFilter === 'function' ? getFirmFilter('&') : '';
   let users = [];
@@ -1162,6 +1175,10 @@ if (didNorm && (typeof mbIsE164 !== 'function' || !mbIsE164(didNorm))) {
 }
 const targetFirmId = (isSuperAdmin() ? document.getElementById('nc-firm-id')?.value : null) || getActiveFirmId() || currentUser?.firm_id;
 if (!targetFirmId) { toast(typeof t === 'function' ? t('camp.need_firm') : 'Firma seçin veya yeniden giriş yapın','err'); return; }
+if (didNorm && !(await mbDidOwnedByFirm(targetFirmId, didNorm))) {
+  toast(campT('camp.did.foreign','Bu numara firmanın hatları arasında yok'), 'err');
+  return;
+}
 if (!didNorm) didNorm = await firmOutboundDid(targetFirmId);
 const fieldConfig = ncBuildFieldConfig();
 const settings = ncBuildSettings();
@@ -1737,6 +1754,14 @@ async function saveCampIdentity() {
       if (didEl) didEl.classList.add('is-invalid');
       if (didErr) { didErr.hidden = false; didErr.textContent = campT('camp.did.bad','DID + ile başlamalı, örnek +49301234567'); }
       toast(campT('camp.did.bad','DID + ile başlamalı, örnek +49301234567'), 'err');
+      return;
+    }
+    const prevNorm = typeof mbNormDid === 'function' ? mbNormDid(prev) : prev;
+    const nextCmp = typeof mbNormDid === 'function' ? mbNormDid(nextNorm) : nextNorm;
+    if (nextNorm && nextCmp !== prevNorm && !(await mbDidOwnedByFirm(camp.firm_id, nextNorm))) {
+      if (didEl) didEl.classList.add('is-invalid');
+      if (didErr) { didErr.hidden = false; didErr.textContent = campT('camp.did.foreign','Bu numara firmanın hatları arasında yok'); }
+      toast(campT('camp.did.foreign','Bu numara firmanın hatları arasında yok'), 'err');
       return;
     }
     telnyx_did = nextNorm || null;
