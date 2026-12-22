@@ -36,15 +36,15 @@
 </button></div>
 <div class="tb-slide"><button type="button" class="tb-live" id="tb-live-btn" style="display:none" onclick="mbToggleLivePop(event,'all')" aria-expanded="false" aria-controls="tb-chip-pop" aria-label="Şu an" data-tr-aria="Şu an" data-de-aria="Gerade">
 <span class="tb-live-cycle" id="tb-live-cycle">0</span>
-<span class="tb-live-sum" id="pill-total">0</span>
-<span class="tb-live-n is-call" id="pill-call"><i class="tb-live-k" data-tr="A" data-de="G">A</i><b class="tb-live-num">0</b></span>
-<span class="tb-live-n is-ready" id="pill-ready"><i class="tb-live-k" data-tr="H" data-de="B">H</i><b class="tb-live-num">0</b></span>
-<span class="tb-live-n is-wrap" id="pill-wrap"><i class="tb-live-k" data-tr="S" data-de="N">S</i><b class="tb-live-num">0</b></span>
-<span class="tb-live-n is-break" id="pill-break"><i class="tb-live-k" data-tr="M" data-de="P">M</i><b class="tb-live-num">0</b></span>
-<span class="tb-live-n is-off" id="pill-off"><i class="tb-live-k" data-tr="Ç" data-de="O">Ç</i><b class="tb-live-num">0</b></span>
+<span class="tb-live-sum" id="pill-total" title="Şu an çevrimiçi temsilci" data-tr-title="Şu an çevrimiçi temsilci" data-de-title="Mitarbeiter gerade online">0</span>
+<span class="tb-live-n is-call" id="pill-call" title="Arıyor / görüşmede" data-tr-title="Arıyor / görüşmede" data-de-title="Wählt / im Gespräch"><i class="tb-live-k" data-tr="A" data-de="G">A</i><b class="tb-live-num">0</b></span>
+<span class="tb-live-n is-ready" id="pill-ready" title="Hazır" data-tr-title="Hazır" data-de-title="Bereit"><i class="tb-live-k" data-tr="H" data-de="B">H</i><b class="tb-live-num">0</b></span>
+<span class="tb-live-n is-wrap" id="pill-wrap" title="Sonuç giriyor" data-tr-title="Sonuç giriyor" data-de-title="Nachbearbeitung"><i class="tb-live-k" data-tr="S" data-de="N">S</i><b class="tb-live-num">0</b></span>
+<span class="tb-live-n is-break" id="pill-break" title="Molada" data-tr-title="Molada" data-de-title="Pause"><i class="tb-live-k" data-tr="M" data-de="P">M</i><b class="tb-live-num">0</b></span>
+<span class="tb-live-n is-off" id="pill-off" title="Çevrimdışı" data-tr-title="Çevrimdışı" data-de-title="Offline"><i class="tb-live-k" data-tr="Ç" data-de="O">Ç</i><b class="tb-live-num">0</b></span>
 </button></div>
 <div class="tb-slide"><div id="tb-results" class="tb-results" hidden></div></div>
-<div class="tb-slide"><button type="button" class="tb-icon-btn tb-mesai" id="tb-mesai-btn" onclick="opsToggleMesaiInfo(event)" title="Mesai" data-tr-title="Mesai" data-de-title="Schicht" aria-label="Mesai" data-tr-aria="Mesai" data-de-aria="Schicht">
+<div class="tb-slide"><button type="button" class="tb-icon-btn tb-mesai" id="tb-mesai-btn" onclick="opsToggleMesaiInfo(event)" title="Mesai saatleri ve kalan süre" data-tr-title="Mesai saatleri ve kalan süre" data-de-title="Schichtzeiten und Restzeit" aria-label="Mesai" data-tr-aria="Mesai" data-de-aria="Schicht">
 <span class="tb-mesai-fill" id="tb-mesai-fill"></span>
 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v6l4 2"/></svg>
 <span class="tb-mesai-rot" id="tb-mesai-rot">
@@ -54,17 +54,17 @@
 </div>
 <div class="tb-right">
 <div id="tb-pills" style="display:none;">
-<div class="tb-slide"><button type="button" class="tb-pill pill-bal" id="pill-bal-btn" onclick="mbToggleBalPop(event)" aria-expanded="false" aria-controls="tb-bal-pop" title="Bakiye" data-tr-title="Bakiye" data-de-title="Guthaben" aria-label="Bakiye" data-tr-aria="Bakiye" data-de-aria="Guthaben">
+<div class="tb-slide"><button type="button" class="tb-pill pill-bal" id="pill-bal-btn" onclick="mbToggleBalPop(event)" aria-expanded="false" aria-controls="tb-bal-pop" title="Firma bakiyesi (bugün harcanan)" data-tr-title="Firma bakiyesi (bugün harcanan)" data-de-title="Firmenguthaben (heute verbraucht)" aria-label="Bakiye" data-tr-aria="Bakiye" data-de-aria="Guthaben">
 <span class="pill-bal-mark" id="pill-bal-mark" aria-hidden="true">€</span>
 <span class="tb-pill-val" id="pill-bal">--</span>
 </button></div>
 </div>
-<div class="tb-slide"><button type="button" class="tb-pill pill-ping" id="pill-ping-btn" onclick="mbTogglePingPop(event)" aria-expanded="false" aria-controls="tb-ping-pop" title="Hat" data-tr-title="Hat" data-de-title="Leitung" aria-label="Hat" data-tr-aria="Hat" data-de-aria="Leitung">
+<div class="tb-slide"><button type="button" class="tb-pill pill-ping" id="pill-ping-btn" onclick="mbTogglePingPop(event)" aria-expanded="false" aria-controls="tb-ping-pop" title="Hat gecikmesi (ms) ve bağlantı" data-tr-title="Hat gecikmesi (ms) ve bağlantı" data-de-title="Leitungslatenz (ms) und Verbindung" aria-label="Hat" data-tr-aria="Hat" data-de-aria="Leitung">
 <span class="tb-pill-dot"></span>
 <span class="tb-pill-val" id="pill-ping">--</span>
 <span class="tb-pill-lbl">ms</span>
 </button></div>
-<div class="tb-slide"><button type="button" class="tb-pill pill-camp" id="pill-camp-btn" onclick="opsCampPillClick(event)" title="Kampanya" data-tr-title="Kampanya" data-de-title="Kampagne" aria-label="Kampanya" data-tr-aria="Kampanya" data-de-aria="Kampagne">
+<div class="tb-slide"><button type="button" class="tb-pill pill-camp" id="pill-camp-btn" onclick="opsCampPillClick(event)" title="Aktif kampanyalar" data-tr-title="Aktif kampanyalar" data-de-title="Aktive Kampagnen" aria-label="Kampanya" data-tr-aria="Kampanya" data-de-aria="Kampagne">
 <span class="pill-camp-mark" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 16 16" fill="currentColor"><path d="M3 1.4h1.3v13.2H3z"/><path d="M5 2.2h8.4L11.1 5.7 13.4 9.2H5z"/></svg></span>
 <span class="tb-pill-val" id="pill-camp">0</span>
 </button></div>

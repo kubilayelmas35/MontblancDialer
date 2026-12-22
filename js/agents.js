@@ -179,6 +179,20 @@ function agentTodayLine(user) {
   return `${calls} ${t('agent.today.calls')} · ${appts} ${t('agent.today.appts')}`;
 }
 
+function agentGoalRing(user) {
+  if (!_agentApptMap || !['agent', 'field_agent'].includes(String(user?.role || 'agent'))) return '';
+  const appts = Number(_agentApptMap[String(user.id)] || 0);
+  const calls = Number(_agentCallMap?.[String(user.id)] || 0);
+  const goal = parseInt(localStorage.getItem('mb_daily_goal') || '5', 10) || 5;
+  const pct = Math.min(1, appts / goal);
+  const r = 17;
+  const c = 2 * Math.PI * r;
+  const color = pct >= 1 ? '#16a34a' : pct >= 0.5 ? '#2563eb' : '#f59e0b';
+  const conv = calls ? Math.round((appts / calls) * 100) : 0;
+  const title = `${t('agent.goal.ring')}: ${appts}/${goal} · ${t('agent.goal.conv')} %${conv}`;
+  return `<div class="agent-goal" title="${agentEsc(title)}"><svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="${r}" fill="none" stroke="var(--border)" stroke-width="5"/><circle cx="22" cy="22" r="${r}" fill="none" stroke="${color}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(c * pct).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 22 22)"/></svg><b>${appts}<small>/${goal}</small></b><span>%${conv}</span></div>`;
+}
+
 function agentRowText(user) {
   const sess = _agentSessById[user?.id];
   const status = agentLiveStatus(sess);
@@ -281,6 +295,7 @@ function agentCardMarkup(user) {
 ${user.role === 'qc' ? `<div class="agent-qc-scope">${agentEsc(t('qc.scope.short'))}: ${agentEsc(typeof qcAgentScopeLabel === 'function' ? qcAgentScopeLabel(user) : '')}</div>` : ''}
 </div>
 <div class="agent-card-side">
+${agentGoalRing(user)}
 <span style="font-size:10px;padding:2px 7px;border-radius:10px;background:var(--accent-soft);color:var(--accent);font-weight:700;">${agentEsc(text.role)}</span>
 ${typeof agentPayCatName === 'function' && agentPayCatName(user) ? `<div style="font-size:10px;color:var(--text-3);">${agentEsc(t('muh.cat.col'))}: ${agentEsc(agentPayCatName(user))}</div>` : ''}
 <div style="display:flex;align-items:center;gap:4px;font-size:11px;color:${color};">

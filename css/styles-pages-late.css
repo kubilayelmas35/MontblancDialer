@@ -1997,7 +1997,12 @@ button.firm-bal:hover { border-color: var(--green); }
 .firm-bal-chip { display:inline-block; margin-top:2px; font-size:11px; font-weight:700; color:var(--text-2); }
 .firm-bal-chip.is-neg { color: var(--red); }
 
-.agent-board th .abl { display:block; margin-top:2px; font-size:9px; font-weight:700; line-height:1.1; white-space:nowrap; max-width:64px; overflow:hidden; text-overflow:ellipsis; color:var(--text-3); }
+.agent-goal { position:relative; display:grid; justify-items:center; gap:1px; width:48px; }
+.agent-goal svg { display:block; }
+.agent-goal b { position:absolute; top:12px; left:0; right:0; text-align:center; font-size:12px; font-weight:800; line-height:20px; color:var(--text); }
+.agent-goal b small { font-size:9px; font-weight:700; color:var(--text-3); }
+.agent-goal span { font-size:10px; font-weight:700; color:var(--text-3); }
+.agent-board th .abl { display:block; margin:2px 0 0 auto; font-size:9px; font-weight:700; line-height:1.1; white-space:nowrap; max-width:64px; overflow:hidden; text-overflow:ellipsis; color:var(--text-3); }
 
 #page-muhasebe .stat-card.stat-yellow::before,
 #page-maasim .stat-card.stat-yellow::before { background: #f59e0b; }

@@ -1724,8 +1724,8 @@ async function mbPaintTodayResults() {
   }
   host.hidden = false;
   host.setAttribute('aria-label', todayLabel);
-  const nums = pieces.map((item) => `<button type="button" class="tb-res${item.n ? '' : ' is-zero'}" data-res="${item.key}" aria-label="${mbChipEsc(item.label)}" style="--c:${item.color};--ink:${item.ink}" onclick="mbToggleResPop(event,'${item.key}')">${item.n}</button>`).join('');
-  host.innerHTML = `<span class="tb-today-cycle" id="tb-today-cycle">0</span><button type="button" class="tb-res tb-res-sum" data-res="" aria-label="${mbChipEsc(totalLabel)}" onclick="mbToggleResPop(event,'')">${rows.length}</button>${nums}`;
+  const nums = pieces.map((item) => `<button type="button" class="tb-res${item.n ? '' : ' is-zero'}" data-res="${item.key}" aria-label="${mbChipEsc(item.label)}" title="${mbChipEsc(`${todayLabel} · ${item.label}: ${item.n}`)}" style="--c:${item.color};--ink:${item.ink}" onclick="mbToggleResPop(event,'${item.key}')">${item.n}</button>`).join('');
+  host.innerHTML = `<span class="tb-today-cycle" id="tb-today-cycle">0</span><button type="button" class="tb-res tb-res-sum" data-res="" aria-label="${mbChipEsc(totalLabel)}" title="${mbChipEsc(`${todayLabel} · ${totalLabel}: ${rows.length}`)}" onclick="mbToggleResPop(event,'')">${rows.length}</button>${nums}`;
   mbSpinCounts();
   if (typeof mbFitStatus === 'function') mbFitStatus();
   if (panel && !teamPanel) {
@@ -5026,6 +5026,7 @@ function toggleLiveFloorAiOnly(force) {
 }
 
 function liveFloorLayout() {
+  if (typeof mbIsPhone === 'function' && mbIsPhone()) return 'grid';
   try {
     const v = localStorage.getItem('mb-live-layout');
     return (v === 'rows' || v === 'strip') ? 'rows' : 'grid';

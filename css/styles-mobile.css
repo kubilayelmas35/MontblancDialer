@@ -229,4 +229,6 @@
 
   /* Kampanyalar: telefonda yalnız kart */
   #camp-view-rows, #camp-view-cards { display: none !important; }
+  /* Canlı ekran: telefonda yalnız kart (satır görünümü başlıkla hizalanmıyor) */
+  :has(> .live-layout-btn[data-live-layout]) { display: none !important; }
 }
