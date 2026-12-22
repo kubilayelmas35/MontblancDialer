@@ -58,6 +58,7 @@ class MainActivity : AppCompatActivity() {
     private var unlocking = false
     private var pageLoaded = false
     private var pendingPage: String? = null
+    private var pendingJump: Pair<String, String> = "" to ""
 
     private val files = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val cb = fileCallback
@@ -102,14 +103,24 @@ class MainActivity : AppCompatActivity() {
         frame.addView(shade, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         setContentView(frame)
         hideStatusBar()
-        ViewCompat.setOnApplyWindowInsetsListener(web) { view, insets ->
+        // Katlanabilir/tablette görev çubuğu navigationBars'ta değil tappableElement'te gelir; dört kenar da sayılır.
+        ViewCompat.setOnApplyWindowInsetsListener(frame) { view, insets ->
             val statusHidden = !insets.isVisible(WindowInsetsCompat.Type.statusBars())
             val status = if (statusHidden) 0 else insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
-            val cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout()).top
-            val nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
-            view.setPadding(0, maxOf(status, cutout), 0, nav)
-            insets
+            val cut = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.navigationBars() or WindowInsetsCompat.Type.tappableElement() or WindowInsetsCompat.Type.captionBar(),
+            )
+            view.setPadding(
+                maxOf(bars.left, cut.left),
+                maxOf(status, cut.top),
+                maxOf(bars.right, cut.right),
+                maxOf(bars.bottom, cut.bottom),
+            )
+            WindowInsetsCompat.CONSUMED
         }
+        frame.setBackgroundColor(Color.parseColor("#0B1220"))
+        Widgets.gate(this)
         val settings = web.settings
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
@@ -209,14 +220,31 @@ class MainActivity : AppCompatActivity() {
 
     private fun takePage(intent: Intent?) {
         val page = intent?.getStringExtra(EXTRA_PAGE)?.takeIf { it.matches(Regex("[a-z]{2,20}")) } ?: return
+        val camp = intent.getStringExtra(EXTRA_CAMP).orEmpty().filter { it.isLetterOrDigit() || it == '-' }.take(40)
+        val day = intent.getStringExtra(EXTRA_DAY).orEmpty().takeIf { it.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) }.orEmpty()
         intent.removeExtra(EXTRA_PAGE)
+        intent.removeExtra(EXTRA_CAMP)
+        intent.removeExtra(EXTRA_DAY)
+        pendingJump = camp to day
         if (pageLoaded) openPage(page) else pendingPage = page
     }
 
+    // currentUser web'de üst düzey let'tir (window'da yok); oturum gelene kadar bekler, açılış sayfası üstüne yazmasın diye sonra gider.
     private fun openPage(page: String) {
         pendingPage = null
-        val go = if (page == "stall") "openStatsReport('stall')" else "navigate('$page')"
-        web.evaluateJavascript("setTimeout(function(){try{if(window.navigate&&window.currentUser)$go}catch(e){}},1200)", null)
+        val (camp, day) = pendingJump
+        pendingJump = "" to ""
+        val go = when (page) {
+            "stall" -> "openStatsReport('stall')"
+            "takvim" -> (if (camp.isNotBlank() || day.isNotBlank()) "window._mbTakvimJump={camp:'$camp',date:'$day'};" else "") +
+                "(typeof openNavTakvim==='function'?openNavTakvim():navigate('takvim'))"
+            else -> "navigate('$page')"
+        }
+        val js = "(function go(n){try{if(typeof navigate==='function'&&typeof currentUser!=='undefined'&&currentUser){" +
+            "if(typeof mbUiStart==='function')mbUiStart._done=true;" +
+            "setTimeout(function(){try{$go}catch(e){}},n?600:0);return}}catch(e){}" +
+            "if(n<80)setTimeout(function(){go(n+1)},250)})(0)"
+        web.evaluateJavascript(js, null)
     }
 
     private fun cameraIntent(): Intent? {
@@ -453,6 +481,8 @@ class MainActivity : AppCompatActivity() {
     companion object {
         private const val HOME = "https://callin.one/"
         const val EXTRA_PAGE = "page"
+        const val EXTRA_CAMP = "camp"
+        const val EXTRA_DAY = "day"
         private const val LOCK_AFTER_MS = 60_000L
         private const val AUTHS = BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
         private val HEADSET_KEYS = setOf(

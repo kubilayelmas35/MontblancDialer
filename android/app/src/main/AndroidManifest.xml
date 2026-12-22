@@ -163,6 +163,50 @@
         </receiver>
 
         <receiver
+            android:name=".WidgetCal"
+            android:enabled="false"
+            android:exported="false"
+            android:label="@string/wl_cal">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_cal_info" />
+        </receiver>
+        <receiver
+            android:name=".WidgetWork"
+            android:enabled="false"
+            android:exported="false"
+            android:label="@string/wl_work">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_work_info" />
+        </receiver>
+        <receiver
+            android:name=".WidgetFloor"
+            android:enabled="false"
+            android:exported="false"
+            android:label="@string/wl_floor">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_floor_info" />
+        </receiver>
+        <receiver
+            android:name=".BoardAction"
+            android:exported="false" />
+        <service
+            android:name=".BoardRows"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+
+        <receiver
             android:name=".TaskReceiver"
             android:exported="false" />
 

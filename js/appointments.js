@@ -875,6 +875,21 @@ async function loadTakvimPage() {
   await ensureFirmTakvimDefaultsLoaded(rollFirm);
   _takvimHoldWeek = false;
   takvimDate = takvimDateForOpenWeek(takvimBerlinDate());
+  const jump = window._mbTakvimJump;
+  window._mbTakvimJump = null;
+  if (jump) {
+    const sel = document.getElementById('takvim-camp-select');
+    if (isAdmin && jump.camp && sel && [...sel.options].some((o) => o.value === String(jump.camp))) {
+      takvimCampId = jump.camp;
+      sel.value = jump.camp;
+    }
+    const day = jump.date ? new Date(`${jump.date}T12:00:00`) : null;
+    if (day && !Number.isNaN(day.getTime())) {
+      takvimDate = day;
+      _takvimHoldWeek = true;
+      takvimView = 'day';
+    }
+  }
   renderTakvimGrid();
   syncTakvimViewButtonStyles();
   if (takvimCampId) loadTakvimSlots();

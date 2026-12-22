@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/kr_root" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="4dp"
+    android:background="@drawable/wrow_off" android:gravity="center_vertical" android:orientation="horizontal"
+    android:paddingStart="8dp" android:paddingTop="6dp" android:paddingEnd="8dp" android:paddingBottom="6dp">
+    <TextView android:id="@+id/kr_mark" android:layout_width="22dp" android:layout_height="22dp" android:layout_marginEnd="8dp" android:background="@drawable/wmark_off"
+        android:gravity="center" android:textColor="@color/w_text" android:textSize="12sp" android:textStyle="bold" />
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+        <TextView android:id="@+id/kr_name" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1"
+            android:textColor="@color/w_text" android:textSize="13sp" android:textStyle="bold" />
+        <TextView android:id="@+id/kr_sub" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1"
+            android:textColor="@color/w_muted" android:textSize="11sp" />
+    </LinearLayout>
+</LinearLayout>

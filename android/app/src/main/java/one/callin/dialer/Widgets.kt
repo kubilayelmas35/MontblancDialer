@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONObject
@@ -56,6 +57,20 @@ object Widgets {
         providers.forEach { cls ->
             val ids = manager.getAppWidgetIds(ComponentName(ctx, cls))
             if (ids.isNotEmpty()) (cls.getDeclaredConstructor().newInstance() as BaseWidget).paint(ctx, manager, ids)
+        }
+    }
+
+    // Yönetici widget'ları temsilcinin widget listesinde hiç görünmez. Oturum kapanınca dokunulmaz: yöneticinin yerleşik widget'ı silinmesin.
+    fun gate(ctx: Context) {
+        val session = Store.session(ctx) ?: return
+        val want = if (session.isFloorAdmin()) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+        val pm = ctx.packageManager
+        listOf(WidgetCal::class.java, WidgetWork::class.java, WidgetFloor::class.java).forEach { cls ->
+            val name = ComponentName(ctx, cls)
+            try {
+                if (pm.getComponentEnabledSetting(name) != want) pm.setComponentEnabledSetting(name, want, PackageManager.DONT_KILL_APP)
+            } catch (_: Exception) {
+            }
         }
     }
 

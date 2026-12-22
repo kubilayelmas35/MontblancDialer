@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_bg"
+    android:orientation="vertical" android:padding="10dp">
+
+    <LinearLayout android:id="@+id/f_head" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="6dp" android:text="●"
+            android:textColor="@color/w_live" android:textSize="12sp" />
+        <TextView android:id="@+id/f_title" android:text="Canlı ekran" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:maxLines="1"
+            android:textColor="@color/w_accent" android:textSize="13sp" android:textStyle="bold" />
+        <TextView android:id="@+id/w_at" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/w_muted" android:textSize="11sp" />
+        <TextView android:id="@+id/f_reload" android:layout_width="30dp" android:layout_height="26dp" android:layout_marginStart="4dp" android:background="@drawable/widget_chip"
+            android:gravity="center" android:text="⟳" android:textColor="@color/w_text" android:textSize="15sp" />
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/f_pills" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:orientation="vertical">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:background="@drawable/wpill_open" android:gravity="center" android:orientation="vertical" android:padding="5dp">
+                <TextView android:id="@+id/f_open" android:text="–" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold" />
+                <TextView android:id="@+id/f_open_l" android:text="Açık kampanya" android:layout_width="wrap_content" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:textColor="#E6FFFFFF" android:textSize="10sp" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="5dp" android:layout_weight="1" android:background="@drawable/wpill_ring" android:gravity="center" android:orientation="vertical" android:padding="5dp">
+                <TextView android:id="@+id/f_ring" android:text="–" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold" />
+                <TextView android:id="@+id/f_ring_l" android:text="Çalıyor" android:layout_width="wrap_content" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:textColor="#E6FFFFFF" android:textSize="10sp" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="5dp" android:layout_weight="1" android:background="@drawable/wpill_target" android:gravity="center" android:orientation="vertical" android:padding="5dp">
+                <TextView android:id="@+id/f_target" android:text="–" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold" />
+                <TextView android:id="@+id/f_target_l" android:text="Hedef hat" android:layout_width="wrap_content" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:textColor="#E6FFFFFF" android:textSize="10sp" />
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:orientation="horizontal">
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:background="@drawable/wpill_wait" android:gravity="center" android:orientation="vertical" android:padding="5dp">
+                <TextView android:id="@+id/f_wait" android:text="–" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold" />
+                <TextView android:id="@+id/f_wait_l" android:text="Hatta" android:layout_width="wrap_content" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:textColor="#E6FFFFFF" android:textSize="10sp" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="5dp" android:layout_weight="1" android:background="@drawable/wpill_pool" android:gravity="center" android:orientation="vertical" android:padding="5dp">
+                <TextView android:id="@+id/f_pool" android:text="–" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold" />
+                <TextView android:id="@+id/f_pool_l" android:text="Kalan numara" android:layout_width="wrap_content" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:textColor="#E6FFFFFF" android:textSize="10sp" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="5dp" android:layout_weight="1" android:background="@drawable/wpill_ab" android:gravity="center" android:orientation="vertical" android:padding="5dp">
+                <TextView android:id="@+id/f_ab" android:text="–" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold" />
+                <TextView android:id="@+id/f_ab_l" android:text="Bağlanamadan kapanan" android:layout_width="wrap_content" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:textColor="#E6FFFFFF" android:textSize="10sp" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+    <TextView android:id="@+id/f_sub" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:layout_marginBottom="2dp"
+        android:maxLines="1" android:textColor="@color/w_muted" android:textSize="11sp" />
+
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <ListView android:id="@+id/f_list" android:layout_width="match_parent" android:layout_height="match_parent" android:divider="@null" android:dividerHeight="0dp" />
+        <TextView android:id="@+id/f_empty" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center"
+            android:textColor="@color/w_muted" android:textSize="13sp" />
+    </FrameLayout>
+</LinearLayout>

@@ -23,7 +23,7 @@ object WatchSync {
         }
     }
 
-    fun push(ctx: Context, session: Session, prefs: MobilePrefs, view: FloorView, recent: List<FloorEvent>, work: WorkView? = null) {
+    fun push(ctx: Context, session: Session, prefs: MobilePrefs, view: FloorView, recent: List<FloorEvent>, work: WorkView? = null, cal: JSONArray? = null) {
         val de = session.lang == "de"
         val root = JSONObject()
         root.put("floor", view.floor && session.isFloorAdmin())
@@ -73,6 +73,7 @@ object WatchSync {
             appts.put(JSONObject().put("who", appt.who).put("when", appt.whenText).put("camp", appt.camp))
         }
         root.put("appts", appts)
+        if (cal != null) root.put("cal", JSONObject().put("from", java.time.LocalDate.now(java.time.ZoneId.of("Europe/Berlin")).toString()).put("days", cal))
         val on = JSONObject()
         MobilePrefs.METRICS.forEach { key -> on.put(key, prefs.enabled(key)) }
         root.put("on", on)

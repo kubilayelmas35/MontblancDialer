@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/fr_root" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="4dp"
+    android:background="@drawable/wrow_off" android:gravity="center_vertical" android:orientation="horizontal"
+    android:paddingStart="8dp" android:paddingTop="5dp" android:paddingEnd="10dp" android:paddingBottom="5dp">
+    <TextView android:id="@+id/fr_dot" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="8dp" android:textSize="12sp" />
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+        <TextView android:id="@+id/fr_name" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1"
+            android:textColor="@color/w_text" android:textSize="13sp" android:textStyle="bold" />
+        <TextView android:id="@+id/fr_sub" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1"
+            android:textColor="@color/w_muted" android:textSize="11sp" />
+    </LinearLayout>
+    <Chronometer android:id="@+id/fr_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp"
+        android:fontFamily="monospace" android:textColor="@color/w_text" android:textSize="13sp" android:textStyle="bold" />
+</LinearLayout>

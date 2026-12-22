@@ -601,6 +601,184 @@ class FloorPoller {
         }
     }
 
+    // Canlı ekran widget'ı: web Özet "Canlı temsilci durumu" paneliyle aynı sayaçlar + canlı temsilci listesi.
+    fun pollBoard(session: Session): org.json.JSONObject? {
+        if (session.firmId.isBlank() || !session.isFloorAdmin()) return null
+        val fid = enc(session.firmId)
+        val campRows = getArray(session, "campaigns?firm_id=eq.$fid&status=eq.active&select=id,name,dial_speed&order=name.asc&limit=40").rows ?: return null
+        val speed = HashMap<String, Int>()
+        val ids = ArrayList<String>()
+        for (i in 0 until campRows.length()) {
+            val row = campRows.optJSONObject(i) ?: continue
+            val id = row.optString("id")
+            if (id.isBlank()) continue
+            ids.add(id)
+            camps[id] = row.optString("name").trim()
+            speed[id] = row.optInt("dial_speed", 1).coerceAtLeast(1)
+        }
+        val fallback = speed.values.maxOrNull() ?: 1
+        val seats = getArray(
+            session,
+            "agent_sessions?firm_id=eq.$fid&select=agent_id,agent_name,status,break_code,campaign_id,call_started_at,call_start,break_start,login_at,last_seen,updated_at&limit=300",
+        ).rows ?: return null
+        if (people.isEmpty()) loadNames(session)
+        val now = System.currentTimeMillis()
+        var onCall = 0
+        var ready = 0
+        var target = 0
+        val agentsOut = ArrayList<org.json.JSONObject>()
+        for (i in 0 until seats.length()) {
+            val row = seats.optJSONObject(i) ?: continue
+            val status = row.optString("status")
+            val seen = parseTime(row.optString("last_seen").ifBlank { row.optString("updated_at") })
+            if (status.isBlank() || status == "offline" || seen <= 0L || now - seen > 90_000L) continue
+            val camp = row.optString("campaign_id").takeIf { it.isNotBlank() && it != "null" }.orEmpty()
+            if (status == "on_call") onCall++
+            if (status == "ready") ready++
+            if (status == "ready" || status == "calling") target += speed[camp] ?: fallback
+            val since = when (status) {
+                "on_call", "calling" -> row.optString("call_started_at").ifBlank { row.optString("call_start") }
+                "break" -> row.optString("break_start")
+                else -> ""
+            }.ifBlank { row.optString("updated_at").ifBlank { row.optString("login_at") } }
+            agentsOut.add(
+                org.json.JSONObject()
+                    .put("name", row.optString("agent_name").trim().ifBlank { people[row.optString("agent_id")].orEmpty() })
+                    .put("status", status)
+                    .put("brk", row.optString("break_code").takeIf { it != "null" }.orEmpty())
+                    .put("camp", campName(camp))
+                    .put("since", parseTime(since)),
+            )
+        }
+        val order = listOf("on_call", "calling", "wrapping", "ready", "break")
+        agentsOut.sortWith(compareBy({ order.indexOf(it.optString("status")).let { n -> if (n < 0) 9 else n } }, { it.optString("name") }))
+        val ringing = if (ids.isEmpty()) 0 else {
+            val since = java.time.Instant.now().minusSeconds(45).toString()
+            getArray(
+                session,
+                "contacts?select=id&status=eq.calling&campaign_id=in.(${ids.joinToString(",") { enc(it) }})&last_called_at=gte.${enc(since)}&limit=40",
+            ).rows?.length()
+        }
+        if (now - leftAt > 60_000L) {
+            postJson(session, "rpc/mb_camp_counts", org.json.JSONObject().put("p_firm", session.firmId))?.let { raw ->
+                val pack = when (raw) {
+                    is org.json.JSONObject -> raw
+                    is JSONArray -> raw.optJSONObject(0)
+                    else -> null
+                }
+                pack?.optJSONArray("camps")?.let { arr ->
+                    left.clear()
+                    for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { r -> r.optString("id").takeIf { it.isNotBlank() }?.let { left[it] = r.optInt("left") } }
+                    leftAt = now
+                }
+            }
+        }
+        val pool = if (left.isEmpty() && leftAt == 0L) null else ids.sumOf { left[it] ?: 0 }
+        val day = LocalDate.now(zone)
+        val start = day.atStartOfDay(zone).toInstant().toString()
+        val end = day.plusDays(1).atStartOfDay(zone).toInstant().minusMillis(1).toString()
+        val abandon = getCount(session, "call_logs?select=id&outcome=eq.stuck&firm_id=eq.$fid&started_at=gte.${enc(start)}&started_at=lte.${enc(end)}")
+        val agentsArr = JSONArray()
+        agentsOut.take(60).forEach { agentsArr.put(it) }
+        return org.json.JSONObject()
+            .put("open", ids.size)
+            .put("ring", ringing ?: org.json.JSONObject.NULL)
+            .put("target", target)
+            .put("oncall", onCall)
+            .put("ready", ready)
+            .put("pool", pool ?: org.json.JSONObject.NULL)
+            .put("abandon", abandon ?: org.json.JSONObject.NULL)
+            .put("agents", agentsArr)
+    }
+
+    // Takvim widget'ı: bir günün slotları (kampanya boşsa tüm kampanyaların dolu slotları), web takvimiyle aynı durumlar.
+    fun dayBoard(session: Session, camp: String, day: String): JSONArray? {
+        if (session.firmId.isBlank()) return null
+        val cols = "select=id,durum,baslangic_saat,appointment_id,kilitli_agent_id,campaign_id&order=baslangic_saat.asc,id.asc&limit=200"
+        val path = if (camp.isBlank()) {
+            "takvim_slots?firm_id=eq.${enc(session.firmId)}&tarih=eq.$day&gun_kapali=eq.false&appointment_id=not.is.null&$cols"
+        } else {
+            "takvim_slots?campaign_id=eq.${enc(camp)}&tarih=eq.$day&gun_kapali=eq.false&$cols"
+        }
+        val slotRows = getArray(session, path).rows ?: return null
+        val ids = ArrayList<String>()
+        for (i in 0 until slotRows.length()) {
+            slotRows.optJSONObject(i)?.optString("appointment_id")?.takeIf { it.isNotBlank() && it != "null" }?.let(ids::add)
+        }
+        val found = HashMap<String, org.json.JSONObject>()
+        ids.chunked(80).forEach { part ->
+            val rows = getArray(session, "appointments?id=in.(${part.joinToString(",") { enc(it) }})&select=id,nachname,agent_id,campaign_id").rows ?: return@forEach
+            for (i in 0 until rows.length()) rows.optJSONObject(i)?.let { found[it.optString("id")] = it }
+        }
+        if (people.isEmpty()) loadNames(session)
+        rememberCamps(session, slotRows, JSONArray())
+        val out = JSONArray()
+        for (i in 0 until slotRows.length()) {
+            val row = slotRows.optJSONObject(i) ?: continue
+            val appt = found[row.optString("appointment_id")]
+            val durum = row.optString("durum")
+            val kind = when {
+                appt != null || (durum == "dolu" && row.optString("appointment_id").let { it.isNotBlank() && it != "null" }) -> "dolu"
+                durum == "kilitli" || durum == "admin-kilitli" -> "kilit"
+                durum == "bos" -> "bos"
+                else -> "dolu"
+            }
+            val agent = people[appt?.optString("agent_id") ?: row.optString("kilitli_agent_id")].orEmpty()
+            out.put(
+                org.json.JSONObject()
+                    .put("t", row.optString("baslangic_saat").take(5))
+                    .put("k", kind)
+                    .put("who", appt?.optString("nachname")?.trim().orEmpty())
+                    .put("agent", agent)
+                    .put("camp", if (camp.isBlank()) campName(row.optString("campaign_id")) else ""),
+            )
+        }
+        return out
+    }
+
+    // Saat takvimi: bugünden itibaren günlere göre randevular (temsilcide yalnız kendi randevuları).
+    // Saat, slottan okunur: termin_tarih her kayıtta yerel saat değil.
+    fun calDays(session: Session, days: Int): JSONArray? {
+        if (session.firmId.isBlank()) return null
+        val from = LocalDate.now(zone)
+        val to = from.plusDays(days.toLong())
+        val slotRows = getArray(
+            session,
+            "takvim_slots?firm_id=eq.${enc(session.firmId)}&tarih=gte.$from&tarih=lt.$to&gun_kapali=eq.false&appointment_id=not.is.null" +
+                "&select=tarih,baslangic_saat,appointment_id,campaign_id&order=tarih.asc,baslangic_saat.asc&limit=600",
+        ).rows ?: return null
+        val ids = ArrayList<String>()
+        for (i in 0 until slotRows.length()) {
+            slotRows.optJSONObject(i)?.optString("appointment_id")?.takeIf { it.isNotBlank() && it != "null" }?.let(ids::add)
+        }
+        val found = HashMap<String, org.json.JSONObject>()
+        ids.chunked(80).forEach { part ->
+            val rows = getArray(session, "appointments?id=in.(${part.joinToString(",") { enc(it) }})&select=id,nachname,agent_id").rows ?: return@forEach
+            for (i in 0 until rows.length()) rows.optJSONObject(i)?.let { found[it.optString("id")] = it }
+        }
+        val mine = session.role == "agent" || session.role == "field_agent"
+        if (!mine && people.isEmpty()) loadNames(session)
+        rememberCamps(session, slotRows, JSONArray())
+        val byDay = LinkedHashMap<String, JSONArray>()
+        for (i in 0 until slotRows.length()) {
+            val row = slotRows.optJSONObject(i) ?: continue
+            val appt = found[row.optString("appointment_id")] ?: continue
+            if (mine && appt.optString("agent_id") != session.userId) continue
+            val list = byDay.getOrPut(row.optString("tarih")) { JSONArray() }
+            if (list.length() >= 40) continue
+            list.put(
+                org.json.JSONObject()
+                    .put("t", row.optString("baslangic_saat").take(5))
+                    .put("w", appt.optString("nachname").trim())
+                    .put("c", campName(row.optString("campaign_id")))
+                    .put("a", if (mine) "" else people[appt.optString("agent_id")].orEmpty()),
+            )
+        }
+        val out = JSONArray()
+        byDay.forEach { (day, list) -> out.put(org.json.JSONObject().put("d", day).put("rows", list)) }
+        return out
+    }
+
     private fun postJson(session: Session, path: String, args: org.json.JSONObject): Any? {
         val conn = (URL("$SB_URL/rest/v1/$path").openConnection() as HttpURLConnection)
         return try {

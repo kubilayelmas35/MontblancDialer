@@ -6,6 +6,7 @@ class CallinBridge(private val activity: MainActivity) {
     @JavascriptInterface
     fun setSession(json: String) {
         Store.saveSession(activity, json)
+        Widgets.gate(activity)
         activity.runOnUiThread { activity.ensureNotifPermission() }
         LiveNotifService.poke(activity)
         Push.sync(activity)

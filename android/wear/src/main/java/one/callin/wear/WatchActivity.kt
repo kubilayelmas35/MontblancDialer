@@ -42,6 +42,7 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener, MessageClien
     private var rotaryAcc = 0f
     private var draft: MutableSet<String>? = null
     private var draftAuto: Boolean? = null
+    private var calDay: java.time.LocalDate? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -176,10 +177,11 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener, MessageClien
             root.addView(muted(if (de) "Wartet auf das Telefon" else "Telefon bağlanınca hesap burada"))
             return
         }
-        val home = page != "appts" && page != "news" && page != "camps" && !(floor && page == "settings")
+        val home = page != "appts" && page != "news" && page != "camps" && page != "cal" && !(floor && page == "settings")
         if (!home) root.addView(nav(floor))
         when (page) {
             "appts" -> paintAppts(data)
+            "cal" -> paintCal(data)
             "news" -> paintNews(data)
             "camps" -> paintCamps(data)
             "settings" -> if (floor) paintSettings(data) else paintHome(data, false)
@@ -209,6 +211,7 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener, MessageClien
             draft = null
             draftAuto = null
         }
+        if (next == "cal") calDay = null
         paint()
         scroll.scrollTo(0, 0)
         scroll.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -258,6 +261,104 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener, MessageClien
             val row = list.optJSONObject(i) ?: continue
             root.addView(apptCard(row.optString("when"), row.optString("who"), row.optString("camp")))
         }
+    }
+
+    // Günlük takvim: varsayılan sonraki iş günü (Cuma → Pazartesi), ‹ › iş günleri arasında gezer.
+    private fun paintCal(data: JSONObject) {
+        val cal = data.optJSONObject("cal")
+        if (cal == null) {
+            root.addView(muted(if (de) "Kalender kommt vom Telefon…" else "Takvim telefondan geliyor…"))
+            return
+        }
+        val first = try { java.time.LocalDate.parse(cal.optString("from")) } catch (_: Exception) { java.time.LocalDate.now() }
+        val last = first.plusDays(9)
+        val day = (calDay ?: workday(first, 1)).let { if (it.isAfter(last)) last else if (it.isBefore(first)) first else it }
+        calDay = day
+        val loc = if (de) java.util.Locale.GERMAN else java.util.Locale("tr")
+        val name = day.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, loc).replaceFirstChar { it.titlecase(loc) }
+        val tag = when (day) {
+            first -> if (de) "Heute" else "Bugün"
+            first.plusDays(1) -> if (de) "Morgen" else "Yarın"
+            else -> ""
+        }
+
+        val bar = row()
+        bar.addView(chip("‹", false) {
+            calDay = workday(day, -1).let { if (it.isBefore(first)) first else it }
+            paint()
+        })
+        bar.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            addView(centerText(name, 14f, Color.WHITE, true))
+            addView(centerText(listOf("%02d.%02d".format(day.dayOfMonth, day.monthValue), tag).filter { it.isNotBlank() }.joinToString(" · "), 11f, ACCENT, false))
+        })
+        bar.addView(chip("›", false) {
+            calDay = workday(day, 1).let { if (it.isAfter(last)) last else it }
+            paint()
+        })
+        root.addView(bar)
+
+        var list: org.json.JSONArray? = null
+        val days = cal.optJSONArray("days")
+        for (i in 0 until (days?.length() ?: 0)) {
+            val d = days?.optJSONObject(i) ?: continue
+            if (d.optString("d") == day.toString()) list = d.optJSONArray("rows")
+        }
+        val n = list?.length() ?: 0
+        if (n == 0) {
+            root.addView(muted(if (de) "Keine Termine an diesem Tag" else "Bu gün randevu yok"))
+            return
+        }
+        root.addView(section(if (de) "$n Termine" else "$n randevu"))
+        for (i in 0 until n) {
+            val r = list?.optJSONObject(i) ?: continue
+            root.addView(calRow(r.optString("t"), r.optString("w"), listOf(r.optString("c"), r.optString("a")).filter { it.isNotBlank() }.joinToString(" · ")))
+        }
+    }
+
+    private fun workday(from: java.time.LocalDate, step: Long): java.time.LocalDate {
+        var d = from.plusDays(step)
+        while (d.dayOfWeek == java.time.DayOfWeek.SATURDAY || d.dayOfWeek == java.time.DayOfWeek.SUNDAY) d = d.plusDays(step)
+        return d
+    }
+
+    private fun calRow(time: String, who: String, sub: String): LinearLayout {
+        val row = card(false).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        row.addView(TextView(this).apply {
+            text = time
+            setTextColor(ACCENT)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            typeface = Typeface.DEFAULT_BOLD
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(8) }
+        })
+        val text = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        text.addView(TextView(this).apply {
+            this.text = who.ifBlank { if (de) "Termin" else "Randevu" }
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            typeface = Typeface.DEFAULT_BOLD
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        })
+        if (sub.isNotBlank()) {
+            text.addView(TextView(this).apply {
+                this.text = sub
+                setTextColor(MUTED)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            })
+        }
+        row.addView(text)
+        return row
     }
 
     private fun paintNews(data: JSONObject) {
@@ -364,6 +465,7 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener, MessageClien
         val items = ArrayList<Pair<String, String>>()
         items.add((if (floor) if (de) "Zahlen" else "Sayılar" else if (de) "Ich" else "Ben") to "home")
         items.add((if (de) "Termine" else "Randevu") to "appts")
+        items.add((if (de) "Kalender" else "Takvim") to "cal")
         items.add((if (de) "Hinweise" else "Olay") to "news")
         items.add((if (de) "Kampagne" else "Kampanya") to "camps")
         if (floor) items.add((if (de) "Einst." else "Ayar") to "settings")

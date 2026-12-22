@@ -262,6 +262,12 @@ object Store {
 
     fun widgetTasks(ctx: Context): String? = box(ctx).getString("widget_tasks", null)
 
+    fun str(ctx: Context, key: String): String = box(ctx).getString(key, null).orEmpty()
+
+    fun putStr(ctx: Context, key: String, value: String?) {
+        box(ctx).edit().apply { if (value == null) remove(key) else putString(key, value) }.apply()
+    }
+
     fun session(ctx: Context): Session? {
         val raw = box(ctx).getString(SESSION, null) ?: return null
         return try {

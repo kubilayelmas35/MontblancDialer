@@ -18,6 +18,7 @@ class LiveNotifService : Service() {
     private val wake = java.util.concurrent.atomic.AtomicBoolean(false)
     private var thread: Thread? = null
     private var tick = 0
+    private var cal: org.json.JSONArray? = null
 
     private fun tasks(session: Session) {
         if (!session.isFloorAdmin() && session.role != "qc") return
@@ -97,10 +98,18 @@ class LiveNotifService : Service() {
                         val fresh = view.events.filter { event -> recent.none { it.key == event.key } }
                         remember(view.events)
                         if (view.floor) showChip(session, prefs, view) else showPersonal(session, view)
+                        val slow = tick % 3 == 0
                         val work = if (view.floor) poller.pollWork(session) else null
-                        WatchSync.push(this, session, prefs, view, recent.toList(), work)
+                        if (slow) poller.calDays(session, 10)?.let { cal = it }
+                        WatchSync.push(this, session, prefs, view, recent.toList(), work, cal)
                         fresh.forEach { WatchSync.pushEvent(this, it) }
                         CallinWidget.push(this, session, view)
+                        if (work != null) Board.saveWork(this, work)
+                        if (session.isFloorAdmin() && Board.any(this)) {
+                            if (slow && Board.has(this, WidgetCal::class.java)) Board.loadCal(this, session, poller)
+                            if (Board.has(this, WidgetFloor::class.java)) Board.loadFloor(this, session, poller)
+                            Board.paint(this)
+                        }
                         if (tick++ % 3 == 0) tasks(session)
                         if (!isForeground() && (view.floor || !session.isFloorAdmin())) view.events.forEach { Notifier.event(this, it) }
                     }
