@@ -161,18 +161,6 @@ function mbNoteRemoteFloor(remote) {
   return mbApplyRemoteFloor(status);
 }
 
-function mbStartFloorWatch() {
-  if (window._mbFloorWatch) return;
-  const beat = async () => {
-    if (!currentUser?.id || dialerRole !== 'agent') return;
-    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-    const rows = await api('agent_sessions?agent_id=eq.' + currentUser.id + '&select=status&limit=1').catch(() => []);
-    mbNoteRemoteFloor(rows[0]?.status);
-  };
-  beat();
-  window._mbFloorWatch = setInterval(beat, 8000);
-}
-
 function mbStartPresenceBeat() {
   if (window._mbPresenceBeat) return;
   let presenceBusy = false;
@@ -211,7 +199,6 @@ function mbStartPresenceBeat() {
   };
   beat();
   window._mbPresenceBeat = setInterval(beat, 20000);
-  mbStartFloorWatch();
   if (!window._mbPresenceLeave) {
     window._mbPresenceLeave = true;
     window.addEventListener('pagehide', mbPresenceLeave);
@@ -3102,8 +3089,8 @@ function renderDashAgentCombo(logs, appts, rangeKey, from, to) {
   _dashMarkChart(window._dashChart7d, comboSig);
 }
 
-const MB_DASH_ROWS = ['stats', 'board', 'range', 'brief', 'eom', 'jobs', 'analytics', 'trend', 'live'];
-const MB_DASH_FRONT = ['stats', 'board', 'range'];
+const MB_DASH_ROWS = ['range', 'stats', 'board', 'brief', 'eom', 'jobs', 'analytics', 'trend', 'live'];
+const MB_DASH_FRONT = ['range', 'stats', 'board'];
 let _dashDragKey = '';
 
 function mbDashRowKey() {
