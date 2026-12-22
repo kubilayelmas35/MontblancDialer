@@ -375,7 +375,7 @@ function initSettingsTabs(preferTab) {
     operations: new Set(['settings-goals-card']),
     quality: new Set(['results-settings-card', 'qc-scope-card']),
     takvim: new Set(['default-takvim-firm-card']),
-    mesai: new Set(['mesai-plan-card', 'mesai-settings-card', 'call-hours-card']),
+    mesai: new Set(['mesai-plan-card', 'call-hours-card']),
     field: new Set(['field-settings-card']),
     lines: new Set(['buy-tariff-card', 'line-firms-card']),
     system: new Set(['feature-flags-card', 'job-permissions-card', 'audit-log-card', 'roles-card', 'sb-settings']),
@@ -413,6 +413,9 @@ function mbSyncSettingsTabs() {
   const allow = tier === 'super' ? null : (tier === 'firm' ? firmTabs : staffTabs);
   document.querySelectorAll('#settings-tabs .settings-tab-btn').forEach((btn) => {
     btn.style.display = !allow || allow.has(btn.dataset.tab) ? '' : 'none';
+  });
+  document.querySelectorAll('#settings-tabs .settings-nav-group').forEach((group) => {
+    group.hidden = ![...group.querySelectorAll('.settings-tab-btn')].some((btn) => btn.style.display !== 'none');
   });
   const sub = document.getElementById('settings-role-sub');
   if (sub) {
@@ -466,7 +469,43 @@ function setSettingsTab(tabId) {
   }
   const tabs = page.querySelectorAll('.settings-tab-btn');
   tabs.forEach((btn) => btn.classList.toggle('active', btn.dataset.tab === tabId));
+  const nav = document.getElementById('settings-tabs');
+  const activeBtn = nav?.querySelector('.settings-tab-btn.active');
+  if (nav && activeBtn && nav.scrollWidth > nav.clientWidth) {
+    nav.scrollLeft += activeBtn.getBoundingClientRect().left - nav.getBoundingClientRect().left - 12;
+  }
   if (tabId === 'lines' && typeof mbLoadLineFirms === 'function') mbLoadLineFirms();
+  mbRenderSettingsJump(tabId);
+}
+
+function mbRenderSettingsJump(tabId) {
+  const bar = document.getElementById('settings-jump');
+  const page = document.getElementById('page-settings');
+  if (!bar || !page) return;
+  const cards = [...page.querySelectorAll('.settings-layout > .card')]
+    .filter((card) => (card.dataset.settingsGroup || 'operations') === tabId && card.style.display !== 'none');
+  const rows = [];
+  cards.forEach((card) => {
+    card.querySelectorAll(':scope > .form-row, :scope > div > .form-row').forEach((row) => {
+      const label = row.querySelector(':scope > .form-label');
+      const text = label?.textContent?.trim();
+      if (text) rows.push({ row, text });
+    });
+  });
+  if (rows.length < 5) {
+    bar.hidden = true;
+    bar.innerHTML = '';
+    return;
+  }
+  bar.innerHTML = '';
+  rows.forEach(({ row, text }) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = text;
+    btn.addEventListener('click', () => row.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    bar.appendChild(btn);
+  });
+  bar.hidden = false;
 }
 
 window._apptResultsByFirm = window._apptResultsByFirm || {};
@@ -923,6 +962,10 @@ if (typeof dialerStatus !== 'undefined' && dialerStatus === 'on_call' && typeof 
 }
 if (typeof syncDialerBottomChrome === 'function') syncDialerBottomChrome();
 if (typeof mbLogoRefresh === 'function') mbLogoRefresh();
+if (activePage === 'settings') {
+  const settingsTab = document.querySelector('#settings-tabs .settings-tab-btn.active')?.dataset.tab;
+  if (settingsTab) mbRenderSettingsJump(settingsTab);
+}
 if (typeof showCampScript === 'function' && typeof currentContact !== 'undefined' && currentContact) {
   showCampScript(currentContact);
 }

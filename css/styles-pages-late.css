@@ -952,7 +952,7 @@ i.ph {
 #s-appt-results-rows { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .ar-row {
   display: grid;
-  grid-template-columns: 28px minmax(0, 1.15fr) minmax(0, 1fr) 96px minmax(140px, auto) auto;
+  grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1.7fr) 96px minmax(0, 150px) auto;
   gap: 8px;
   align-items: end;
   min-width: 0;
@@ -994,7 +994,7 @@ i.ph {
   min-width: 0;
   padding-bottom: 8px;
 }
-@media (max-width: 1100px) {
+@container mb-settings (max-width: 760px) {
   .ar-row { grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr); }
   .ar-move { grid-column: 1 / -1; }
 }

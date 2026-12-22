@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="callin.one çağrı merkezi">
-<link rel="icon" href="favicon.svg?v=18.40" type="image/svg+xml">
+<link rel="icon" href="favicon.svg?v=18.41" type="image/svg+xml">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -15,20 +15,20 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/fill/style.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/styles.css?v=18.40">
-<link rel="stylesheet" href="css/styles-dialer.css?v=18.40">
-<link rel="stylesheet" href="css/styles-mascot.css?v=18.40">
-<link rel="stylesheet" href="css/styles-mascot-face.css?v=18.40">
-<link rel="stylesheet" href="css/styles-mascot-shape.css?v=18.40">
-<link rel="stylesheet" href="css/styles-dialer-call.css?v=18.40">
-<link rel="stylesheet" href="css/styles-pages.css?v=18.40">
-<link rel="stylesheet" href="css/styles-aurora.css?v=18.40">
-<link rel="stylesheet" href="css/styles-chat.css?v=18.40">
-<link rel="stylesheet" href="css/styles-pages-late.css?v=18.40">
-<link rel="stylesheet" href="css/styles-responsive.css?v=18.40">
+<link rel="stylesheet" href="css/styles.css?v=18.41">
+<link rel="stylesheet" href="css/styles-dialer.css?v=18.41">
+<link rel="stylesheet" href="css/styles-mascot.css?v=18.41">
+<link rel="stylesheet" href="css/styles-mascot-face.css?v=18.41">
+<link rel="stylesheet" href="css/styles-mascot-shape.css?v=18.41">
+<link rel="stylesheet" href="css/styles-dialer-call.css?v=18.41">
+<link rel="stylesheet" href="css/styles-pages.css?v=18.41">
+<link rel="stylesheet" href="css/styles-aurora.css?v=18.41">
+<link rel="stylesheet" href="css/styles-chat.css?v=18.41">
+<link rel="stylesheet" href="css/styles-pages-late.css?v=18.41">
+<link rel="stylesheet" href="css/styles-responsive.css?v=18.41">
 <script async src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script async src="https://cdn.jsdelivr.net/npm/@telnyx/webrtc@2.22.16/lib/bundle.js"></script>
-<script async src="vendor/jssip.min.js?v=18.40"></script>
+<script async src="vendor/jssip.min.js?v=18.41"></script>
 </head>
 <body>
 <noscript><p>callin.one için JavaScript gerekir. / callin.one benötigt JavaScript.</p></noscript>
@@ -116,7 +116,7 @@
 </div>
 </div>
 </div>
-<div class="login-version">v18.40 — 2026</div>
+<div class="login-version">v18.41 — 2026</div>
 </div>
 </div>
 <div id="app" style="display:none;">
@@ -556,7 +556,7 @@
 <input type="search" id="sb-nav-search" class="sb-nav-search" data-tr="Sayfa veya kişi" data-de="Seite oder Person" placeholder="Sayfa veya kişi" autocomplete="off" spellcheck="false" oninput="mbNavQuery(this.value)" onkeydown="mbNavSearchKey(event)" onfocus="mbPersonRecent()">
 <kbd class="sb-nav-kbd">Ctrl+K</kbd>
 </div>
-<div class="sb-ver">callin.one v18.40</div>
+<div class="sb-ver">callin.one v18.41</div>
 </div>
 </div>
 </nav>
@@ -3786,21 +3786,33 @@ Firma Ekle
 <div class="page-sub" id="settings-role-sub" data-tr="Tema, renk, maskot ve kendi bildirim sesin." data-de="Thema, Farbe, Maskottchen und dein eigener Hinweiston.">Tema, renk, maskot ve kendi bildirim sesin.</div>
 </div>
 </div>
-<div class="settings-tabs" id="settings-tabs">
-<button type="button" class="btn btn-ghost btn-sm settings-tab-btn active" data-tab="general" onclick="setSettingsTab('general')" data-tr="Görünüm" data-de="Darstellung">Görünüm</button>
-<button type="button" class="btn btn-ghost btn-sm settings-tab-btn" data-tab="login" onclick="setSettingsTab('login')" data-tr="Giriş Ekranı" data-de="Anmeldebild">Giriş Ekranı</button>
-<button type="button" class="btn btn-ghost btn-sm settings-tab-btn" data-tab="logo" onclick="setSettingsTab('logo')" data-tr="Logo" data-de="Logo">Logo</button>
-<button type="button" class="btn btn-ghost btn-sm settings-tab-btn" data-tab="mascot" onclick="setSettingsTab('mascot')" data-tr="Maskot" data-de="Maskottchen">Maskot</button>
-<button type="button" class="btn btn-ghost btn-sm settings-tab-btn" data-tab="communication" onclick="setSettingsTab('communication')" data-tr="İletişim" data-de="Kommunikation">İletişim</button>
-<button type="button" class="btn btn-ghost btn-sm settings-tab-btn" data-tab="notifications" onclick="setSettingsTab('notifications'); if (typeof opsEnsureNotifFirmForm==='function') opsEnsureNotifFirmForm();" data-tr="Bildirim" data-de="Hinweis">Bildirim</button>
-<button type="button" class="btn btn-ghost btn-sm settings-tab-btn" data-tab="quality" onclick="setSettingsTab('quality'); if (typeof loadAppointmentResultsSettings==='function') loadAppointmentResultsSettings(); if (typeof loadQcScopeSettings==='function') loadQcScopeSettings();" data-tr="Kalite kontrol" data-de="Qualitätskontrolle">Kalite kontrol</button>
-<button type="button" class="btn btn-ghost btn-sm settings-tab-btn" data-tab="takvim" onclick="loadTakvimSettingsTab()" data-tr="Takvim" data-de="Kalender">Takvim</button>
-<button type="button" class="btn btn-ghost btn-sm settings-tab-btn" data-tab="operations" onclick="setSettingsTab('operations')" data-tr="Operasyon" data-de="Betrieb">Operasyon</button>
-<button type="button" class="btn btn-ghost btn-sm settings-tab-btn" data-tab="mesai" onclick="setSettingsTab('mesai'); if (typeof loadMesaiPlanCard==='function') loadMesaiPlanCard();" data-tr="Mesai" data-de="Schicht">Mesai</button>
-<button type="button" class="btn btn-ghost btn-sm settings-tab-btn" data-tab="field" onclick="setSettingsTab('field')" data-tr="Saha" data-de="Feld">Saha</button>
-<button type="button" class="btn btn-ghost btn-sm settings-tab-btn" data-tab="lines" onclick="setSettingsTab('lines')" data-tr="Hat" data-de="Leitung">Hat</button>
-<button type="button" class="btn btn-ghost btn-sm settings-tab-btn" data-tab="system" onclick="setSettingsTab('system')" data-tr="Sistem" data-de="System">Sistem</button>
+<div class="settings-shell">
+<nav class="settings-tabs" id="settings-tabs" aria-label="Ayarlar" data-tr-aria="Ayarlar" data-de-aria="Einstellungen">
+<div class="settings-nav-group">
+<div class="settings-nav-head" data-tr="Kişisel" data-de="Persönlich">Kişisel</div>
+<button type="button" class="settings-tab-btn active" data-tab="general" onclick="setSettingsTab('general')"><i class="ph ph-palette" aria-hidden="true"></i><span class="settings-nav-txt"><b data-tr="Görünüm" data-de="Darstellung">Görünüm</b><small data-tr="Tema, renk, yazı, dil" data-de="Thema, Farbe, Schrift, Sprache">Tema, renk, yazı, dil</small></span></button>
+<button type="button" class="settings-tab-btn" data-tab="mascot" onclick="setSettingsTab('mascot')"><i class="ph ph-smiley" aria-hidden="true"></i><span class="settings-nav-txt"><b data-tr="Maskot" data-de="Maskottchen">Maskot</b><small data-tr="Karakter, renk, aksesuar" data-de="Figur, Farbe, Zubehör">Karakter, renk, aksesuar</small></span></button>
+<button type="button" class="settings-tab-btn" data-tab="notifications" onclick="setSettingsTab('notifications'); if (typeof opsEnsureNotifFirmForm==='function') opsEnsureNotifFirmForm();"><i class="ph ph-bell" aria-hidden="true"></i><span class="settings-nav-txt"><b data-tr="Bildirim" data-de="Hinweise">Bildirim</b><small data-tr="Ses, şerit, mobil" data-de="Ton, Streifen, Mobil">Ses, şerit, mobil</small></span></button>
 </div>
+<div class="settings-nav-group">
+<div class="settings-nav-head" data-tr="Firma" data-de="Firma">Firma</div>
+<button type="button" class="settings-tab-btn" data-tab="communication" onclick="setSettingsTab('communication')"><i class="ph ph-phone-incoming" aria-hidden="true"></i><span class="settings-nav-txt"><b data-tr="İletişim" data-de="Kommunikation">İletişim</b><small data-tr="Gelen arama, sohbet" data-de="Eingehende Anrufe, Chat">Gelen arama, sohbet</small></span></button>
+<button type="button" class="settings-tab-btn" data-tab="quality" onclick="setSettingsTab('quality'); if (typeof loadAppointmentResultsSettings==='function') loadAppointmentResultsSettings(); if (typeof loadQcScopeSettings==='function') loadQcScopeSettings();"><i class="ph ph-seal-check" aria-hidden="true"></i><span class="settings-nav-txt"><b data-tr="Kalite kontrol" data-de="Qualitätskontrolle">Kalite kontrol</b><small data-tr="Sonuçlar, renkler, müşteriler" data-de="Ergebnisse, Farben, Kunden">Sonuçlar, renkler, müşteriler</small></span></button>
+<button type="button" class="settings-tab-btn" data-tab="takvim" onclick="loadTakvimSettingsTab()"><i class="ph ph-calendar-blank" aria-hidden="true"></i><span class="settings-nav-txt"><b data-tr="Takvim" data-de="Kalender">Takvim</b><small data-tr="Günler, saatler, slot" data-de="Tage, Zeiten, Slots">Günler, saatler, slot</small></span></button>
+<button type="button" class="settings-tab-btn" data-tab="operations" onclick="setSettingsTab('operations')"><i class="ph ph-target" aria-hidden="true"></i><span class="settings-nav-txt"><b data-tr="Hedefler" data-de="Ziele">Hedefler</b><small data-tr="Günlük, haftalık, aylık" data-de="Täglich, wöchentlich, monatlich">Günlük, haftalık, aylık</small></span></button>
+<button type="button" class="settings-tab-btn" data-tab="mesai" onclick="setSettingsTab('mesai'); if (typeof loadMesaiPlanCard==='function') loadMesaiPlanCard();"><i class="ph ph-clock" aria-hidden="true"></i><span class="settings-nav-txt"><b data-tr="Mesai" data-de="Schicht">Mesai</b><small data-tr="Çalışma saati ve molalar" data-de="Arbeitszeit und Pausen">Çalışma saati ve molalar</small></span></button>
+<button type="button" class="settings-tab-btn" data-tab="field" onclick="setSettingsTab('field')"><i class="ph ph-map-pin" aria-hidden="true"></i><span class="settings-nav-txt"><b data-tr="Saha" data-de="Außendienst">Saha</b><small data-tr="Sonuçlar, belgeler, sorular" data-de="Ergebnisse, Dokumente, Fragen">Sonuçlar, belgeler, sorular</small></span></button>
+</div>
+<div class="settings-nav-group">
+<div class="settings-nav-head" data-tr="Marka ve sistem" data-de="Marke und System">Marka ve sistem</div>
+<button type="button" class="settings-tab-btn" data-tab="login" onclick="setSettingsTab('login')"><i class="ph ph-sign-in" aria-hidden="true"></i><span class="settings-nav-txt"><b data-tr="Giriş ekranı" data-de="Anmeldebild">Giriş ekranı</b><small data-tr="Arka plan ve renkler" data-de="Hintergrund und Farben">Arka plan ve renkler</small></span></button>
+<button type="button" class="settings-tab-btn" data-tab="logo" onclick="setSettingsTab('logo')"><i class="ph ph-image" aria-hidden="true"></i><span class="settings-nav-txt"><b data-tr="Logo" data-de="Logo">Logo</b><small data-tr="Yazı, renk, ikinci yazı" data-de="Text, Farbe, zweiter Text">Yazı, renk, ikinci yazı</small></span></button>
+<button type="button" class="settings-tab-btn" data-tab="lines" onclick="setSettingsTab('lines')"><i class="ph ph-plugs" aria-hidden="true"></i><span class="settings-nav-txt"><b data-tr="Hat" data-de="Leitung">Hat</b><small data-tr="Hat, API, alış ücretleri" data-de="Leitung, API, Einkauf">Hat, API, alış ücretleri</small></span></button>
+<button type="button" class="settings-tab-btn" data-tab="system" onclick="setSettingsTab('system')"><i class="ph ph-gear-six" aria-hidden="true"></i><span class="settings-nav-txt"><b data-tr="Sistem" data-de="System">Sistem</b><small data-tr="Roller, özellikler, kayıtlar" data-de="Rollen, Funktionen, Protokoll">Roller, özellikler, kayıtlar</small></span></button>
+</div>
+</nav>
+<div class="settings-main">
+<div class="settings-jump" id="settings-jump" hidden></div>
 <div class="settings-layout">
 <div class="card settings-card-wide" id="notif-settings-card">
 <div class="card-title" data-tr="Bildirim" data-de="Hinweis">Bildirim</div>
@@ -4059,7 +4071,7 @@ Firma Ekle
 </div>
 <div class="form-row settings-span-2 settings-span-3">
 <label class="form-label" data-tr="Menü kaydırma çubuğu" data-de="Menü-Scrollbar">Menü kaydırma çubuğu</label>
-<p class="live-grad-hint" data-tr="Canlıdaki 14.43 scroll (sağ ince ray). Açık varsayılan #c8c8d8; koyu varsayılan 14.1 soft beyaz — ikisini ayrı ayarla." data-de="Scroll wie Live 14.43 (dünne rechte Leiste). Hell-Standard #c8c8d8; Dunkel-Standard weiches Weiß wie 14.1.">Canlıdaki 14.43 scroll (sağ ince ray). Açık varsayılan #c8c8d8; koyu varsayılan 14.1 soft beyaz — ikisini ayrı ayarla.</p>
+<p class="live-grad-hint" data-tr="Sol menüdeki kaydırma çubuğunun görünümü. Açık ve koyu tema için rengi ayrı seçebilirsin." data-de="Aussehen der Scrollleiste im linken Menü. Für helles und dunkles Thema getrennt wählbar.">Sol menüdeki kaydırma çubuğunun görünümü. Açık ve koyu tema için rengi ayrı seçebilirsin.</p>
 <div class="sb-scroll-style-row" role="group" aria-label="Scrollbar stili" data-tr-aria="Scrollbar stili" data-de-aria="Scrollbar-Stil">
 <button type="button" class="sb-scroll-style-btn" id="sb-scroll-style-yeni" onclick="mbSetSbScrollStyle('ince')">
 <span class="sb-scroll-style-preview sb-scroll-style-preview--modern" aria-hidden="true"><i></i></span>
@@ -5161,25 +5173,6 @@ Firma Ekle
 <div style="font-size:11px;color:var(--text-3);margin-bottom:12px;" data-tr="Günün başlangıcı, bitişi ve aradaki molalar. Üst çubuk ile mola ve mesai bitiş bildirimleri bu saatleri kullanır." data-de="Beginn, Ende und die Pausen des Tages. Die Leiste und die Hinweise nutzen diese Zeiten.">Günün başlangıcı, bitişi ve aradaki molalar. Üst çubuk ile mola ve mesai bitiş bildirimleri bu saatleri kullanır.</div>
 <div id="mesai-plan-body" style="font-size:12px;color:var(--text-3);" data-tr="Yükleniyor…" data-de="Wird geladen…">Yükleniyor…</div>
 </div>
-<div class="card" id="mesai-settings-card">
-<div class="card-title" style="margin-bottom:12px;" data-tr="Çalışma Saatleri &amp; Günler" data-de="Arbeitszeiten und Tage">Çalışma Saatleri &amp; Günler</div>
-<!-- Sadece süper admin görür: firma seçici -->
-<div id="mesai-firm-row" style="display:none;margin-bottom:12px;">
-<label class="form-label" style="font-size:11px;color:var(--text-3);margin-bottom:4px;display:block;">Firma</label>
-<select class="form-input" id="mesai-firm-select" style="width:100%;" onchange="onMesaiFirmChange()"></select>
-</div>
-<!-- Sadece süper admin görür: admin izin toggle -->
-<div id="mesai-admin-perm-row" style="display:none;margin-bottom:12px;padding:8px 12px;background:var(--bg-3);border-radius:6px;align-items:center;gap:8px;">
-<input type="checkbox" id="mesai-admin-perm-chk" style="width:15px;height:15px;cursor:pointer;">
-<span style="font-size:12px;flex:1;" data-tr="Admin bu saatleri düzenleyebilir" data-de="Admin darf diese Zeiten ändern">Admin bu saatleri düzenleyebilir</span>
-<button class="btn btn-ghost btn-sm" style="font-size:11px;padding:3px 8px;" onclick="saveAdminMesaiPermission()" data-tr="Kaydet" data-de="Speichern">Kaydet</button>
-</div>
-<div id="mesai-readonly-notice" style="display:none;margin-bottom:8px;padding:6px 10px;background:var(--bg-3);border-radius:6px;font-size:11px;color:var(--text-3);">
-<span data-tr="Sadece görüntüleme — düzenleme yetkiniz yok" data-de="Nur ansehen — keine Berechtigung zum Ändern">Sadece görüntüleme — düzenleme yetkiniz yok</span>
-</div>
-<div id="mesai-grid" style="display:flex;flex-direction:column;gap:6px;"></div>
-<button class="btn btn-primary btn-sm" id="mesai-save-btn" style="margin-top:12px;" onclick="saveMesaiSaatleri()" data-tr="Kaydet" data-de="Speichern">Kaydet</button>
-</div>
 <div class="card" id="call-hours-card" style="display:none;">
 <div class="card-title" style="margin-bottom:12px;" data-tr="Arama Kısıtlamaları" data-de="Anrufbeschränkungen">Arama Kısıtlamaları</div>
 <div style="font-size:11px;color:var(--text-3);margin-bottom:12px;" data-tr="Hangi gün ve saatlerde arama yapılabileceğini firma bazında belirleyin." data-de="Legen Sie fest, an welchen Tagen und Uhrzeiten diese Firma anrufen darf.">Hangi gün ve saatlerde arama yapılabileceğini firma bazında belirleyin.</div>
@@ -5289,6 +5282,8 @@ Firma Ekle
 <div class="form-row">
 <label class="form-label">URL</label>
 <input type="text" class="form-input" id="s-sb-url" value="https://gsvvhzyhdhkbozjnlyrn.supabase.co" readonly>
+</div>
+</div>
 </div>
 </div>
 </div>
@@ -6098,89 +6093,89 @@ Duyuru metni burada görünecek
 <div id="notif-cats" class="notif-cats"></div>
 <div id="notification-center-list" class="notif-list"></div>
 </div>
-<script src="js/version.js?v=18.40"></script>
-<script src="js/sim-embed.js?v=18.40"></script>
-<script src="js/i18n.js?v=18.40"></script>
-<script src="js/config.js?v=18.40"></script>
-<script src="js/state.js?v=18.40"></script>
-<script src="js/api.js?v=18.40"></script>
-<script src="js/access.js?v=18.40"></script>
-<script src="js/auth.js?v=18.40"></script>
-<script src="js/logo.js?v=18.40"></script>
-<script src="js/ui.js?v=18.40"></script>
-<script src="js/chat.js?v=18.40"></script>
-<script src="js/chat-settings.js?v=18.40"></script>
-<script src="js/field-settings.js?v=18.40"></script>
-<script src="js/audit.js?v=18.40"></script>
-<script src="js/feature-flags.js?v=18.40"></script>
-<script src="js/notification-center.js?v=18.40"></script>
+<script src="js/version.js?v=18.41"></script>
+<script src="js/sim-embed.js?v=18.41"></script>
+<script src="js/i18n.js?v=18.41"></script>
+<script src="js/config.js?v=18.41"></script>
+<script src="js/state.js?v=18.41"></script>
+<script src="js/api.js?v=18.41"></script>
+<script src="js/access.js?v=18.41"></script>
+<script src="js/auth.js?v=18.41"></script>
+<script src="js/logo.js?v=18.41"></script>
+<script src="js/ui.js?v=18.41"></script>
+<script src="js/chat.js?v=18.41"></script>
+<script src="js/chat-settings.js?v=18.41"></script>
+<script src="js/field-settings.js?v=18.41"></script>
+<script src="js/audit.js?v=18.41"></script>
+<script src="js/feature-flags.js?v=18.41"></script>
+<script src="js/notification-center.js?v=18.41"></script>
 <script async src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="js/wallet.js?v=18.40"></script>
-<script src="js/spend.js?v=18.40"></script>
-<script src="js/job-market.js?v=18.40"></script>
-<script src="js/qc-job-market.js?v=18.40"></script>
-<script src="js/export-admin.js?v=18.40"></script>
-<script src="js/export-termin.js?v=18.40"></script>
-<script src="js/randevular.js?v=18.40"></script>
-<script src="js/performance.js?v=18.40"></script>
-<script src="js/competition.js?v=18.40"></script>
-<script src="js/dashboard.js?v=18.40"></script>
-<script src="js/reports.js?v=18.40"></script>
-<script src="js/dashboard-brief.js?v=18.40"></script>
-<script src="js/campaigns.js?v=18.40"></script>
-<script src="js/campaigns-detail.js?v=18.40"></script>
-<script src="js/campaigns-queue.js?v=18.40"></script>
-<script src="js/queues-page.js?v=18.40"></script>
-<script src="js/contacts-upload.js?v=18.40"></script>
-<script src="js/geocon.js?v=18.40"></script>
-<script src="js/contacts.js?v=18.40"></script>
-<script src="js/contacts-drawer.js?v=18.40"></script>
-<script src="js/telnyx.js?v=18.40"></script>
-<script src="js/sip-trunk.js?v=18.40"></script>
-<script src="js/autotest.js?v=18.40"></script>
-<script src="js/autotest-sim.js?v=18.40"></script>
-<script src="js/hold-music.js?v=18.40"></script>
-<script src="js/voice-orb.js?v=18.40"></script>
-<script src="js/dialer.js?v=18.40"></script>
-<script src="js/ops-alerts.js?v=18.40"></script>
-<script src="js/radius-tour.js?v=18.40"></script>
-<script src="js/dialer-mascot.js?v=18.40"></script>
-<script src="js/dialer-mascot-live.js?v=18.40"></script>
-<script src="js/ui-prefs.js?v=18.40"></script>
-<script src="js/mobile-notif.js?v=18.40"></script>
-<script src="js/dialer-session.js?v=18.40"></script>
-<script src="js/dialer-call.js?v=18.40"></script>
-<script src="js/call-cues.js?v=18.40"></script>
-<script src="js/dialer-tools.js?v=18.40"></script>
-<script src="js/appointments.js?v=18.40"></script>
-<script src="js/appointments-actions.js?v=18.40"></script>
-<script src="js/appointments-tools.js?v=18.40"></script>
-<script src="js/field.js?v=18.40"></script>
-<script src="js/field-quote.js?v=18.40"></script>
-<script src="js/field-catalog.js?v=18.40"></script>
-<script src="js/field-ops.js?v=18.40"></script>
-<script src="js/wiedervorlage.js?v=18.40"></script>
-<script src="js/blacklist.js?v=18.40"></script>
-<script src="js/diagnose.js?v=18.40"></script>
-<script src="js/callink-ico.js?v=18.40"></script>
-<script src="js/uzak.js?v=18.40"></script>
-<script src="js/qc.js?v=18.40"></script>
-<script src="js/supervisor.js?v=18.40"></script>
-<script src="js/live-coach.js?v=18.40"></script>
-<script src="js/sms-settings.js?v=18.40"></script>
-<script src="js/mail-desk.js?v=18.40"></script>
-<script src="js/meet-room.js?v=18.40"></script>
-<script src="js/line-firms.js?v=18.40"></script>
-<script src="js/ai-staff.js?v=18.40"></script>
-<script src="js/callin-desk.js?v=18.40"></script>
-<script src="js/leave-hr.js?v=18.40"></script>
-<script src="js/attendance.js?v=18.40"></script>
-<script src="js/muhasebe.js?v=18.40"></script>
-<script src="js/muhasebe-books.js?v=18.40"></script>
-<script src="js/agent-self-performance.js?v=18.40"></script>
-<script src="js/agents.js?v=18.40"></script>
-<script src="js/firm-desk.js?v=18.40"></script>
-<script src="js/mimi-brain.js?v=18.40"></script>
+<script src="js/wallet.js?v=18.41"></script>
+<script src="js/spend.js?v=18.41"></script>
+<script src="js/job-market.js?v=18.41"></script>
+<script src="js/qc-job-market.js?v=18.41"></script>
+<script src="js/export-admin.js?v=18.41"></script>
+<script src="js/export-termin.js?v=18.41"></script>
+<script src="js/randevular.js?v=18.41"></script>
+<script src="js/performance.js?v=18.41"></script>
+<script src="js/competition.js?v=18.41"></script>
+<script src="js/dashboard.js?v=18.41"></script>
+<script src="js/reports.js?v=18.41"></script>
+<script src="js/dashboard-brief.js?v=18.41"></script>
+<script src="js/campaigns.js?v=18.41"></script>
+<script src="js/campaigns-detail.js?v=18.41"></script>
+<script src="js/campaigns-queue.js?v=18.41"></script>
+<script src="js/queues-page.js?v=18.41"></script>
+<script src="js/contacts-upload.js?v=18.41"></script>
+<script src="js/geocon.js?v=18.41"></script>
+<script src="js/contacts.js?v=18.41"></script>
+<script src="js/contacts-drawer.js?v=18.41"></script>
+<script src="js/telnyx.js?v=18.41"></script>
+<script src="js/sip-trunk.js?v=18.41"></script>
+<script src="js/autotest.js?v=18.41"></script>
+<script src="js/autotest-sim.js?v=18.41"></script>
+<script src="js/hold-music.js?v=18.41"></script>
+<script src="js/voice-orb.js?v=18.41"></script>
+<script src="js/dialer.js?v=18.41"></script>
+<script src="js/ops-alerts.js?v=18.41"></script>
+<script src="js/radius-tour.js?v=18.41"></script>
+<script src="js/dialer-mascot.js?v=18.41"></script>
+<script src="js/dialer-mascot-live.js?v=18.41"></script>
+<script src="js/ui-prefs.js?v=18.41"></script>
+<script src="js/mobile-notif.js?v=18.41"></script>
+<script src="js/dialer-session.js?v=18.41"></script>
+<script src="js/dialer-call.js?v=18.41"></script>
+<script src="js/call-cues.js?v=18.41"></script>
+<script src="js/dialer-tools.js?v=18.41"></script>
+<script src="js/appointments.js?v=18.41"></script>
+<script src="js/appointments-actions.js?v=18.41"></script>
+<script src="js/appointments-tools.js?v=18.41"></script>
+<script src="js/field.js?v=18.41"></script>
+<script src="js/field-quote.js?v=18.41"></script>
+<script src="js/field-catalog.js?v=18.41"></script>
+<script src="js/field-ops.js?v=18.41"></script>
+<script src="js/wiedervorlage.js?v=18.41"></script>
+<script src="js/blacklist.js?v=18.41"></script>
+<script src="js/diagnose.js?v=18.41"></script>
+<script src="js/callink-ico.js?v=18.41"></script>
+<script src="js/uzak.js?v=18.41"></script>
+<script src="js/qc.js?v=18.41"></script>
+<script src="js/supervisor.js?v=18.41"></script>
+<script src="js/live-coach.js?v=18.41"></script>
+<script src="js/sms-settings.js?v=18.41"></script>
+<script src="js/mail-desk.js?v=18.41"></script>
+<script src="js/meet-room.js?v=18.41"></script>
+<script src="js/line-firms.js?v=18.41"></script>
+<script src="js/ai-staff.js?v=18.41"></script>
+<script src="js/callin-desk.js?v=18.41"></script>
+<script src="js/leave-hr.js?v=18.41"></script>
+<script src="js/attendance.js?v=18.41"></script>
+<script src="js/muhasebe.js?v=18.41"></script>
+<script src="js/muhasebe-books.js?v=18.41"></script>
+<script src="js/agent-self-performance.js?v=18.41"></script>
+<script src="js/agents.js?v=18.41"></script>
+<script src="js/firm-desk.js?v=18.41"></script>
+<script src="js/mimi-brain.js?v=18.41"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   if (typeof mbApplyChartTheme === 'function') mbApplyChartTheme();
