@@ -550,7 +550,7 @@ function perfRenderRecent() {
       const dur = _perfCallDur(c);
       const dm = `${Math.floor(dur / 60)}:${String(dur % 60).padStart(2, '0')}`;
       const agent = _uiEsc(c.users?.name || perfAgentName(c.agent_id));
-      const ol = om[c.outcome] || c.outcome || '—';
+      const ol = om[c.outcome] || (c.outcome && typeof statsBuiltinLabel === 'function' ? statsBuiltinLabel(c.outcome) : '') || c.outcome || '—';
       return `<tr><td class="td-mono" style="font-size:11px;">${ds}</td><td>${agent}</td><td class="td-mono" style="font-size:11px;">${_uiEsc(c.phone || '—')}</td><td>${_uiEsc(c.campaigns?.name || '—')}</td><td><span class="badge badge-gray">${_uiEsc(ol)}</span></td><td class="td-mono">${dm}</td></tr>`;
     }).join('') : `<tr><td colspan="6" style="text-align:center;color:var(--text-3);padding:20px;">—</td></tr>`;
   }
