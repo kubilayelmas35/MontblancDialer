@@ -19,8 +19,8 @@ android {
         applicationId = "one.callin.dialer"
         minSdk = 26
         targetSdk = 36
-        versionCode = 12
-        versionName = "1.0.11"
+        versionCode = 13
+        versionName = "1.0.12"
     }
 
     signingConfigs {
@@ -54,5 +54,6 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.biometric:biometric:1.1.0")
+    implementation("com.google.firebase:firebase-messaging:24.1.0")
     implementation("com.google.android.gms:play-services-wearable:19.0.0")
 }

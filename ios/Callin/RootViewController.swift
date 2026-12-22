@@ -63,6 +63,12 @@ final class RootViewController: UIViewController, WKNavigationDelegate, WKUIDele
         present(sheet, animated: true)
     }
 
+    func openPage(_ page: String) {
+        guard page.range(of: "^[a-z]{2,20}$", options: .regularExpression) != nil else { return }
+        let go = page == "stall" ? "openStatsReport('stall')" : "navigate('\(page)')"
+        web.evaluateJavaScript("try{\(go)}catch(e){}", completionHandler: nil)
+    }
+
     func pressHeadset() {
         web.evaluateJavaScript("typeof mbHeadsetButton==='function'&&mbHeadsetButton()", completionHandler: nil)
     }

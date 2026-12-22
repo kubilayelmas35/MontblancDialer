@@ -215,7 +215,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun openPage(page: String) {
         pendingPage = null
-        web.evaluateJavascript("setTimeout(function(){try{if(window.navigate&&window.currentUser)navigate('$page')}catch(e){}},1200)", null)
+        val go = if (page == "stall") "openStatsReport('stall')" else "navigate('$page')"
+        web.evaluateJavascript("setTimeout(function(){try{if(window.navigate&&window.currentUser)$go}catch(e){}},1200)", null)
     }
 
     private fun cameraIntent(): Intent? {

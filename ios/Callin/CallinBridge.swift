@@ -50,11 +50,13 @@ final class CallinBridge: NSObject, WKScriptMessageHandler {
                 Store.saveSession(json)
                 Notifier.ask()
                 Poller.shared.poke()
+                Push.sync()
             case "setPrefs":
                 Store.savePrefs(json)
                 Notifier.ask()
                 Poller.shared.poke()
             case "clearSession":
+                Push.forget()
                 Store.clear()
                 Notifier.clear()
                 Poller.shared.stop()

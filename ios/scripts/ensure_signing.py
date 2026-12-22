@@ -190,11 +190,42 @@ def save_profile(profile_id):
     return path
 
 
-def ensure_profile(name, bundle_resource_id, certificate_id, identifier):
+def ensure_push(bundle_resource_id):
+    status, found = api("GET", f"/v1/bundleIds/{bundle_resource_id}/bundleIdCapabilities")
+    if status == 200 and any(item["attributes"].get("capabilityType") == "PUSH_NOTIFICATIONS" for item in found.get("data", [])):
+        print("push capability present")
+        return
+    status, _ = api(
+        "POST",
+        "/v1/bundleIdCapabilities",
+        {
+            "data": {
+                "type": "bundleIdCapabilities",
+                "attributes": {"capabilityType": "PUSH_NOTIFICATIONS"},
+                "relationships": {"bundleId": {"data": {"type": "bundleIds", "id": bundle_resource_id}}},
+            }
+        },
+    )
+    if status != 201:
+        raise SystemExit(f"could not enable push ({status})")
+    print("push capability enabled")
+
+
+def has_push(profile_id):
+    status, full = api("GET", f"/v1/profiles/{profile_id}")
+    if status != 200:
+        return False
+    return b"aps-environment" in base64.b64decode(full["data"]["attributes"]["profileContent"])
+
+
+def ensure_profile(name, bundle_resource_id, certificate_id, identifier, push=False):
     existing = profiles_for(identifier)
     for item in existing:
         certs = item.get("relationships", {}).get("certificates", {}).get("data", [])
         if any(cert.get("id") == certificate_id for cert in certs) and item["attributes"].get("profileState") == "ACTIVE":
+            if push and not has_push(item["id"]):
+                print("profile lacks push entitlement")
+                continue
             return save_profile(item["id"])
     for item in existing:
         print("replacing profile", item["id"])
@@ -223,7 +254,8 @@ def main():
     certificate_id = distribution_certificate(local_serials())
     app_bundle = ensure_bundle(APP_BUNDLE, "callin one")
     live_bundle = ensure_bundle(LIVE_BUNDLE, "callin one live")
-    ensure_profile("callin one App Store", app_bundle, certificate_id, APP_BUNDLE)
+    ensure_push(app_bundle)
+    ensure_profile("callin one App Store", app_bundle, certificate_id, APP_BUNDLE, push=True)
     ensure_profile("callin one Live App Store", live_bundle, certificate_id, LIVE_BUNDLE)
     activity_bundle = ensure_bundle(ACTIVITY_BUNDLE, "callin one activity")
     ensure_profile("callin one Activity App Store", activity_bundle, certificate_id, ACTIVITY_BUNDLE)

@@ -23,6 +23,7 @@ object Notifier {
     private const val LIVE_CH = "callin_live"
     private const val EVENT_CH = "callin_events"
     private const val TASK_CH = "callin_tasks"
+    private const val REMIND_CH = "callin_remind"
 
     fun ensure(ctx: Context) {
         if (Build.VERSION.SDK_INT < 26) return
@@ -91,7 +92,11 @@ object Notifier {
             }
         }
         val id = taskId(task)
-        val page = if (task.kind == "leave") "leave" else "qc"
+        val page = when (task.kind) {
+            "leave" -> "leave"
+            "ops" -> "stall"
+            else -> "qc"
+        }
         val b = NotificationCompat.Builder(ctx, TASK_CH)
             .setSmallIcon(R.drawable.ic_stat_callin)
             .setColor(0xFF2563EB.toInt())
@@ -108,6 +113,29 @@ object Notifier {
             b.addAction(R.drawable.ic_stat_callin, if (de) "Prüfen" else "İncele", pageIntent(ctx, page, id + 2))
         }
         ctx.getSystemService(NotificationManager::class.java).notify(id, b.build())
+    }
+
+    fun reminder(ctx: Context, task: DeskTask, de: Boolean) {
+        ensure(ctx)
+        if (Build.VERSION.SDK_INT >= 26) {
+            val nm = ctx.getSystemService(NotificationManager::class.java)
+            if (nm.getNotificationChannel(REMIND_CH) == null) {
+                nm.createNotificationChannel(channel(REMIND_CH, if (de) "Rückrufe" else "Arama hatırlatmaları", if (de) "Fällige Wiedervorlagen" else "Zamanı gelen aranacaklar", NotificationManager.IMPORTANCE_HIGH, true))
+            }
+        }
+        val id = taskId(task)
+        val note = NotificationCompat.Builder(ctx, REMIND_CH)
+            .setSmallIcon(R.drawable.ic_stat_callin)
+            .setColor(0xFFE8B84A.toInt())
+            .setContentTitle(task.title)
+            .setContentText(task.body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(task.body))
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setContentIntent(pageIntent(ctx, "wiedervorlage", id))
+            .addAction(R.drawable.ic_stat_callin, if (de) "Öffnen" else "Aç", pageIntent(ctx, "wiedervorlage", id + 2))
+            .build()
+        ctx.getSystemService(NotificationManager::class.java).notify(id, note)
     }
 
     fun taskDone(ctx: Context, task: DeskTask, text: String) {

@@ -237,6 +237,21 @@ final class Poller {
         return Int(res.range[res.range.index(after: slash)...])
     }
 
+    func rpc(_ session: Session, _ name: String, _ args: [String: String]) {
+        guard let target = URL(string: "\(url)/rest/v1/rpc/\(name)") else { return }
+        var req = URLRequest(url: target, timeoutInterval: 15)
+        req.httpMethod = "POST"
+        req.setValue(key, forHTTPHeaderField: "apikey")
+        req.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue(session.token, forHTTPHeaderField: "x-mb-session")
+        req.setValue(session.userId, forHTTPHeaderField: "x-mb-user-id")
+        if !session.firmId.isEmpty { req.setValue(session.firmId, forHTTPHeaderField: "x-mb-firm-id") }
+        if !session.role.isEmpty { req.setValue(session.role, forHTTPHeaderField: "x-mb-role") }
+        req.httpBody = try? JSONSerialization.data(withJSONObject: args)
+        URLSession.shared.dataTask(with: req).resume()
+    }
+
     private func request(_ session: Session, _ path: String, count: Bool) -> (code: Int, body: String, range: String) {
         guard let target = URL(string: "\(url)/rest/v1/\(path)") else { return (0, "", "") }
         var req = URLRequest(url: target, timeoutInterval: 15)

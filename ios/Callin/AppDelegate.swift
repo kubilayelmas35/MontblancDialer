@@ -17,6 +17,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
             Poller.shared.handle(task)
         }
         Poller.shared.start()
+        application.registerForRemoteNotifications()
         return true
     }
 
@@ -24,7 +25,43 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
         Poller.shared.scheduleRefresh()
     }
 
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        Push.register(deviceToken.map { String(format: "%02x", $0) }.joined())
+    }
+
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {}
+
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
-        completionHandler([])
+        if notification.request.trigger is UNPushNotificationTrigger {
+            completionHandler([.banner, .sound])
+        } else {
+            completionHandler([])
+        }
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
+        if let page = response.notification.request.content.userInfo["page"] as? String {
+            (window?.rootViewController as? RootViewController)?.openPage(page)
+        }
+        completionHandler()
+    }
+}
+
+enum Push {
+    private static let key = "callin.pushToken"
+
+    static func register(_ token: String) {
+        UserDefaults.standard.set(token, forKey: key)
+        sync()
+    }
+
+    static func sync() {
+        guard let token = UserDefaults.standard.string(forKey: key), let session = Store.session() else { return }
+        Poller.shared.rpc(session, "mb_push_register", ["p_platform": "ios", "p_token": token, "p_lang": session.lang])
+    }
+
+    static func forget() {
+        guard let token = UserDefaults.standard.string(forKey: key), let session = Store.session() else { return }
+        Poller.shared.rpc(session, "mb_push_unregister", ["p_token": token])
     }
 }

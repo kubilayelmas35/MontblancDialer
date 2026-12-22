@@ -8,6 +8,7 @@ class CallinBridge(private val activity: MainActivity) {
         Store.saveSession(activity, json)
         activity.runOnUiThread { activity.ensureNotifPermission() }
         LiveNotifService.poke(activity)
+        Push.sync(activity)
     }
 
     @JavascriptInterface
@@ -19,6 +20,7 @@ class CallinBridge(private val activity: MainActivity) {
 
     @JavascriptInterface
     fun clearSession() {
+        Push.forget(activity)
         Store.clear(activity)
         LiveNotifService.stop(activity)
     }

@@ -428,6 +428,21 @@ class FloorPoller {
                 }
             }
         }
+        if (session.role == "super_admin") {
+            val since = java.time.Instant.now().minusSeconds(15 * 60).toString()
+            val rows = getArray(
+                session,
+                "ops_stalls?kind=in.(dial_idle,db_slow,pool_fail,pool_db,line_down)&created_at=gt.${enc(since)}&select=id,kind,detail,ms,created_at&order=created_at.desc&limit=5",
+            ).rows
+            if (rows != null) {
+                for (i in 0 until rows.length()) {
+                    val row = rows.optJSONObject(i) ?: continue
+                    val id = row.optString("id")
+                    if (id.isBlank()) continue
+                    out.add(DeskTask("ops", id, opsTitle(row.optString("kind"), de), join(row.optString("detail"), isoWhen(row.optString("created_at")))))
+                }
+            }
+        }
         if (session.isFloorAdmin() || session.role == "qc") {
             val rows = getArray(
                 session,
@@ -443,6 +458,16 @@ class FloorPoller {
             }
         }
         return out
+    }
+
+    private fun opsTitle(kind: String, de: Boolean): String {
+        return when (kind) {
+            "dial_idle" -> if (de) "Bereit, aber kein Anruf" else "Hazır var, arama yok"
+            "db_slow", "pool_db" -> if (de) "Datenbank ausgelastet" else "Veritabanı yoğun"
+            "pool_fail" -> if (de) "Pool abgebrochen" else "Havuz düştü"
+            "line_down" -> if (de) "Leitung weg" else "Hat koptu"
+            else -> if (de) "Systemhinweis" else "Sistem uyarısı"
+        }
     }
 
     fun reviewLeave(session: Session, id: String, ok: Boolean): Boolean {
@@ -461,6 +486,24 @@ class FloorPoller {
             conn.setRequestProperty("Content-Type", "application/json")
             conn.setRequestProperty("Prefer", "return=minimal")
             conn.outputStream.use { it.write(body.toByteArray(StandardCharsets.UTF_8)) }
+            conn.responseCode in 200..299
+        } catch (_: Exception) {
+            false
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    fun rpc(session: Session, name: String, args: org.json.JSONObject): Boolean {
+        val conn = (URL("$SB_URL/rest/v1/rpc/$name").openConnection() as HttpURLConnection)
+        return try {
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.connectTimeout = 12000
+            conn.readTimeout = 15000
+            auth(conn, session)
+            conn.setRequestProperty("Content-Type", "application/json")
+            conn.outputStream.use { it.write(args.toString().toByteArray(StandardCharsets.UTF_8)) }
             conn.responseCode in 200..299
         } catch (_: Exception) {
             false
