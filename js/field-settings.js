@@ -253,6 +253,20 @@ function onFieldSchemaTypeChange(index, type) {
   renderFieldSchemaRows();
 }
 
+function fieldSettingsRelang() {
+  if (!_fieldSettingsDraft || !document.getElementById('field-set-results-list')) return;
+  const results = [...document.querySelectorAll('[data-field-result-index]')];
+  if (results.length) _fieldSettingsDraft.result_options = results.map((input) => input.value);
+  const docs = [...document.querySelectorAll('[data-field-doc-index]')];
+  if (docs.length) _fieldSettingsDraft.document_requirements = docs.map((input) => input.value);
+  rememberFieldSchemaDraft();
+  rememberFieldProducts();
+  renderFieldResultsRows();
+  renderFieldDocRows();
+  renderFieldSchemaRows();
+  renderFieldProductRows();
+}
+
 async function loadFieldSettingsPage() {
   const card = document.getElementById('field-settings-card');
   if (!card) return;

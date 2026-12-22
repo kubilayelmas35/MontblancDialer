@@ -962,9 +962,15 @@ if (typeof dialerStatus !== 'undefined' && dialerStatus === 'on_call' && typeof 
 }
 if (typeof syncDialerBottomChrome === 'function') syncDialerBottomChrome();
 if (typeof mbLogoRefresh === 'function') mbLogoRefresh();
-if (activePage === 'settings') {
+if (activePage === 'settings' && langChanged) {
   const settingsTab = document.querySelector('#settings-tabs .settings-tab-btn.active')?.dataset.tab;
   if (settingsTab) mbRenderSettingsJump(settingsTab);
+  if (typeof fieldSettingsRelang === 'function') fieldSettingsRelang();
+  if (document.querySelector('#s-appt-results-rows > .ar-row')) {
+    const bos = readBosSlotColor();
+    renderAppointmentResultRows(readAppointmentResultRows());
+    if (bos) renderBosSlotColor({ bos_color: bos.color, bos_color_from: bos.color_from || '' });
+  }
 }
 if (typeof showCampScript === 'function' && typeof currentContact !== 'undefined' && currentContact) {
   showCampScript(currentContact);
