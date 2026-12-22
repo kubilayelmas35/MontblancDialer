@@ -108,8 +108,9 @@
   flex: 0 0 auto;
 }
 .global-mascot.global-mascot--mobile-off .cust-empty-mascot {
+  --mascot-dock: 0.48;
   transform: translate(calc(-50% + var(--gm-wx, 0px)), calc(-50% + var(--gm-wy, 0px)))
-    scale(calc(var(--mascot-scale, 1) * 0.48));
+    scale(calc(var(--mascot-scale, 1) * var(--mascot-dock)));
 }
 @media (max-width: 768px) {
   .global-mascot-info {

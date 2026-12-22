@@ -1762,9 +1762,11 @@ button.tb-pill.pill-camp.is-wrong .tb-pill-val { color: inherit; }
 }
 .global-mascot.global-mascot--topbar .cust-empty-mascot {
   animation: none;
+  /* Kenetli ölçek. Sevinç/üzgün animasyonları da bunu çarpar; yoksa maskot 1,7 kat büyüyüp kayar. */
+  --mascot-dock: calc(0.62 * var(--mb-type-topbar-zoom, 1));
   /* Üst çubuk typography zoom (#topbar { zoom }) maskota yansımaz; aynı oranı elle uygula. */
   transform: translate(calc(-50% + var(--gm-wx, 0px)), calc(-50% + var(--gm-wy, 0px)))
-    scale(calc(var(--mascot-scale, 1) * 0.62 * var(--mb-type-topbar-zoom, 1)));
+    scale(calc(var(--mascot-scale, 1) * var(--mascot-dock)));
 }
 #sidebar.collapsed .sb-mascot-anchor {
   left: 50%;
@@ -1942,6 +1944,7 @@ body.mb-mascot-off .sb-mascot-anchor {
   transform: none;
 }
 .global-mascot.global-mascot--peek-chat .cust-empty-mascot {
+  --mascot-dock: 1;
   left: auto;
   top: auto;
   margin: 0;
@@ -1960,6 +1963,7 @@ body.mb-mascot-off .sb-mascot-anchor {
   transform: none;
 }
 .global-mascot.global-mascot--peek-notif .cust-empty-mascot {
+  --mascot-dock: 1;
   left: auto;
   top: auto;
   margin: 0;
@@ -1995,25 +1999,25 @@ body.mb-mascot-off .sb-mascot-anchor {
 @keyframes mascot-celebrate-bounce {
   0%, 100% {
     transform: translate(calc(-50% + var(--gm-wx, 0px)), calc(-50% + var(--gm-wy, 0px)))
-      scale(var(--mascot-scale, 1));
+      scale(calc(var(--mascot-scale, 1) * var(--mascot-dock, 1)));
   }
   25% {
-    transform: translate(calc(-50% + var(--gm-wx, 0px)), calc(-50% - 10px + var(--gm-wy, 0px)))
-      scale(calc(var(--mascot-scale, 1) * 1.1));
+    transform: translate(calc(-50% + var(--gm-wx, 0px)), calc(-50% - 10px * var(--mascot-dock, 1) + var(--gm-wy, 0px)))
+      scale(calc(var(--mascot-scale, 1) * var(--mascot-dock, 1) * 1.1));
   }
   60% {
     transform: translate(calc(-50% + var(--gm-wx, 0px)), calc(-50% + var(--gm-wy, 0px)))
-      scale(calc(var(--mascot-scale, 1) * 0.95));
+      scale(calc(var(--mascot-scale, 1) * var(--mascot-dock, 1) * 0.95));
   }
 }
 @keyframes mascot-sad-sway {
   0%, 100% {
     transform: translate(calc(-50% + var(--gm-wx, 0px)), calc(-50% + var(--gm-wy, 0px)))
-      scale(var(--mascot-scale, 1)) rotate(-3deg);
+      scale(calc(var(--mascot-scale, 1) * var(--mascot-dock, 1))) rotate(-3deg);
   }
   50% {
-    transform: translate(calc(-50% + var(--gm-wx, 0px)), calc(-50% + 3px + var(--gm-wy, 0px)))
-      scale(calc(var(--mascot-scale, 1) * 0.97)) rotate(3deg);
+    transform: translate(calc(-50% + var(--gm-wx, 0px)), calc(-50% + 3px * var(--mascot-dock, 1) + var(--gm-wy, 0px)))
+      scale(calc(var(--mascot-scale, 1) * var(--mascot-dock, 1) * 0.97)) rotate(3deg);
   }
 }
 .tb-icon-btn {

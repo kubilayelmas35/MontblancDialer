@@ -434,8 +434,13 @@ function _stopGlobalMascotWander() {
   const ax = _wanderCur.x;
   const ay = _wanderCur.y;
   if (gm && (Math.abs(ax) > 0.5 || Math.abs(ay) > 0.5)) {
-    const left = (parseFloat(String(gm.style.left || '0')) || 0) + ax;
-    const top = (parseFloat(String(gm.style.top || '0')) || 0) + ay;
+    const edge = 24;
+    const vw = window.innerWidth || 0;
+    const vh = window.innerHeight || 0;
+    let left = (parseFloat(String(gm.style.left || '0')) || 0) + ax;
+    let top = (parseFloat(String(gm.style.top || '0')) || 0) + ay;
+    if (vw > edge * 2) left = Math.max(edge, Math.min(vw - edge, left));
+    if (vh > edge * 2) top = Math.max(edge, Math.min(vh - edge, top));
     gm.style.left = `${left}px`;
     gm.style.top = `${top}px`;
     gm.classList.add('global-mascot--custom', 'global-mascot--placed');
@@ -812,8 +817,14 @@ function _syncGlobalMascotDockImpl() {
   const barBottom = document.getElementById('topbar')?.getBoundingClientRect().bottom || 54;
   const draggedDown = !!(custom && custom.y > barBottom + 12);
   if (draggedDown) {
-    gm.style.left = `${custom.x}px`;
-    gm.style.top = `${custom.y}px`;
+    // Kayıtlı konum başka bir pencere boyutundan gelmiş olabilir; ekran dışında kalmasın.
+    const edge = 24;
+    const vw = window.innerWidth || 0;
+    const vh = window.innerHeight || 0;
+    const cx = vw > edge * 2 ? Math.max(edge, Math.min(vw - edge, custom.x)) : custom.x;
+    const cy = vh > edge * 2 ? Math.max(barBottom + 12, Math.min(vh - edge, custom.y)) : custom.y;
+    gm.style.left = `${cx}px`;
+    gm.style.top = `${cy}px`;
     gm.classList.add('global-mascot--custom', 'global-mascot--placed');
     gm.classList.remove('global-mascot--dialer');
     gm.classList.add('global-mascot--topbar');
