@@ -1,6 +1,7 @@
 /* Telefon (≤720): liste kartları, katlanır filtreler, alt sekme çubuğu, güvenli alan. */
 
 .mb-tabbar { display: none; }
+.mb-callbar { display: none; }
 .mb-mfold-btn { display: none !important; }
 .mb-act--route, .mb-act--share { color: var(--accent); }
 
@@ -60,6 +61,64 @@
   .mb-tab-badge[hidden] { display: none; }
   body.has-mb-tabbar #toast { bottom: calc(70px + env(safe-area-inset-bottom, 0px)); right: 12px; }
   body.has-mb-tabbar .team-chat-root { bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
+
+  /* Görüşmede sabit çağrı çubuğu (dialer dışındaki sayfalarda) */
+  .mb-callbar:not([hidden]) {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    background: linear-gradient(90deg, #15803d, #16a34a);
+    color: #fff;
+    position: relative;
+    z-index: 211;
+  }
+  .mb-callbar.is-ringing { background: linear-gradient(90deg, #b45309, #d97706); }
+  .mb-cb-info {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: 800 14px/1.2 var(--font-base, inherit);
+    text-align: left;
+    padding: 0;
+  }
+  .mb-cb-dot { width: 9px; height: 9px; border-radius: 50%; background: #fff; flex: 0 0 auto; animation: mbCbPulse 1.2s ease-in-out infinite; }
+  .mb-cb-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mb-cb-time { font-family: var(--mono, monospace); font-variant-numeric: tabular-nums; opacity: .92; }
+  .mb-cb-btn {
+    width: 44px;
+    height: 44px;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    border: 0;
+    background: rgba(255, 255, 255, .18);
+    color: #fff;
+    font-size: 21px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .mb-cb-btn[hidden] { display: none; }
+  .mb-cb-btn.is-on { background: #fff; color: #15803d; }
+  .mb-cb-end { background: #dc2626; }
+  @keyframes mbCbPulse { 50% { opacity: .35; } }
+
+  /* Dialer: boştaki büyük panel telefonda küçük */
+  #page-dialer .dialer-main > #customer-card.customer-card--empty:not(:has(.cust-empty--ringing)):not(:has(.cust-empty--inbound-external)) {
+    flex: 0 0 auto !important;
+    height: 132px !important;
+    min-height: 132px !important;
+  }
+  #page-dialer .dialer-main:has(> #customer-card.customer-card--empty):not(:has(.cust-empty--ringing)):not(:has(.cust-empty--inbound-external)) {
+    flex: 0 0 auto !important;
+    height: auto !important;
+  }
 
   /* Katlanır filtre şeridi */
   .mb-mfold-btn { display: inline-flex !important; align-items: center; gap: 5px; }

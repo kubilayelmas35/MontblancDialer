@@ -265,6 +265,127 @@ function mbTabSync() {
   });
 }
 
+/* ── Görüşme: ekran açık, titreşim, kulaklık düğmesi, sabit çağrı çubuğu ── */
+let _mbWakeLock = null;
+let _mbKeepAwake = false;
+
+async function mbKeepAwake(on) {
+  _mbKeepAwake = !!on;
+  try { window.CallinAndroid?.keepScreenOn?.(_mbKeepAwake); } catch (_) {}
+  try { window.webkit?.messageHandlers?.callin?.postMessage({ type: 'keepAwake', on: _mbKeepAwake }); } catch (_) {}
+  if (!('wakeLock' in navigator)) return;
+  try {
+    if (_mbKeepAwake && !_mbWakeLock && document.visibilityState === 'visible') {
+      _mbWakeLock = await navigator.wakeLock.request('screen');
+      _mbWakeLock.addEventListener?.('release', () => { _mbWakeLock = null; });
+    } else if (!_mbKeepAwake && _mbWakeLock) {
+      const l = _mbWakeLock;
+      _mbWakeLock = null;
+      await l.release();
+    }
+  } catch (_) { _mbWakeLock = null; }
+}
+
+function mbBuzz(pattern) {
+  try {
+    if (window.CallinAndroid?.vibrate) { window.CallinAndroid.vibrate(JSON.stringify(pattern)); return; }
+    if (navigator.vibrate) navigator.vibrate(pattern);
+  } catch (_) {}
+}
+
+function mbHeadsetButton() {
+  if (typeof dialerStatus === 'undefined') return;
+  if (dialerStatus === 'on_call' || dialerStatus === 'calling') {
+    if (typeof hangup === 'function') hangup();
+    mbBuzz(60);
+  }
+}
+
+function _mbMediaSessionBind(active) {
+  const ms = navigator.mediaSession;
+  if (!ms?.setActionHandler) return;
+  const acts = ['pause', 'play', 'stop', 'hangup'];
+  acts.forEach((a) => {
+    try { ms.setActionHandler(a, active ? mbHeadsetButton : null); } catch (_) {}
+  });
+  try { ms.playbackState = active ? 'playing' : 'none'; } catch (_) {}
+}
+
+function _mbCallbarEnsure() {
+  let bar = document.getElementById('mb-callbar');
+  if (bar) return bar;
+  bar = document.createElement('div');
+  bar.id = 'mb-callbar';
+  bar.className = 'mb-callbar';
+  bar.hidden = true;
+  bar.innerHTML = `
+<button type="button" class="mb-cb-info" onclick="navigate('dialer')">
+<span class="mb-cb-dot"></span>
+<span class="mb-cb-name"></span>
+<span class="mb-cb-time">00:00</span>
+</button>
+<button type="button" class="mb-cb-btn mb-cb-mute" onclick="toggleMute()"><i class="ph ph-microphone"></i></button>
+<button type="button" class="mb-cb-btn mb-cb-spk" onclick="mbCallbarSpeaker()"><i class="ph ph-speaker-high"></i></button>
+<button type="button" class="mb-cb-btn mb-cb-end" onclick="hangup()"><i class="ph-fill ph-phone-disconnect"></i></button>`;
+  const tab = document.getElementById('mb-tabbar');
+  const app = document.getElementById('app');
+  if (tab) app.insertBefore(bar, tab);
+  else app?.appendChild(bar);
+  return bar;
+}
+
+function mbCallbarSpeaker() {
+  if (typeof mbMobilePickRoute !== 'function') return;
+  const spk = typeof mbMobileSpeakerOn === 'function' && mbMobileSpeakerOn();
+  mbMobilePickRoute(spk ? 'ear' : 'speaker');
+  mbCallbarPaint();
+}
+
+function _mbHasRouteBridge() {
+  return !!(window.CallinAndroid?.setCallRoute || window.webkit?.messageHandlers?.callin);
+}
+
+function mbCallbarPaint() {
+  const bar = document.getElementById('mb-callbar');
+  if (!bar) return;
+  const st = typeof dialerStatus === 'undefined' ? '' : dialerStatus;
+  const live = st === 'on_call' || st === 'calling';
+  const onDialer = document.getElementById('page-dialer')?.classList.contains('active');
+  bar.hidden = !live || !mbIsPhone() || !!onDialer;
+  document.body.classList.toggle('has-mb-callbar', !bar.hidden);
+  if (bar.hidden) return;
+  const c = typeof currentContact !== 'undefined' ? currentContact : null;
+  const name = c ? `${c.first_name || ''} ${c.last_name || ''}`.trim() || c.phone || '' : '';
+  bar.querySelector('.mb-cb-name').textContent = name || (st === 'calling' ? '…' : '');
+  const sec = typeof callSeconds !== 'undefined' ? Number(callSeconds) || 0 : 0;
+  bar.querySelector('.mb-cb-time').textContent = st === 'calling' ? '•••' : `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+  bar.classList.toggle('is-ringing', st === 'calling');
+  const muted = typeof isMuted !== 'undefined' && isMuted;
+  const mute = bar.querySelector('.mb-cb-mute');
+  mute.classList.toggle('is-on', !!muted);
+  mute.querySelector('i').className = muted ? 'ph ph-microphone-slash' : 'ph ph-microphone';
+  const spk = bar.querySelector('.mb-cb-spk');
+  spk.hidden = !_mbHasRouteBridge();
+  spk.classList.toggle('is-on', typeof mbMobileSpeakerOn === 'function' && mbMobileSpeakerOn());
+}
+
+let _mbCallbarTick = 0;
+function mbMobileCallState(s, prev) {
+  const live = s === 'on_call' || s === 'calling';
+  void mbKeepAwake(live);
+  _mbMediaSessionBind(live);
+  if (s === 'on_call' && prev !== 'on_call') mbBuzz([30, 40, 30]);
+  if (s === 'wrapping' && (prev === 'on_call' || prev === 'calling')) mbBuzz(70);
+  _mbCallbarEnsure();
+  mbCallbarPaint();
+  clearInterval(_mbCallbarTick);
+  if (live) _mbCallbarTick = setInterval(mbCallbarPaint, 500);
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && _mbKeepAwake) void mbKeepAwake(true);
+});
+
 function mbMobileInit() {
   mbMcardsBind();
   mbMfoldBind();
@@ -272,7 +393,7 @@ function mbMobileInit() {
   if (typeof nav === 'function' && !nav._mbTab) {
     const wrapped = function () {
       const r = nav.apply(this, arguments);
-      try { mbTabBuild(); mbTabSync(); } catch (_) {}
+      try { mbTabBuild(); mbTabSync(); mbCallbarPaint(); } catch (_) {}
       return r;
     };
     wrapped._mbTab = true;
