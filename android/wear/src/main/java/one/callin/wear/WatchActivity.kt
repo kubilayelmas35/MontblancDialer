@@ -114,6 +114,11 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener {
     override fun onResume() {
         super.onResume()
         scroll.requestFocus()
+        val demo = intent?.getStringExtra("demo")
+        if (!demo.isNullOrBlank() && (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            raw = demo
+            paint()
+        }
         Wearable.getDataClient(this).addListener(this)
         Wearable.getDataClient(this).dataItems.addOnSuccessListener { buffer ->
             try {
@@ -165,7 +170,8 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener {
             root.addView(muted(if (de) "Wartet auf das Telefon" else "Telefon bağlanınca hesap burada"))
             return
         }
-        root.addView(nav(floor))
+        val home = page != "appts" && page != "news" && page != "camps" && !(floor && page == "settings")
+        if (!home) root.addView(nav(floor))
         when (page) {
             "appts" -> paintAppts(data)
             "news" -> paintNews(data)
@@ -173,13 +179,15 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener {
             "settings" -> if (floor) paintSettings(data) else paintHome(data, false)
             else -> paintHome(data, floor)
         }
+        if (home) root.addView(nav(floor))
         root.addView(freshness(data.optLong("at")))
         scroll.post { curveEdges() }
     }
 
     private fun freshness(at: Long): TextView {
         val txt = if (at <= 0L) "" else {
-            val ago = DateUtils.getRelativeTimeSpanString(at, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
+            val now = System.currentTimeMillis()
+            val ago = DateUtils.getRelativeTimeSpanString(minOf(at, now), now, DateUtils.MINUTE_IN_MILLIS).toString()
             if (de) "Aktualisiert $ago" else "Güncellendi: $ago"
         }
         val stale = at > 0L && System.currentTimeMillis() - at > 5 * 60_000L
@@ -350,10 +358,19 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener {
             gravity = Gravity.CENTER_HORIZONTAL
             layoutParams = wide().apply { topMargin = dp(6) }
         }
-        items.chunked(3).forEach { group ->
+        items.chunked(2).forEach { group ->
             val line = row()
             group.forEach { (title, key) ->
-                line.addView(chip(title, page == key) { go(key) })
+                line.addView(chip(title, page == key) { go(key) }.apply {
+                    setPadding(dp(6), dp(7), dp(6), dp(7))
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                        marginStart = dp(3)
+                        marginEnd = dp(3)
+                    }
+                })
+            }
+            if (group.size == 1) {
+                line.setPadding(wrapInset(), 0, wrapInset(), 0)
             }
             wrap.addView(line)
         }
@@ -601,6 +618,8 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener {
     private fun muted(text: String): TextView {
         return centerText(text, 13f, MUTED, false).apply { setPadding(0, dp(12), 0, 0) }
     }
+
+    private fun wrapInset(): Int = resources.displayMetrics.widthPixels / 5
 
     private fun row(): LinearLayout {
         return LinearLayout(this).apply {
