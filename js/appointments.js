@@ -720,6 +720,8 @@ async function paintTakvimWeekCustomer() {
     sel.innerHTML = html;
     if ([...sel.options].some((o) => o.value === selected)) sel.value = selected;
     else if (prev && [...sel.options].some((o) => o.value === prev)) sel.value = prev;
+    sel.disabled = !rows.length;
+    sel.title = sel.options[sel.selectedIndex]?.text || '';
   });
 }
 
@@ -732,6 +734,7 @@ async function takvimWeekCustomerChange(value) {
   ['takvim-week-customer', 'takvim-week-customer-ov'].forEach((id) => {
     const sel = document.getElementById(id);
     if (sel && [...sel.options].some((o) => o.value === pick)) sel.value = pick;
+    if (sel) sel.title = sel.options[sel.selectedIndex]?.text || '';
   });
   try {
     const rows = await sb(`campaigns?id=eq.${takvimCampId}&select=settings`);
@@ -873,6 +876,7 @@ async function loadTakvimPage() {
   _takvimHoldWeek = false;
   takvimDate = takvimDateForOpenWeek(takvimBerlinDate());
   renderTakvimGrid();
+  syncTakvimViewButtonStyles();
   if (takvimCampId) loadTakvimSlots();
   else if (isAdmin) {
     takvimCampId = TAKVIM_ALL;
@@ -1070,6 +1074,7 @@ async function loadTakvimSlotsNow() {
     takvimClosedDays = {};
     takvimSlots.filter(s=>s.gun_kapali).forEach(s=>{ takvimClosedDays[s.tarih]=true; });
     renderTakvimGrid();
+    takvimPaintEmptyHint(all);
     renderTakvimFailed();
     requestAnimationFrame(() => {
       takvimApplyWeekRowHeights();
@@ -1080,6 +1085,25 @@ async function loadTakvimSlotsNow() {
     if (typeof jmPaintJobCalBar === 'function' && typeof jmJobPickOn === 'function' && jmJobPickOn()) jmPaintJobCalBar();
     if (!all && typeof mbAiTouchCampHealth === 'function') mbAiTouchCampHealth(takvimCampId);
   } catch(e) { toast('Takvim hatası: '+e.message,'err'); }
+}
+
+function takvimPaintEmptyHint(all) {
+  const host = takvimGridEl()?.parentElement;
+  if (!host) return;
+  let hint = host.querySelector(':scope > .takvim-empty-hint');
+  const empty = !(takvimSlots || []).some((s) => !s.gun_kapali);
+  if (!empty) {
+    hint?.remove();
+    return;
+  }
+  if (!hint) {
+    hint = document.createElement('div');
+    hint.className = 'takvim-empty-hint';
+    hint.setAttribute('role', 'status');
+    host.appendChild(hint);
+  }
+  const key = all ? 'cal.empty.all' : (mbIsFirmAdmin() ? 'cal.empty.admin' : 'cal.empty.agent');
+  hint.textContent = t(key);
 }
 
 function takvimApplyWeekRowHeights() {

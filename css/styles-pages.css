@@ -745,6 +745,30 @@ min-height: 0;
   min-width: 100px;
   text-align: center;
 }
+.takvim-empty-hint {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  max-width: min(420px, calc(100% - 32px));
+  padding: 10px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-2);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .08);
+  color: var(--text-2);
+  font-size: 12.5px;
+  line-height: 1.45;
+  text-align: center;
+  pointer-events: none;
+  z-index: 3;
+}
+#takvim-camp-select-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
 #takvim-camp-select,
 #takvim-camp-select-ov {
   font-size: 12px;
