@@ -256,6 +256,14 @@ function agentColDefs() {
   ];
 }
 
+const AGENT_AV_COLORS = ['#7c3aed', '#2563eb', '#0d9488', '#d97706', '#db2777', '#4f46e5', '#059669', '#0891b2'];
+function agentAvatarColor(user) {
+  const s = String(user?.id || user?.name || '');
+  let h = 0;
+  for (let i = 0; i < s.length; i += 1) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return AGENT_AV_COLORS[h % AGENT_AV_COLORS.length];
+}
+
 function agentCardMarkup(user) {
   const text = agentRowText(user);
   const status = agentLiveStatus(_agentSessById[user.id]);
@@ -263,19 +271,18 @@ function agentCardMarkup(user) {
   const camps = text.camps || t('agent.no_campaign');
   const initial = String(user.name || '?').charAt(0);
   return `<div class="agent-card-item${user.is_active === false ? ' is-off' : ''}" style="position:relative;cursor:pointer;" onclick="if (event.target.closest('button')) return; openEditAgentModal('${user.id}')">
-<div class="agent-av-lg" style="background:${user.is_active === false ? 'var(--text-3)' : 'var(--accent)'};">${agentEsc(initial)}</div>
+<div class="agent-av-lg" style="background:${user.is_active === false ? 'var(--text-3)' : agentAvatarColor(user)};">${agentEsc(initial)}</div>
 <div class="agent-info-lg" style="flex:1;">
 <div class="name">${agentEsc(user.name || '')}</div>
 <div style="font-size:11px;color:var(--text-3);">${agentEsc(user.email || '')}${user.sip_extension ? ` · ${agentEsc(t('agent.ext'))} ${agentEsc(user.sip_extension)}` : ''}</div>
 <button type="button" class="agent-camps-hit" title="${agentEsc(t('agent.camp.title'))}" onclick="event.stopPropagation();openAgentCampaigns('${user.id}')">${agentEsc(camps)}</button>
 <div class="agent-today" title="${agentEsc(t('agent.today.hint'))}">${agentEsc(agentTodayLine(user))}</div>
-<button type="button" class="btn btn-ghost btn-sm" style="margin-top:6px;" onclick="event.stopPropagation();openAgentCampaigns('${user.id}')">${agentEsc(t('agent.campaigns'))}</button>
+<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;"><button type="button" class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openAgentCampaigns('${user.id}')">${agentEsc(t('agent.campaigns'))}</button>${typeof mbIsFirmAdmin === 'function' && mbIsFirmAdmin() ? `<button type="button" class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openPayCategoryMonths('${user.id}')">${agentEsc(t('muh.cat.col'))}</button>` : ''}</div>
 ${user.role === 'qc' ? `<div class="agent-qc-scope">${agentEsc(t('qc.scope.short'))}: ${agentEsc(typeof qcAgentScopeLabel === 'function' ? qcAgentScopeLabel(user) : '')}</div>` : ''}
 </div>
 <div class="agent-card-side">
 <span style="font-size:10px;padding:2px 7px;border-radius:10px;background:var(--accent-soft);color:var(--accent);font-weight:700;">${agentEsc(text.role)}</span>
-${typeof agentPayCatName === 'function' && agentPayCatName(user) ? `<div style="font-size:10px;color:var(--text-3);">${agentEsc(agentPayCatName(user))}</div>` : ''}
-${typeof mbIsFirmAdmin === 'function' && mbIsFirmAdmin() ? `<button type="button" class="btn btn-ghost btn-sm" style="margin-top:4px;" onclick="event.stopPropagation();openPayCategoryMonths('${user.id}')">${agentEsc(t('muh.cat.col'))}</button>` : ''}
+${typeof agentPayCatName === 'function' && agentPayCatName(user) ? `<div style="font-size:10px;color:var(--text-3);">${agentEsc(t('muh.cat.col'))}: ${agentEsc(agentPayCatName(user))}</div>` : ''}
 <div style="display:flex;align-items:center;gap:4px;font-size:11px;color:${color};">
 <div style="width:7px;height:7px;border-radius:50%;background:${color};"></div>
 ${agentEsc(text.status)}
@@ -299,7 +306,7 @@ function agentRowsBody() {
     const cells = {
       name: `<td><span class="camp-row-name" title="${agentEsc(u.name || '')}">${agentEsc(u.name || '')}</span>${u.role === 'qc' ? `<div class="agent-qc-scope">${agentEsc(t('qc.scope.short'))}: ${agentEsc(typeof qcAgentScopeLabel === 'function' ? qcAgentScopeLabel(u) : '')}</div>` : ''}</td>`,
       email: `<td>${agentEsc(u.email || '')}</td>`,
-      role: `<td>${agentEsc(text.role)}${typeof agentPayCatName === 'function' && agentPayCatName(u) ? `<div style="font-size:10px;color:var(--text-3);">${agentEsc(agentPayCatName(u))}</div>` : ''}</td>`,
+      role: `<td>${agentEsc(text.role)}${typeof agentPayCatName === 'function' && agentPayCatName(u) ? `<div style="font-size:10px;color:var(--text-3);">${agentEsc(t('muh.cat.col'))}: ${agentEsc(agentPayCatName(u))}</div>` : ''}</td>`,
       status: `<td style="color:${color};">${agentEsc(text.status)}</td>`,
       camps: `<td class="agent-camps-cell" title="${agentEsc(t('agent.camp.title'))}" onclick="event.stopPropagation();openAgentCampaigns('${u.id}')">${agentEsc(camps)}</td>`,
       calls: `<td class="num" title="${agentEsc(t('agent.today.hint'))}">${agentEsc(text.calls)}</td>`,

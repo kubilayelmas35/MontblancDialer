@@ -628,7 +628,7 @@ function campRowsBody() {
 <button type="button" class="icon-btn" title="${esc(campT('camp.delete', 'Sil'))}" aria-label="${esc(campT('camp.delete', 'Sil'))}" style="border-color:var(--red);color:var(--red);" onclick="deleteCampaign('${c.id}')"><i class="ph ph-trash"></i></button>
 </div></td>`,
     };
-    return `<tr class="camp-row${sel}${empty ? ' is-empty' : ''}" data-camp-id="${esc(c.id)}" onclick="openCampDetail('${c.id}')">${defs.map((col) => cells[col.key] || '').join('')}</tr>`;
+    return `<tr class="camp-row${sel}${empty ? ' is-empty' : ''}" data-camp-id="${esc(c.id)}"${empty ? ' title="' + esc(campT('camp.row.empty', 'Aranacak numara kalmadı')) + '"' : ''} onclick="openCampDetail('${c.id}')">${defs.map((col) => cells[col.key] || '').join('')}</tr>`;
   }).join('');
 }
 

@@ -458,6 +458,7 @@ function callinDeskAbHtml() {
       const sb = byStaff[b.id] || { dialed: 0, appt: 0 };
       const ra = sa.dialed ? Math.round((sa.appt / sa.dialed) * 100) : 0;
       const rb = sb.dialed ? Math.round((sb.appt / sb.dialed) * 100) : 0;
+      if (!sa.dialed && !sb.dialed) return;
       pairs.push({ a, b, sa, sb, ra, rb });
     });
   });

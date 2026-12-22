@@ -752,17 +752,18 @@ html[data-theme="dark"] .kub-day.active{
           <div class="d-flex justify-content-between"><small>1 km</small><small id="radiusValue">10 km</small><small>250 km</small></div>
         </div>
       </div>
+      <div style="font-size:.66rem;color:#888;margin:2px 0 3px;" id="dirHint">Oklar: aramayı o yöndeki kenara kaydırır · Pfeile: Suche zum Rand verschieben</div>
       <div class="search-dir-row">
         <div class="search-dir-col">
-          <button type="button" class="search-dir-btn" id="dirUp" title="Kuzey kenarı" onclick="setSearchDir('up')"><i class="fas fa-arrow-up"></i></button>
-          <button type="button" class="search-dir-btn" id="dirLeft" title="Batı kenarı" onclick="setSearchDir('left')"><i class="fas fa-arrow-left"></i></button>
+          <button type="button" class="search-dir-btn" id="dirUp" title="Kuzey kenarı / Nordrand" aria-label="Kuzey kenarı / Nordrand" onclick="setSearchDir('up')"><i class="fas fa-arrow-up"></i></button>
+          <button type="button" class="search-dir-btn" id="dirLeft" title="Batı kenarı / Westrand" aria-label="Batı kenarı / Westrand" onclick="setSearchDir('left')"><i class="fas fa-arrow-left"></i></button>
         </div>
         <button class="btn btn-primary btn-sm search-main-btn" id="searchBtn" onclick="searchLocation()">
           <i class="fas fa-search"></i> <span id="searchButtonText">Suchen</span>
         </button>
         <div class="search-dir-col">
-          <button type="button" class="search-dir-btn" id="dirDown" title="Güney kenarı" onclick="setSearchDir('down')"><i class="fas fa-arrow-down"></i></button>
-          <button type="button" class="search-dir-btn" id="dirRight" title="Doğu kenarı" onclick="setSearchDir('right')"><i class="fas fa-arrow-right"></i></button>
+          <button type="button" class="search-dir-btn" id="dirDown" title="Güney kenarı / Südrand" aria-label="Güney kenarı / Südrand" onclick="setSearchDir('down')"><i class="fas fa-arrow-down"></i></button>
+          <button type="button" class="search-dir-btn" id="dirRight" title="Doğu kenarı / Ostrand" aria-label="Doğu kenarı / Ostrand" onclick="setSearchDir('right')"><i class="fas fa-arrow-right"></i></button>
         </div>
       </div>
       <div id="searchDirHint" style="font-size:.65rem;color:#888;text-align:center;margin-top:4px;display:none;"></div>
@@ -1083,15 +1084,15 @@ html[data-theme="dark"] .kub-day.active{
   <div id="resultsFooter">
     <div style="font-size:.68rem;color:#888;margin-bottom:3px;" id="globalDlLabel">Tümünü dışa aktar</div>
     <div class="download-btns">
-      <button class="btn btn-success btn-download" onclick="downloadExcel()"><i class="fas fa-file-excel"></i> Excel</button>
-      <button class="btn btn-info btn-download" onclick="downloadCSV()"><i class="fas fa-file-csv"></i> CSV</button>
-      <button class="btn btn-danger btn-download" onclick="downloadPDF()"><i class="fas fa-file-pdf"></i> PDF</button>
-      <button class="btn btn-secondary btn-download" onclick="clearResults()"><i class="fas fa-trash"></i> <span id="clearButton">Temizle</span></button>
+      <button class="btn btn-outline-secondary btn-download" onclick="downloadExcel()"><i class="fas fa-file-excel" style="color:#198754"></i> Excel</button>
+      <button class="btn btn-outline-secondary btn-download" onclick="downloadCSV()"><i class="fas fa-file-csv" style="color:#0d6efd"></i> CSV</button>
+      <button class="btn btn-outline-secondary btn-download" onclick="downloadPDF()"><i class="fas fa-file-pdf" style="color:#dc3545"></i> PDF</button>
+      <button class="btn btn-outline-secondary btn-download" style="opacity:.75" onclick="clearResults()" title="Sonuçları temizle / Ergebnisse löschen"><i class="fas fa-trash"></i> <span id="clearButton">Temizle</span></button>
     </div>
     <div class="d-flex gap-1 mt-2 flex-wrap">
       <button class="btn btn-outline-success btn-download-all flex-fill" id="allDatenBtn" onclick="downloadAllDaten()"><i class="fas fa-database"></i> <span id="allDatenBtnText">Tümünü aktar</span></button>
-      <button class="btn btn-download-all flex-fill" id="allLeadsBtn" style="background:linear-gradient(135deg,#e67e22,#f39c12);color:white;border:none;" onclick="downloadAllLeads()"><i class="fas fa-users"></i> <span id="allLeadsBtnText">Leadleri aktar</span></button>
-      <button class="btn btn-download-all flex-fill" id="bulkAnalyseBtn" style="background:linear-gradient(135deg,#1a1a2e,#4e54c8);color:white;border:none;" onclick="startBulkAnalyse()"><i class="fas fa-chart-bar"></i> <span id="bulkAnalyseBtnText">Tümünü Analiz Et</span></button>
+      <button class="btn btn-download-all flex-fill" id="allLeadsBtn" style="background:#fff;color:#b45309;border:1px solid #e0b27a;" onclick="downloadAllLeads()"><i class="fas fa-users"></i> <span id="allLeadsBtnText">Leadleri aktar</span></button>
+      <button class="btn btn-download-all flex-fill" id="bulkAnalyseBtn" style="background:#4e54c8;color:white;border:none;" onclick="startBulkAnalyse()"><i class="fas fa-chart-bar"></i> <span id="bulkAnalyseBtnText">Tümünü Analiz Et</span></button>
     </div>
     <div id="allDlProgress"></div>
   </div>

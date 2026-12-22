@@ -1949,3 +1949,23 @@ button.firm-bal:hover { border-color: var(--green); }
 .meet-invite-card p { margin: 0; font-size: 13px; color: var(--text-2, #3d4d5c); }
 .meet-invite-actions { display: flex; gap: 8px; margin-top: 6px; }
 #callin-page-logo.is-live .tb-logo-mark { animation: dialer-nav-blink 1s ease-in-out infinite; }
+
+/* Callin başlığı: büyük logo rozeti yerine sayfa başlığı + küçük işaret */
+.callin-title-row { display:flex; align-items:center; gap:14px; flex-wrap:nowrap; }
+.callin-title-row .callin-page-logo .tb-logo-name,
+#callin-page-logo.tb-logo .tb-logo-name { display:none !important; }
+.callin-title-row .callin-page-logo .tb-logo-inner,
+#callin-page-logo.tb-logo .tb-logo-inner { padding:8px; gap:0; }
+.callin-title-txt { min-width:0; }
+.callin-title-txt .page-title { margin:0; }
+.callin-desk-grid { align-items: start; }
+
+/* Geniş tablolar: sağda/solda kaydırma gölgesi (kesik sütun belli olsun) */
+.camp-rows-wrap {
+  background:
+    linear-gradient(to right, var(--bg-2) 30%, rgba(255,255,255,0)) left center / 28px 100% no-repeat local,
+    linear-gradient(to left, var(--bg-2) 30%, rgba(255,255,255,0)) right center / 28px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgba(15,23,42,.18), rgba(0,0,0,0)) left center / 10px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgba(15,23,42,.18), rgba(0,0,0,0)) right center / 10px 100% no-repeat scroll,
+    var(--bg-2);
+}
