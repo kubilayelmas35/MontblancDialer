@@ -255,7 +255,7 @@ const _NAVIGATE_LOADERS = {
     _mbPageFn('loadIncomingCallsSettingsPage')?.();
     _mbPageFn('loadAppointmentResultsSettings')?.();
     _mbPageFn('loadQcScopeSettings')?.();
-    setTimeout(() => _mbPageFn('initSettingsTabs')?.(window.__settingsTab || 'general'), 0);
+    setTimeout(() => _mbPageFn('initSettingsTabs')?.(window.__settingsTab || mbSettingsLastTab() || 'general'), 0);
     _mbPageFn('loadMesaiSettings')?.();
     _mbPageFn('loadCallHoursSettings')?.();
     _mbPageFn('loadGoalSettingsForm')?.();
@@ -396,7 +396,8 @@ function initSettingsTabs(preferTab) {
     ? (personal.includes(preferTab) ? preferTab : 'general')
     : (preferTab || 'general');
   window.__settingsTab = '';
-  setSettingsTab(tab);
+  const tabBtn = document.querySelector(`#settings-tabs .settings-tab-btn[data-tab="${tab}"]`);
+  setSettingsTab(tabBtn && tabBtn.style.display !== 'none' ? tab : 'general');
   if (tab === 'notifications' && typeof opsEnsureNotifFirmForm === 'function') opsEnsureNotifFirmForm();
 }
 
@@ -475,7 +476,119 @@ function setSettingsTab(tabId) {
     nav.scrollLeft += activeBtn.getBoundingClientRect().left - nav.getBoundingClientRect().left - 12;
   }
   if (tabId === 'lines' && typeof mbLoadLineFirms === 'function') mbLoadLineFirms();
+  if (tabId === 'mesai' && typeof loadMesaiPlanCard === 'function') loadMesaiPlanCard();
   mbRenderSettingsJump(tabId);
+  try { localStorage.setItem(mbSettingsTabKey(), tabId); } catch (e) {}
+}
+
+function mbSettingsTabKey() {
+  return `mb_settings_tab_${currentUser?.id || ''}`;
+}
+
+function mbSettingsLastTab() {
+  try { return localStorage.getItem(mbSettingsTabKey()) || ''; } catch (e) { return ''; }
+}
+
+let _settingsFindHits = [];
+let _settingsFindPick = 0;
+
+function _settingsHiddenInCard(el, card) {
+  for (let node = el; node && node !== card; node = node.parentElement) {
+    if (node.classList.contains('ops-subpane')) {
+      const subBtn = card.querySelector(`.ops-subnav button[data-sub="${node.dataset.sub}"]`);
+      if (subBtn && getComputedStyle(subBtn).display === 'none') return true;
+      continue;
+    }
+    if (node.hidden || getComputedStyle(node).display === 'none') return true;
+  }
+  return false;
+}
+
+function mbSettingsFind(raw) {
+  const list = document.getElementById('settings-find-list');
+  const page = document.getElementById('page-settings');
+  if (!list || !page) return;
+  const loc = typeof currentLang !== 'undefined' && currentLang === 'de' ? 'de-DE' : 'tr-TR';
+  const norm = (s) => String(s || '').toLocaleLowerCase(loc).replace(/\s+/g, ' ').trim();
+  const q = norm(raw);
+  _settingsFindHits = [];
+  _settingsFindPick = 0;
+  if (q.length < 2) {
+    list.hidden = true;
+    list.innerHTML = '';
+    return;
+  }
+  const tabs = {};
+  page.querySelectorAll('#settings-tabs .settings-tab-btn').forEach((btn) => {
+    if (btn.style.display === 'none' || btn.closest('.settings-nav-group')?.hidden) return;
+    tabs[btn.dataset.tab] = btn.querySelector('.settings-nav-txt b')?.textContent?.trim() || btn.textContent.trim();
+  });
+  const seen = new Set();
+  page.querySelectorAll('.settings-layout > .card').forEach((card) => {
+    const tab = card.dataset.settingsGroup || 'operations';
+    if (!tabs[tab] || card.style.display === 'none') return;
+    const targets = [];
+    const title = card.querySelector('.card-title')?.textContent?.trim();
+    if (title) targets.push({ el: card, text: title });
+    card.querySelectorAll('.form-label, label b').forEach((label) => {
+      const text = label.textContent.trim();
+      const el = label.closest('.form-row') || label.closest('label') || label;
+      if (text && !_settingsHiddenInCard(el, card)) targets.push({ el, text });
+    });
+    targets.forEach((hit) => {
+      const key = `${tab}|${norm(hit.text)}`;
+      if (_settingsFindHits.length >= 12 || seen.has(key) || !norm(hit.text).includes(q)) return;
+      seen.add(key);
+      _settingsFindHits.push({ ...hit, tab, tabName: tabs[tab] });
+    });
+  });
+  if (!_settingsFindHits.length) {
+    list.innerHTML = `<div class="settings-find-empty">${_uiEsc(t('settings.find.none'))}</div>`;
+    list.hidden = false;
+    return;
+  }
+  list.innerHTML = _settingsFindHits.map((hit, i) => `<button type="button" role="option" class="${i === 0 ? 'is-on' : ''}" onmousedown="event.preventDefault()" onclick="mbSettingsFindGo(${i})"><span class="settings-find-tab">${_uiEsc(hit.tabName)}</span><span>${_uiEsc(hit.text)}</span></button>`).join('');
+  list.hidden = false;
+}
+
+function mbSettingsFindKey(event) {
+  const list = document.getElementById('settings-find-list');
+  if (event.key === 'Escape') {
+    event.target.value = '';
+    mbSettingsFind('');
+    return;
+  }
+  if (!_settingsFindHits.length || !list) return;
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    const step = event.key === 'ArrowDown' ? 1 : -1;
+    _settingsFindPick = (_settingsFindPick + step + _settingsFindHits.length) % _settingsFindHits.length;
+    list.querySelectorAll('button').forEach((btn, i) => btn.classList.toggle('is-on', i === _settingsFindPick));
+    list.querySelectorAll('button')[_settingsFindPick]?.scrollIntoView({ block: 'nearest' });
+  } else if (event.key === 'Enter') {
+    event.preventDefault();
+    mbSettingsFindGo(_settingsFindPick);
+  }
+}
+
+function mbSettingsFindGo(index) {
+  const hit = _settingsFindHits[index];
+  if (!hit) return;
+  const input = document.getElementById('settings-find');
+  if (input) input.value = '';
+  mbSettingsFind('');
+  const tabBtn = document.querySelector(`#settings-tabs .settings-tab-btn[data-tab="${hit.tab}"]`);
+  if (tabBtn) tabBtn.click();
+  else setSettingsTab(hit.tab);
+  const pane = hit.el.closest('.ops-subpane');
+  if (pane?.hidden && typeof opsNotifSub === 'function') opsNotifSub(pane.dataset.sub);
+  requestAnimationFrame(() => {
+    hit.el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    hit.el.classList.remove('settings-find-hit');
+    void hit.el.offsetWidth;
+    hit.el.classList.add('settings-find-hit');
+    setTimeout(() => hit.el.classList.remove('settings-find-hit'), 1800);
+  });
 }
 
 function mbRenderSettingsJump(tabId) {

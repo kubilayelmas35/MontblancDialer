@@ -3680,7 +3680,7 @@ Firma Ekle
 <button type="button" class="settings-tab-btn" data-tab="quality" onclick="setSettingsTab('quality'); if (typeof loadAppointmentResultsSettings==='function') loadAppointmentResultsSettings(); if (typeof loadQcScopeSettings==='function') loadQcScopeSettings();"><i class="ph ph-seal-check" aria-hidden="true"></i><span class="settings-nav-txt"><b data-tr="Kalite kontrol" data-de="Qualitätskontrolle">Kalite kontrol</b><small data-tr="Sonuçlar, renkler, müşteriler" data-de="Ergebnisse, Farben, Kunden">Sonuçlar, renkler, müşteriler</small></span></button>
 <button type="button" class="settings-tab-btn" data-tab="takvim" onclick="loadTakvimSettingsTab()"><i class="ph ph-calendar-blank" aria-hidden="true"></i><span class="settings-nav-txt"><b data-tr="Takvim" data-de="Kalender">Takvim</b><small data-tr="Günler, saatler, slot" data-de="Tage, Zeiten, Slots">Günler, saatler, slot</small></span></button>
 <button type="button" class="settings-tab-btn" data-tab="operations" onclick="setSettingsTab('operations')"><i class="ph ph-target" aria-hidden="true"></i><span class="settings-nav-txt"><b data-tr="Hedefler" data-de="Ziele">Hedefler</b><small data-tr="Günlük, haftalık, aylık" data-de="Täglich, wöchentlich, monatlich">Günlük, haftalık, aylık</small></span></button>
-<button type="button" class="settings-tab-btn" data-tab="mesai" onclick="setSettingsTab('mesai'); if (typeof loadMesaiPlanCard==='function') loadMesaiPlanCard();"><i class="ph ph-clock" aria-hidden="true"></i><span class="settings-nav-txt"><b data-tr="Mesai" data-de="Schicht">Mesai</b><small data-tr="Çalışma saati ve molalar" data-de="Arbeitszeit und Pausen">Çalışma saati ve molalar</small></span></button>
+<button type="button" class="settings-tab-btn" data-tab="mesai" onclick="setSettingsTab('mesai')"><i class="ph ph-clock" aria-hidden="true"></i><span class="settings-nav-txt"><b data-tr="Mesai" data-de="Schicht">Mesai</b><small data-tr="Çalışma saati ve molalar" data-de="Arbeitszeit und Pausen">Çalışma saati ve molalar</small></span></button>
 <button type="button" class="settings-tab-btn" data-tab="field" onclick="setSettingsTab('field')"><i class="ph ph-map-pin" aria-hidden="true"></i><span class="settings-nav-txt"><b data-tr="Saha" data-de="Außendienst">Saha</b><small data-tr="Sonuçlar, belgeler, sorular" data-de="Ergebnisse, Dokumente, Fragen">Sonuçlar, belgeler, sorular</small></span></button>
 </div>
 <div class="settings-nav-group">
@@ -3692,6 +3692,11 @@ Firma Ekle
 </div>
 </nav>
 <div class="settings-main">
+<div class="settings-find">
+<i class="ph ph-magnifying-glass" aria-hidden="true"></i>
+<input type="search" class="form-input" id="settings-find" autocomplete="off" placeholder="Ayar ara… (ör. zil sesi, mola, hedef)" data-tr="Ayar ara… (ör. zil sesi, mola, hedef)" data-de="Einstellung suchen… (z. B. Klingelton, Pause, Ziel)" aria-label="Ayar ara" data-tr-aria="Ayar ara" data-de-aria="Einstellung suchen" oninput="mbSettingsFind(this.value)" onkeydown="mbSettingsFindKey(event)" onblur="setTimeout(() => mbSettingsFind(''), 180)">
+<div class="settings-find-list" id="settings-find-list" role="listbox" hidden></div>
+</div>
 <div class="settings-jump" id="settings-jump" hidden></div>
 <div class="settings-layout">
 <div class="card settings-card-wide" id="notif-settings-card">

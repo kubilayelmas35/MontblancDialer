@@ -115,6 +115,66 @@ SETTINGS PAGE
   cursor: pointer;
 }
 #page-settings .settings-jump button:hover { border-color: var(--accent); color: var(--accent); }
+#page-settings .settings-find {
+  position: relative;
+  max-width: 440px;
+  margin-bottom: 12px;
+}
+#page-settings .settings-find > i {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-3);
+  pointer-events: none;
+}
+#page-settings .settings-find .form-input { width: 100%; padding-left: 32px; }
+#page-settings .settings-find-list {
+  position: absolute;
+  z-index: 30;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  max-height: 320px;
+  overflow: auto;
+  padding: 4px;
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .18);
+}
+#page-settings .settings-find-list[hidden] { display: none; }
+#page-settings .settings-find-list button {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+#page-settings .settings-find-list button:hover,
+#page-settings .settings-find-list button.is-on { background: var(--bg-3); }
+#page-settings .settings-find-tab {
+  flex: none;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .3px;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+#page-settings .settings-find-empty { padding: 8px 10px; font-size: 12px; color: var(--text-3); }
+#page-settings .settings-find-hit {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 8px;
+}
 
 /* Geniş ekran: birden fazla kart yan yana; uzun formlar 2 sütun */
 #page-settings .settings-form-stack {
