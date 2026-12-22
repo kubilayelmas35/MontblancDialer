@@ -7395,7 +7395,9 @@ function mbDe(msg) {
 function t(key) {
   const lang = (typeof currentLang !== 'undefined' && currentLang === 'de') ? 'de' : 'tr';
   const row = MB_I18N[lang] || MB_I18N.tr;
-  return (row && row[key] !== undefined) ? row[key] : (MB_I18N.tr[key] !== undefined ? MB_I18N.tr[key] : key);
+  if (row && row[key] !== undefined) return row[key];
+  const other = lang === 'de' ? MB_I18N.tr : MB_I18N.de;
+  return (other && other[key] !== undefined) ? other[key] : key;
 }
 
 /**
@@ -7417,8 +7419,9 @@ function tReplace(template, vars) {
 /** TR + DE strings for the same key (for data-tr / data-de when applyLang runs). */
 function tPair(key) {
   const k = String(key || '');
-  const tr = MB_I18N.tr && MB_I18N.tr[k] !== undefined ? MB_I18N.tr[k] : k;
-  const de = MB_I18N.de && MB_I18N.de[k] !== undefined ? MB_I18N.de[k] : tr;
+  const deRaw = MB_I18N.de && MB_I18N.de[k] !== undefined ? MB_I18N.de[k] : undefined;
+  const tr = MB_I18N.tr && MB_I18N.tr[k] !== undefined ? MB_I18N.tr[k] : (deRaw !== undefined ? deRaw : k);
+  const de = deRaw !== undefined ? deRaw : tr;
   return { tr, de };
 }
 

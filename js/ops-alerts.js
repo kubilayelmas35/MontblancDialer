@@ -1068,7 +1068,7 @@ async function opsFillResultRows() {
     box.checked = entry.on;
     const text = document.createElement('span');
     const title = document.createElement('b');
-    title.textContent = r.label || key;
+    title.textContent = (typeof mbResultLabel === 'function' ? mbResultLabel(key, r.label, r.label_de) : r.label) || key;
     const hint = document.createElement('small');
     hint.textContent = opsSay('opsx.result.hint', 'Bu sonuç girilince kart ve ses.');
     text.append(title, hint);
@@ -1845,10 +1845,11 @@ function opsWhenFromSlot(tarih, saat) {
 function opsResultLabel(key) {
   const norm = String(key || '').toLowerCase();
   const deMap = { basarili: 'Erfolgreich', basarisiz: 'Nicht erfolgreich', beklemede: 'Wartend', ulasilamadi: 'Nicht erreicht', iptal: 'Storniert', qc_bekleniyor: 'QC ausstehend' };
-  if (opsDe() && deMap[norm]) return deMap[norm];
   const list = window._apptResultsByFirm?.[opsFirmId()] || [];
   const hit = list.find((r) => String(r.key) === norm);
-  if (hit?.label || hit?.label_de) return typeof mbResultLabel === 'function' ? mbResultLabel(hit.key, hit.label, hit.label_de) : hit.label;
+  if ((hit?.label || hit?.label_de) && typeof mbResultLabel === 'function') return mbResultLabel(hit.key, hit.label, hit.label_de);
+  if (opsDe() && deMap[norm]) return deMap[norm];
+  if (hit?.label || hit?.label_de) return hit.label || hit.label_de;
   const map = { basarili: 'Başarılı', basarisiz: 'Başarısız', beklemede: 'Beklemede', ulasilamadi: 'Ulaşılamadı', iptal: 'İptal', qc_bekleniyor: 'QC bekleniyor' };
   return map[norm] || String(key || '').trim() || (opsDe() ? 'Ergebnis' : 'sonuç');
 }

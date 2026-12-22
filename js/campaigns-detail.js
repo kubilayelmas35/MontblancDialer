@@ -25,7 +25,7 @@ function mbFieldLabel(fc, key, fallback) {
   if (!de) {
     if (customTr) return customTr;
     const base = mbDefaultCampFields().find((f) => f.key === key);
-    return base?.defaultLabel || fallback;
+    return base?.defaultLabel || customDe || fallback;
   }
   const builtin = {
     phone: 'Telefon',

@@ -62,18 +62,23 @@ function _etNormDurum(raw) {
   return _normResultKey(s);
 }
 
+function _etShownLabel(d) {
+  if (!d || (!d.label && !d.label_de)) return '';
+  return typeof mbResultLabel === 'function' ? mbResultLabel(d.key, d.label, d.label_de) : (d.label || d.label_de);
+}
+
 function _etDurumLabel(key, firmId) {
   const list = (firmId && _etResultByFirm[firmId]) || _etResultDefs;
-  const d = (list || []).find((x) => x.key === key);
-  if (d?.label) return d.label;
-  const any = Object.values(_etResultByFirm).map((rows) => (rows || []).find((x) => x.key === key)?.label).find(Boolean);
+  const own = _etShownLabel((list || []).find((x) => x.key === key));
+  if (own) return own;
+  const any = Object.values(_etResultByFirm).map((rows) => _etShownLabel((rows || []).find((x) => x.key === key))).find(Boolean);
   return any || key || '—';
 }
 
 function _etChipLabel(key) {
   const labels = [];
   Object.values(_etResultByFirm).forEach((list) => {
-    const label = (list || []).find((x) => x.key === key)?.label;
+    const label = _etShownLabel((list || []).find((x) => x.key === key));
     if (label && !labels.includes(label)) labels.push(label);
   });
   if (!labels.length) return _etDurumLabel(key);

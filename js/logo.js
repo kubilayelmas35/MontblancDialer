@@ -117,7 +117,7 @@ function mbLogoNormalize(raw) {
 }
 
 function mbLogoSecondText(cfg) {
-  return mbLogoLang() === 'de' ? cfg.word2De : cfg.word2Tr;
+  return mbLogoLang() === 'de' ? (cfg.word2De || cfg.word2Tr) : (cfg.word2Tr || cfg.word2De);
 }
 
 function mbLogoPaintWords(cfg) {

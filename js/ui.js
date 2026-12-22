@@ -864,23 +864,26 @@ const langBtn = document.getElementById('lang-btn');
 if (langBtn) langBtn.textContent = l.toUpperCase();
 document.documentElement.lang = l;
 if (typeof applyDomI18n === 'function') applyDomI18n();
-document.querySelectorAll(`[data-${l}]`).forEach(el => {
+const other = l === 'de' ? 'tr' : 'de';
+document.querySelectorAll('[data-tr],[data-de]').forEach(el => {
+const v = el.getAttribute(`data-${l}`) || el.getAttribute(`data-${other}`);
+if (!v) return;
 if (el.tagName==='INPUT'||el.tagName==='TEXTAREA') {
-el.placeholder = el.getAttribute(`data-${l}`)||el.placeholder;
+el.placeholder = v;
 } else if (el.tagName==='OPTION') {
-el.textContent = el.getAttribute(`data-${l}`)||el.textContent;
+el.textContent = v;
 } else if (el.querySelector('[data-tr],[data-de]')) {
 return;
 } else {
-el.textContent = el.getAttribute(`data-${l}`)||el.getAttribute('data-tr');
+el.textContent = v;
 }
 });
-document.querySelectorAll('[data-tr-title]').forEach((el) => {
-  const v = el.getAttribute(l === 'de' ? 'data-de-title' : 'data-tr-title');
+document.querySelectorAll('[data-tr-title],[data-de-title]').forEach((el) => {
+  const v = el.getAttribute(`data-${l}-title`) || el.getAttribute(`data-${other}-title`);
   if (v) el.setAttribute('title', v);
 });
-document.querySelectorAll('[data-tr-aria]').forEach((el) => {
-  const v = el.getAttribute(l === 'de' ? 'data-de-aria' : 'data-tr-aria');
+document.querySelectorAll('[data-tr-aria],[data-de-aria]').forEach((el) => {
+  const v = el.getAttribute(`data-${l}-aria`) || el.getAttribute(`data-${other}-aria`);
   if (v) el.setAttribute('aria-label', v);
 });
 try { localStorage.setItem('mb-lang', l); } catch (_) {}
