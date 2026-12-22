@@ -1712,13 +1712,34 @@ function opsNoticeWhen(iso) {
   });
 }
 
+const OPS_NOTICE_TTL_MS = 24 * 3600 * 1000;
+
+// Aynı uyarı (tür + konu) tek satırda toplanır; sayılar değişse de konu aynıysa tekrar sayılır.
+function opsNoticeSig(row) {
+  const text = String(row?.text || '');
+  const cut = text.indexOf(': ');
+  const head = cut > 0 && cut < 60 ? text.slice(0, cut) : text.replace(/\d+/g, '#');
+  return `${row?.kind || row?.title || ''}|${row?.cat || ''}|${head}`;
+}
+
 function opsNoticeRows() {
+  let rows;
   try {
-    const rows = JSON.parse(localStorage.getItem(opsNoticeKey()) || '[]');
-    return Array.isArray(rows) ? rows : [];
+    rows = JSON.parse(localStorage.getItem(opsNoticeKey()) || '[]');
   } catch (e) {
     return [];
   }
+  if (!Array.isArray(rows)) return [];
+  const cutoff = Date.now() - OPS_NOTICE_TTL_MS;
+  const seen = new Set();
+  return rows.filter((row) => {
+    const at = new Date(row?.at || 0).getTime();
+    if (!at || at < cutoff) return false;
+    const sig = opsNoticeSig(row);
+    if (seen.has(sig)) return false;
+    seen.add(sig);
+    return true;
+  });
 }
 
 function opsNoticeHtml(row) {
@@ -1747,26 +1768,35 @@ function opsNoticeCat(soundKind, titleKind) {
   return 'live';
 }
 
-function opsRememberNotice(title, text, color, cat) {
+function opsRememberNotice(title, text, color, cat, kind) {
   if (!currentUser?.id || !text) return;
-  const rows = opsNoticeRows();
   const ids = typeof notifCatIds === 'function' ? notifCatIds() : [];
-  rows.unshift({
+  const row = {
     id: `n${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
     title: title || 'Bildirim',
     text,
     color: opsHex(color, '#64748b'),
     at: new Date().toISOString(),
     cat: ids.includes(cat) ? cat : 'live',
+  };
+  if (kind) row.kind = String(kind);
+  const sig = opsNoticeSig(row);
+  let count = 1;
+  const rows = opsNoticeRows().filter((old) => {
+    if (opsNoticeSig(old) !== sig) return true;
+    count += Math.max(1, Number(old.n) || 1);
+    return false;
   });
+  if (count > 1) row.n = count;
+  rows.unshift(row);
   try {
     localStorage.setItem(opsNoticeKey(), JSON.stringify(rows.slice(0, 40)));
   } catch (e) {}
   if (typeof loadNotificationCenter === 'function') loadNotificationCenter();
 }
 
-function opsKeepSample(title, text, color, cat) {
-  opsRememberNotice(title, text, color, cat);
+function opsKeepSample(title, text, color, cat, kind) {
+  opsRememberNotice(title, text, color, cat, kind);
 }
 
 function opsMarkNoticesSeen() {
@@ -1789,8 +1819,8 @@ function opsFloorPush(soundKind, titleKind, text, force, quiet, entry, self) {
   const color = opsHex(cfg.color, '#64748b');
   const titleText = opsSay(`ops.floor.${titleKind}`, 'Bildirim');
   const cat = opsNoticeCat(soundKind, titleKind);
-  if (force) opsKeepSample(titleText, text, color, cat);
-  else opsRememberNotice(titleText, text, color, cat);
+  if (force) opsKeepSample(titleText, text, color, cat, soundKind);
+  else opsRememberNotice(titleText, text, color, cat, soundKind);
   const host = document.getElementById('ops-floor-feed');
   if (!host) return;
   const card = document.createElement('article');
@@ -2069,7 +2099,7 @@ async function opsTickData() {
       : fresh.map((row) => `${row.name}: ${row.n}`).join(' · ') + ` (${opsSay('ops.data.limit', 'sınır')} ${min})`;
     toast(`${title}. ${text}`, 'warn', 6000);
     opsCue('data');
-    opsRememberNotice(title, text, opsSoundEntry('data').color, 'camp');
+    opsRememberNotice(title, text, opsSoundEntry('data').color, 'camp', 'data');
   } catch (e) {}
 }
 

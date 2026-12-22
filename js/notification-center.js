@@ -397,7 +397,7 @@ async function loadNotificationCenter() {
         cat: notifCatIds().includes(row?.cat) ? row.cat : 'live',
         src: 'store',
         id,
-        title: row?.title || 'Bildirim',
+        title: `${row?.title || 'Bildirim'}${Number(row?.n) > 1 ? ` ×${row.n}` : ''}`,
         body: row?.text || '',
         meta: typeof opsNoticeWhen === 'function' ? opsNoticeWhen(row?.at) : clock(row?.at),
         color: row?.color || '',
