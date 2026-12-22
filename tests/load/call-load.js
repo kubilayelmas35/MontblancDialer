@@ -74,7 +74,7 @@ async function hit(tag, as, path, opts) {
 
 const rpc = (tag, as, fn, body) => hit(tag, as, `rpc/${fn}`, { method: 'POST', body: JSON.stringify(body || {}) });
 
-// v2: 18.76 sonrası görüşme davranışı (touch 12 sn, takvim taraması 120 sn).
+// v2: 18.76 sonrası görüşme davranışı (touch 6 sn, takvim taraması 120 sn).
 let profile = 'v2';
 
 function agentTasks(i) {
@@ -87,7 +87,7 @@ function agentTasks(i) {
   const today = day(0);
   return [
     // QA firmalarında santral ayarı yok; touch süper adminin kendi koltuğuna, kampanyasız gider (aynı maliyet).
-    [v2 ? 12 : 3, () => hit('agent.touch', touchAs(), 'fn:sip-amd', { method: 'POST', body: JSON.stringify({ action: 'touch', status: 'on_call', campaigns: [] }) })],
+    [v2 ? 6 : 3, () => hit('agent.touch', touchAs(), 'fn:sip-amd', { method: 'POST', body: JSON.stringify({ action: 'touch', status: 'on_call', campaigns: [] }) })],
     [5, () => rpc('agent.uzak', rd, 'mb_uzak_inbox', { p_device: `load-${i}` })],
     [8, () => hit('agent.meet', rd, `meet_invites?user_id=eq.${rd.id}&select=room_id,created_at,meet_rooms(title,firm_id)&order=created_at.desc&limit=8`)],
     [20, async () => {

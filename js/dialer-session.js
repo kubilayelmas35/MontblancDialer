@@ -1877,8 +1877,8 @@ async function mbServerPoolBeat(status, campaigns) {
     }
   }
   // Hazır nabzı 4 sn içinde yenisiyle ezilmesin. Durdur / mola bu aralıkta düşmesin.
-  // Görüşmedeyken koltuk zaten çağrı almaz; durum değişince anahtar değişir ve nabız hemen gider.
-  const beatGap = _mbPoolFailStreak > 0 ? 1200 : (st === 'on_call' ? 12000 : 2500);
+  // Görüşmede nabız ~6 sn: mb_pool_abandon firmada 12 sn nabız görmezse bekleyen hatları kapatır.
+  const beatGap = _mbPoolFailStreak > 0 ? 1200 : (st === 'on_call' ? 5500 : 2500);
   const gate = mbPoolBeatGate(st, {
     n: _mbPoolBeatN,
     age: now - _mbPoolBeatAt,
