@@ -15,3 +15,5 @@ android/local.properties
 android/keystore.properties
 android/keystore/
 android/.idea/
+
+.kotlin/
