@@ -251,6 +251,7 @@ void (async () => {
 }
 
 function campViewMode() {
+  if (typeof mbIsPhone === 'function' && mbIsPhone()) return 'cards';
   try { return localStorage.getItem('mb-camp-view') === 'rows' ? 'rows' : 'cards'; }
   catch (_) { return 'cards'; }
 }

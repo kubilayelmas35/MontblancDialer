@@ -27,7 +27,7 @@ let _telnyxCall   = null;
 let callStart     = null;
 
 // Takvim
-let takvimView = 'week';
+let takvimView = window.matchMedia?.('(max-width: 720px)').matches ? 'day' : 'week';
 let takvimDate = new Date();
 let takvimCampId = null;
 let takvimSlots = [];

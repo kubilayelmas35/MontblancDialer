@@ -496,8 +496,8 @@ function renderWvTable() {
       ? `<td style="font-size:12px;">${w.agent_name||w.agent||'—'}</td>`
       : '';
     return `<tr style="${rowStyle}">
-<td style="font-family:var(--mono);font-size:11px;${isOverdue?'color:var(--red);font-weight:700;':''}">${dtStr}${isOverdue ? `<div style="font-family:inherit;font-size:10px;font-weight:600;">${wvEsc(wvOverdueText(dt, now))}</div>` : ''}</td>
-<td style="font-weight:600;">${w.nachname||'—'}</td>
+<td class="mc-sub" style="font-family:var(--mono);font-size:11px;${isOverdue?'color:var(--red);font-weight:700;':''}">${dtStr}${isOverdue ? `<div style="font-family:inherit;font-size:10px;font-weight:600;">${wvEsc(wvOverdueText(dt, now))}</div>` : ''}</td>
+<td class="mc-title" style="font-weight:600;">${w.nachname||'—'}</td>
 <td><a href="tel:${w.telefon||''}" style="color:var(--accent);font-family:var(--mono);font-size:12px;">${w.telefon||'—'}</a>
 ${w.telefon2?`<br><a href="tel:${w.telefon2}" style="color:var(--text-3);font-family:var(--mono);font-size:11px;">${w.telefon2}</a>`:''}
 </td>
@@ -505,8 +505,9 @@ ${w.telefon2?`<br><a href="tel:${w.telefon2}" style="color:var(--text-3);font-fa
 ${agentCell}
 <td style="font-size:12px;">${wvEsc(wvCampName(w.campaign_id))}</td>
 <td style="font-size:11px;color:var(--text-2);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${wvEsc(_wvNoteShown(w.notiz))}">${wvEsc(_wvNoteShown(w.notiz) || '—')}</td>
-<td>
+<td class="mc-actions">
 <div style="display:flex;gap:4px;align-items:center;">
+${typeof mbRouteBtn === 'function' ? mbRouteBtn([w.plz, w.ort].filter(Boolean).join(' ')) : ''}
 <button class="icon-btn" onclick="openWvEditModal('${w.id}')" title="${wvEsc(wvSay('cal.detail.edit', 'Düzenle'))}"><i class="ph ph-pencil-simple"></i></button>
 <button class="icon-btn" style="border-color:var(--green);color:var(--green);" onclick="wvMarkDone('${w.id}')" title="${wvEsc(wvSay('wv.called', 'Arandı'))}"><i class="ph ph-check"></i></button>
 <button class="icon-btn" style="border-color:var(--red);color:var(--red);" onclick="wvMarkOlumsuz('${w.id}')" title="${wvEsc(wvSay('ctx.wv.negative', 'Olumsuz işaretle'))}"><i class="ph ph-trash"></i></button>

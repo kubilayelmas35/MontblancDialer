@@ -528,9 +528,9 @@ function _rdPaintTable() {
       return `<td title="${_rdEsc(v || '')}">${_rdEsc(v === '' || v == null ? '—' : v)}</td>`;
     }).join('');
     return `<tr class="rd-row" style="--rd-row-bg:${bg}" onclick="rdOpenRow('${idAttr}')">
-<td>${_rdEsc(_rdFmtWhen(r.termin))}</td>
-<td class="td-mono">${_rdEsc(_rdFmtWhen(r.created))}</td>
-<td><b>${_rdEsc(r.name)}</b></td>
+<td class="mc-sub">${_rdEsc(_rdFmtWhen(r.termin))}</td>
+<td class="td-mono mc-hide">${_rdEsc(_rdFmtWhen(r.created))}</td>
+<td class="mc-title"><b>${_rdEsc(r.name)}</b></td>
 <td title="${_rdEsc(r.street)}">${_rdEsc(r.street || '—')}</td>
 <td class="td-mono">${_rdEsc(r.plz || '—')}</td>
 <td>${_rdEsc(r.city || '—')}</td>
@@ -540,7 +540,10 @@ ${extras}
 <td title="${_rdEsc(r.note)}">${_rdEsc(r.note || '—')}</td>
 <td>${_rdEsc(r.customer || '—')}</td>
 <td><span class="rd-status" style="background:${color}22;color:${color};border-color:${color}55">${_rdEsc(r.durumLabel)}</span></td>
-<td class="rd-actions" onclick="event.stopPropagation()">
+<td class="rd-actions mc-actions" onclick="event.stopPropagation()">
+${typeof mbCallBtn === 'function' ? mbCallBtn(r.phone, r.contactId) : ''}
+${typeof mbRouteBtn === 'function' ? mbRouteBtn([r.street, r.plz, r.city].filter(Boolean).join(', ')) : ''}
+${typeof mbShareBtn === 'function' ? mbShareBtn(`${r.name} · ${_rdFmtWhen(r.termin)}\n${[r.street, r.plz, r.city].filter(Boolean).join(', ')}`) : ''}
 <button type="button" class="btn btn-ghost btn-sm" title="${_rdEsc(_rdSay('Aç', 'Öffnen'))}" onclick="rdOpenRow('${idAttr}')"><i class="ph ph-arrow-square-out"></i></button>
 </td>
 </tr>`;

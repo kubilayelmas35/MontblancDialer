@@ -4508,7 +4508,7 @@ function chPaint() {
     const l = row.raw;
     const openTitle = statsEsc(typeof t === 'function' ? t('dial.history_open') : 'Dialerde aç');
     const detail = l.contact_id ? `<button type="button" class="icon-btn" onclick="openContactDrawer('${statsEsc(l.contact_id)}')" title="${statsEsc(t('dash.contact_detail'))}"><i class="ph ph-magnifying-glass"></i></button><button type="button" class="icon-btn" onclick="openDialerForContact('${statsEsc(l.contact_id)}')" title="${openTitle}"><i class="ph ph-arrow-square-out"></i></button>` : '';
-    return `<tr>${cols.map((col) => chCellHtml(row, col.key)).join('')}<td>${detail}</td></tr>`;
+    return `<tr>${cols.map((col) => chCellHtml(row, col.key)).join('')}<td class="mc-actions">${detail}</td></tr>`;
   }).join('');
 }
 
@@ -4546,10 +4546,10 @@ function chCellHtml(row, key) {
   }
   if (key === 'name') {
     const aiLine = typeof mbAiCallLogHtml === 'function' ? mbAiCallLogHtml(l) : '';
-    return `<td style="font-weight:600;">${statsEsc(row.name || '—')}${aiLine}</td>`;
+    return `<td class="mc-title" style="font-weight:600;">${statsEsc(row.name || '—')}${aiLine}</td>`;
   }
   if (key === 'id' || key === 'callid') return `<td class="td-mono" style="font-size:11px;" title="${statsEsc(key === 'id' ? l.id : (l.telnyx_call_id || ''))}">${statsEsc(chCellText(row, key) || '—')}</td>`;
-  return `<td class="td-mono" style="font-size:11px;">${statsEsc(chCellText(row, key) || '—')}</td>`;
+  return `<td class="td-mono${key === 'when' ? ' mc-sub' : ''}" style="font-size:11px;">${statsEsc(chCellText(row, key) || '—')}</td>`;
 }
 
 async function loadCallHistory(keepPage) {
@@ -4820,14 +4820,14 @@ const openTitle = typeof statsEsc === 'function' ? statsEsc(typeof t === 'functi
 const detailBtn = l.contact_id ? `<button class="icon-btn" onclick="openContactDrawer('${l.contact_id}')" title="${statsEsc(t('dash.contact_detail'))}"><i class="ph ph-magnifying-glass"></i></button><button class="icon-btn" onclick="openDialerForContact('${l.contact_id}')" title="${openTitle}"><i class="ph ph-arrow-square-out"></i></button>` : '';
 const aiLine = typeof mbAiCallLogHtml === 'function' ? mbAiCallLogHtml(l) : '';
 return `<tr>
-<td class="td-mono" style="font-size:11px;">${dt}</td>
-<td style="font-weight:600;">${name}${aiLine}</td>
+<td class="td-mono mc-sub" style="font-size:11px;">${dt}</td>
+<td class="mc-title" style="font-weight:600;">${name}${aiLine}</td>
 <td class="td-mono" style="font-size:12px;cursor:pointer;" onclick="copyToClipboard('${phone}')" title="${statsEsc(t('ai.staff.copy'))}">${phone}</td>
 <td style="font-size:11px;">${camp}</td>
 <td class="td-mono" style="font-size:11px;">${dur}</td>
 <td>${recHtml}</td>
 <td>${outcomeHtml}${cbInfo}</td>
-<td>${detailBtn}</td>
+<td class="mc-actions">${detailBtn}</td>
 </tr>`;
 }).join('');
 } catch(e){

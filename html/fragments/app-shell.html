@@ -1237,9 +1237,9 @@
 <div>
 <div class="page-title" data-tr="Çağrı geçmişi" data-de="Anrufliste">Çağrı geçmişi</div>
 </div>
-<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-left:auto;">
+<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-left:auto;" data-mfold>
 <div id="ch-firm-selector"></div>
-<input type="text" class="form-input" style="width:150px;" placeholder="İsim, numara..." data-tr="İsim, numara..." data-de="Name, Nummer..." id="ch-search" oninput="chSearchTyped()">
+<input type="text" class="form-input mfold-keep" style="width:150px;" placeholder="İsim, numara..." data-tr="İsim, numara..." data-de="Name, Nummer..." id="ch-search" oninput="chSearchTyped()">
 <select class="form-input" style="width:auto;" id="ch-dir" onchange="chPaint()">
 <option value="" data-tr="Gelen ve giden" data-de="Ein- und ausgehend">Gelen ve giden</option>
 <option value="out" data-tr="Giden" data-de="Ausgehend">Giden</option>
@@ -1284,7 +1284,7 @@
 <span data-tr="Admin: Tarih, temsilci, kampanya ve sonuç filtreleri dışa aktarıma uygulanır (en fazla 8000 satır)." data-de="Admin: Datum, Mitarbeiter, Kampagne und Ergebnis gelten für den Export (höchstens 8000 Zeilen).">Admin: Tarih, temsilci, kampanya ve sonuç filtreleri dışa aktarıma uygulanır (en fazla 8000 satır).</span>
 </div>
 <div class="tbl-wrap">
-<table>
+<table class="mb-mcards">
 <thead><tr>
 <th data-tr="Tarih/Saat" data-de="Datum/Uhrzeit">Tarih/Saat</th>
 <th data-tr="Müşteri" data-de="Kunde">Müşteri</th>
@@ -2247,11 +2247,11 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 <div class="page-title" data-tr="Geçmişim" data-de="Mein Verlauf">Geçmişim</div>
 <div class="page-sub" data-tr="Kendi çağrılarınız, tarihe göre" data-de="Ihre eigenen Anrufe nach Datum">Kendi çağrılarınız, tarihe göre</div>
 </div>
-<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-<button type="button" class="btn btn-ghost btn-sm" onclick="mhQuick('today')" data-tr="Bugün" data-de="Heute">Bugün</button>
-<button type="button" class="btn btn-ghost btn-sm" onclick="mhQuick('yesterday')" data-tr="Dün" data-de="Gestern">Dün</button>
-<button type="button" class="btn btn-ghost btn-sm" onclick="mhQuick('week')" data-tr="Bu hafta" data-de="Diese Woche">Bu hafta</button>
-<input type="text" class="form-input" id="mh-search" placeholder="İsim, numara..." data-tr="İsim, numara..." data-de="Name, Nummer..." style="width:160px;padding:5px 10px;font-size:12px;" oninput="loadMyHistory()">
+<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;" data-mfold>
+<button type="button" class="btn btn-ghost btn-sm mfold-keep" onclick="mhQuick('today')" data-tr="Bugün" data-de="Heute">Bugün</button>
+<button type="button" class="btn btn-ghost btn-sm mfold-keep" onclick="mhQuick('yesterday')" data-tr="Dün" data-de="Gestern">Dün</button>
+<button type="button" class="btn btn-ghost btn-sm mfold-keep" onclick="mhQuick('week')" data-tr="Bu hafta" data-de="Diese Woche">Bu hafta</button>
+<input type="text" class="form-input mfold-keep" id="mh-search" placeholder="İsim, numara..." data-tr="İsim, numara..." data-de="Name, Nummer..." style="width:160px;padding:5px 10px;font-size:12px;" oninput="loadMyHistory()">
 <select class="form-input" id="mh-outcome" style="width:130px;padding:5px 8px;font-size:12px;" onchange="loadMyHistory()">
 <option value="" data-tr="Tüm Sonuçlar" data-de="Alle Ergebnisse">Tüm Sonuçlar</option>
 <option value="appointment" data-tr="Randevu" data-de="Termin">Randevu</option>
@@ -2270,7 +2270,7 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 <div id="mh-summary" class="mh-summary" hidden></div>
 <div class="card">
 <div class="tbl-wrap">
-<table>
+<table class="mb-mcards">
 <thead><tr>
 <th data-tr="Zaman" data-de="Zeit">Zaman</th>
 <th data-tr="Müşteri" data-de="Kunde">Müşteri</th>
@@ -2421,7 +2421,7 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 </div>
 <div class="card" style="padding:0;overflow:hidden;">
 <div class="tbl-wrap">
-<table>
+<table class="mb-mcards">
 <thead><tr>
 <th><span data-tr="Zaman" data-de="Zeit">Zaman</span><input class="camp-col-filter" id="wv-f-time" oninput="filterWvTable()"></th>
 <th><span data-tr="İsim" data-de="Name">İsim</span><input class="camp-col-filter" id="wv-f-name" oninput="filterWvTable()"></th>
@@ -2588,8 +2588,8 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 <button type="button" class="btn btn-ghost btn-sm" onclick="navigate('takvim')"><i class="ph ph-calendar-blank"></i> <span data-tr="Takvim" data-de="Kalender">Takvim</span></button>
 </div>
 </div>
-<div class="rd-toolbar">
-<input type="search" class="form-input" id="rd-search" style="min-width:160px;flex:1;" data-tr="Ara…" data-de="Suche…" placeholder="Ara…" oninput="rdSetSearch(this.value)">
+<div class="rd-toolbar" data-mfold>
+<input type="search" class="form-input mfold-keep" id="rd-search" style="min-width:160px;flex:1;" data-tr="Ara…" data-de="Suche…" placeholder="Ara…" oninput="rdSetSearch(this.value)">
 <div class="rd-presets">
 <button type="button" class="rd-preset is-on" data-rd-preset="range" onclick="rdPreset('range')" data-tr="Tümü" data-de="Alle">Tümü</button>
 <button type="button" class="rd-preset" data-rd-preset="today" onclick="rdPreset('today')" data-tr="Bugün" data-de="Heute">Bugün</button>
@@ -2611,7 +2611,7 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 <div class="card rd-table-card">
 <div id="rd-loading" class="rd-loading" hidden><div class="card" style="padding:18px 24px;font-weight:700;">…</div></div>
 <div class="tbl-wrap">
-<table style="min-width:1400px;" id="rd-table">
+<table style="min-width:1400px;" id="rd-table" class="mb-mcards">
 <thead id="rd-thead"><tr><th>…</th></tr></thead>
 <tbody id="rd-tbody">
 <tr><td colspan="16" style="text-align:center;padding:36px;color:var(--text-3);" data-tr="Yükleniyor..." data-de="Wird geladen...">Yükleniyor...</td></tr>

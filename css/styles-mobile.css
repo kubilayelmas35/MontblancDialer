@@ -1,0 +1,173 @@
+/* Telefon (≤720): liste kartları, katlanır filtreler, alt sekme çubuğu, güvenli alan. */
+
+.mb-tabbar { display: none; }
+.mb-mfold-btn { display: none !important; }
+.mb-act--route, .mb-act--share { color: var(--accent); }
+
+@media (max-width: 720px) {
+  #app { padding-top: env(safe-area-inset-top, 0px); box-sizing: border-box; }
+
+  /* Alt sekme çubuğu */
+  .mb-tabbar {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: stretch;
+    justify-content: space-around;
+    gap: 2px;
+    min-height: 58px;
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
+    background: var(--topbar-bg, var(--bg-2));
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -6px 18px rgba(0, 0, 0, .06);
+    position: relative;
+    z-index: 210;
+  }
+  .mb-tab {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    border: 0;
+    background: transparent;
+    color: var(--text-3);
+    font: 700 10.5px/1.1 var(--font-base, inherit);
+    border-radius: 12px;
+    padding: 4px 2px;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .mb-tab i { font-size: 22px; line-height: 1; }
+  .mb-tab span:not(.mb-tab-badge) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mb-tab.is-on { color: var(--accent); background: var(--accent-soft, rgba(37, 99, 235, .1)); }
+  .mb-tab-badge {
+    position: absolute;
+    top: 2px;
+    left: calc(50% + 6px);
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 8px;
+    background: var(--red);
+    color: #fff;
+    font: 800 10px/16px var(--font-base, inherit);
+    text-align: center;
+  }
+  .mb-tab-badge[hidden] { display: none; }
+  body.has-mb-tabbar #toast { bottom: calc(70px + env(safe-area-inset-bottom, 0px)); right: 12px; }
+  body.has-mb-tabbar .team-chat-root { bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
+
+  /* Katlanır filtre şeridi */
+  .mb-mfold-btn { display: inline-flex !important; align-items: center; gap: 5px; }
+  .mb-mfold-btn.is-on { background: var(--accent); color: #fff; border-color: transparent; }
+  [data-mfold]:not(.is-mfold-open) > :not(.mfold-keep) { display: none !important; }
+  .page-hdr:has(> [data-mfold]) { flex-direction: column; align-items: stretch; flex-wrap: nowrap; flex-shrink: 0; }
+  [data-mfold] { width: 100%; flex: 0 0 auto; margin-left: 0 !important; }
+  [data-mfold] > input.mfold-keep { flex: 1 1 140px; width: auto !important; min-width: 0; max-width: none; }
+  [data-mfold].is-mfold-open > select.form-input,
+  [data-mfold].is-mfold-open > input.form-input,
+  [data-mfold].is-mfold-open > div { flex: 1 1 calc(50% - 6px); width: auto !important; max-width: none !important; min-width: 0 !important; }
+
+  /* Tablo → kart */
+  .tbl-wrap:has(> table.mb-mcards),
+  #page-randevular .rd-table-card .tbl-wrap:has(> table.mb-mcards) { overflow: visible; max-height: none; min-height: 0; }
+  #main > #page-randevular.page.active { overflow-y: auto; }
+  #page-randevular.page .card.rd-table-card { overflow: visible; flex: 0 0 auto; min-height: 0; }
+  .card:has(> .tbl-wrap > table.mb-mcards) { padding: 0 !important; background: transparent; border: 0; box-shadow: none; overflow: visible !important; flex-shrink: 0; }
+  table.mb-mcards,
+  table.mb-mcards > tbody { display: block; width: 100% !important; min-width: 0 !important; }
+  table.mb-mcards > thead { display: none; }
+  table.mb-mcards > tbody > tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    margin: 0 0 10px;
+    padding: 12px 14px;
+    background: var(--rd-row-bg, var(--bg-2));
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .05);
+  }
+  table.mb-mcards > tbody > tr.mc-msg { display: block; text-align: center; }
+  table.mb-mcards > tbody > tr > td {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    flex: 1 1 100%;
+    min-width: 0;
+    max-width: none !important;
+    padding: 2px 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-align: right;
+    font-size: 13px;
+  }
+  table.mb-mcards > tbody > tr > td::before {
+    content: attr(data-label);
+    flex: 0 0 auto;
+    max-width: 45%;
+    color: var(--text-3);
+    font-family: var(--font-base, inherit);
+    font-size: 11px;
+    font-weight: 700;
+    text-align: left;
+  }
+  table.mb-mcards > tbody > tr > td[data-label=""]::before { content: none; }
+  table.mb-mcards > tbody > tr > td.mc-empty,
+  table.mb-mcards > tbody > tr > td.mc-hide { display: none; }
+  table.mb-mcards > tbody > tr > td.mc-title {
+    order: -2;
+    flex: 1 1 auto;
+    display: block;
+    text-align: left;
+    font-size: 16px;
+    font-weight: 800;
+  }
+  table.mb-mcards > tbody > tr > td.mc-sub {
+    order: -1;
+    flex: 1 1 100%;
+    display: block;
+    text-align: left;
+    color: var(--text-2);
+    font-size: 12px;
+    margin-top: -2px;
+    padding-bottom: 6px !important;
+    border-bottom: 1px dashed var(--border) !important;
+  }
+  table.mb-mcards > tbody > tr > td.mc-title::before,
+  table.mb-mcards > tbody > tr > td.mc-sub::before,
+  table.mb-mcards > tbody > tr > td.mc-actions::before { content: none; }
+  table.mb-mcards > tbody > tr > td.mc-actions {
+    order: 99;
+    justify-content: flex-end;
+    padding-top: 8px !important;
+    margin-top: 2px;
+    border-top: 1px solid var(--border) !important;
+  }
+  table.mb-mcards > tbody > tr > td.mc-actions > div { flex-wrap: wrap; justify-content: flex-end; gap: 8px !important; }
+  table.mb-mcards td.mc-actions .icon-btn,
+  table.mb-mcards td.mc-actions .btn {
+    width: 42px;
+    height: 42px;
+    min-width: 42px;
+    border-radius: 12px;
+    font-size: 19px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  table.mb-mcards td.mc-actions .mb-act--call { background: var(--green); border-color: var(--green); color: #fff; }
+  table.mb-mcards .rd-agent-sel { max-width: 60%; }
+  table.mb-mcards .ch-note { white-space: normal; max-width: none; text-align: right; }
+
+  /* Kampanyalar: telefonda yalnız kart */
+  #camp-view-rows, #camp-view-cards { display: none !important; }
+}
