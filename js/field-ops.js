@@ -34,8 +34,8 @@ function _fieldOpsStatusBadge(s) {
     assigned: 'badge-blue',
     in_progress: 'badge-yellow',
     completed: 'badge-green',
-    cancelled: 'badge'
-  }[key] || 'badge';
+    cancelled: 'badge-gray'
+  }[key] || 'badge-gray';
   return `<span class="badge ${cls}">${_foEsc(_fieldOpsStatusLabel(key))}</span>`;
 }
 

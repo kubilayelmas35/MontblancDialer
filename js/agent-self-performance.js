@@ -460,7 +460,7 @@ async function loadAgentSelfPerformanceDash(fid, ym, rules) {
 </div>
 <div id="asp-body" style="color:var(--text-3);font-size:13px;">${t('ui.loading')}</div>
 </div>`;
-  document.getElementById('asp-ym-label').textContent = ym;
+  document.getElementById('asp-ym-label').textContent = (typeof _mbMonthFaceText === 'function' && _mbMonthFaceText(ym)) || ym;
 
   const prevYm = _aspPrevYm(ym);
   const prevBounds = _aspMonthBounds(prevYm);
