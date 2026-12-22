@@ -27,7 +27,8 @@ function spendNum(n) {
 }
 
 function spendPair(real, sale) {
-  return `${spendNum(real)}/${spendNum(sale)}`;
+  if (!Number(real) && !Number(sale)) return '—';
+  return `${spendNum(real)} / ${spendNum(sale)}`;
 }
 
 function spendEsc(v) {
@@ -113,7 +114,8 @@ function spendParts(row) {
 }
 
 function spendCell(rateReal, rateSale, amtReal, amtSale) {
-  return `<td class="spend-num"><span class="spend-rate">${spendEsc(spendPair(rateReal, rateSale))}</span><span class="spend-amt">${spendEsc(spendPair(amtReal, amtSale))}</span></td>`;
+  const tip = spendSay('spend.pair.tip', (typeof currentLang !== 'undefined' && currentLang === 'de') ? 'Links: Anbieterkosten · Rechts: vom Guthaben abgezogen' : 'Sol: yayınlanan tutar · Sağ: bakiyeden düşülen');
+  return `<td class="spend-num" title="${spendEsc(tip)}"><span class="spend-rate">${spendEsc(spendPair(rateReal, rateSale))}</span><span class="spend-amt">${spendEsc(spendPair(amtReal, amtSale))}</span></td>`;
 }
 
 function spendCols() {

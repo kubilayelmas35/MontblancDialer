@@ -211,7 +211,7 @@ function renderMuhBooks(rows, rules) {
   if (ozet) {
     ozet.innerHTML = `
       <div class="stat-card"><div class="stat-lbl">${_mEsc(t('muh.income'))} (${cur})</div><div class="stat-val">${_mFmt(p.income)}</div><div class="stat-meta">${_mEsc(t('muh.appt_rev'))} ${_mFmt(p.rev)}</div></div>
-      <div class="stat-card stat-red"><div class="stat-lbl">${_mEsc(t('muh.payroll_cost'))} (${cur})</div><div class="stat-val">${_mFmt(p.pay)}</div></div>
+      <div class="stat-card stat-yellow"><div class="stat-lbl">${_mEsc(t('muh.payroll_cost'))} (${cur})</div><div class="stat-val">${_mFmt(p.pay)}</div></div>
       <div class="stat-card"><div class="stat-lbl">${_mEsc(t('muh.fixed_cost'))} (${cur})</div><div class="stat-val">${_mFmt(p.led.gider)}</div></div>
       <div class="stat-card"><div class="stat-lbl">${_mEsc(t('muh.sgk'))} (${cur})</div><div class="stat-val">${_mFmt(p.sgk)}</div></div>
       <div class="stat-card stat-blue"><div class="stat-lbl">${_mEsc(t('muh.open_in'))} (${cur})</div><div class="stat-val">${_mFmt(p.led.alacakOpen)}</div></div>
@@ -225,7 +225,7 @@ function renderMuhBooks(rows, rules) {
       <div class="stat-card"><div class="stat-lbl">${_mEsc(t('muh.appt_rev'))}</div><div class="stat-val">${_mFmt(p.rev)} ${cur}</div></div>
       <div class="stat-card"><div class="stat-lbl">${_mEsc(t('muh.collected'))}</div><div class="stat-val">${_mFmt(p.led.alacakIn)} ${cur}</div></div>
       <div class="stat-card"><div class="stat-lbl">${_mEsc(t('muh.open_in'))}</div><div class="stat-val">${_mFmt(p.led.alacakOpen)} ${cur}</div></div>
-      <div class="stat-card stat-red"><div class="stat-lbl">${_mEsc(t('muh.payroll_cost'))}</div><div class="stat-val">${_mFmt(p.pay)} ${cur}</div></div>
+      <div class="stat-card stat-yellow"><div class="stat-lbl">${_mEsc(t('muh.payroll_cost'))}</div><div class="stat-val">${_mFmt(p.pay)} ${cur}</div></div>
       <div class="stat-card"><div class="stat-lbl">${_mEsc(t('muh.fixed_cost'))}</div><div class="stat-val">${_mFmt(p.led.gider)} ${cur}</div></div>
       <div class="stat-card"><div class="stat-lbl">${_mEsc(t('muh.debt_paid'))}</div><div class="stat-val">${_mFmt(p.led.borcOut)} ${cur}</div></div>
     </div>`;
@@ -437,9 +437,19 @@ async function renderMuhasebeYear(fid, rules) {
   Object.keys(byMonth).forEach(ym => {
     byMonth[ym].gider = _mLedgerMonth(_mLedgerRows(), ym, rate, cur).gider;
   });
-  box.innerHTML = `<table><thead><tr><th>${_mEsc(t('muh.month'))}</th><th>${_mEsc(t('muh.appt_rev'))}</th><th>${_mEsc(t('muh.payroll_cost'))}</th><th>${_mEsc(t('muh.fixed_cost'))}</th></tr></thead><tbody>
-    ${Object.keys(byMonth).map(ym => `<tr><td>${_mEsc(_mbMonthFaceText(ym))}</td><td>${_mFmt(byMonth[ym].rev)}</td><td>${_mFmt(byMonth[ym].pay)}</td><td>${_mFmt(byMonth[ym].gider)}</td></tr>`).join('')}
-  </tbody></table>`;
+  const yKeys = Object.keys(byMonth);
+  const yTot = yKeys.reduce((acc, ym) => ({ rev: acc.rev + byMonth[ym].rev, pay: acc.pay + byMonth[ym].pay, gider: acc.gider + byMonth[ym].gider }), { rev: 0, pay: 0, gider: 0 });
+  const yNet = (row) => row.rev - row.pay - row.gider;
+  const yMax = Math.max(1, ...yKeys.map((ym) => Math.abs(yNet(byMonth[ym]))));
+  const netCell = (row) => {
+    const n = yNet(row);
+    const w = Math.round((Math.abs(n) / yMax) * 70);
+    const color = n < 0 ? 'var(--red)' : 'var(--green)';
+    return `<td style="white-space:nowrap;"><span style="display:inline-block;height:8px;width:${w}px;border-radius:4px;background:${color};opacity:.55;margin-right:6px;vertical-align:middle;"></span><b style="color:${color};">${_mFmt(n)}</b></td>`;
+  };
+  box.innerHTML = `<table><thead><tr><th>${_mEsc(t('muh.month'))}</th><th>${_mEsc(t('muh.appt_rev'))}</th><th>${_mEsc(t('muh.payroll_cost'))}</th><th>${_mEsc(t('muh.fixed_cost'))}</th><th>${_mEsc(t('muh.year.net'))}</th></tr></thead><tbody>
+    ${yKeys.map(ym => `<tr><td>${_mEsc(_mbMonthFaceText(ym))}</td><td>${_mFmt(byMonth[ym].rev)}</td><td>${_mFmt(byMonth[ym].pay)}</td><td>${_mFmt(byMonth[ym].gider)}</td>${netCell(byMonth[ym])}</tr>`).join('')}
+  </tbody><tfoot><tr style="font-weight:800;border-top:2px solid var(--border);"><td>${_mEsc(t('muh.year.total'))}</td><td>${_mFmt(yTot.rev)}</td><td>${_mFmt(yTot.pay)}</td><td>${_mFmt(yTot.gider)}</td>${netCell(yTot)}</tr></tfoot></table>`;
 }
 
 async function muhFillPayCategorySelect(prefill, selectId = 'am-paycat') {

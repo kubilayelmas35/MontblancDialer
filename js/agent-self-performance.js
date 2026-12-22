@@ -207,6 +207,19 @@ async function _aspFetchCalls(fid, uid, start, end, firmWide = false) {
   ).catch(() => [])) || [];
 }
 
+function _aspTierProgressHtml(success, norm) {
+  const n = Number(success) || 0;
+  const next = (norm || []).filter((x) => x.min > n).sort((a, b) => a.min - b.min)[0];
+  const cur = (norm || []).find((x) => n >= x.min && n <= x.max);
+  if (!next) {
+    return `<p style="font-size:11px;color:var(--text-3);margin:8px 0 0;">${_uiEsc(window.t('perfx.tier.top'))}</p>`;
+  }
+  const base = cur ? cur.min : 0;
+  const span = Math.max(1, next.min - base);
+  const pct = Math.max(0, Math.min(100, Math.round(((n - base) / span) * 100)));
+  const left = next.min - n;
+  return `<div style="margin:10px 0 2px;"><div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-2);margin-bottom:4px;"><span>${_uiEsc(tReplace('perfx.tier.next', { n: left }))}</span><b>${n} / ${next.min}</b></div><div style="height:8px;border-radius:999px;background:var(--bg-3);overflow:hidden;"><div style="height:100%;width:${pct}%;background:var(--accent);border-radius:999px;"></div></div></div>`;
+}
 function _aspRenderSalaryTierTable(success, tiers, rules) {
   const cur = String(rules?.currency || 'EUR').toUpperCase();
   const rate = Number(rules?.exchange_rate || 1);
@@ -222,7 +235,7 @@ function _aspRenderSalaryTierTable(success, tiers, rules) {
     const rng = `${t.min}–${t.max === 999999 ? '∞' : t.max}`;
     return `<tr style="${active ? 'background:var(--accent-soft);' : ''}"><td class="td-mono">${_uiEsc(rng)}</td><td><strong>${_aspFmt(amt)} ${_uiEsc(cur)}</strong> ${window.t('perfx.salary.netBase')}</td><td>${active ? `<span class="badge badge-green">${window.t('perfx.tier.inRange')}</span>` : '—'}</td></tr>`;
   }).join('');
-  return `<div class="tbl-wrap" style="margin-top:8px;"><table style="font-size:12px;min-width:100%;"><thead><tr><th>${t('perfx.salary.thRange')}</th><th>${t('perfx.salary.thNet')}</th><th>${t('agent.col.status')}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  return `${_aspTierProgressHtml(success, norm)}<div class="tbl-wrap" style="margin-top:8px;"><table style="font-size:12px;min-width:100%;"><thead><tr><th>${t('perfx.salary.thRange')}</th><th>${t('perfx.salary.thNet')}</th><th>${t('agent.col.status')}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 function _aspRenderBonusTierTable(success, tiers, rules) {
@@ -243,7 +256,7 @@ function _aspRenderBonusTierTable(success, tiers, rules) {
       ? `${_aspFmt(showAmt)} ${_uiEsc(ccy)} (~ ${_aspFmt(inPay)} ${_uiEsc(cur)})`
       : `${_aspFmt(showAmt)} ${_uiEsc(cur)}`;
     const { portion, countInTier, active } = _aspTierBonusPortion(success, t, ruleCcy, cur, rate);
-    let buDonem = window.t('perfx.tier.notInRange');
+    let buDonem = '—';
     if (active) {
       if (t.calc_type === 'per_appointment') {
         const unit = countInTier > 0 ? portion / countInTier : inPay;
@@ -252,9 +265,9 @@ function _aspRenderBonusTierTable(success, tiers, rules) {
         buDonem = `${window.t('perfx.bonus.fixedLbl')}: ${_aspFmt(portion)} ${cur}`;
       }
     }
-    return `<tr style="${active ? 'background:var(--accent-soft);' : ''}"><td class="td-mono">${_uiEsc(rng)}</td><td>${disp}</td><td>${_uiEsc(tip)}</td><td>${_uiEsc(buDonem)}</td></tr>`;
+    return `<tr style="${active ? 'background:var(--accent-soft);' : ''}"><td class="td-mono">${_uiEsc(rng)}</td><td>${disp}</td><td>${_uiEsc(tip)}</td><td${active ? '' : ` title="${_uiEsc(window.t('perfx.tier.notInRange'))}" style="color:var(--text-3);"`}>${_uiEsc(buDonem)}</td></tr>`;
   }).join('');
-  return `<div class="tbl-wrap" style="margin-top:8px;"><table style="font-size:12px;min-width:100%;"><thead><tr><th>${t('perfx.bonus.thSuccess')}</th><th>${t('perfx.bonus.thAmount')}</th><th>${t('perfx.bonus.thCalc')}</th><th>${t('perfx.bonus.thYours')}</th></tr></thead><tbody>${rows}</tbody></table></div>
+  return `${_aspTierProgressHtml(success, norm)}<div class="tbl-wrap" style="margin-top:8px;"><table style="font-size:12px;min-width:100%;"><thead><tr><th>${t('perfx.bonus.thSuccess')}</th><th>${t('perfx.bonus.thAmount')}</th><th>${t('perfx.bonus.thCalc')}</th><th>${t('perfx.bonus.thYours')}</th></tr></thead><tbody>${rows}</tbody></table></div>
 <p style="font-size:11px;color:var(--text-3);margin:10px 0 0;line-height:1.45;"><strong>${t('perfx.bonus.perAppt')}:</strong> ${tReplace('perfx.bonus.helpPerAppt', { cur })} <strong>${t('perfx.bonus.fixed')}:</strong> ${t('perfx.bonus.helpFixed')}</p>`;
 }
 

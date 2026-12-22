@@ -34,7 +34,9 @@ function getCurrencySymbol(cur) {
 function formatMoney(amount, cur) {
   const c = normalizeCurrency(cur);
   const sym = getCurrencySymbol(c);
-  return `${sym}${Number(amount || 0).toFixed(2)}`;
+  const n = Number(amount || 0);
+  const neg = n < 0 && Math.abs(n) >= 0.005;
+  return `${neg ? '-' : ''}${sym}${Math.abs(n).toFixed(2)}`;
 }
 
 async function getFirmCurrency(fid) {

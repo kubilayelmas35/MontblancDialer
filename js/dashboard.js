@@ -2429,7 +2429,7 @@ function mbAgentBoardHtml(rows, selectedId) {
   spec.forEach((col) => { sums[col.key] = list.reduce((sum, row) => sum + (row.item[col.key] || 0), 0); });
   const sumAll = list.reduce((sum, row) => sum + row.total, 0);
   const legend = spec.map((col) => `<span><i style="background:${col.color}"></i>${esc(de ? col.de : col.tr)}</span>`).join('');
-  const head = spec.map((col) => `<th title="${esc(de ? col.de : col.tr)}"><i style="background:${col.color}"></i></th>`).join('');
+  const head = spec.map((col) => `<th title="${esc(de ? col.de : col.tr)}"><i style="background:${col.color}"></i><span class="abl">${esc(de ? col.de : col.tr)}</span></th>`).join('');
   const body = list.length ? list.map((row) => {
     const cells = spec.map((col) => {
       const n = row.item[col.key] || 0;

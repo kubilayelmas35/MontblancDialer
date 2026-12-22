@@ -1305,6 +1305,8 @@ ${cat ? `<span class="firm-cat">${escapeHtml(cat)}</span>` : ''}
     }).join('');
     const emptyUsers = users.length ? '' : `<div class="firm-none">${escapeHtml(q ? t('firm.no_match_user') : t('firm.no_user'))}</div>`;
     const open = _firmOpen.has(f.id) || !!q;
+    const overLimit = bal < 0 && bal < -bill.overdraft;
+    const balChip = `<span class="firm-bal-chip${bal < 0 ? ' is-neg' : ''}">${escapeHtml(t('firm.balance'))} ${escapeHtml(firmMoney(bal, cur))}${bal < 0 ? ` · ${escapeHtml(t(overLimit ? 'firm.bal.over' : 'firm.bal.neg'))}` : ''}</span>`;
     const nowKey = firmMonthKeys(f)[0];
     const monthNow = firmFeeAmount(f, 'fee', nowKey);
     const numNow = firmFeeAmount(f, 'number', nowKey);
@@ -1314,6 +1316,7 @@ ${cat ? `<span class="firm-cat">${escapeHtml(cat)}</span>` : ''}
 <span class="firm-fold-main">
 <span class="firm-name">${escapeHtml(f.name || '')}</span>
 <span class="firm-meta">${escapeHtml(f.slug || '')} · ${escapeHtml(firmPlanLabel(f.plan))} · ${all.length} ${escapeHtml(t('firm.users'))} · ${escapeHtml(firmSay('firm.fee.title', 'Aylık ödeme'))} ${escapeHtml(firmMoney(monthNow.amount, cur))} · ${escapeHtml(firmSay('firm.num.title', 'Numara'))} ${escapeHtml(firmMoney(numNow.amount, cur))}</span>
+${balChip}
 </span>
 </button>
 <div class="firm-body"${open ? '' : ' hidden'}>

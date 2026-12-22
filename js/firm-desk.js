@@ -82,19 +82,23 @@ function mbPaintFirmDesk() {
   const cap = plan.agent_cap > 0 ? ` / ${plan.agent_cap}` : '';
   const rates = plan.rates || [];
   const rateRows = rates.length
-    ? rates.map((rate) => `<tr><td>${escapeHtml(rate.prefix || '')}</td><td>${escapeHtml(rate.name || '')}</td><td>${escapeHtml((typeof getCurrencySymbol === 'function' ? getCurrencySymbol(cur) : '€') + Number(rate.price || 0).toFixed(3))}/dk</td></tr>`).join('')
+    ? rates.map((rate) => `<tr><td>${escapeHtml(rate.prefix || '')}</td><td>${escapeHtml(rate.name || '')}</td><td>${escapeHtml((typeof getCurrencySymbol === 'function' ? getCurrencySymbol(cur) : '€') + Number(rate.price || 0).toLocaleString(typeof mbLocale === 'function' ? mbLocale() : 'tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 3 }))}/${escapeHtml(mbFirmDeskSay('firm.desk.min', 'dk'))}</td></tr>`).join('')
     : `<tr><td colspan="3">${escapeHtml(mbFirmDeskSay('stats.cost_empty', 'Tarife yok'))}</td></tr>`;
+  const balNum = Number(firm.balance || 0);
+  const balWarn = balNum < 0
+    ? `<p class="firmdesk-note" style="color:var(--red);font-weight:700;">${escapeHtml((s => s.charAt(0).toLocaleUpperCase() + s.slice(1))(mbFirmDeskSay(balNum < -plan.overdraft ? 'firm.bal.over' : 'firm.bal.neg', '')))} · ${escapeHtml(mbFirmDeskSay('firm.bill.overdraft', 'Eksi limit'))} ${escapeHtml(mbFirmDeskMoney(plan.overdraft, cur))}</p>`
+    : '';
   const hold = reserved > 0
     ? `<p class="firmdesk-note">${escapeHtml(mbFirmDeskSay('firm.desk.hold_hint', ''))} ${escapeHtml(mbFirmDeskSay('firm.desk.hold', ''))} ${escapeHtml(mbFirmDeskMoney(reserved, cur))} · ${escapeHtml(mbFirmDeskSay('firm.desk.spend', ''))} ${escapeHtml(mbFirmDeskMoney(available, cur))}</p>`
     : '';
   host.innerHTML = `
 <div class="firmdesk-grid">
-<div class="firmdesk-card"><small>${escapeHtml(mbFirmDeskSay('tb.bal', 'Bakiye'))}</small><b>${escapeHtml(mbFirmDeskMoney(firm.balance, cur))}</b></div>
+<div class="firmdesk-card"><small>${escapeHtml(mbFirmDeskSay('tb.bal', 'Bakiye'))}</small><b${balNum < 0 ? ' style="color:var(--red);"' : ''}>${escapeHtml(mbFirmDeskMoney(firm.balance, cur))}</b></div>
 <div class="firmdesk-card${due.days <= 7 ? ' is-due' : ''}"><small>${escapeHtml(mbFirmDeskSay('firm.desk.fee', 'Aylık kullanım'))}</small><b>${escapeHtml(mbFirmDeskMoney(plan.monthly_fee, cur))}</b><span>${escapeHtml(left)}</span></div>
 <div class="firmdesk-card"><small>${escapeHtml(mbFirmDeskSay('firm.desk.next', 'Sonraki kesim'))}</small><b>${escapeHtml(when)}</b><span>${escapeHtml(mbFirmDeskSay('firm.desk.grace', 'Ödeme süresi'))} ${escapeHtml(typeof tReplace === 'function' ? tReplace('firm.desk.days', { n: plan.grace_days }) : String(plan.grace_days))}</span></div>
 <div class="firmdesk-card"><small>${escapeHtml(mbFirmDeskSay('firm.desk.ops', 'Operatör'))}</small><b>${Number(window._firmDeskOps || 0)}${escapeHtml(cap)}</b><span>${escapeHtml(mbFirmDeskSay('firm.bill.overdraft', 'Eksi limit'))} ${escapeHtml(mbFirmDeskMoney(plan.overdraft, cur))}</span></div>
 </div>
-${hold}
+${balWarn}${hold}
 <div class="firmdesk-card">
 <small>${escapeHtml(mbFirmDeskSay('firm.desk.rates', 'Hat ücretleri'))}</small>
 <table class="firmdesk-table"><thead><tr><th>${escapeHtml(mbFirmDeskSay('firm.desk.prefix', 'Ön ek'))}</th><th>${escapeHtml(mbFirmDeskSay('firm.bill.dest', 'Hedef'))}</th><th>${escapeHtml(mbFirmDeskSay('firm.bill.rates', 'Ücret'))}</th></tr></thead><tbody>${rateRows}</tbody></table>
