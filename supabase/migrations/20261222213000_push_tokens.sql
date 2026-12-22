@@ -75,7 +75,7 @@ begin
   delete from public.push_sent where at < now() - interval '3 days';
 
   with wv as (
-    select 'wv:' || w.id as key, 'wv' as kind, w.agent_id as user_id,
+    select 'wv:' || w.id || ':' || floor(extract(epoch from w.termin_zaman))::bigint as key, 'wv' as kind, w.agent_id as user_id,
            w.id::text as ref,
            jsonb_build_object(
              'name', coalesce(nullif(trim(w.nachname), ''), ''),
