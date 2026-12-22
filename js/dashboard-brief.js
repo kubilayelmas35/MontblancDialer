@@ -446,7 +446,7 @@ function mbDashPoolText(countRows, ops) {
   });
   bits.sort((a, b) => a.label.localeCompare(b.label, 'tr', { numeric: true }));
   if (!bits.length) return allow.size ? '0' : null;
-  return bits.map((row) => `${row.label}: ${row.n}`).join('  ');
+  return bits.map((row) => `${/^\d+$/.test(row.label) ? '#' : ''}${row.label} → ${row.n}`).join(' · ');
 }
 
 async function mbDashOpsSlow(ops) {
@@ -507,7 +507,7 @@ function mbDashPaintPills(ops) {
     pill('ring', mbDashTr('Çalıyor', 'Klingelt'), ops.ringing),
     pill('target', mbDashTr('Hedef hat', 'Ziel-Leitungen'), ops.target),
     pill('wait', mbDashTr('Hatta', 'Im Gespräch'), ops.onCall),
-    pill('pool', mbDashTr('Kuyrukta bekleyen', 'In der Warteschlange'), ops.pool),
+    pill('pool', mbDashTr('Kalan numara', 'Offene Nummern'), ops.pool),
     pill('abandon', mbDashTr('Bağlanamadan kapanan', 'Ohne Verbindung beendet'), ops.abandon),
   ].join('');
   mbDashPaintLiveSpeeds(ops);
@@ -568,13 +568,15 @@ function mbDashBehindAlert(done, daily) {
 function mbDashAlertHtml(ops, goals, todayAppts) {
   const items = [];
   const empty = (ops?.camps || []).filter((camp) => camp.left === 0);
-  empty.slice(0, 2).forEach((camp) => {
+  if (empty.length === 1) {
+    const camp = empty[0];
     const firm = ops.firmName[camp.firm_id] ? ` · ${ops.firmName[camp.firm_id]}` : '';
     const text = `${mbDashEsc(mbDashClip(camp.name, 42))}${mbDashEsc(firm)}: ${mbDashTr('aranacak kalmadı', 'keine Kontakte mehr')}`;
     items.push(mbDashAlertRow(`empty:${camp.id}`, text, `mbDashOpenCamp('${camp.id}')`));
-  });
-  if (empty.length > 2) {
-    items.push(mbDashAlertRow('empty-more', `${empty.length} ${mbDashTr('kampanyada aranacak kalmadı', 'Kampagnen ohne Kontakte')}`, `mbDashOpenPage('campaigns')`));
+  } else if (empty.length > 1) {
+    const names = empty.slice(0, 3).map((camp) => mbDashEsc(mbDashClip(camp.name, 24))).join(', ');
+    const more = empty.length > 3 ? ` +${empty.length - 3}` : '';
+    items.push(mbDashAlertRow('empty-more', `${empty.length} ${mbDashTr('kampanyada aranacak kalmadı', 'Kampagnen ohne Kontakte')}: ${names}${more}`, `mbDashOpenPage('campaigns')`));
   }
   if (ops.ready > 0 && ops.target === 0) {
     items.push(mbDashAlertRow('pace', mbDashTr('Hazır temsilci var, hedef hat 0', 'Mitarbeiter bereit, Ziel-Leitungen 0'), `mbDashOpenPage('campaigns')`));

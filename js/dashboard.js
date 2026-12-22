@@ -3114,6 +3114,8 @@ function mbApplyDashRowOrder() {
       order = front.concat(known, tail);
     }
   } catch (e) {}
+  order = order.filter((key) => key !== 'range');
+  order.splice(Math.max(0, order.indexOf('stats')), 0, 'range');
   let after = anchor;
   order.forEach((key) => {
     const row = page.querySelector(`.dash-row[data-dash-row="${key}"]`);
@@ -3206,6 +3208,9 @@ function mbInitDashRows() {
     if (e.clientY > rect.top + rect.height / 2) row.after(from);
     else row.before(from);
     row.classList.remove('is-drop');
+    const statsRow = page.querySelector('.dash-row[data-dash-row="stats"]');
+    const rangeRow = page.querySelector('.dash-row[data-dash-row="range"]');
+    if (statsRow && rangeRow) statsRow.before(rangeRow);
     mbSaveDashRowOrder();
     requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
   });
@@ -3366,8 +3371,11 @@ const dashCur = await dashCurP;
 document.getElementById('d-cost').textContent = typeof formatMoney === 'function' ? formatMoney(cost, dashCur) : `${Number(cost || 0).toFixed(2)} €`;
 const talkMin = Math.floor(talk/60);
 document.getElementById('d-talk').textContent   = isTr ? `${talkMin}dk` : `${talkMin} Min`;
-const callWord = isTr ? 'çağrı' : (total === 1 ? 'Anruf' : 'Anrufe');
-document.getElementById('d-calls-m').textContent= `${total} ${callWord} ${rangeSuffix}`;
+const noAns = Number(pack.no_answer) || 0;
+const noAnsPct = total > 0 ? ((noAns / total) * 100).toFixed(0) : '0';
+document.getElementById('d-calls-m').textContent = total > 0
+  ? (isTr ? `%${noAnsPct} ulaşılamadı · ${rangeSuffix}` : `${noAnsPct}% nicht erreicht · ${rangeSuffix}`)
+  : rangeSuffix;
 document.getElementById('d-appt-m').textContent = total > 0
   ? (isTr ? `%${((appts / total) * 100).toFixed(1)} dönüşüm` : `${((appts / total) * 100).toFixed(1)}% Quote`)
   : (isTr ? '%0 dönüşüm' : '0% Quote');
