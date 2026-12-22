@@ -376,6 +376,11 @@ function mbMobileCallState(s, prev) {
   _mbMediaSessionBind(live);
   if (s === 'on_call' && prev !== 'on_call') mbBuzz([30, 40, 30]);
   if (s === 'wrapping' && (prev === 'on_call' || prev === 'calling')) mbBuzz(70);
+  if (s !== prev && window.CallinAndroid?.callActivity) {
+    const c = typeof currentContact !== 'undefined' ? currentContact : null;
+    const name = c ? `${c.first_name || ''} ${c.last_name || ''}`.trim() : '';
+    try { window.CallinAndroid.callActivity(live ? s : '', name); } catch (_) {}
+  }
   _mbCallbarEnsure();
   mbCallbarPaint();
   clearInterval(_mbCallbarTick);

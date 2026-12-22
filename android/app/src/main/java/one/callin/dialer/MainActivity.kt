@@ -235,7 +235,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
-        if (Store.bioLock(this) && stoppedAt > 0L && SystemClock.elapsedRealtime() - stoppedAt > LOCK_AFTER_MS) unlock()
+        if (Store.bioLock(this) && (stoppedAt == 0L || SystemClock.elapsedRealtime() - stoppedAt > LOCK_AFTER_MS)) unlock()
     }
 
     override fun onStop() {

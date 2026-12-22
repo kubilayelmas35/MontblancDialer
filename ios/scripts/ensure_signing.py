@@ -12,6 +12,7 @@ import jwt
 
 APP_BUNDLE = "one.callin.dialer"
 LIVE_BUNDLE = "one.callin.dialer.live"
+ACTIVITY_BUNDLE = "one.callin.dialer.activity"
 DIST_TYPES = {"IOS_DISTRIBUTION", "DISTRIBUTION"}
 
 
@@ -224,6 +225,8 @@ def main():
     live_bundle = ensure_bundle(LIVE_BUNDLE, "callin one live")
     ensure_profile("callin one App Store", app_bundle, certificate_id, APP_BUNDLE)
     ensure_profile("callin one Live App Store", live_bundle, certificate_id, LIVE_BUNDLE)
+    activity_bundle = ensure_bundle(ACTIVITY_BUNDLE, "callin one activity")
+    ensure_profile("callin one Activity App Store", activity_bundle, certificate_id, ACTIVITY_BUNDLE)
 
 
 if __name__ == "__main__":

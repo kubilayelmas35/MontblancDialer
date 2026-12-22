@@ -28,8 +28,14 @@
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Saha görevinde fotoğraf çekip kayda eklemek için.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Uygulama kilidini Face ID ile açmak için.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Arama sırasında sesiniz karşı tarafa gider.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UIBackgroundModes</key>
