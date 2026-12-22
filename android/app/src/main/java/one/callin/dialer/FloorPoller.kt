@@ -49,8 +49,24 @@ data class FloorView(
     val appts: List<DeskAppt> = emptyList(),
 )
 
+data class WorkCamp(
+    val id: String,
+    val name: String,
+    val left: Int?,
+    val agents: Int,
+)
+
+data class WorkView(
+    val ids: List<String>,
+    val auto: Boolean,
+    val by: String,
+    val camps: List<WorkCamp>,
+)
+
 class FloorPoller {
     private val zone = ZoneId.of("Europe/Berlin")
+    private var leftAt = 0L
+    private val left = HashMap<String, Int>()
     private var primed = false
     private var agentsPrimed = false
     private var ownPrimed = false
@@ -489,6 +505,121 @@ class FloorPoller {
             conn.responseCode in 200..299
         } catch (_: Exception) {
             false
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    // Web "Çalışılacak kampanyalar" paneliyle aynı veri: açık kampanyalar, kalan veri, içindeki canlı kişi, firmanın seçimi.
+    fun pollWork(session: Session): WorkView? {
+        if (session.firmId.isBlank() || !session.isFloorAdmin()) return null
+        val fid = enc(session.firmId)
+        val firm = getArray(session, "firms?id=eq.$fid&select=settings:settings_public&limit=1").rows ?: return null
+        val dir = firm.optJSONObject(0)?.optJSONObject("settings")?.optJSONObject("work_directive")
+        val ids = ArrayList<String>()
+        dir?.optJSONArray("ids")?.let { arr -> for (i in 0 until arr.length()) arr.optString(i).takeIf { it.isNotBlank() }?.let(ids::add) }
+        val rows = getArray(session, "campaigns?firm_id=eq.$fid&status=eq.active&select=id,name&order=name.asc&limit=60").rows ?: return null
+        val now = System.currentTimeMillis()
+        if (now - leftAt > 60_000L) {
+            postJson(session, "rpc/mb_camp_counts", org.json.JSONObject().put("p_firm", session.firmId))?.let { raw ->
+                val pack = when (raw) {
+                    is org.json.JSONObject -> raw
+                    is JSONArray -> raw.optJSONObject(0)
+                    else -> null
+                }
+                val camps = pack?.optJSONArray("camps")
+                if (camps != null) {
+                    left.clear()
+                    for (i in 0 until camps.length()) {
+                        val row = camps.optJSONObject(i) ?: continue
+                        val id = row.optString("id")
+                        if (id.isNotBlank()) left[id] = row.optInt("left")
+                    }
+                    leftAt = now
+                }
+            }
+        }
+        val seats = HashMap<String, Int>()
+        getArray(session, "agent_sessions?firm_id=eq.$fid&select=campaign_id,status,last_seen,updated_at&limit=500").rows?.let { live ->
+            for (i in 0 until live.length()) {
+                val row = live.optJSONObject(i) ?: continue
+                val camp = row.optString("campaign_id")
+                val status = row.optString("status")
+                val seen = parseTime(row.optString("last_seen").ifBlank { row.optString("updated_at") })
+                if (camp.isBlank() || camp == "null" || status == "offline" || status.isBlank() || now - seen > 90_000L) continue
+                seats[camp] = (seats[camp] ?: 0) + 1
+            }
+        }
+        val out = ArrayList<WorkCamp>()
+        for (i in 0 until rows.length()) {
+            val row = rows.optJSONObject(i) ?: continue
+            val id = row.optString("id")
+            if (id.isBlank()) continue
+            val name = row.optString("name").trim().ifBlank { id.take(8) }
+            camps[id] = name
+            out.add(WorkCamp(id, name, left[id], seats[id] ?: 0))
+        }
+        return WorkView(ids, dir?.optBoolean("auto") == true, dir?.optString("by").orEmpty(), out)
+    }
+
+    fun sendWork(session: Session, ids: List<String>, auto: Boolean): Boolean {
+        if (session.firmId.isBlank() || !session.isFloorAdmin()) return false
+        val fid = enc(session.firmId)
+        val res = request(session, "firms?id=eq.$fid&select=settings:settings_public&limit=1", count = false)
+        if (res.code !in 200..299) return false
+        val settings = try {
+            JSONArray(res.body).optJSONObject(0)?.optJSONObject("settings") ?: org.json.JSONObject()
+        } catch (_: Exception) {
+            return false
+        }
+        val list = JSONArray()
+        ids.forEach { list.put(it) }
+        settings.put(
+            "work_directive",
+            org.json.JSONObject()
+                .put("ids", list)
+                .put("at", java.time.Instant.now().toString())
+                .put("by", session.name)
+                .put("auto", auto),
+        )
+        val body = org.json.JSONObject().put("settings", settings).toString()
+        val conn = (URL("$SB_URL/rest/v1/firms?id=eq.$fid").openConnection() as HttpURLConnection)
+        return try {
+            conn.requestMethod = "PATCH"
+            conn.doOutput = true
+            conn.connectTimeout = 12000
+            conn.readTimeout = 15000
+            auth(conn, session)
+            conn.setRequestProperty("Content-Type", "application/json")
+            conn.setRequestProperty("Prefer", "return=minimal")
+            conn.outputStream.use { it.write(body.toByteArray(StandardCharsets.UTF_8)) }
+            conn.responseCode in 200..299
+        } catch (_: Exception) {
+            false
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun postJson(session: Session, path: String, args: org.json.JSONObject): Any? {
+        val conn = (URL("$SB_URL/rest/v1/$path").openConnection() as HttpURLConnection)
+        return try {
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.connectTimeout = 12000
+            conn.readTimeout = 15000
+            auth(conn, session)
+            conn.setRequestProperty("Content-Type", "application/json")
+            conn.outputStream.use { it.write(args.toString().toByteArray(StandardCharsets.UTF_8)) }
+            if (conn.responseCode !in 200..299) return null
+            val text = conn.inputStream.use { BufferedReader(InputStreamReader(it, StandardCharsets.UTF_8)).readText() }.trim()
+            when {
+                text.startsWith("{") -> org.json.JSONObject(text)
+                text.startsWith("[") -> JSONArray(text)
+                else -> null
+            }
+        } catch (_: Exception) {
+            null
         } finally {
             conn.disconnect()
         }

@@ -59,8 +59,22 @@
     text-align: center;
   }
   .mb-tab-badge[hidden] { display: none; }
-  body.has-mb-tabbar #toast { bottom: calc(70px + env(safe-area-inset-bottom, 0px)); right: 12px; }
-  body.has-mb-tabbar .team-chat-root { bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
+  .mb-tabbar.is-nolabel { min-height: 52px; }
+  .mb-tabbar.is-nolabel .mb-tab span:not(.mb-tab-badge) { display: none; }
+  .mb-tabbar.is-nolabel .mb-tab i { font-size: 25px; }
+  body.has-mb-tabbar #toast { bottom: calc(var(--mb-dock-h, 62px) + 8px); right: 12px; }
+  body.has-mb-tabbar .team-chat-root { bottom: calc(var(--mb-dock-h, 62px) + 10px); }
+
+  /* Menü, arama ve alttan açılan paneller alt çubuğun üstünde biter */
+  body.has-mb-tabbar #sidebar,
+  body.has-mb-tabbar #sidebar-overlay,
+  body.has-mb-callbar #sidebar,
+  body.has-mb-callbar #sidebar-overlay { bottom: var(--mb-dock-h, 0px); }
+  body.has-mb-tabbar .ops-live-alerts,
+  body.has-mb-callbar .ops-live-alerts { bottom: calc(var(--mb-dock-h, 0px) + 12px); }
+  body.has-mb-tabbar .tb-res-panel,
+  body.has-mb-tabbar .tb-chip-pop { max-height: calc(100dvh - var(--topbar-h, 56px) - var(--mb-dock-h, 0px) - 16px); }
+  body.has-mb-tabbar .ops-camp-panel { max-height: calc(100dvh - var(--mb-dock-h, 0px) - 80px); overflow: auto; }
 
   /* Görüşmede sabit çağrı çubuğu (dialer dışındaki sayfalarda) */
   .mb-callbar:not([hidden]) {
@@ -109,15 +123,23 @@
   .mb-cb-end { background: #dc2626; }
   @keyframes mbCbPulse { 50% { opacity: .35; } }
 
-  /* Dialer: boştaki büyük panel telefonda küçük */
-  #page-dialer .dialer-main > #customer-card.customer-card--empty:not(:has(.cust-empty--ringing)):not(:has(.cust-empty--inbound-external)) {
+  /* Dialer: Kampanyalarım açıkken boştaki panel küçülür; kapanınca Dialer boşluğu doldurur */
+  #page-dialer:has(#agent-camps-panel:not(.is-collapsed)) .dialer-main > #customer-card.customer-card--empty:not(:has(.cust-empty--ringing)):not(:has(.cust-empty--inbound-external)) {
     flex: 0 0 auto !important;
     height: 132px !important;
     min-height: 132px !important;
   }
-  #page-dialer .dialer-main:has(> #customer-card.customer-card--empty):not(:has(.cust-empty--ringing)):not(:has(.cust-empty--inbound-external)) {
+  #page-dialer:has(#agent-camps-panel:not(.is-collapsed)) .dialer-main:has(> #customer-card.customer-card--empty):not(:has(.cust-empty--ringing)):not(:has(.cust-empty--inbound-external)) {
     flex: 0 0 auto !important;
     height: auto !important;
+  }
+  #page-dialer:has(#agent-camps-panel.is-collapsed) .dialer-main {
+    flex: 1 1 0% !important;
+    min-height: 0;
+  }
+  #page-dialer:has(#agent-camps-panel.is-collapsed) .dialer-main > #customer-card {
+    flex: 1 1 auto !important;
+    min-height: 0;
   }
 
   /* Katlanır filtre şeridi */
@@ -232,6 +254,27 @@
   /* Canlı ekran: telefonda yalnız kart (satır görünümü başlıkla hizalanmıyor) */
   :has(> .live-layout-btn[data-live-layout]) { display: none !important; }
 }
+
+/* Ayarlar > Mobil */
+#settings-mobile-card .mb-set-sec { border-top: 1px solid var(--border); margin-top: 14px; padding-top: 12px; }
+#settings-mobile-card .mb-set-sec[hidden] { display: none; }
+#settings-mobile-card .mb-set-row { display: flex; align-items: flex-start; gap: 10px; padding: 7px 0; cursor: pointer; max-width: 640px; }
+#settings-mobile-card .mb-set-row > input { margin-top: 3px; flex: 0 0 auto; width: 18px; height: 18px; accent-color: var(--accent); }
+#settings-mobile-card .mb-set-row > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+#settings-mobile-card .mb-set-row small { color: var(--text-3); font-size: 12px; line-height: 1.35; }
+#settings-mobile-card .mb-set-field { display: flex; flex-direction: column; gap: 4px; max-width: 320px; margin: 6px 0 8px; font-size: 12px; font-weight: 700; color: var(--text-2); }
+#settings-mobile-card .mb-set-field[hidden] { display: none; }
+#settings-mobile-card .mb-set-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.mb-tab-pick { display: flex; flex-direction: column; gap: 6px; max-width: 460px; }
+.mb-tab-opt { display: flex; align-items: center; gap: 6px; padding: 6px 8px 6px 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-2); }
+.mb-tab-opt.is-on { border-color: var(--accent); background: var(--accent-soft, rgba(37, 99, 235, .08)); }
+.mb-tab-opt label { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 700; font-size: 13px; }
+.mb-tab-opt label input { width: 17px; height: 17px; accent-color: var(--accent); }
+.mb-tab-opt i.ph { font-size: 19px; color: var(--accent); }
+.mb-tab-opt:not(.is-on) i.ph { color: var(--text-3); }
+.mb-tab-num { min-width: 18px; height: 18px; border-radius: 9px; background: var(--accent); color: #fff; font: 800 11px/18px var(--font-base, inherit); text-align: center; }
+.mb-tab-opt .icon-btn { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; }
+.mb-tab-opt .icon-btn:disabled { opacity: .3; }
 
 .mb-bio-toggle {
   display: block;

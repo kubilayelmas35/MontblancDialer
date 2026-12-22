@@ -28,16 +28,20 @@ import com.google.android.gms.wearable.DataClient
 import com.google.android.gms.wearable.DataEvent
 import com.google.android.gms.wearable.DataEventBuffer
 import com.google.android.gms.wearable.DataMapItem
+import com.google.android.gms.wearable.MessageClient
+import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.Wearable
 import org.json.JSONObject
 
-class WatchActivity : Activity(), DataClient.OnDataChangedListener {
+class WatchActivity : Activity(), DataClient.OnDataChangedListener, MessageClient.OnMessageReceivedListener {
     private lateinit var root: LinearLayout
     private lateinit var scroll: ScrollView
     private var de = false
     private var raw = ""
     private var page = "home"
     private var rotaryAcc = 0f
+    private var draft: MutableSet<String>? = null
+    private var draftAuto: Boolean? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -120,6 +124,7 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener {
             paint()
         }
         Wearable.getDataClient(this).addListener(this)
+        Wearable.getMessageClient(this).addListener(this)
         Wearable.getDataClient(this).dataItems.addOnSuccessListener { buffer ->
             try {
                 for (item in buffer) {
@@ -139,6 +144,7 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener {
 
     override fun onPause() {
         Wearable.getDataClient(this).removeListener(this)
+        Wearable.getMessageClient(this).removeListener(this)
         super.onPause()
     }
 
@@ -199,6 +205,10 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener {
     private fun go(next: String) {
         if (page == next) return
         page = next
+        if (next == "camps") {
+            draft = null
+            draftAuto = null
+        }
         paint()
         scroll.scrollTo(0, 0)
         scroll.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -266,6 +276,10 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener {
     }
 
     private fun paintCamps(data: JSONObject) {
+        if (data.optBoolean("floor") && data.has("pool")) {
+            paintWork(data)
+            return
+        }
         val list = data.optJSONArray("camps")
         val current = data.optJSONObject("camp")?.optString("id").orEmpty()
         if (list == null || list.length() == 0) {
@@ -377,25 +391,191 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener {
         return wrap
     }
 
+    // Yönetici: web "Çalışılacak kampanyalar" paneli. Seç, otomatik geçir, Bildir.
+    private fun paintWork(data: JSONObject) {
+        val pool = data.optJSONArray("pool")
+        val work = data.optJSONObject("work")
+        val live = ArrayList<String>()
+        work?.optJSONArray("ids")?.let { arr -> for (i in 0 until arr.length()) arr.optString(i).takeIf { it.isNotBlank() }?.let(live::add) }
+        val pick = draft ?: live.toMutableSet().also { draft = it }
+        val auto = draftAuto ?: (work?.optBoolean("auto") == true).also { draftAuto = it }
+        val names = HashMap<String, String>()
+        for (i in 0 until (pool?.length() ?: 0)) {
+            val row = pool?.optJSONObject(i) ?: continue
+            names[row.optString("id")] = row.optString("name")
+        }
+
+        root.addView(section(if (de) "Jetzt aktiv" else "Şu an çalışılan"))
+        val active = live.mapNotNull { names[it] }
+        if (active.isEmpty()) {
+            root.addView(centerText(if (de) "Keine Vorgabe" else "Seçili kampanya yok", 12f, MUTED, false))
+        } else {
+            active.forEach { root.addView(pill(it, GREEN_DARK)) }
+        }
+
+        root.addView(section(if (de) "Kampagnen wählen" else "Kampanya seç"))
+        if (pool == null || pool.length() == 0) {
+            root.addView(muted(if (de) "Keine offene Kampagne" else "Açık kampanya yok"))
+        }
+        for (i in 0 until (pool?.length() ?: 0)) {
+            val row = pool?.optJSONObject(i) ?: continue
+            val id = row.optString("id")
+            if (id.isBlank()) continue
+            val left = if (row.isNull("left")) null else row.optInt("left")
+            val agents = row.optInt("agents")
+            root.addView(workRow(row.optString("name"), left, agents, id in pick, id in live) {
+                if (!pick.add(id)) pick.remove(id)
+                paint()
+            })
+        }
+
+        root.addView(settingRow(
+            if (de) "Automatisch wechseln" else "Otomatik geçir",
+            if (auto) if (de) "An" else "Açık" else if (de) "Aus" else "Kapalı",
+            if (auto) GREEN else Color.parseColor("#64748b"),
+        ) {
+            draftAuto = !auto
+            paint()
+        })
+        root.addView(centerText(
+            if (de) "Alle wechseln zur Auswahl. Laufende Gespräche bleiben." else "Herkes seçilene geçer. Açık görüşme kapanmaz.",
+            10f, MUTED, false,
+        ).apply { setPadding(dp(8), dp(2), dp(8), 0) })
+
+        val tools = row()
+        tools.addView(chip(if (de) "Alle" else "Tümü", false) {
+            for (j in 0 until (pool?.length() ?: 0)) pool?.optJSONObject(j)?.optString("id")?.takeIf { it.isNotBlank() }?.let(pick::add)
+            paint()
+        })
+        tools.addView(chip(if (de) "Leeren" else "Temizle", false) {
+            pick.clear()
+            paint()
+        })
+        root.addView(tools)
+        val n = pick.size
+        root.addView(chip(if (de) "Senden ($n)" else "Bildir ($n)", true) { sendWork(pick.toList(), auto) }.apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            minHeight = dp(44)
+            layoutParams = wide().apply { topMargin = dp(8) }
+        })
+        val by = work?.optString("by").orEmpty()
+        if (by.isNotBlank()) root.addView(centerText((if (de) "Zuletzt: " else "Son bildiren: ") + by, 10f, MUTED, false).apply { setPadding(0, dp(4), 0, 0) })
+    }
+
+    private fun workRow(name: String, left: Int?, agents: Int, on: Boolean, live: Boolean, tap: () -> Unit): LinearLayout {
+        val row = card(on).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setOnClickListener { tap() }
+        }
+        row.addView(TextView(this).apply {
+            text = if (on) "✓" else ""
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                if (on) setColor(BLUE) else setStroke(dp(2), MUTED)
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(8) }
+        })
+        val text = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        text.addView(TextView(this).apply {
+            this.text = name
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            typeface = Typeface.DEFAULT_BOLD
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+        })
+        val bits = ArrayList<String>()
+        if (left != null) bits.add(if (de) "%,d Daten".format(left).replace(',', '.') else "%,d veri".format(left).replace(',', '.'))
+        if (agents > 0) bits.add(if (de) "$agents Pers." else "$agents kişi")
+        if (live) bits.add(if (de) "aktiv" else "çalışılıyor")
+        text.addView(TextView(this).apply {
+            this.text = bits.joinToString(" · ").ifBlank { if (de) "Offen" else "Açık" }
+            setTextColor(if (live) GREEN else MUTED)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        })
+        row.addView(text)
+        return row
+    }
+
+    private fun sendWork(ids: List<String>, auto: Boolean) {
+        val arr = org.json.JSONArray()
+        ids.forEach { arr.put(it) }
+        val body = JSONObject().put("ids", arr).put("auto", auto).toString()
+        if (!sendToPhone("/callin/work", body)) {
+            say(if (de) "Telefon nicht verbunden" else "Telefon bağlı değil")
+            return
+        }
+        say(if (de) "Wird gesendet…" else "Gönderiliyor…")
+        scroll.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+    }
+
     private fun pickCamp(data: JSONObject, id: String, name: String) {
-        sendCamp(id)
+        if (!sendToPhone("/callin/camp", id)) {
+            say(if (de) "Telefon nicht verbunden" else "Telefon bağlı değil")
+            return
+        }
         data.put("camp", JSONObject().put("id", id).put("name", name))
         raw = data.toString()
-        Toast.makeText(this, if (de) "Auf dem Telefon geöffnet" else "Telefonda açılıyor", Toast.LENGTH_SHORT).show()
+        say(if (de) "Wird gewechselt…" else "Geçiliyor…")
         paint()
     }
 
-    private fun sendCamp(id: String) {
-        val bytes = id.toByteArray(Charsets.UTF_8)
+    private fun sendToPhone(path: String, text: String): Boolean {
+        val bytes = text.toByteArray(Charsets.UTF_8)
         val saved = getSharedPreferences("callin-watch", MODE_PRIVATE).getString("phone", "").orEmpty()
         val client = Wearable.getMessageClient(this)
         if (saved.isNotBlank()) {
-            client.sendMessage(saved, "/callin/camp", bytes)
-            return
+            client.sendMessage(saved, path, bytes)
+            return true
         }
         Wearable.getNodeClient(this).connectedNodes.addOnSuccessListener { nodes ->
-            nodes.forEach { node -> client.sendMessage(node.id, "/callin/camp", bytes) }
+            if (nodes.isEmpty()) say(if (de) "Telefon nicht verbunden" else "Telefon bağlı değil")
+            nodes.forEach { node -> client.sendMessage(node.id, path, bytes) }
         }
+        return true
+    }
+
+    override fun onMessageReceived(event: MessageEvent) {
+        if (event.path != "/callin/ack") return
+        val json = try {
+            JSONObject(String(event.data, Charsets.UTF_8))
+        } catch (_: Exception) {
+            return
+        }
+        val ok = json.optBoolean("ok")
+        val work = json.optString("kind") == "work"
+        runOnUiThread {
+            val msg = when {
+                work && ok -> if (de) "An das Team gesendet" else "Personele bildirildi"
+                work -> if (de) "Nicht gesendet" else "Gönderilemedi"
+                ok -> if (de) "Kampagne gewechselt" else "Kampanyaya geçildi"
+                else -> if (de) "callin auf dem Telefon öffnen" else "Telefonda callin'i aç"
+            }
+            say(msg)
+            scroll.performHapticFeedback(if (ok) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.REJECT)
+            if (work && ok) {
+                val data = parse()
+                val ids = org.json.JSONArray()
+                draft?.forEach { ids.put(it) }
+                data.put("work", JSONObject().put("ids", ids).put("auto", draftAuto == true).put("by", data.optJSONObject("who")?.optString("name").orEmpty()))
+                raw = data.toString()
+                paint()
+            }
+        }
+    }
+
+    private fun say(text: String) {
+        Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
     }
 
     private fun rememberPhone(host: String?) {
@@ -571,11 +751,53 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener {
         }
     }
 
-    private fun wordmark(): TextView {
-        return centerText("callin", 13f, ACCENT, true).apply { letterSpacing = 0.14f }
+    // Uygulama ikonundaki iki hap (lacivert + mavi) beyaz rozet üstünde, yanında callin.one.
+    private fun wordmark(): LinearLayout {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            layoutParams = wide().apply { topMargin = dp(2) }
+        }
+        box.addView(LogoMark(this), LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(6) })
+        val word = android.text.SpannableString("callin.one").apply {
+            setSpan(android.text.style.ForegroundColorSpan(ACCENT), 6, 10, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        box.addView(TextView(this).apply {
+            text = word
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            letterSpacing = -0.01f
+            includeFontPadding = false
+        })
+        return box
     }
 
-    private fun pill(text: String): TextView {
+    private class LogoMark(ctx: android.content.Context) : android.view.View(ctx) {
+        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        private val rect = android.graphics.RectF()
+
+        override fun onDraw(canvas: android.graphics.Canvas) {
+            val s = minOf(width, height).toFloat()
+            val cx = width / 2f
+            val cy = height / 2f
+            paint.color = Color.WHITE
+            canvas.drawCircle(cx, cy, s / 2f, paint)
+            val k = s / 64f
+            canvas.save()
+            canvas.rotate(-38f, cx, cy)
+            canvas.translate(cx - 32f * k, cy - 32f * k)
+            paint.color = NAVY
+            rect.set(12f * k, 18f * k, 28f * k, 46f * k)
+            canvas.drawRoundRect(rect, 8f * k, 8f * k, paint)
+            paint.color = BRAND
+            rect.set(36f * k, 18f * k, 52f * k, 46f * k)
+            canvas.drawRoundRect(rect, 8f * k, 8f * k, paint)
+            canvas.restore()
+        }
+    }
+
+    private fun pill(text: String, color: Int = BLUE): TextView {
         return TextView(this).apply {
             this.text = text
             setTextColor(Color.WHITE)
@@ -584,7 +806,7 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener {
             gravity = Gravity.CENTER
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
-            background = pillBg(BLUE)
+            background = pillBg(color)
             setPadding(dp(10), dp(4), dp(10), dp(4))
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                 topMargin = dp(4)
@@ -739,5 +961,9 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener {
         private val BLUE = Color.parseColor("#2F6BFF")
         private val ACCENT = Color.parseColor("#60A5FA")
         private val MUTED = Color.parseColor("#9AA6BD")
+        private val GREEN = Color.parseColor("#4ADE80")
+        private val GREEN_DARK = Color.parseColor("#166534")
+        private val BRAND = Color.parseColor("#2563EB")
+        private val NAVY = Color.parseColor("#0F172A")
     }
 }

@@ -14,15 +14,16 @@ object CallinRuntime {
         if (web?.get() == view) web = null
     }
 
-    fun selectCamp(id: String) {
-        val view = web?.get() ?: return
+    fun selectCamp(id: String): Boolean {
+        val view = web?.get() ?: return false
         val safe = id.filter { it.isLetterOrDigit() || it == '-' }
-        if (safe.length < 32) return
+        if (safe.length < 32) return false
         view.post {
             view.evaluateJavascript(
                 "try{if(typeof mbWatchSelectCamp==='function')mbWatchSelectCamp('$safe')}catch(e){}",
                 null,
             )
         }
+        return true
     }
 }

@@ -3682,7 +3682,8 @@ Firma Ekle
 <div class="settings-nav-head" data-tr="Kişisel" data-de="Persönlich">Kişisel</div>
 <button type="button" class="settings-tab-btn active" data-tab="general" onclick="setSettingsTab('general')"><i class="ph ph-palette" aria-hidden="true"></i><span class="settings-nav-txt"><b data-tr="Görünüm" data-de="Darstellung">Görünüm</b><small data-tr="Tema, renk, yazı, dil" data-de="Thema, Farbe, Schrift, Sprache">Tema, renk, yazı, dil</small></span></button>
 <button type="button" class="settings-tab-btn" data-tab="mascot" onclick="setSettingsTab('mascot')"><i class="ph ph-smiley" aria-hidden="true"></i><span class="settings-nav-txt"><b data-tr="Maskot" data-de="Maskottchen">Maskot</b><small data-tr="Karakter, renk, aksesuar" data-de="Figur, Farbe, Zubehör">Karakter, renk, aksesuar</small></span></button>
-<button type="button" class="settings-tab-btn" data-tab="notifications" onclick="setSettingsTab('notifications'); if (typeof opsEnsureNotifFirmForm==='function') opsEnsureNotifFirmForm();"><i class="ph ph-bell" aria-hidden="true"></i><span class="settings-nav-txt"><b data-tr="Bildirim" data-de="Hinweise">Bildirim</b><small data-tr="Ses, şerit, mobil" data-de="Ton, Streifen, Mobil">Ses, şerit, mobil</small></span></button>
+<button type="button" class="settings-tab-btn" data-tab="notifications" onclick="setSettingsTab('notifications'); if (typeof opsEnsureNotifFirmForm==='function') opsEnsureNotifFirmForm();"><i class="ph ph-bell" aria-hidden="true"></i><span class="settings-nav-txt"><b data-tr="Bildirim" data-de="Hinweise">Bildirim</b><small data-tr="Ses, şerit, renk" data-de="Ton, Streifen, Farbe">Ses, şerit, renk</small></span></button>
+<button type="button" class="settings-tab-btn" data-tab="mobile" onclick="setSettingsTab('mobile')"><i class="ph ph-device-mobile" aria-hidden="true"></i><span class="settings-nav-txt"><b data-tr="Mobil" data-de="Mobil">Mobil</b><small data-tr="Alt menü, görüşme, bildirim" data-de="Untere Leiste, Gespräch, Hinweise">Alt menü, görüşme, bildirim</small></span></button>
 </div>
 <div class="settings-nav-group">
 <div class="settings-nav-head" data-tr="Firma" data-de="Firma">Firma</div>
@@ -3726,7 +3727,6 @@ Firma Ekle
 <button type="button" class="ops-firm-only" data-sub="live" onclick="opsNotifSub('live')" data-tr="Canlı" data-de="Live">Canlı</button>
 <button type="button" data-sub="cal" onclick="opsNotifSub('cal')" data-tr="Takvim" data-de="Kalender">Takvim</button>
 <button type="button" data-sub="qc" onclick="opsNotifSub('qc')" data-tr="Kalite kontrol" data-de="Qualitätskontrolle">Kalite kontrol</button>
-<button type="button" class="ops-firm-only" data-sub="mobile" onclick="opsNotifSub('mobile')" data-tr="Mobil" data-de="Mobil">Mobil</button>
 </div>
 <div class="ops-subpane" data-sub="wv">
 <div class="form-label" data-tr="Aranacaklar" data-de="Rückrufe">Aranacaklar</div>
@@ -3844,7 +3844,40 @@ Firma Ekle
 <p class="ops-camp-hint" data-tr="Her sonucun rengini sen seçersin. Gelen bildirim, saatiyle bildirim merkezinde durur." data-de="Du wählst die Farbe. Die Meldung steht mit Uhrzeit im Zentrum.">Her sonucun rengini sen seçersin. Gelen bildirim, saatiyle bildirim merkezinde durur.</p>
 <div class="ops-sound-list" id="ops-qc-rows"></div>
 </div>
-<div class="ops-subpane" data-sub="mobile" hidden>
+<button type="button" class="btn btn-primary" onclick="opsSaveNotifSettings()" data-tr="Kaydet" data-de="Speichern">Kaydet</button>
+</div>
+<div class="card settings-card-wide" id="settings-mobile-card" data-settings-group="mobile">
+<div class="card-title" data-tr="Mobil" data-de="Mobil">Mobil</div>
+<p class="ops-set-lead" data-tr="Telefon ve tablet uygulamasının ayarları. Bu cihazda saklanır, hesabınla da eşitlenir." data-de="Einstellungen der Handy- und Tablet-App. Sie werden auf diesem Gerät gespeichert und mit Ihrem Konto abgeglichen.">Telefon ve tablet uygulamasının ayarları. Bu cihazda saklanır, hesabınla da eşitlenir.</p>
+<section class="mb-set-sec">
+<div class="form-label" data-tr="Alt menü" data-de="Untere Leiste">Alt menü</div>
+<label class="mb-set-row"><input type="checkbox" data-mui="tabbar" onchange="mbUiSet(this)"><span><b data-tr="Alt menüyü göster" data-de="Untere Leiste anzeigen">Alt menüyü göster</b><small data-tr="Telefonda sayfalar arasında tek dokunuşla geçiş." data-de="Auf dem Handy mit einem Tipp zwischen Seiten wechseln.">Telefonda sayfalar arasında tek dokunuşla geçiş.</small></span></label>
+<label class="mb-set-row"><input type="checkbox" data-mui="labels" onchange="mbUiSet(this)"><span><b data-tr="Sekme yazıları" data-de="Beschriftung">Sekme yazıları</b><small data-tr="Simgenin altında sayfa adı yazar." data-de="Zeigt den Seitennamen unter dem Symbol.">Simgenin altında sayfa adı yazar.</small></span></label>
+<label class="mb-set-row"><input type="checkbox" data-mui="badges" onchange="mbUiSet(this)"><span><b data-tr="Sayı rozetleri" data-de="Zähler">Sayı rozetleri</b><small data-tr="Aranacak ve açık kayıt sayısı sekmede görünür." data-de="Rückrufe und offene Datensätze stehen am Symbol.">Aranacak ve açık kayıt sayısı sekmede görünür.</small></span></label>
+<div class="form-label" data-tr="Sekmeler" data-de="Reiter">Sekmeler</div>
+<p class="ops-camp-hint" data-tr="En fazla 5 sekme seç, oklarla sırala. Menü düğmesi hep en sağda kalır." data-de="Bis zu 5 Reiter wählen und mit den Pfeilen ordnen. Die Menütaste bleibt immer rechts.">En fazla 5 sekme seç, oklarla sırala. Menü düğmesi hep en sağda kalır.</p>
+<div class="mb-tab-pick" id="mb-tab-pick"></div>
+<div class="mb-set-btns"><button type="button" class="btn btn-ghost btn-sm" onclick="mbUiTabsReset()" data-tr="Varsayılan sekmeler" data-de="Standardreiter">Varsayılan sekmeler</button></div>
+</section>
+<section class="mb-set-sec">
+<div class="form-label" data-tr="Genel" data-de="Allgemein">Genel</div>
+<label class="mb-set-field"><span data-tr="Açılış sayfası" data-de="Startseite">Açılış sayfası</span><select class="form-input" id="mb-ui-start" data-mui="start" onchange="mbUiSet(this)"></select></label>
+<label class="mb-set-row"><input type="checkbox" data-mui="haptics" onchange="mbUiSet(this)"><span><b data-tr="Dokunma titreşimi" data-de="Tipp-Vibration">Dokunma titreşimi</b><small data-tr="Sekmeye dokununca kısa titreşim." data-de="Kurze Vibration beim Tippen auf einen Reiter.">Sekmeye dokununca kısa titreşim.</small></span></label>
+<label class="mb-set-row"><input type="checkbox" data-mui="swipe" onchange="mbUiSet(this)"><span><b data-tr="Kaydırarak sekme değiştir" data-de="Wischen wechselt Reiter">Kaydırarak sekme değiştir</b><small data-tr="Sayfayı sağa veya sola kaydırınca yandaki sekmeye geçer." data-de="Nach links oder rechts wischen öffnet den nächsten Reiter.">Sayfayı sağa veya sola kaydırınca yandaki sekmeye geçer.</small></span></label>
+<div class="mb-set-btns"><button type="button" class="btn btn-ghost btn-sm" onclick="setSettingsTab('general')" data-tr="Yazı boyutu: Görünüm" data-de="Schriftgröße: Darstellung">Yazı boyutu: Görünüm</button></div>
+</section>
+<section class="mb-set-sec">
+<div class="form-label" data-tr="Görüşme" data-de="Gespräch">Görüşme</div>
+<label class="mb-set-row"><input type="checkbox" data-mui="awake" onchange="mbUiSet(this)"><span><b data-tr="Ekranı açık tut" data-de="Bildschirm anlassen">Ekranı açık tut</b><small data-tr="Görüşme sürerken ekran kararmaz." data-de="Während des Gesprächs bleibt der Bildschirm an.">Görüşme sürerken ekran kararmaz.</small></span></label>
+<label class="mb-set-row"><input type="checkbox" data-mui="callbar" onchange="mbUiSet(this)"><span><b data-tr="Görüşme çubuğu" data-de="Gesprächsleiste">Görüşme çubuğu</b><small data-tr="Başka sayfadayken isim, süre, sessiz ve kapat düğmesi altta durur." data-de="Auf anderen Seiten bleiben Name, Dauer, Stumm und Auflegen unten.">Başka sayfadayken isim, süre, sessiz ve kapat düğmesi altta durur.</small></span></label>
+<label class="mb-set-row"><input type="checkbox" data-mui="callBuzz" onchange="mbUiSet(this)"><span><b data-tr="Görüşme titreşimi" data-de="Gesprächsvibration">Görüşme titreşimi</b><small data-tr="Hat bağlanınca ve görüşme bitince titreşir." data-de="Vibriert, wenn verbunden wird und wenn das Gespräch endet.">Hat bağlanınca ve görüşme bitince titreşir.</small></span></label>
+<label class="mb-set-field" id="mb-ui-route-row" hidden><span data-tr="Ses çıkışı" data-de="Audioausgabe">Ses çıkışı</span><select class="form-input" id="mb-ui-route" onchange="mbMobilePickRoute(this.value); mbCallbarPaint();"><option value="ear" data-tr="Ahize" data-de="Hörer">Ahize</option><option value="speaker" data-tr="Hoparlör" data-de="Lautsprecher">Hoparlör</option></select></label>
+</section>
+<section class="mb-set-sec" id="mb-ui-lock-sec" hidden>
+<div class="form-label" data-tr="Güvenlik" data-de="Sicherheit">Güvenlik</div>
+<label class="mb-set-row"><input type="checkbox" id="mb-ui-bio" onchange="mbUiBio(this)"><span><b data-tr="Uygulama kilidi" data-de="App-Sperre">Uygulama kilidi</b><small data-tr="Açarken parmak izi, yüz veya ekran kilidi ister." data-de="Beim Öffnen werden Fingerabdruck, Gesicht oder Displaysperre verlangt.">Açarken parmak izi, yüz veya ekran kilidi ister.</small></span></label>
+</section>
+<section class="mb-set-sec" id="mb-set-notif" hidden>
 <div class="form-label" data-tr="Mobil bildirimler" data-de="Mobile Hinweise">Mobil bildirimler</div>
 <p class="ops-camp-hint" id="mb-mobile-hint" data-tr="Yalnız yöneticide. Temsilci girişi bu bildirimleri almaz. Seçtiklerin telefonda, uygulama kapalıyken de gelir." data-de="Nur für die Leitung. Mitarbeiter erhalten diese Hinweise nicht. Die Auswahl kommt auch bei geschlossener App.">Yalnız yöneticide. Temsilci girişi bu bildirimleri almaz. Seçtiklerin telefonda, uygulama kapalıyken de gelir.</p>
 <div class="form-label" data-tr="Olay bildirimleri" data-de="Ereignishinweise">Olay bildirimleri</div>
@@ -3885,8 +3918,7 @@ Firma Ekle
 <button type="button" class="btn btn-ghost btn-sm" id="mb-m-battery" hidden onclick="mbMobileBattery()" data-tr="Pil kısıtını aç" data-de="Akku-Limit öffnen">Pil kısıtını aç</button>
 <button type="button" class="btn btn-ghost btn-sm" id="mb-m-system" hidden onclick="mbMobileSystem()" data-tr="Sistem bildirim ayarları" data-de="System-Benachrichtigungen">Sistem bildirim ayarları</button>
 </div>
-</div>
-<button type="button" class="btn btn-primary" onclick="opsSaveNotifSettings()" data-tr="Kaydet" data-de="Speichern">Kaydet</button>
+</section>
 </div>
 <div class="card settings-card-wide" id="settings-appearance-card">
 <div class="card-title" style="margin-bottom:16px;" data-tr="Görünüm" data-de="Erscheinungsbild">Görünüm</div>

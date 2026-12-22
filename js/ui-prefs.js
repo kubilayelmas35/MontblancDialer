@@ -84,6 +84,8 @@ function mbCollectUiPrefs() {
     if (nav) prefs.nav = nav;
   }
   if (typeof mbMobilePrefsForAccount === 'function') prefs.mobile_notif = mbMobilePrefsForAccount();
+  const mobileUi = typeof mbUiStored === 'function' ? mbUiStored() : null;
+  if (mobileUi) prefs.mobile_ui = mobileUi;
   if (typeof mbCuePrefs === 'function' && localStorage.getItem('mb_cue_prefs')) prefs.cues = mbCuePrefs();
   return prefs;
 }
@@ -184,6 +186,9 @@ function mbApplyUiPrefs(remote) {
     }
     if (remote.mobile_notif && typeof remote.mobile_notif === 'object' && typeof mbMobileApplyRemote === 'function') {
       mbMobileApplyRemote(remote.mobile_notif);
+    }
+    if (remote.mobile_ui && typeof remote.mobile_ui === 'object' && typeof mbUiApplyRemote === 'function') {
+      mbUiApplyRemote(remote.mobile_ui);
     }
     if (remote.mascot && typeof remote.mascot === 'object' && typeof setMascotPref === 'function') {
       Object.entries(remote.mascot).forEach(([base, val]) => {

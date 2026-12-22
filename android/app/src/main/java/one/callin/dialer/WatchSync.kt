@@ -23,7 +23,7 @@ object WatchSync {
         }
     }
 
-    fun push(ctx: Context, session: Session, prefs: MobilePrefs, view: FloorView, recent: List<FloorEvent>) {
+    fun push(ctx: Context, session: Session, prefs: MobilePrefs, view: FloorView, recent: List<FloorEvent>, work: WorkView? = null) {
         val de = session.lang == "de"
         val root = JSONObject()
         root.put("floor", view.floor && session.isFloorAdmin())
@@ -58,6 +58,16 @@ object WatchSync {
             camps.put(JSONObject().put("id", id).put("name", name))
         }
         root.put("camps", camps)
+        if (work != null) {
+            val ids = JSONArray()
+            work.ids.forEach { ids.put(it) }
+            root.put("work", JSONObject().put("ids", ids).put("auto", work.auto).put("by", work.by))
+            val pool = JSONArray()
+            work.camps.take(40).forEach { c ->
+                pool.put(JSONObject().put("id", c.id).put("name", c.name).put("left", c.left ?: JSONObject.NULL).put("agents", c.agents))
+            }
+            root.put("pool", pool)
+        }
         val appts = JSONArray()
         view.appts.take(6).forEach { appt ->
             appts.put(JSONObject().put("who", appt.who).put("when", appt.whenText).put("camp", appt.camp))

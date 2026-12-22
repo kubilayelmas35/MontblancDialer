@@ -397,7 +397,7 @@ function initSettingsTabs(preferTab) {
   mbSettingsAssignGroups();
   mbSyncSettingsTabs();
   const staff = mbSettingsStaffRole();
-  const personal = ['general', 'mascot', 'notifications'];
+  const personal = ['general', 'mascot', 'notifications', 'mobile'];
   const tab = staff
     ? (personal.includes(preferTab) ? preferTab : 'general')
     : (preferTab || 'general');
@@ -415,7 +415,7 @@ function mbSettingsTier() {
 
 function mbSyncSettingsTabs() {
   const tier = mbSettingsTier();
-  const staffTabs = new Set(['general', 'mascot', 'notifications']);
+  const staffTabs = new Set(['general', 'mascot', 'notifications', 'mobile']);
   const firmTabs = new Set([...staffTabs, 'communication', 'quality', 'takvim', 'operations', 'mesai', 'field']);
   const allow = tier === 'super' ? null : (tier === 'firm' ? firmTabs : staffTabs);
   document.querySelectorAll('#settings-tabs .settings-tab-btn').forEach((btn) => {
@@ -483,6 +483,7 @@ function setSettingsTab(tabId) {
   }
   if (tabId === 'lines' && typeof mbLoadLineFirms === 'function') mbLoadLineFirms();
   if (tabId === 'mesai' && typeof loadMesaiPlanCard === 'function') loadMesaiPlanCard();
+  if (tabId === 'mobile' && typeof mbUiPaint === 'function') mbUiPaint();
   mbRenderSettingsJump(tabId);
   try { localStorage.setItem(mbSettingsTabKey(), tabId); } catch (e) {}
 }

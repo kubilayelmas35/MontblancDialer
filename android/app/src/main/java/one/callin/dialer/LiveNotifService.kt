@@ -97,7 +97,8 @@ class LiveNotifService : Service() {
                         val fresh = view.events.filter { event -> recent.none { it.key == event.key } }
                         remember(view.events)
                         if (view.floor) showChip(session, prefs, view) else showPersonal(session, view)
-                        WatchSync.push(this, session, prefs, view, recent.toList())
+                        val work = if (view.floor) poller.pollWork(session) else null
+                        WatchSync.push(this, session, prefs, view, recent.toList(), work)
                         fresh.forEach { WatchSync.pushEvent(this, it) }
                         CallinWidget.push(this, session, view)
                         if (tick++ % 3 == 0) tasks(session)
