@@ -35,6 +35,10 @@ final class Poller {
 
     func poke() { tick() }
 
+    static func identity(_ session: Session) -> [String: Any] {
+        ["name": session.name, "role": session.role, "lang": session.lang]
+    }
+
     func scheduleRefresh() {
         let request = BGAppRefreshTaskRequest(identifier: "one.callin.dialer.refresh")
         request.earliestBeginDate = Date(timeIntervalSinceNow: 15 * 60)
@@ -63,6 +67,12 @@ final class Poller {
         let today = countToday(session)
         let events = UIApplication.shared.applicationState == .active ? [] : diff(session, prefs)
         let face = chip(session, prefs, counts.0, counts.1, today)
+        var watch = Poller.identity(session)
+        watch["live"] = counts.0 ?? -1
+        watch["calling"] = counts.1 ?? -1
+        watch["today"] = today ?? -1
+        watch["events"] = events.prefix(5).map { "\($0.0) · \($0.1)" }
+        WatchLink.shared.send(watch)
         DispatchQueue.main.async {
             if prefs.anyPersist || prefs.anyEvent {
                 Notifier.live(left: face.0, right: face.1, detail: face.2, caps: face.3)
