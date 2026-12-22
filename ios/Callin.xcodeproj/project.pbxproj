@@ -7,6 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A10000000000000000000210 /* CallinWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000201; };
+		A10000000000000000000211 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000202; };
+		A10000000000000000000212 /* CallinWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = A10000000000000000000200; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A10000000000000000000213 /* WatchLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000203; };
 		A10000000000000000000020 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000010; };
 		A10000000000000000000021 /* RootViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000011; };
 		A10000000000000000000022 /* CallinBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000012; };
@@ -28,6 +32,13 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		A10000000000000000000234 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000001;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000230;
+			remoteInfo = CallinWatch;
+		};
 		A10000000000000000000040 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = A10000000000000000000001;
@@ -45,6 +56,17 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
+		A10000000000000000000238 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				A10000000000000000000212 /* CallinWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		A10000000000000000000050 /* Embed Foundation Extensions */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
@@ -60,6 +82,10 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		A10000000000000000000200 /* CallinWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CallinWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000201 /* CallinWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallinWatchApp.swift; sourceTree = "<group>"; };
+		A10000000000000000000202 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		A10000000000000000000203 /* WatchLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLink.swift; sourceTree = "<group>"; };
 		A10000000000000000000100 /* CallinActivity.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CallinActivity.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000101 /* CallinActivityWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallinActivityWidget.swift; sourceTree = "<group>"; };
 		A10000000000000000000102 /* CallActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallActivity.swift; sourceTree = "<group>"; };
@@ -84,6 +110,13 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		A10000000000000000000233 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		A10000000000000000000133 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -111,6 +144,15 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		A10000000000000000000220 /* Watch */ = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000201 /* CallinWatchApp.swift */,
+				A10000000000000000000202 /* Assets.xcassets */,
+			);
+			path = Watch;
+			sourceTree = "<group>";
+		};
 		A10000000000000000000120 /* Activity */ = {
 			isa = PBXGroup;
 			children = (
@@ -126,6 +168,7 @@
 				A10000000000000000000071 /* Callin */,
 				A10000000000000000000072 /* Notification */,
 				A10000000000000000000120 /* Activity */,
+				A10000000000000000000220 /* Watch */,
 				A10000000000000000000073 /* Frameworks */,
 				A10000000000000000000074 /* Products */,
 			);
@@ -141,6 +184,7 @@
 				A10000000000000000000014 /* Notifier.swift */,
 				A10000000000000000000015 /* FloorPoller.swift */,
 				A10000000000000000000102 /* CallActivity.swift */,
+				A10000000000000000000203 /* WatchLink.swift */,
 				A10000000000000000000018 /* Assets.xcassets */,
 				A10000000000000000000075 /* Base.lproj */,
 				A10000000000000000000016 /* Info.plist */,
@@ -174,6 +218,7 @@
 				A10000000000000000000004 /* Callin.app */,
 				A10000000000000000000005 /* CallinLive.appex */,
 				A10000000000000000000100 /* CallinActivity.appex */,
+				A10000000000000000000200 /* CallinWatch.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -189,6 +234,23 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		A10000000000000000000230 /* CallinWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000000231;
+			buildPhases = (
+				A10000000000000000000232 /* Sources */,
+				A10000000000000000000233 /* Frameworks */,
+				A10000000000000000000239 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = CallinWatch;
+			productName = CallinWatch;
+			productReference = A10000000000000000000200 /* CallinWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
 		A10000000000000000000130 /* CallinActivity */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = A10000000000000000000131;
@@ -213,12 +275,14 @@
 				A10000000000000000000060 /* Frameworks */,
 				A10000000000000000000081 /* Resources */,
 				A10000000000000000000050 /* Embed Foundation Extensions */,
+				A10000000000000000000238 /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				A10000000000000000000041 /* PBXTargetDependency */,
 				A10000000000000000000135 /* PBXTargetDependency */,
+				A10000000000000000000235 /* PBXTargetDependency */,
 			);
 			name = Callin;
 			productName = Callin;
@@ -250,6 +314,9 @@
 				BuildIndependentTargetsInParallel = 1;
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
+					A10000000000000000000230 = {
+						CreatedOnToolsVersion = 16.0;
+					};
 					A10000000000000000000130 = {
 						CreatedOnToolsVersion = 16.0;
 					};
@@ -278,11 +345,20 @@
 				A10000000000000000000002 /* Callin */,
 				A10000000000000000000003 /* CallinLive */,
 				A10000000000000000000130 /* CallinActivity */,
+				A10000000000000000000230 /* CallinWatch */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		A10000000000000000000239 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000000000000000000211 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		A10000000000000000000081 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -296,6 +372,14 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		A10000000000000000000232 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000000000000000000210 /* CallinWatchApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		A10000000000000000000132 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -316,6 +400,7 @@
 				A10000000000000000000024 /* Notifier.swift in Sources */,
 				A10000000000000000000025 /* FloorPoller.swift in Sources */,
 				A10000000000000000000111 /* CallActivity.swift in Sources */,
+				A10000000000000000000213 /* WatchLink.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -330,6 +415,11 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		A10000000000000000000235 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000230 /* CallinWatch */;
+			targetProxy = A10000000000000000000234 /* PBXContainerItemProxy */;
+		};
 		A10000000000000000000135 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = A10000000000000000000130 /* CallinActivity */;
@@ -343,6 +433,62 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		A10000000000000000000236 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Watch/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = callin.one;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = one.callin.dialer;
+				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = NO;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = one.callin.dialer.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 9.0;
+			};
+			name = Debug;
+		};
+		A10000000000000000000237 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Watch/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = callin.one;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = one.callin.dialer;
+				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = NO;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = one.callin.dialer.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 9.0;
+			};
+			name = Release;
+		};
 		A10000000000000000000136 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -518,6 +664,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		A10000000000000000000231 /* Build configuration list for PBXNativeTarget "CallinWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000236 /* Debug */,
+				A10000000000000000000237 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		A10000000000000000000131 /* Build configuration list for PBXNativeTarget "CallinActivity" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
