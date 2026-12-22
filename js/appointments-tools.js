@@ -1703,12 +1703,13 @@ ${dayNames
 <div class="form-row"><label class="form-label">${ui('Başlangıç', 'Beginn')}</label><input type="time" class="form-input" id="fdt-start" step="60" value="${cfg.start_hour}"></div>
 <div class="form-row"><label class="form-label">${ui('Bitiş', 'Ende')}</label><input type="time" class="form-input" id="fdt-end" step="60" value="${cfg.end_hour}"></div>
 </div>
-<div class="form-row" style="margin-top:8px;"><label class="form-label">${typeof t === 'function' ? t('cal.shift') : 'Kaydırma adımı'}</label>
-<select class="form-input" id="fdt-shift" style="width:140px;">${takvimShiftChoices().map((n) => `<option value="${n}"${cfg.shift_min === n ? ' selected' : ''}>${n} ${typeof t === 'function' ? t('cal.shift.unit') : 'dk'}</option>`).join('')}</select>
-<div style="font-size:11px;color:var(--text-3);margin-top:4px;">${typeof t === 'function' ? t('cal.shift.help') : ''}</div>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:8px;">
+<div class="form-row"><label class="form-label">${typeof t === 'function' ? t('cal.shift') : 'Kaydırma adımı'}</label>
+<select class="form-input" id="fdt-shift">${takvimShiftChoices().map((n) => `<option value="${n}"${cfg.shift_min === n ? ' selected' : ''}>${n} ${typeof t === 'function' ? t('cal.shift.unit') : 'dk'}</option>`).join('')}</select></div>
+<div class="form-row"><label class="form-label">${ui('Slot süresi', 'Slotdauer')}</label><select class="form-input" id="fdt-slot-dur">${slotOpts}</select></div>
+<div class="form-row"><label class="form-label">${ui('Gün başına maks. slot', 'Max. Slots pro Tag')}</label><input type="number" class="form-input" id="fdt-max-slots" value="${cfg.max_slots}" min="1" max="40"></div>
 </div>
-<div class="form-row" style="margin-top:8px;"><label class="form-label">${ui('Slot süresi', 'Slotdauer')}</label><select class="form-input" id="fdt-slot-dur">${slotOpts}</select></div>
-<div class="form-row"><label class="form-label">${ui('Gün başına maks. slot', 'Max. Slots pro Tag')}</label><input type="number" class="form-input" id="fdt-max-slots" value="${cfg.max_slots}" min="1" max="40" style="width:80px;"></div>
+<div style="font-size:11px;color:var(--text-3);margin:2px 0 10px;">${typeof t === 'function' ? t('cal.shift.help') : ''}</div>
 <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;margin-top:6px;">
 <input type="checkbox" id="fdt-confirm-slot" ${cfg.confirm_new_slot !== false ? 'checked' : ''}> ${ui('Yeni slot eklerken onay penceresi (varsayılan)', 'Beim neuen Slot ein Bestätigungsfenster (Standard)')}
 </label>
@@ -1732,7 +1733,7 @@ ${dayNames
 <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;">
 <button type="button" class="btn btn-primary btn-sm" onclick="saveDefaultTakvimFirmSettings()" data-tr="Varsayılanı kaydet" data-de="Standard speichern">${deOn ? 'Standard speichern' : 'Varsayılanı kaydet'}</button>
 <button type="button" class="btn btn-ghost btn-sm" onclick="applyDefaultTakvimToFirmCampaigns()" data-tr="Tüm aktif kampanyalara uygula" data-de="Auf alle aktiven Kampagnen anwenden">${deOn ? 'Auf alle aktiven Kampagnen anwenden' : 'Tüm aktif kampanyalara uygula'}</button>
-<button type="button" class="btn btn-ghost btn-sm" onclick="localStorage.removeItem('mb_takvim_skip_new_slot_confirm');toast('Hızlı slot tercihi sıfırlandı','ok')" data-tr="Hızlı slot (bir daha gösterme) sıfırla" data-de="Schnellslot zurücksetzen">${deOn ? 'Schnellslot zurücksetzen' : 'Hızlı slot (bir daha gösterme) sıfırla'}</button>
+<button type="button" class="btn btn-ghost btn-sm" onclick="localStorage.removeItem('mb_takvim_skip_new_slot_confirm');toast(currentLang==='de'?'Schnellslot-Einstellung zurückgesetzt':'Hızlı slot tercihi sıfırlandı','ok')" data-tr="Hızlı slot (bir daha gösterme) sıfırla" data-de="Schnellslot zurücksetzen">${deOn ? 'Schnellslot zurücksetzen' : 'Hızlı slot (bir daha gösterme) sıfırla'}</button>
 </div>`;
 }
 

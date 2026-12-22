@@ -189,41 +189,11 @@ SETTINGS PAGE
   border-radius: 12px;
   background: color-mix(in srgb, var(--bg-3) 55%, transparent);
 }
-#page-settings .settings-main { container: mb-settings / inline-size; }
-@container mb-settings (min-width: 820px) {
-  #page-settings .settings-form-stack {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 14px;
-    row-gap: 14px;
-  }
-  #page-settings .settings-form-stack > .form-row.settings-span-2 {
-    grid-column: 1 / -1;
-  }
-}
-@container mb-settings (min-width: 1200px) {
-  #page-settings .settings-layout {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
-  }
-  #page-settings .settings-layout > .card.settings-card-wide {
-    grid-column: 1 / -1;
-  }
-}
-@container mb-settings (min-width: 1250px) {
-  #page-settings .settings-form-stack {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  #page-settings .settings-form-stack > .form-row.settings-span-2 {
-    grid-column: span 2;
-  }
-  #page-settings .settings-form-stack > .form-row.settings-span-3 {
-    grid-column: 1 / -1;
-  }
-}
-@container mb-settings (min-width: 1800px) {
-  #page-settings .settings-layout {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+#page-settings .form-label { display: block; }
+#page-settings .settings-main {
+  container: mb-settings / inline-size;
+  width: 100%;
+  max-width: 1080px;
 }
 @media (min-width: 900px) {
   #page-settings .mb-type-grid {
@@ -552,6 +522,17 @@ min-height: 0;
 .fdt-dist label { display: flex; align-items: center; gap: 8px; font-size: 12px; }
 .fdt-dist label span { width: 210px; }
 .fdt-dist input[type="number"] { width: 72px; }
+#fdt-dist-red { margin-left: 80px; }
+#logo-settings-card input[type="color"] {
+  width: 56px !important;
+  height: 32px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-2);
+  cursor: pointer;
+}
+#logo-settings-card input[type="color"]:disabled { opacity: .45; cursor: not-allowed; }
 .fdt-dist input[type="color"] { width: 42px; height: 32px; padding: 2px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-2); }
 .tk-dist {
   display: inline-block;

@@ -4753,7 +4753,7 @@ Firma Ekle
 <input type="checkbox" id="logo-box-custom" style="width:15px;height:15px;">
 <span data-tr="Kutu renkleri" data-de="Kastenfarben">Kutu renkleri</span>
 </label>
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+<div style="display:flex;gap:8px;">
 <input type="color" id="logo-box-a" value="#e8eef8" disabled style="width:100%;height:32px;padding:2px;" title="Kutu A" data-tr-title="Kutu A" data-de-title="Box A">
 <input type="color" id="logo-box-b" value="#2563eb" disabled style="width:100%;height:32px;padding:2px;" title="Kutu B" data-tr-title="Kutu B" data-de-title="Box B">
 </div>
@@ -4812,7 +4812,7 @@ Firma Ekle
 <input type="checkbox" id="logo-eye-l-aurora" style="width:14px;height:14px;">
 <span>Aurora</span>
 </label>
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">
+<div style="display:flex;gap:6px;margin-top:6px;">
 <input type="color" id="logo-eye-l-a" value="#7dd3fc" disabled style="width:100%;height:28px;padding:2px;">
 <input type="color" id="logo-eye-l-b" value="#818cf8" disabled style="width:100%;height:28px;padding:2px;">
 </div>
@@ -4824,7 +4824,7 @@ Firma Ekle
 <input type="checkbox" id="logo-eye-r-aurora" style="width:14px;height:14px;">
 <span>Aurora</span>
 </label>
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">
+<div style="display:flex;gap:6px;margin-top:6px;">
 <input type="color" id="logo-eye-r-a" value="#38bdf8" disabled style="width:100%;height:28px;padding:2px;">
 <input type="color" id="logo-eye-r-b" value="#2563eb" disabled style="width:100%;height:28px;padding:2px;">
 </div>
@@ -4915,17 +4915,19 @@ Firma Ekle
 <label class="form-label" data-tr="Firma" data-de="Firma">Firma</label>
 <select class="form-input" id="goal-firm-select" onchange="onGoalFirmChange()"></select>
 </div>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;">
 <div class="form-row">
 <label class="form-label" data-tr="Günlük randevu hedefi (temsilci)" data-de="Tägliches Terminziel (Mitarbeiter)">Günlük randevu hedefi (temsilci)</label>
-<input class="form-input" id="s-daily-goal" type="number" min="1" max="50" value="5" style="width:120px;">
+<input class="form-input" id="s-daily-goal" type="number" min="1" max="50" value="5">
 </div>
 <div class="form-row">
 <label class="form-label" data-tr="Haftalık randevu hedefi (temsilci)" data-de="Wöchentliches Terminziel (Mitarbeiter)">Haftalık randevu hedefi (temsilci)</label>
-<input class="form-input" id="s-weekly-goal" type="number" min="1" max="400" value="25" style="width:120px;">
+<input class="form-input" id="s-weekly-goal" type="number" min="1" max="400" value="25">
 </div>
 <div class="form-row">
 <label class="form-label" data-tr="Aylık randevu hedefi (temsilci)" data-de="Monatliches Terminziel (Mitarbeiter)">Aylık randevu hedefi (temsilci)</label>
-<input class="form-input" id="s-monthly-goal" type="number" min="1" max="1600" value="100" style="width:120px;">
+<input class="form-input" id="s-monthly-goal" type="number" min="1" max="1600" value="100">
+</div>
 </div>
 <button class="btn btn-primary" style="align-self:flex-start;" onclick="saveGoalSettings()"><i class="ph ph-floppy-disk"></i> <span data-tr="Randevu hedeflerini kaydet" data-de="Terminziele speichern">Randevu hedeflerini kaydet</span></button>
 </div>
@@ -5046,7 +5048,7 @@ Firma Ekle
 <button type="button" class="btn btn-primary btn-sm" style="margin-top:10px;" onclick="saveJobPermissionsSettings()" data-tr="İzinleri kaydet" data-de="Berechtigungen speichern">İzinleri kaydet</button>
 </div>
 <div class="card" id="audit-log-card" style="display:none;">
-<div class="card-title" style="margin-bottom:10px;"><i class="ph ph-list-checks" style="vertical-align:-3px;margin-right:6px;"></i>Audit Log</div>
+<div class="card-title" style="margin-bottom:10px;"><i class="ph ph-list-checks" style="vertical-align:-3px;margin-right:6px;"></i><span data-tr="İşlem kaydı" data-de="Protokoll">İşlem kaydı</span></div>
 <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;">
 <input class="form-input" id="audit-log-filter" placeholder="Olay tipi filtrele (örn: user_)" data-tr="Olay tipi filtrele (örn: user_)" data-de="Ereignistyp filtern (z. B. user_)">
 <button class="btn btn-ghost btn-sm" onclick="loadAuditEventsPage()" data-tr="Yenile" data-de="Aktualisieren">Yenile</button>
