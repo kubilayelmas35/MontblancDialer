@@ -17,7 +17,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
             Poller.shared.handle(task)
         }
         Poller.shared.start()
-        WatchLink.shared.start()
         application.registerForRemoteNotifications()
         return true
     }

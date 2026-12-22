@@ -51,7 +51,6 @@ final class CallinBridge: NSObject, WKScriptMessageHandler {
                 Notifier.ask()
                 Poller.shared.poke()
                 Push.sync()
-                if let session = Store.session() { WatchLink.shared.send(Poller.identity(session)) }
             case "setPrefs":
                 Store.savePrefs(json)
                 Notifier.ask()
@@ -59,7 +58,6 @@ final class CallinBridge: NSObject, WKScriptMessageHandler {
             case "clearSession":
                 Push.forget()
                 Store.clear()
-                WatchLink.shared.signedOut()
                 Notifier.clear()
                 Poller.shared.stop()
             case "testNotif":
