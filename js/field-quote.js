@@ -579,6 +579,11 @@ async function fieldRefreshRoute(tasks, apptMap) {
       house: [ap.hausart, ap.qm ? `${ap.qm} m²` : ''].filter(Boolean).join(' · ')
     };
   }).filter(Boolean).sort((a, b) => String(a.time).localeCompare(String(b.time)));
+  if (open) {
+    open.style.pointerEvents = stops.length ? '' : 'none';
+    open.style.opacity = stops.length ? '' : '.45';
+    open.setAttribute('aria-disabled', stops.length ? 'false' : 'true');
+  }
   if (!stops.length) {
     if (open) open.href = '#';
     if (stats) stats.textContent = t('field.route.empty');

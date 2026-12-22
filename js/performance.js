@@ -421,7 +421,18 @@ function perfUpdateCharts() {
       responsive: true,
       maintainAspectRatio: false,
       animation: { duration: 0 },
-      scales: { x: { beginAtZero: true, max: 100, ticks: { callback: (v) => v + '%' } }, y: { grid: { display: false } } },
+      scales: {
+        x: { beginAtZero: true, max: 100, ticks: { callback: (v) => v + '%' } },
+        y: {
+          grid: { display: false },
+          ticks: {
+            callback: (v, i) => {
+              const s = String(rows[i]?.name || '').split(' · ')[0];
+              return s.length > 18 ? s.slice(0, 17) + '…' : s;
+            },
+          },
+        },
+      },
       plugins: { legend: { display: false } },
     },
   }));

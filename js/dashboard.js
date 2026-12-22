@@ -372,6 +372,7 @@ function mbChipMoney(n, cur) {
 }
 
 function mbPaintBalChip(bal, cur) {
+  if (typeof mbIsSuperAdmin === 'function' && mbIsSuperAdmin()) return;
   const btn = document.getElementById('pill-bal-btn');
   const balEl = document.getElementById('pill-bal');
   const mark = document.getElementById('pill-bal-mark');

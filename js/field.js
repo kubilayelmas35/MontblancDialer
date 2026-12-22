@@ -446,6 +446,7 @@ function fieldSyncDayButtons() {
 async function loadFieldPage() {
   const listEl = document.getElementById('field-task-list');
   if (!listEl || !currentUser) return;
+  fieldSyncDayButtons();
   const fid = getActiveFirmId() || currentUser.firm_id;
   if (!fid) {
     listEl.innerHTML = `<div class="card" style="padding:20px;color:var(--text-3);font-size:12px;text-align:center;">${_fEsc(t('field.empty.firm'))}</div>`;
@@ -471,6 +472,7 @@ async function loadFieldPage() {
   listEl.innerHTML = `<div class="card" style="padding:20px;color:var(--text-3);font-size:12px;text-align:center;">${_fEsc(t('field.loading'))}</div>`;
   if (!_fieldTasks.length) {
     listEl.innerHTML = `<div class="card" style="padding:20px;color:var(--text-3);font-size:12px;text-align:center;">${_fEsc(t('field.empty.none'))}</div>`;
+    if (typeof fieldRefreshRoute === 'function') { try { await fieldRefreshRoute([], {}); } catch (e) {} }
     return;
   }
 

@@ -132,6 +132,7 @@ function mbRoleLabel(role) {
     agent: 'agent.role.agent',
     qc: 'agent.role.qc',
     field_agent: 'agent.role.field',
+    ai: 'agent.role.ai',
   }[key];
   if (i18nKey && typeof t === 'function') {
     const label = t(i18nKey);
