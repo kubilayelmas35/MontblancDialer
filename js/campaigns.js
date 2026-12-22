@@ -258,7 +258,7 @@ function setCampView(mode) {
 
 function campStats(c) {
   const qs = c?.queues || [];
-  const total = qs.reduce((s, q) => s + (q.total_contacts || 0), 0);
+  const total = qs.reduce((s, q) => s + (q.total_contacts || 0), 0) + (Number(c?._loose) || 0);
   const dialed = qs.reduce((s, q) => s + (q.dialed_count || 0), 0);
   return {
     qs,

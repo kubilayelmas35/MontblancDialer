@@ -2538,6 +2538,7 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 <style>
 #page-randevular .rd-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;padding:10px 12px;background:var(--bg-3);border:1px solid var(--border);border-radius:var(--radius);}
 #page-randevular .rd-toolbar .form-input{font-size:12px;padding:5px 8px;min-height:32px;}
+#page-randevular .rd-toolbar select.form-input,#page-randevular .rd-toolbar input[type="date"].form-input{width:auto;flex:0 1 auto;max-width:220px;}
 #page-randevular .rd-presets{display:inline-flex;gap:4px;flex-wrap:wrap;}
 #page-randevular .rd-preset{border:1px solid var(--border);background:var(--bg-2);color:var(--text-2);border-radius:6px;padding:5px 10px;font-size:11px;font-weight:700;cursor:pointer;}
 #page-randevular .rd-preset.is-on{background:var(--accent);color:#fff;border-color:transparent;}
@@ -2570,7 +2571,7 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 <div class="page-hdr">
 <div>
 <div class="page-title" data-tr="Randevular" data-de="Termine">Randevular</div>
-<div class="page-sub" data-tr="Termin-Manager — filtre, renkli satır, Excel" data-de="Termin-Manager — Filter, Zeilenfarbe, Excel">Termin-Manager — filtre, renkli satır, Excel</div>
+<div class="page-sub" data-tr="Tüm randevuları filtrele, durum rengine göre izle, Excel'e aktar." data-de="Alle Termine filtern, nach Statusfarbe verfolgen, nach Excel exportieren.">Tüm randevuları filtrele, durum rengine göre izle, Excel'e aktar.</div>
 </div>
 <div class="rd-tools">
 <div id="rd-firm-wrap"></div>
@@ -2630,7 +2631,7 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 }
 #page-qc .qc-toolbar input[type="date"].form-input{padding:0 10px;min-width:138px;}
 #page-qc .qc-toolbar #qc-search{flex:1 1 220px;min-width:180px;max-width:320px;}
-#page-qc .qc-toolbar #qc-range{flex:0 0 auto;min-width:128px;}
+#page-qc .qc-toolbar #qc-range{flex:0 0 auto;width:auto;min-width:128px;}
 #page-qc .qc-toolbar #qc-camp{flex:0 1 200px;min-width:160px;max-width:260px;}
 #page-qc .qc-dates{display:none;align-items:center;gap:6px;}
 #page-qc .qc-dates.is-on{display:inline-flex;}
@@ -2699,7 +2700,7 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 <option value="" data-tr="Tüm kampanyalar" data-de="Alle Kampagnen">Tüm kampanyalar</option>
 </select>
 <button type="button" class="qc-tool-btn" id="qc-near-btn" onclick="qcToggleNear()"></button>
-<input type="text" class="form-input" id="qc-search" data-tr="İsim, numara, agent, kampanya" data-de="Name, Nummer, Agent, Kampagne" placeholder="İsim, numara, agent, kampanya" oninput="filterQcTable()">
+<input type="text" class="form-input" id="qc-search" data-tr="İsim, numara, temsilci, kampanya" data-de="Name, Nummer, Agent, Kampagne" placeholder="İsim, numara, temsilci, kampanya" oninput="filterQcTable()">
 <div class="qc-toolbar-actions">
 <button type="button" class="qc-tool-btn icon-only" id="qc-settings-btn" style="display:none;" onclick="openQcSettings()" title="Ayarlar" data-tr-title="Ayarlar" data-de-title="Einstellungen" aria-label="Ayarlar" data-tr-aria="Ayarlar" data-de-aria="Einstellungen">
 <i class="ph ph-sliders-horizontal"></i>
