@@ -4,6 +4,22 @@ function uzakLit(value) {
   return String(value || '').replace(/[^A-Za-z0-9+/=.:_-]/g, '');
 }
 
+// Callink kurulumu bu tarayıcının bulunduğu bilgisayara bağlanır.
+function uzakDevice() {
+  const key = 'mb_device_id';
+  let id = '';
+  try { id = localStorage.getItem(key) || ''; } catch (e) {}
+  if (!/^[0-9A-Za-z_-]{8,64}$/.test(id)) {
+    id = (crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`).replace(/[^0-9A-Za-z_-]/g, '');
+    try { localStorage.setItem(key, id); } catch (e) {}
+  }
+  return id;
+}
+
+function uzakDeviceBody() {
+  return JSON.stringify({ p_device: uzakDevice() });
+}
+
 function uzakB64(text) {
   const bytes = new TextEncoder().encode(text);
   let bin = '';
@@ -326,7 +342,7 @@ async function uzakLoad() {
   const host = document.getElementById('uzak-body');
   if (!host) return;
   try {
-    const data = await sb('rpc/mb_uzak_list', { method: 'POST', body: '{}' });
+    const data = await sb('rpc/mb_uzak_list', { method: 'POST', body: uzakDeviceBody() });
     window._uzakView = data && !data.error ? data : { rows: [], ready: false, super: false };
     if (data?.error) {
       host.innerHTML = `<div class="card" style="padding:16px">${escapeHtml(t('uzak.fail'))}</div>`;
@@ -342,12 +358,13 @@ async function uzakDownload() {
   const btn = document.getElementById('uzak-install-btn');
   if (btn) btn.disabled = true;
   try {
-    const pack = await sb('rpc/mb_uzak_begin', { method: 'POST', body: '{}' });
+    const pack = await sb('rpc/mb_uzak_begin', { method: 'POST', body: uzakDeviceBody() });
     if (!pack || pack.error || !pack.token) {
       toast(pack?.error === 'key' ? t('uzak.need_key') : t('uzak.fail'), 'err');
       return;
     }
     uzakSaveFile('Callink.cmd', uzakInstaller(pack));
+    window._uzakInstallWait = Date.now();
     toast(t('uzak.down_hint'), 'ok', 6000);
   } catch (_) {
     toast(t('uzak.fail'), 'err');
@@ -357,13 +374,14 @@ async function uzakDownload() {
 }
 
 function uzakPaintInstall(data) {
+  if (data.installed) window._uzakInstallWait = 0;
   const btn = document.getElementById('uzak-install-btn');
   if (!btn) return;
   if (data.installed) {
     btn.disabled = true;
     btn.onclick = null;
-    btn.setAttribute('data-tr', 'Kurulu');
-    btn.setAttribute('data-de', 'Installiert');
+    btn.setAttribute('data-tr', 'Bu bilgisayarda kurulu');
+    btn.setAttribute('data-de', 'Auf diesem Rechner installiert');
     btn.textContent = t('uzak.installed');
     return;
   }
@@ -480,12 +498,16 @@ async function uzakWatchOnce() {
   if (!currentUser?.id || window._uzakWatchBusy) return;
   window._uzakWatchBusy = true;
   try {
-    const box = await sb('rpc/mb_uzak_inbox', { method: 'POST', body: '{}', timeoutMs: 8000 });
+    const box = await sb('rpc/mb_uzak_inbox', { method: 'POST', body: uzakDeviceBody(), timeoutMs: 8000 });
     if (!box || box.error) return;
     uzakPaintAsk(box);
     const key = uzakOutgoingKey(box);
     const pageOn = document.getElementById('page-uzak')?.classList.contains('active');
-    if (pageOn && key !== window._uzakOutKey) {
+    const waitAt = window._uzakInstallWait || 0;
+    const installCheck = pageOn && waitAt && Date.now() - waitAt < 30 * 60 * 1000
+      && Date.now() - (window._uzakInstallPoll || 0) > 15000;
+    if (installCheck) window._uzakInstallPoll = Date.now();
+    if (pageOn && (key !== window._uzakOutKey || installCheck)) {
       window._uzakOutKey = key;
       uzakLoad();
     } else {
