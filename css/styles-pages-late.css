@@ -1987,3 +1987,9 @@ button.firm-bal:hover { border-color: var(--green); }
 #page-fieldops #fieldops-tools > * { flex: 0 0 auto; }
 #page-fieldops #fieldops-tools .form-input { width: auto; min-width: 150px; height: 34px; }
 #page-fieldops #fieldops-tools #fieldops-search { flex: 1 1 220px; max-width: 320px; }
+
+#meet-leave-btn[hidden] { display: none !important; }
+#mail-send-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+/* Kalite kontrol: boþ tabloda gereksiz uzama olmasýn (içerik kadar, taþarsa kaydýr) */
+#page-qc .qc-table-card { flex: 0 1 auto; min-height: 0; }

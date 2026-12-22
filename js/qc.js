@@ -414,6 +414,17 @@ async function loadQcData() {
       await qcRefreshCounts(`appointments?select=id,durum${ff}${dateQ}${scopeQ}${campQ}&order=id.asc`);
     }
     if (gen !== _qcLoadGen) return;
+    if (!window._qcAutoRangeDone) {
+      window._qcAutoRangeDone = true;
+      const rangeSel = document.getElementById('qc-range');
+      if (rangeSel && rangeSel.value === 'tomorrow' && !Number(window._qcCounts?.all || 0)) {
+        qcApplyRange('week', { force: true });
+        window._qcEmbed = '';
+        window._qcTabCache = {};
+        window._qcCounts = {};
+        return loadQcData();
+      }
+    }
     const qcCapped = !!qcList.capped;
     window._qcCustomers = await custP;
     if (scopeIds) {

@@ -1422,10 +1422,10 @@ function renderJobMarketSummary() {
   const cells = [
     [de ? 'Offene Inserate' : 'Açık ilan', String(open)],
     [de ? 'Lieferungen' : 'Teslim', String(apps)],
-    [de ? 'Zeitfenster' : 'Slot', String(slots)],
+    [de ? 'Slots an Inseraten' : 'İlana bağlı slot', String(slots)],
     [de ? 'Budget' : 'Bütçe', mix],
   ];
-  el.innerHTML = cells.map(([lbl, val]) => `<div class="jm-sum-card"><div class="jm-sum-lbl">${_jmEsc(lbl)}</div><div class="jm-sum-val">${_jmEsc(val)}</div></div>`).join('');
+  el.innerHTML = cells.map(([lbl, val], i) => `<div class="jm-sum-card"${i === 2 ? ` title="${_jmEsc(de ? 'Mit Inseraten verknüpfte Kalender-Slots. Kann von der Plätze-Zahl im Inserat abweichen.' : 'İlanlara bağlı takvim slotları. İlandaki adet sayısından farklı olabilir.')}"` : ''}><div class="jm-sum-lbl">${_jmEsc(lbl)}</div><div class="jm-sum-val">${_jmEsc(val)}</div></div>`).join('');
 }
 
 function renderJobPostList() {

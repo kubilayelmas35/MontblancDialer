@@ -2457,7 +2457,7 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 </div>
 <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
 <select class="form-input" id="meet-room-pick" hidden onchange="meetPickFirm(this.value)"></select>
-<button type="button" class="btn btn-ghost btn-sm" onclick="meetHangup()"><span data-tr="Ayrıl" data-de="Verlassen">Ayrıl</span></button>
+<button type="button" class="btn btn-ghost btn-sm" id="meet-leave-btn" hidden onclick="meetHangup()"><span data-tr="Ayrıl" data-de="Verlassen">Ayrıl</span></button>
 </div>
 </div>
 <div class="meet-shell">
@@ -2607,6 +2607,7 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 <button type="button" class="btn btn-sm rd-btn-csv" onclick="rdExportCsv()"><span data-tr="CSV aktar" data-de="CSV Export">CSV aktar</span></button>
 <button type="button" class="btn btn-primary btn-sm" onclick="loadRandevularPage()" title="Yenile" data-tr-title="Yenile" data-de-title="Aktualisieren"><i class="ph ph-arrow-clockwise"></i></button>
 </div>
+<div class="rd-legend" id="rd-legend" style="margin:0 2px 8px;font-size:11px;color:var(--text-3);"></div>
 <div class="card rd-table-card">
 <div id="rd-loading" class="rd-loading" hidden><div class="card" style="padding:18px 24px;font-weight:700;">…</div></div>
 <div class="tbl-wrap">
@@ -2618,9 +2619,8 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 </table>
 </div>
 </div>
-<div class="rd-foot">
+<div class="rd-foot" style="padding-right:72px;">
 <div><span data-tr="Tüm randevular" data-de="Alle Termine">Tüm randevular</span> · <span id="rd-count-foot">0</span> <span data-tr="kayıt" data-de="Einträge">kayıt</span></div>
-<div class="rd-legend" id="rd-legend"></div>
 </div>
 </div>
 <div class="page" id="page-qc">

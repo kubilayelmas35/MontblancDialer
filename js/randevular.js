@@ -18,6 +18,14 @@ let _rdAgentFilter = '';
 let _rdCustomerFilter = '';
 let _rdPreset = 'range';
 
+function _rdPhoneShown(raw) {
+  let p = String(raw || '').trim().replace(/[\s()\/.-]+/g, '');
+  if (!p) return '';
+  if (p.startsWith('00')) p = `+${p.slice(2)}`;
+  else if (/^[1-9]\d{9,14}$/.test(p)) p = `+${p}`;
+  return p;
+}
+
 const _RD_CORE_SKIP = new Set(['name', 'phone', 'phone2', 'address', 'plz', 'city', 'attempt', 'notes']);
 
 const _RD_STD_FIELDS = [
@@ -383,7 +391,7 @@ async function _rdFetchRows(from, to) {
       id: r.id,
       contactId: r.contact_id || '',
       name: r.nachname || '—',
-      phone: String(r.telefonnummer || r.telefon2 || '').trim(),
+      phone: _rdPhoneShown(r.telefonnummer || r.telefon2),
       street: r.strasse || '',
       plz: r.plz || '',
       city: r.ortschaft || '',

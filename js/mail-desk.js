@@ -114,7 +114,17 @@ function mailBag(form, firmName) {
 
 let _mail = { letter: null, firmName: '', firmId: '', upcoming: [], past: [], sent: [], tab: 'wait', apptId: '', loadError: '' };
 
+function mailSyncSend() {
+  const btn = document.getElementById('mail-send-btn');
+  if (!btn) return;
+  const form = mailReadForm();
+  const ok = !!(form.ad && form.email.includes('@') && form.tarih && form.saat && form.adres);
+  btn.disabled = !ok;
+  btn.title = ok ? '' : mailSay('Ad, e-posta, tarih, saat ve adres gerekli', 'Name, E-Mail, Datum, Uhrzeit und Adresse sind nötig');
+}
+
 function mailPreview() {
+  mailSyncSend();
   const host = document.getElementById('mail-preview');
   if (!host || !_mail.letter) return;
   host.innerHTML = mailLetterHtml(_mail.letter, mailBag(mailReadForm(), _mail.firmName));
@@ -387,7 +397,7 @@ async function mailSend(event) {
   } catch (e) {
     if (status) status.textContent = mailSay('Gönderilemedi: ', 'Nicht gesendet: ') + mailErr(e);
   } finally {
-    if (btn) btn.disabled = false;
+    mailSyncSend();
   }
 }
 

@@ -311,6 +311,8 @@ async function meetLoadInvites() {
 }
 
 function meetPaintPeople() {
+  const leave = document.getElementById('meet-leave-btn');
+  if (leave) leave.hidden = !_meet.api;
   const host = document.getElementById('meet-live');
   if (!host) return;
   if (!_meet.api) {
@@ -329,11 +331,13 @@ function meetPaint() {
   const sub = document.getElementById('meet-sub');
   const side = document.getElementById('meet-invites');
   const inviteBox = document.getElementById('meet-invite-box');
-  if (title) title.textContent = _meet.room?.title || meetSay('Toplantı', 'Besprechung');
+  if (title) title.textContent = meetSay('Toplantı', 'Besprechung');
   if (sub) {
-    sub.textContent = _meet.allowed
+    const roomName = String(_meet.room?.title || '').trim();
+    const state = _meet.allowed
       ? meetSay('Kamera ve mikrofon bu odada kalır', 'Kamera und Mikrofon bleiben in diesem Raum')
       : meetSay('Bu odaya davet edilmedin', 'Sie sind nicht in diesen Raum eingeladen');
+    sub.textContent = roomName ? `${roomName} · ${state}` : state;
   }
   if (lobby) {
     lobby.hidden = !!_meet.api;
@@ -443,7 +447,7 @@ async function meetSearchUsers() {
     const on = invited.has(row.id);
     const act = on
       ? `<button type="button" class="btn btn-ghost btn-sm" onclick="meetInvite('${meetEsc(row.id)}')">${meetEsc(meetSay('Yeniden çağır', 'Erneut rufen'))}</button>`
-      : `<button type="button" class="btn btn-primary btn-sm" onclick="meetInvite('${meetEsc(row.id)}')">${meetEsc(meetSay('Davet', 'Einladen'))}</button>`;
+      : `<button type="button" class="btn btn-ghost btn-sm" onclick="meetInvite('${meetEsc(row.id)}')"><i class="ph ph-plus"></i> ${meetEsc(meetSay('Davet', 'Einladen'))}</button>`;
     return `<div class="meet-person"><b>${meetEsc(row.name || '')}</b>${act}</div>`;
   }).join('') || `<div class="meet-empty">${meetEsc(meetSay('Kimse yok', 'Niemand'))}</div>`;
 }
