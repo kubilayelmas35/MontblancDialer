@@ -17,6 +17,18 @@ class LiveNotifService : Service() {
     private val running = java.util.concurrent.atomic.AtomicBoolean(false)
     private val wake = java.util.concurrent.atomic.AtomicBoolean(false)
     private var thread: Thread? = null
+    private var tick = 0
+
+    private fun tasks(session: Session) {
+        if (!session.isFloorAdmin() && session.role != "qc") return
+        val de = session.lang == "de"
+        poller.pollTasks(session).forEach { task ->
+            val key = "${task.kind}:${task.id}"
+            if (Store.seen(this, key)) return@forEach
+            Store.markSeen(this, key)
+            Notifier.task(this, task, de)
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -84,6 +96,8 @@ class LiveNotifService : Service() {
                         if (view.floor) showChip(session, prefs, view) else showPersonal(session, view)
                         WatchSync.push(this, session, prefs, view, recent.toList())
                         fresh.forEach { WatchSync.pushEvent(this, it) }
+                        CallinWidget.push(this, session, view)
+                        if (tick++ % 3 == 0) tasks(session)
                         if (!isForeground() && (view.floor || !session.isFloorAdmin())) view.events.forEach { Notifier.event(this, it) }
                     }
                 } catch (_: Exception) {

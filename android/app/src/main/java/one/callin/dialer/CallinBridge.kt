@@ -43,4 +43,35 @@ class CallinBridge(private val activity: MainActivity) {
     fun setCallRoute(inCall: Boolean, speaker: Boolean) {
         activity.runOnUiThread { activity.applyCallRoute(inCall, speaker) }
     }
+
+    @JavascriptInterface
+    fun openExternal(url: String) {
+        activity.runOnUiThread { activity.openExternal(url) }
+    }
+
+    @JavascriptInterface
+    fun shareText(text: String) {
+        activity.runOnUiThread { activity.shareText(text.take(4000)) }
+    }
+
+    @JavascriptInterface
+    fun keepScreenOn(on: Boolean) {
+        activity.runOnUiThread { activity.keepScreenOn(on) }
+    }
+
+    @JavascriptInterface
+    fun vibrate(pattern: String) {
+        activity.runOnUiThread { activity.buzz(pattern) }
+    }
+
+    @JavascriptInterface
+    fun bioAvailable(): Boolean = activity.bioAvailable()
+
+    @JavascriptInterface
+    fun bioLock(): Boolean = Store.bioLock(activity)
+
+    @JavascriptInterface
+    fun setBioLock(on: Boolean) {
+        Store.setBioLock(activity, on && activity.bioAvailable())
+    }
 }

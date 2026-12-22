@@ -229,6 +229,33 @@ object Store {
         box(ctx).edit().remove(SESSION).apply()
     }
 
+    fun lang(ctx: Context): String = session(ctx)?.lang ?: "tr"
+
+    fun bioLock(ctx: Context): Boolean = box(ctx).getBoolean("bio_lock", false)
+
+    fun setBioLock(ctx: Context, on: Boolean) {
+        box(ctx).edit().putBoolean("bio_lock", on).apply()
+    }
+
+    fun seen(ctx: Context, key: String): Boolean {
+        val set = box(ctx).getStringSet("seen_tasks", emptySet()) ?: emptySet()
+        return set.contains(key)
+    }
+
+    fun markSeen(ctx: Context, key: String) {
+        val set = (box(ctx).getStringSet("seen_tasks", emptySet()) ?: emptySet()).toMutableList()
+        if (set.contains(key)) return
+        set.add(key)
+        while (set.size > 60) set.removeAt(0)
+        box(ctx).edit().putStringSet("seen_tasks", set.toSet()).apply()
+    }
+
+    fun saveWidget(ctx: Context, json: String) {
+        box(ctx).edit().putString("widget", json).apply()
+    }
+
+    fun widget(ctx: Context): String? = box(ctx).getString("widget", null)
+
     fun session(ctx: Context): Session? {
         val raw = box(ctx).getString(SESSION, null) ?: return null
         return try {

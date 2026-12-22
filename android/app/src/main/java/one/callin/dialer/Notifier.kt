@@ -22,6 +22,7 @@ object Notifier {
     const val LIVE_ID = 41
     private const val LIVE_CH = "callin_live"
     private const val EVENT_CH = "callin_events"
+    private const val TASK_CH = "callin_tasks"
 
     fun ensure(ctx: Context) {
         if (Build.VERSION.SDK_INT < 26) return
@@ -76,6 +77,69 @@ object Notifier {
             .setAutoCancel(true)
             .build()
         ctx.getSystemService(NotificationManager::class.java).notify(id, note)
+    }
+
+    fun taskId(task: DeskTask): Int = (("${task.kind}:${task.id}").hashCode() and 0x7fffffff) % 20000 + 30000
+
+    // İzin talebi: Onayla/Reddet bildirimden; kalite kontrol: uygulamada QC sayfasını açar.
+    fun task(ctx: Context, task: DeskTask, de: Boolean) {
+        ensure(ctx)
+        if (Build.VERSION.SDK_INT >= 26) {
+            val nm = ctx.getSystemService(NotificationManager::class.java)
+            if (nm.getNotificationChannel(TASK_CH) == null) {
+                nm.createNotificationChannel(channel(TASK_CH, if (de) "Aufgaben" else "Onay bekleyenler", if (de) "Urlaub und Qualitätskontrolle" else "İzin talebi ve kalite kontrol", NotificationManager.IMPORTANCE_HIGH, true))
+            }
+        }
+        val id = taskId(task)
+        val page = if (task.kind == "leave") "leave" else "qc"
+        val b = NotificationCompat.Builder(ctx, TASK_CH)
+            .setSmallIcon(R.drawable.ic_stat_callin)
+            .setColor(0xFF2563EB.toInt())
+            .setContentTitle(task.title)
+            .setContentText(task.body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(task.body))
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setContentIntent(pageIntent(ctx, page, id))
+        if (task.kind == "leave") {
+            b.addAction(R.drawable.ic_stat_callin, if (de) "Genehmigen" else "Onayla", taskAction(ctx, task, TaskReceiver.APPROVE, id))
+            b.addAction(R.drawable.ic_stat_callin, if (de) "Ablehnen" else "Reddet", taskAction(ctx, task, TaskReceiver.REJECT, id + 1))
+        } else {
+            b.addAction(R.drawable.ic_stat_callin, if (de) "Prüfen" else "İncele", pageIntent(ctx, page, id + 2))
+        }
+        ctx.getSystemService(NotificationManager::class.java).notify(id, b.build())
+    }
+
+    fun taskDone(ctx: Context, task: DeskTask, text: String) {
+        ensure(ctx)
+        val note = NotificationCompat.Builder(ctx, TASK_CH)
+            .setSmallIcon(R.drawable.ic_stat_callin)
+            .setColor(0xFF16A34A.toInt())
+            .setContentTitle(task.title)
+            .setContentText(text)
+            .setTimeoutAfter(8000)
+            .setAutoCancel(true)
+            .build()
+        ctx.getSystemService(NotificationManager::class.java).notify(taskId(task), note)
+    }
+
+    private fun taskAction(ctx: Context, task: DeskTask, action: String, code: Int): PendingIntent {
+        val intent = Intent(ctx, TaskReceiver::class.java).apply {
+            this.action = action
+            putExtra("kind", task.kind)
+            putExtra("id", task.id)
+            putExtra("title", task.title)
+            putExtra("body", task.body)
+        }
+        return PendingIntent.getBroadcast(ctx, code, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
+
+    fun pageIntent(ctx: Context, page: String, code: Int): PendingIntent {
+        val intent = Intent(ctx, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(MainActivity.EXTRA_PAGE, page)
+        }
+        return PendingIntent.getActivity(ctx, code, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
     fun test(ctx: Context, de: Boolean) {

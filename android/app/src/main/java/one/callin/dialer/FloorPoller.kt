@@ -25,6 +25,13 @@ data class DeskAppt(
     val camp: String,
 )
 
+data class DeskTask(
+    val kind: String,
+    val id: String,
+    val title: String,
+    val body: String,
+)
+
 data class FloorView(
     val live: Int?,
     val ring: Int?,
@@ -398,6 +405,78 @@ class FloorPoller {
 
     private fun event(key: String, title: String, body: String, de: Boolean): FloorEvent {
         return FloorEvent(key, title, body.ifBlank { "callin.one" })
+    }
+
+    fun pollTasks(session: Session): List<DeskTask> {
+        if (session.firmId.isBlank()) return emptyList()
+        val de = session.lang == "de"
+        val out = ArrayList<DeskTask>()
+        if (session.isFloorAdmin()) {
+            val rows = getArray(
+                session,
+                "leave_requests?firm_id=eq.${enc(session.firmId)}&status=eq.pending&select=id,user_id,date_from,date_to,kind&order=created_at.desc&limit=5",
+            ).rows
+            if (rows != null) {
+                if (people.isEmpty()) loadNames(session)
+                for (i in 0 until rows.length()) {
+                    val row = rows.optJSONObject(i) ?: continue
+                    val id = row.optString("id")
+                    if (id.isBlank()) continue
+                    val who = people[row.optString("user_id")].orEmpty()
+                    val span = listOf(row.optString("date_from"), row.optString("date_to")).filter { it.isNotBlank() }.distinct().joinToString(" → ")
+                    out.add(DeskTask("leave", id, if (de) "Urlaubsantrag" else "İzin talebi", join(who, span)))
+                }
+            }
+        }
+        if (session.isFloorAdmin() || session.role == "qc") {
+            val rows = getArray(
+                session,
+                "appointments?firm_id=eq.${enc(session.firmId)}&durum=eq.qc_bekleniyor&select=id,nachname,termin_tarih&order=termin_tarih.asc&limit=5",
+            ).rows
+            if (rows != null) {
+                for (i in 0 until rows.length()) {
+                    val row = rows.optJSONObject(i) ?: continue
+                    val id = row.optString("id")
+                    if (id.isBlank()) continue
+                    out.add(DeskTask("qc", id, if (de) "Qualitätskontrolle wartet" else "Kalite kontrol bekliyor", join(row.optString("nachname"), isoWhen(row.optString("termin_tarih")))))
+                }
+            }
+        }
+        return out
+    }
+
+    fun reviewLeave(session: Session, id: String, ok: Boolean): Boolean {
+        val body = org.json.JSONObject()
+            .put("status", if (ok) "approved" else "rejected")
+            .put("reviewed_by", session.userId)
+            .put("reviewed_at", java.time.Instant.now().toString())
+            .toString()
+        val conn = (URL("$SB_URL/rest/v1/leave_requests?id=eq.${enc(id)}&status=eq.pending").openConnection() as HttpURLConnection)
+        return try {
+            conn.requestMethod = "PATCH"
+            conn.doOutput = true
+            conn.connectTimeout = 12000
+            conn.readTimeout = 15000
+            auth(conn, session)
+            conn.setRequestProperty("Content-Type", "application/json")
+            conn.setRequestProperty("Prefer", "return=minimal")
+            conn.outputStream.use { it.write(body.toByteArray(StandardCharsets.UTF_8)) }
+            conn.responseCode in 200..299
+        } catch (_: Exception) {
+            false
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun auth(conn: HttpURLConnection, session: Session) {
+        conn.setRequestProperty("apikey", SB_KEY)
+        conn.setRequestProperty("Authorization", "Bearer $SB_KEY")
+        conn.setRequestProperty("Accept", "application/json")
+        conn.setRequestProperty("x-mb-session", session.token)
+        conn.setRequestProperty("x-mb-user-id", session.userId)
+        if (session.firmId.isNotBlank()) conn.setRequestProperty("x-mb-firm-id", session.firmId)
+        if (session.role.isNotBlank()) conn.setRequestProperty("x-mb-role", session.role)
     }
 
     private data class Bag(val rows: JSONArray?, val authFailed: Boolean)

@@ -9,15 +9,21 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.text.TextUtils
+import android.text.format.DateUtils
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.InputDevice
+import android.view.MotionEvent
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.TextClock
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.ActivityCompat
-import androidx.wear.widget.BoxInsetLayout
+import androidx.core.view.ViewConfigurationCompat
 import com.google.android.gms.wearable.DataClient
 import com.google.android.gms.wearable.DataEvent
 import com.google.android.gms.wearable.DataEventBuffer
@@ -27,33 +33,87 @@ import org.json.JSONObject
 
 class WatchActivity : Activity(), DataClient.OnDataChangedListener {
     private lateinit var root: LinearLayout
+    private lateinit var scroll: ScrollView
     private var de = false
     private var raw = ""
     private var page = "home"
+    private var rotaryAcc = 0f
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val inset = BoxInsetLayout(this)
-        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val frame = FrameLayout(this).apply { setBackgroundColor(INK) }
+        scroll = ScrollView(this).apply {
+            isFillViewport = true
+            isVerticalScrollBarEnabled = true
+            isFocusable = true
+            isFocusableInTouchMode = true
+            overScrollMode = ScrollView.OVER_SCROLL_NEVER
+        }
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(4), dp(2), dp(4), dp(18))
         }
         scroll.addView(root, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        val boxed = BoxInsetLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-        boxed.boxedEdges = BoxInsetLayout.LayoutParams.BOX_ALL
-        inset.addView(scroll, boxed)
-        inset.setBackgroundColor(INK)
-        setContentView(inset)
+        frame.addView(scroll, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        setContentView(frame)
+        fitRound()
+        scroll.setOnScrollChangeListener { _, _, _, _, _ -> curveEdges() }
+        scroll.setOnGenericMotionListener { _, ev -> rotary(ev) }
         if (Build.VERSION.SDK_INT >= 33 && ActivityCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 41)
         }
         paint()
     }
 
+    // Yuvarlak ekran: yatay boşluk çapın ~%9'u, üst/alt boşluk ilk/son kart ortaya kayabilsin diye büyük.
+    private fun fitRound() {
+        val dm = resources.displayMetrics
+        val round = resources.configuration.isScreenRound
+        val side = if (round) (dm.widthPixels * 0.09f).toInt() else dp(6)
+        val top = if (round) (dm.heightPixels * 0.11f).toInt() else dp(6)
+        val bottom = if (round) (dm.heightPixels * 0.30f).toInt() else dp(18)
+        root.setPadding(side, top, side, bottom)
+    }
+
+    // Kenara yaklaşan kartlar küçülür ve solar (Wear OS listelerindeki gibi), yuvarlak kenara taşmaz.
+    private fun curveEdges() {
+        if (!resources.configuration.isScreenRound) return
+        val h = scroll.height.toFloat()
+        if (h <= 0f) return
+        val mid = h / 2f
+        val y0 = scroll.scrollY
+        for (i in 0 until root.childCount) {
+            val v = root.getChildAt(i)
+            val c = v.top + v.height / 2f - y0
+            val d = kotlin.math.abs(c - mid) / mid
+            val k = ((d - 0.55f) / 0.45f).coerceIn(0f, 1f)
+            val s = 1f - 0.2f * k
+            v.scaleX = s
+            v.scaleY = s
+            v.alpha = 1f - 0.55f * k
+        }
+    }
+
+    private fun rotary(ev: MotionEvent): Boolean {
+        if (ev.action != MotionEvent.ACTION_SCROLL || !ev.isFromSource(InputDevice.SOURCE_ROTARY_ENCODER)) return false
+        val factor = ViewConfigurationCompat.getScaledVerticalScrollFactor(android.view.ViewConfiguration.get(this), this)
+        val delta = -ev.getAxisValue(MotionEvent.AXIS_SCROLL) * factor
+        scroll.smoothScrollBy(0, delta.toInt())
+        rotaryAcc += kotlin.math.abs(delta)
+        if (rotaryAcc >= dp(36)) {
+            rotaryAcc = 0f
+            scroll.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        }
+        return true
+    }
+
+    override fun onGenericMotionEvent(event: MotionEvent): Boolean {
+        return rotary(event) || super.onGenericMotionEvent(event)
+    }
+
     override fun onResume() {
         super.onResume()
+        scroll.requestFocus()
         Wearable.getDataClient(this).addListener(this)
         Wearable.getDataClient(this).dataItems.addOnSuccessListener { buffer ->
             try {
@@ -113,15 +173,42 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener {
             "settings" -> if (floor) paintSettings(data) else paintHome(data, false)
             else -> paintHome(data, floor)
         }
+        root.addView(freshness(data.optLong("at")))
+        scroll.post { curveEdges() }
+    }
+
+    private fun freshness(at: Long): TextView {
+        val txt = if (at <= 0L) "" else {
+            val ago = DateUtils.getRelativeTimeSpanString(at, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
+            if (de) "Aktualisiert $ago" else "Güncellendi: $ago"
+        }
+        val stale = at > 0L && System.currentTimeMillis() - at > 5 * 60_000L
+        return centerText(txt, 10f, if (stale) Color.parseColor("#fbbf24") else MUTED, false).apply {
+            (layoutParams as LinearLayout.LayoutParams).topMargin = dp(10)
+        }
+    }
+
+    private fun go(next: String) {
+        if (page == next) return
+        page = next
+        paint()
+        scroll.scrollTo(0, 0)
+        scroll.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
     }
 
     private fun paintHome(data: JSONObject, floor: Boolean) {
         if (!floor) {
-            val next = data.optJSONArray("appts")?.optJSONObject(0)
+            val list = data.optJSONArray("appts")
+            val next = list?.optJSONObject(0)
             if (next == null) {
                 root.addView(muted(if (de) "Kein Termin in der Reihe" else "Sırada randevu yok"))
             } else {
+                root.addView(section(if (de) "Nächster Termin" else "Sıradaki randevu"))
                 root.addView(apptCard(next.optString("when"), next.optString("who"), next.optString("camp")))
+                val more = (list.length() - 1).coerceAtLeast(0)
+                if (more > 0) {
+                    root.addView(campRow(if (de) "+$more weitere Termine" else "+$more randevu daha", false) { go("appts") })
+                }
             }
             return
         }
@@ -231,6 +318,15 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener {
             gravity = Gravity.CENTER_HORIZONTAL
             layoutParams = wide()
         }
+        box.addView(TextClock(this).apply {
+            format12Hour = "HH:mm"
+            format24Hour = "HH:mm"
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            layoutParams = wide()
+        })
         box.addView(wordmark())
         val who = data.optJSONObject("who")
         val name = who?.optString("name").orEmpty()
@@ -257,10 +353,7 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener {
         items.chunked(3).forEach { group ->
             val line = row()
             group.forEach { (title, key) ->
-                line.addView(chip(title, page == key) {
-                    page = key
-                    paint()
-                })
+                line.addView(chip(title, page == key) { go(key) })
             }
             wrap.addView(line)
         }
@@ -303,13 +396,14 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener {
         return TextView(this).apply {
             this.text = text
             setTextColor(if (on) Color.WHITE else GOLD)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             background = pillBg(if (on) BLUE else CARD)
-            setPadding(dp(10), dp(6), dp(10), dp(6))
+            minHeight = dp(34)
+            setPadding(dp(12), dp(7), dp(12), dp(7))
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                 marginStart = dp(3)
                 marginEnd = dp(3)

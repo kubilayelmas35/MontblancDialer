@@ -386,9 +386,39 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && _mbKeepAwake) void mbKeepAwake(true);
 });
 
+/* ── Uygulama kilidi (parmak izi / yüz / ekran kilidi) ── */
+function mbBioPaint() {
+  const bridge = window.CallinAndroid;
+  const ok = !!(bridge?.setBioLock && bridge?.bioAvailable?.());
+  let btn = document.getElementById('mb-bio-toggle');
+  if (!ok) { if (btn) btn.hidden = true; return; }
+  if (!btn) {
+    const host = document.querySelector('.sb-foot-main');
+    if (!host) return;
+    btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'mb-bio-toggle';
+    btn.className = 'mb-bio-toggle';
+    btn.addEventListener('click', () => {
+      const next = !window.CallinAndroid.bioLock();
+      window.CallinAndroid.setBioLock(next);
+      mbBioPaint();
+      mbBuzz(20);
+    });
+    host.prepend(btn);
+  }
+  const on = !!bridge.bioLock?.();
+  btn.hidden = false;
+  btn.classList.toggle('is-on', on);
+  btn.textContent = `${on ? '🔒' : '🔓'} ${t('mob.bio')}: ${t(on ? 'mob.bio.on' : 'mob.bio.off')}`;
+  btn.title = t('mob.bio.hint');
+}
+
 function mbMobileInit() {
   mbMcardsBind();
   mbMfoldBind();
+  mbBioPaint();
+  new MutationObserver(mbBioPaint).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
   const nav = window.navigate;
   if (typeof nav === 'function' && !nav._mbTab) {
     const wrapped = function () {
