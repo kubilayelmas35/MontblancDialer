@@ -43,6 +43,7 @@ class LiveNotifService : Service() {
         } else {
             startForeground(Notifier.LIVE_ID, note)
         }
+        if (session != null && !running.get()) Push.sync(this)
         if (session == null || (session.isFloorAdmin() && !prefs.any())) {
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
