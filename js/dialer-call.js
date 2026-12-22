@@ -285,9 +285,9 @@ function _manualDialVariants(raw) {
 
 async function _manualDialFetchRows(variants, campIds) {
   const merged = new Map();
+  const cols = typeof MB_CONTACT_CARD_SELECT_Q === 'string' ? MB_CONTACT_CARD_SELECT_Q : '*,queues(name,status)';
   for (const v of variants) {
     const enc = encodeURIComponent(v);
-    const cols = typeof MB_CONTACT_CARD_SELECT_Q === 'string' ? MB_CONTACT_CARD_SELECT_Q : '*,queues(name,status)';
     const path = `contacts?campaign_id=in.(${campIds.join(',')})&or=(phone.eq.${enc},phone2.eq.${enc})&select=${cols}&limit=25`;
     try {
       const rows = await sb(path);
