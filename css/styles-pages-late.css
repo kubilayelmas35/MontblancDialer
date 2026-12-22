@@ -124,6 +124,10 @@
   font-size: 13px;
   line-height: 1.45;
 }
+#page-callhistory td.mb-empty-hint {
+  text-align: left;
+  padding-left: 24px;
+}
 .mb-skeleton-line {
   height: 10px;
   border-radius: 5px;

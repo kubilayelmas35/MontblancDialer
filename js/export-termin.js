@@ -232,6 +232,9 @@ function _etBuildKampagneList() {
     };
     container.appendChild(item);
   });
+  if (!list.length) {
+    container.innerHTML = `<div style="font-size:11px;color:var(--text-3);padding:6px 2px;">${_uiEsc(t('export.et_no_camps'))}</div>`;
+  }
   _etUpdateKampVisibility();
 }
 

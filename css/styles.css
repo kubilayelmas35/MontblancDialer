@@ -5303,6 +5303,7 @@ DASHBOARD
     linear-gradient(105deg, color-mix(in srgb, #fff 22%, transparent), transparent 58%),
     linear-gradient(90deg, var(--tone-a), color-mix(in srgb, var(--tone-b) calc(var(--live-age) * 100%), var(--tone-a)));
   color: #fff;
+  text-shadow: 0 1px 2px rgba(0,0,0,.38);
   border: 0;
   transition: background-color .6s linear, color .6s linear;
 }
@@ -5490,7 +5491,7 @@ CAMPAIGNS
 }
 .camp-row-desc { display:block; max-width:240px; overflow:hidden; text-overflow:ellipsis; font-size:11px; font-weight:500; color:var(--text-3); }
 .camp-rows .num { font-family:var(--mono); font-weight:700; text-align:right; }
-.camp-rows th.num { text-align:right; }
+.camp-rows th.num { text-align:right; font-family:inherit; }
 .camp-row-actions { display:flex; gap:4px; justify-content:flex-end; }
 .camp-card {
 background:var(--bg-2); border:1px solid var(--border);

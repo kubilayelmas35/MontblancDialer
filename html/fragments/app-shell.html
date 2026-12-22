@@ -1238,7 +1238,7 @@
 <div id="ch-firm-selector"></div>
 <input type="text" class="form-input" style="width:150px;" placeholder="İsim, numara..." data-tr="İsim, numara..." data-de="Name, Nummer..." id="ch-search" oninput="chSearchTyped()">
 <select class="form-input" style="width:auto;" id="ch-dir" onchange="chPaint()">
-<option value="" data-tr="Tümü" data-de="Alle">Tümü</option>
+<option value="" data-tr="Gelen ve giden" data-de="Ein- und ausgehend">Gelen ve giden</option>
 <option value="out" data-tr="Giden" data-de="Ausgehend">Giden</option>
 <option value="in" data-tr="Gelen" data-de="Eingehend">Gelen</option>
 </select>
@@ -1452,8 +1452,8 @@
 <style>
 #page-performance .perf-hdr{background:var(--bg-2);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;margin-bottom:14px;box-shadow:var(--shadow);}
 #page-performance .perf-filters{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:12px;}
-#page-performance .perf-filters .form-input{width:100%;max-width:none;}
-#page-performance .perf-filters .form-label{font-size:11px;margin-bottom:4px;}
+#page-performance .perf-filters .form-input,#page-performance .perf-filters input[type="date"].form-input{width:100%;max-width:none;}
+#page-performance .perf-filters .form-label{display:block;font-size:11px;margin-bottom:4px;}
 @media(max-width:1100px){#page-performance .perf-filters{grid-template-columns:repeat(2,minmax(0,1fr));}}
 @media(max-width:560px){#page-performance .perf-filters{grid-template-columns:1fr;}}
 #page-performance .perf-ranges{display:flex;flex-wrap:wrap;gap:6px;align-items:center;}
@@ -1537,7 +1537,7 @@
 <div class="perf-filters">
 <div><label class="form-label" data-tr="Başlangıç" data-de="Beginn">Başlangıç</label><input type="date" class="form-input" id="perf-date-from" onchange="perfReload()"/></div>
 <div><label class="form-label" data-tr="Bitiş" data-de="Ende">Bitiş</label><input type="date" class="form-input" id="perf-date-to" onchange="perfReload()"/></div>
-<div><label class="form-label" data-tr="Temsilci" data-de="Mitarbeiter">Temsilci</label><select class="form-input" id="perf-agent" onchange="perfOnFilterChange()"><option value="" data-tr="Tümü" data-de="Alle">Tümü</option></select></div>
+<div><label class="form-label" data-tr="Temsilci" data-de="Mitarbeiter">Temsilci</label><select class="form-input" id="perf-agent" onchange="perfOnFilterChange()"><option value="" data-tr="Tüm temsilciler" data-de="Alle Mitarbeiter">Tüm temsilciler</option></select></div>
 <div><label class="form-label" data-tr="Kampanya" data-de="Kampagne">Kampanya</label><select class="form-input" id="perf-campaign" onchange="perfOnFilterChange()"><option value="" data-tr="Tümü" data-de="Alle">Tümü</option></select></div>
 <div><label class="form-label" data-tr="Randevu durumu" data-de="Terminstatus">Randevu durumu</label><select class="form-input" id="perf-status" onchange="perfOnFilterChange()">
 <option value="" data-tr="Tümü" data-de="Alle">Tümü</option>

@@ -1154,6 +1154,7 @@ function refreshCustEmptyCoachBubble() {
   }
   if (root.classList.contains('cust-empty--peek-chat') || root.classList.contains('cust-empty--peek-notif')) return;
   if (gm && (gm.classList.contains('global-mascot--peek-chat') || gm.classList.contains('global-mascot--peek-notif'))) return;
+  if (!_custEmptyCoachTargetVisible()) return;
   const p = window._dialerPerfSnapshot || {};
   const calls = Number(p.calls) || 0;
   const appts = Number(p.appts) || 0;

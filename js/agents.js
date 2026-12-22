@@ -222,7 +222,7 @@ function agentVisibleList() {
 }
 
 function agentFacetSelect(id, label, value, options) {
-  const opts = options.map(([v, text]) => `<option value="${agentEsc(v)}" ${String(v) === String(value) ? 'selected' : ''}>${agentEsc(text)}</option>`).join('');
+  const opts = options.map(([v, text]) => `<option value="${agentEsc(v)}" ${String(v) === String(value) ? 'selected' : ''}>${agentEsc(v === '' ? `${label}: ${text}` : text)}</option>`).join('');
   return `<select class="form-input" id="${id}" aria-label="${agentEsc(label)}" onchange="setAgentFacet(this.dataset.facet, this.value)" data-facet="${id.replace('agents-f-', '')}">${opts}</select>`;
 }
 
