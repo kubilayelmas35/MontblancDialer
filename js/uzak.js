@@ -280,6 +280,7 @@ function uzakAction(row, isSuper) {
   const id = escapeHtml(row.user_id || '');
   const request = escapeHtml(row.request_id || '');
   if (!row.has_desk) return `<span class="link-meta">${escapeHtml(t('uzak.no_desk'))}</span>`;
+  if (row.live === false) return `<span class="link-meta">${escapeHtml(t('uzak.offline_row'))}</span>`;
   if (isSuper) {
     const ask = row.ask === 'pending'
       ? `<span class="link-meta">${escapeHtml(t('uzak.waiting'))}</span>`
@@ -328,9 +329,9 @@ function uzakPaint(data) {
     parts.push(`<div class="card" style="padding:16px">${escapeHtml(t('uzak.empty'))}</div>`);
   } else if (data.can_ask) {
     const showFirm = !!data.super;
-    const body = rows.map((row) => `<div class="link-row">
+    const body = rows.slice().sort((x, y) => (y.live !== false) - (x.live !== false)).map((row) => `<div class="link-row">
       <div class="link-name">${escapeHtml(row.name || '')}</div>
-      <div class="link-meta">${escapeHtml(showFirm && row.firm ? `${row.firm} · ` : '')}${escapeHtml(uzakStatusLabel(row.status))}</div>
+      <div class="link-meta">${escapeHtml(showFirm && row.firm ? `${row.firm} · ` : '')}${escapeHtml(uzakStatusLabel(row.status))}${row.live === false && row.last_seen ? escapeHtml(` · ${t('uzak.last_seen')} ${uzakWhen(row.last_seen)}`) : ''}</div>
       <div style="margin-left:auto">${uzakAction(row, showFirm)}</div>
     </div>`).join('');
     parts.push(`<div class="card">${body}</div>`);

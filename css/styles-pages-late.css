@@ -2001,3 +2001,6 @@ button.firm-bal:hover { border-color: var(--green); }
 
 #page-muhasebe .stat-card.stat-yellow::before,
 #page-maasim .stat-card.stat-yellow::before { background: #f59e0b; }
+
+.tk-now{position:absolute;left:0;right:0;height:0;border-top:2px solid var(--red,#e5484d);z-index:3;pointer-events:none}
+.tk-now::before{content:'';position:absolute;left:-1px;top:-5px;width:8px;height:8px;border-radius:50%;background:var(--red,#e5484d)}

@@ -762,3 +762,9 @@
     box-sizing: border-box;
   }
 }
+
+/* Mobil: parkta duran maskot içeriðin son satýrlarýný kapatmasýn */
+@media (max-width: 768px) {
+  .global-mascot.global-mascot--mobile-off.global-mascot--placed:not(.global-mascot--dragging) .cust-empty-mascot { opacity: .72; }
+  .page.active:not(#page-dialer) { padding-bottom: calc(var(--mb-page-pad-b, 0px) + 84px); }
+}

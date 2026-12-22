@@ -312,7 +312,7 @@ function attOverview(rows) {
   const head = `<div class="att-kpis">
 <div class="att-kpi"><span>${attEsc(attSay('att.person', 'Personel'))}</span><b>${list.length}</b></div>
 <div class="att-kpi"><span>${attEsc(attSay('att.present', 'Gelen'))}</span><b>${present}</b></div>
-<div class="att-kpi"><span>${attEsc(attSay('att.absent', 'Girmedi'))}</span><b>${list.length - present}</b></div>
+<div class="att-kpi"><span>${attEsc(attSay('att.absent', 'Girmedi'))}</span><b>${list.filter((row) => !row.came && row.user.role !== 'ai').length}</b></div>
 </div>`;
   if (!list.length) {
     const key = rows.length ? 'att.filtered' : 'att.none';
@@ -325,7 +325,7 @@ function attOverview(rows) {
     return `<tr class="att-row" onclick="attOpen('${attEsc(row.user.id)}')">
 <td><div class="att-name">${attEsc(name)}</div><div class="att-role">${attEsc(role)}</div></td>
 <td><span class="att-pill" data-st="${attEsc(row.live || 'offline')}">${attEsc(attNow(row.sess))}</span></td>
-<td>${row.came ? attEsc(attClock(new Date(row.inAt).toISOString())) : attEsc(attSay('att.absent', 'Girmedi'))}</td>
+<td>${row.came ? attEsc(attClock(new Date(row.inAt).toISOString())) : (row.user.role === 'ai' ? attEsc(currentLang === 'de' ? 'KI · automatisch' : 'YZ · otomatik') : attEsc(attSay('att.absent', 'Girmedi')))}</td>
 <td>${row.open ? attEsc(attSay('att.open', 'Açık')) : (row.outAt ? attEsc(attClock(new Date(row.outAt).toISOString())) : '—')}</td>
 <td>${row.came || '—'}</td>
 <td>${attEsc(attHms(row.workSec))}</td>

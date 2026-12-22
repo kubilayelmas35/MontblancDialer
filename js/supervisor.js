@@ -141,7 +141,11 @@ function _supRenderCards() {
     grid.classList.toggle('sup-agent-grid--rows', asRows);
     grid.classList.remove('sup-agent-grid--strip');
     if (!sorted.length) {
-      grid.innerHTML = `<div class="sup-empty">${de ? 'Keine passende Sitzung.' : 'Eşleşen oturum yok.'}</div>`;
+      const offHidden = typeof liveFloorFilter === 'function' && liveFloorFilter().offline === false;
+      const showOff = offHidden
+        ? `<div style="margin-top:8px;"><button type="button" class="btn btn-ghost btn-sm" onclick="toggleLiveFloorStatus('offline')">${de ? 'Offline-Mitarbeiter sind ausgeblendet – anzeigen' : 'Çevrimdışı temsilciler gizli – göster'}</button></div>`
+        : '';
+      grid.innerHTML = `<div class="sup-empty">${de ? 'Keine passende Sitzung.' : 'Eşleşen oturum yok.'}${showOff}</div>`;
       return;
     }
     const lines = sorted.map((s) => {

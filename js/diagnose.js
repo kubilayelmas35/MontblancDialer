@@ -160,6 +160,15 @@ async function loadDiagnosePage() {
     ${mbDiagRow('getUserMedia', flags.hasMedia ? 'OK' : mbDiagSay('aix.diag.none', 'YOK'), flags.hasMedia)}
   </div>
   <div class="card diag-card">
+    <div class="card-title">${mbDiagSay('diag.tools', 'Hızlı test')}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+      ${micOk ? '' : `<button type="button" class="btn btn-primary btn-sm" onclick="mbDiagGrantMic()">${mbDiagSay('diag.mic_grant', 'Mikrofon izni ver')}</button>`}
+      <button type="button" class="btn btn-ghost btn-sm" id="diag-mic-btn" onclick="mbDiagMicMeter()">${mbDiagSay('diag.mic_test', 'Mikrofonu dene')}</button>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="mbDiagSpeakerTone()">${mbDiagSay('diag.spk_test', 'Hoparlör sesi çal')}</button>
+    </div>
+    <div style="height:10px;border-radius:999px;background:var(--bg-3);overflow:hidden;"><div id="diag-meter" style="height:100%;width:0%;background:var(--green);border-radius:999px;transition:width .08s linear;"></div></div>
+    <div id="diag-tool-note" style="font-size:11px;color:var(--text-3);margin-top:6px;">${mbDiagSay('diag.mic_hint', 'Mikrofonu dene deyip konuşun; çubuk hareket etmeli.')}</div>
+  </div>  <div class="card diag-card">
     <div class="card-title">${mbDiagSay('diag.browser', 'Tarayıcı')}</div>
     ${mbDiagRow(mbDiagSay('diag.browser_name', 'Tarayıcı'), ua.browser, null)}
     ${mbDiagRow(mbDiagSay('diag.os', 'İşletim sistemi'), ua.os, null)}
@@ -168,4 +177,79 @@ async function loadDiagnosePage() {
   </div>
 </div>
 <p class="diag-hint">${mbDiagSay('diag.hint', 'Mikrofon kapalıysa tarayıcı adres çubuğundan izin verin. Gecikme sürekli 300 ms üstündeyse ağınızı kontrol edin.')}</p>`;
+}
+
+async function mbDiagGrantMic() {
+  const note = document.getElementById('diag-tool-note');
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    stream.getTracks().forEach((track) => track.stop());
+    if (note) note.textContent = mbDiagSay('diag.mic_granted', 'İzin verildi.');
+    loadDiagnosePage();
+  } catch (e) {
+    if (note) note.textContent = mbDiagSay('diag.mic_blocked', 'İzin verilmedi. Adres çubuğundaki kilit simgesinden mikrofona izin verin.');
+  }
+}
+
+let _diagMeterStop = null;
+async function mbDiagMicMeter() {
+  const bar = document.getElementById('diag-meter');
+  const note = document.getElementById('diag-tool-note');
+  const btn = document.getElementById('diag-mic-btn');
+  if (_diagMeterStop) { _diagMeterStop(); return; }
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+  } catch (e) {
+    if (note) note.textContent = mbDiagSay('diag.mic_blocked', 'İzin verilmedi. Adres çubuğundaki kilit simgesinden mikrofona izin verin.');
+    return;
+  }
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  const ctx = new Ctx();
+  const src = ctx.createMediaStreamSource(stream);
+  const an = ctx.createAnalyser();
+  an.fftSize = 512;
+  src.connect(an);
+  const buf = new Uint8Array(an.fftSize);
+  let peak = 0;
+  let raf = 0;
+  const label = btn ? btn.textContent : '';
+  if (btn) btn.textContent = mbDiagSay('diag.mic_stop', 'Durdur');
+  const stop = () => {
+    cancelAnimationFrame(raf);
+    stream.getTracks().forEach((track) => track.stop());
+    try { ctx.close(); } catch (e) {}
+    _diagMeterStop = null;
+    if (bar) bar.style.width = '0%';
+    if (btn) btn.textContent = label;
+    if (note) note.textContent = peak > 0.04
+      ? mbDiagSay('diag.mic_heard', 'Ses algılandı, mikrofon çalışıyor.')
+      : mbDiagSay('diag.mic_silent', 'Ses algılanmadı. Doğru mikrofon seçili mi, sessize alınmış mı kontrol edin.');
+  };
+  _diagMeterStop = stop;
+  const tick = () => {
+    an.getByteTimeDomainData(buf);
+    let max = 0;
+    for (let i = 0; i < buf.length; i += 1) max = Math.max(max, Math.abs(buf[i] - 128) / 128);
+    peak = Math.max(peak, max);
+    if (bar) bar.style.width = `${Math.min(100, Math.round(max * 220))}%`;
+    raf = requestAnimationFrame(tick);
+  };
+  tick();
+  setTimeout(() => { if (_diagMeterStop === stop) stop(); }, 8000);
+}
+
+function mbDiagSpeakerTone() {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return;
+  const ctx = new Ctx();
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'sine';
+  osc.frequency.value = 523;
+  gain.gain.value = 0.08;
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start();
+  setTimeout(() => { try { osc.stop(); ctx.close(); } catch (e) {} }, 700);
 }

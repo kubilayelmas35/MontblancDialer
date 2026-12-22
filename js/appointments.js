@@ -1186,6 +1186,28 @@ async function takvimShowCreatedSlot(tarih, bas) {
   return takvimSlotIsPainted(tarih, bas);
 }
 
+/** Bugünün sütununda, şu anki saati gösteren ince çizgi (Berlin saati). */
+function takvimPaintNowLine() {
+  const grid = takvimGridEl();
+  if (!grid || takvimView === 'month') return;
+  grid.querySelectorAll('.tk-now').forEach((el) => el.remove());
+  const clock = mbBerlinClock(new Date());
+  const hh = clock.time.slice(0, 2);
+  const mm = Number(clock.time.slice(3, 5));
+  const cell = takvimHourCell(clock.day, hh);
+  if (!cell) return;
+  const line = document.createElement('div');
+  line.className = 'tk-now';
+  line.style.top = `${Math.round((mm / 60) * 100)}%`;
+  line.title = clock.time.slice(0, 5);
+  cell.appendChild(line);
+  if (!window._takvimNowTimer) {
+    window._takvimNowTimer = setInterval(() => {
+      if (document.getElementById('page-takvim')?.classList.contains('active')) takvimPaintNowLine();
+    }, 60000);
+  }
+}
+
 function renderTakvimGrid() {
   const grid = takvimGridEl();
   if (!grid) return;
@@ -1243,6 +1265,7 @@ function renderTakvimGrid() {
   h += '</div>'; grid.innerHTML = h;
   renderTakvimSlots();
   renderTakvimFilterBar();
+  takvimPaintNowLine();
   void paintTakvimWeekCustomer();
   _ensureTakvimWeekResizeListener();
   requestAnimationFrame(() => {
