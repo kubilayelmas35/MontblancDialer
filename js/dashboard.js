@@ -3486,6 +3486,67 @@ async function statsPullLogs(ff, gte, lte, camp, agent) {
   return { rows, capped: rows.length >= STATS_CAP };
 }
 
+function statsFoldLogs(logs) {
+  const rows = {};
+  const hours = {};
+  const paid = {};
+  const open = {};
+  (logs || []).forEach((l) => {
+    const o = statsOutcomeKey(l.outcome);
+    const sec = Number(l.duration_sec) || 0;
+    const key = `${l.agent_id}|${l.campaign_id}|${l.firm_id}|${o}`;
+    if (!rows[key]) rows[key] = { a: l.agent_id, c: l.campaign_id, f: l.firm_id, o, n: 0, sec: 0, nm: '', ai: false, role: null };
+    const row = rows[key];
+    row.n += 1;
+    row.sec += sec;
+    if (!row.nm && l.operator_name) row.nm = l.operator_name;
+    if (!row.ai && typeof mbIsAiOperator === 'function' && mbIsAiOperator(l)) row.ai = true;
+    if (l.started_at) {
+      const h = statsBerlinHour(l.started_at);
+      if (!hours[h]) hours[h] = { h, n: 0, appt: 0 };
+      hours[h].n += 1;
+      if (o === 'appointment') hours[h].appt += 1;
+    }
+    const pre = String(l.phone || '').replace(/\D/g, '').slice(0, 8);
+    if (!pre) return;
+    const cost = Number(l.cost_usd) || 0;
+    if (cost > 0) {
+      if (!paid[pre]) paid[pre] = { p: pre, sec: 0, eur: 0 };
+      paid[pre].sec += sec;
+      paid[pre].eur += cost;
+    } else if (sec > 0) {
+      const k = `${pre}|${sec}`;
+      if (!open[k]) open[k] = { p: pre, sec, n: 0 };
+      open[k].n += 1;
+    }
+  });
+  return { n: (logs || []).length, rows: Object.values(rows), hours: Object.values(hours), paid: Object.values(paid), open: Object.values(open) };
+}
+
+async function statsPullPack(ff, gte, lte, camp, agent) {
+  let firm = typeof getActiveFirmId === 'function' ? getActiveFirmId() : '';
+  if (!firm) {
+    const hit = String(ff || '').match(/firm_id=eq\.([0-9a-f-]{36})/i);
+    if (hit) firm = hit[1];
+  }
+  try {
+    const raw = await sb('rpc/mb_stats_pack', {
+      method: 'POST',
+      timeoutMs: 15000,
+      body: JSON.stringify({ p_from: gte, p_to: lte, p_firm: firm || null, p_camp: camp || null, p_agent: agent || null }),
+    });
+    const pack = Array.isArray(raw) ? raw[0] : raw;
+    if (pack && Array.isArray(pack.rows)) {
+      pack.rows.forEach((row) => { row.o = statsOutcomeKey(row.o); row.n = Number(row.n) || 0; row.sec = Number(row.sec) || 0; });
+      return { pack, capped: false };
+    }
+  } catch (e) {
+    console.warn('stats pack', e);
+  }
+  const pulled = await statsPullLogs(ff, gte, lte, camp, agent);
+  return { pack: statsFoldLogs(pulled.rows || []), capped: pulled.capped };
+}
+
 async function statsPullAppts(ff, gte, lte, camp, agent) {
   const extra = `${ff}&termin_tarih=not.is.null&durum=not.in.(ai_sales,callback)${camp ? `&campaign_id=eq.${camp}` : ''}${agent ? `&agent_id=eq.${agent}` : ''}`;
   const pull = async (col) => {
@@ -3750,8 +3811,9 @@ const campFilter = range.camp;
 const agentFilter = range.agent;
 const statsGte = range.gte;
 const statsLte = range.lte;
-const pulled = await statsPullLogs(ff, statsGte, statsLte, campFilter, agentFilter);
-const logs = pulled.rows || [];
+const pulled = await statsPullPack(ff, statsGte, statsLte, campFilter, agentFilter);
+const pack = pulled.pack;
+const packRows = pack.rows || [];
 const capEl = document.getElementById('stats-cap');
 if (capEl) {
   const de = typeof currentLang !== 'undefined' && currentLang === 'de';
@@ -3761,29 +3823,33 @@ if (capEl) {
     : '';
 }
 const groups = {};
-if (typeof mbWarmCampShown === 'function') await mbWarmCampShown(logs.map((l) => l.campaign_id));
-logs.forEach(l => {
-const agentId = l.agent_id || 'unknown';
-const campId  = l.campaign_id || 'unknown';
+if (typeof mbWarmCampShown === 'function') await mbWarmCampShown(packRows.map((r) => r.c));
+packRows.forEach((r) => {
+const agentId = r.a || 'unknown';
+const campId  = r.c || 'unknown';
 const key = `${agentId}__${campId}`;
 if (!groups[key]) groups[key] = {
 agent_id: agentId,
-agent_name: (typeof mbOperatorName === 'function' ? mbOperatorName(l) : (l.operator_name || l.users?.name || '')),
-is_ai: typeof mbIsAiOperator === 'function' ? mbIsAiOperator(l) : false,
+agent_name: r.nm || '',
+is_ai: !!r.ai || r.role === 'ai',
 campaign_id: campId,
-campaign_name: (typeof mbCampShown === 'function' ? mbCampShown(l.campaigns, l.campaign_id) : (l.campaigns?.name || '')),
-firm_id: l.firm_id || null,
-logs: [],
-appts: []
+campaign_name: (typeof mbCampShown === 'function' ? mbCampShown(undefined, r.c) : ''),
+firm_id: r.f || null,
+calls: 0,
+sec: 0,
+out: {},
+booked: 0
 };
-if (!groups[key].agent_name) {
-  groups[key].agent_name = typeof mbOperatorName === 'function' ? mbOperatorName(l) : (l.operator_name || l.users?.name || '');
-}
-if (!groups[key].is_ai && typeof mbIsAiOperator === 'function') groups[key].is_ai = mbIsAiOperator(l);
-if (!groups[key].campaign_name && l.campaigns?.name) groups[key].campaign_name = typeof mbCampShown === 'function' ? mbCampShown(l.campaigns, l.campaign_id) : l.campaigns.name;
-groups[key].logs.push(l);
+const g = groups[key];
+if (!g.agent_name && r.nm) g.agent_name = r.nm;
+if (r.ai || r.role === 'ai') g.is_ai = true;
+g.calls += r.n;
+g.sec += r.sec;
+g.out[r.o] = (g.out[r.o] || 0) + r.n;
 });
-const bookedRows = await statsPullAppts(ff, statsGte, statsLte, campFilter, agentFilter);
+const bookedRows = Array.isArray(pack.appts)
+  ? pack.appts.map((x) => ({ agent_id: x.a, campaign_id: x.c, firm_id: x.f, n: Number(x.n) || 0, users: x.nm ? { name: x.nm } : null }))
+  : await statsPullAppts(ff, statsGte, statsLte, campFilter, agentFilter);
 if (typeof mbWarmCampShown === 'function') await mbWarmCampShown(bookedRows.map((a) => a.campaign_id));
 bookedRows.forEach((a) => {
   const agentId = a.agent_id || 'unknown';
@@ -3796,23 +3862,23 @@ bookedRows.forEach((a) => {
     campaign_id: campId,
     campaign_name: (typeof mbCampShown === 'function' ? mbCampShown(a.campaigns, a.campaign_id) : (a.campaigns?.name || '')),
     firm_id: a.firm_id || null,
-    logs: [],
-    appts: [],
+    calls: 0,
+    sec: 0,
+    out: {},
+    booked: 0,
   };
-  if (!groups[key].appts) groups[key].appts = [];
   if (!groups[key].agent_name && a.users?.name) groups[key].agent_name = a.users.name;
   if (!groups[key].campaign_name && a.campaigns?.name) {
     groups[key].campaign_name = typeof mbCampShown === 'function' ? mbCampShown(a.campaigns, a.campaign_id) : a.campaigns.name;
   }
-  groups[key].appts.push(a);
+  groups[key].booked += a.n == null ? 1 : a.n;
 });
-const rows = Object.values(groups).sort((a, b) => ((b.appts || []).length - (a.appts || []).length) || (b.logs.length - a.logs.length) || String(a.agent_name).localeCompare(String(b.agent_name), 'tr'));
-const labelMap = await statsOutcomeLabels(logs.map((l) => l.campaign_id));
+const rows = Object.values(groups).sort((a, b) => (b.booked - a.booked) || (b.calls - a.calls) || String(a.agent_name).localeCompare(String(b.agent_name), 'tr'));
+const labelMap = await statsOutcomeLabels(packRows.map((r) => r.c));
 const extraCounts = {};
-logs.forEach((l) => {
-  const key = statsOutcomeKey(l.outcome);
-  if (STATS_STD.includes(key)) return;
-  extraCounts[key] = (extraCounts[key] || 0) + 1;
+packRows.forEach((r) => {
+  if (STATS_STD.includes(r.o)) return;
+  extraCounts[r.o] = (extraCounts[r.o] || 0) + r.n;
 });
 if (campFilter) {
   Object.keys(labelMap).forEach((key) => {
@@ -3822,26 +3888,25 @@ if (campFilter) {
 const extras = Object.keys(extraCounts)
   .sort((a, b) => (extraCounts[b] - extraCounts[a]) || statsExtraLabel(a, labelMap).localeCompare(statsExtraLabel(b, labelMap), 'tr'))
   .map((key) => ({ key, label: statsExtraLabel(key, labelMap) }));
-const countOf = (ls, key) => ls.filter((l) => statsOutcomeKey(l.outcome) === key).length;
 _statsExtras = extras;
 _statsRows = rows.map((r) => {
-  const ls = r.logs;
-  const calls = ls.length;
-  const booked = (r.appts || []).length;
-  const sec = ls.reduce((s, l) => s + (l.duration_sec || l.duration_seconds || 0), 0);
+  const countOf = (key) => Number(r.out[key] || 0);
+  const calls = r.calls;
+  const booked = r.booked;
+  const sec = r.sec;
   const extra = {};
-  extras.forEach((col) => { extra[col.key] = countOf(ls, col.key); });
+  extras.forEach((col) => { extra[col.key] = countOf(col.key); });
   return {
-    agent: `${r.is_ai ? '🤖 ' : ''}${r.agent_name || String(r.agent_id).slice(0, 8)}${statsFirmSuffix(r.firm_id)}`,
+    agent: `${r.is_ai ? '🤖 ' : ''}${r.agent_name || (r.agent_id === 'unknown' ? ((typeof currentLang !== 'undefined' && currentLang === 'de') ? 'Ohne Mitarbeiter (automatisch)' : 'Temsilcisiz (otomatik)') : String(r.agent_id).slice(0, 8))}${statsFirmSuffix(r.firm_id)}`,
     is_ai: !!r.is_ai,
     camp: r.campaign_name || (r.campaign_id === 'unknown' ? '—' : String(r.campaign_id).slice(0, 8)),
     calls,
     appointment: booked,
-    negative: countOf(ls, 'negative'),
-    callback: countOf(ls, 'callback'),
-    no_answer: countOf(ls, 'no_answer'),
-    voicemail: countOf(ls, 'voicemail'),
-    dnc: countOf(ls, 'dnc'),
+    negative: countOf('negative'),
+    callback: countOf('callback'),
+    no_answer: countOf('no_answer'),
+    voicemail: countOf('voicemail'),
+    dnc: countOf('dnc'),
     sec,
     avg: calls ? Math.round(sec / calls) : 0,
     conv: calls ? Math.round(booked / calls * 100) : 0,
@@ -3851,7 +3916,7 @@ _statsRows = rows.map((r) => {
 statsRenderHead(extras);
 statsPaintBody();
 window._statsLabelMap = labelMap;
-void statsPaintDetail(logs, fid);
+void statsPaintDetail(pack, fid);
 } catch(e){ console.error(e); if(tbody) tbody.innerHTML = typeof mbErrorRow === 'function' ? mbErrorRow(STATS_COL, t('ui.error_prefix') + (e?.message || t('ui.unknown_error'))) : `<tr><td colspan="${STATS_COL}" class="mb-empty-hint" style="color:var(--red);">${typeof escapeHtml === 'function' ? escapeHtml(t('ui.error_prefix') + (e?.message || t('ui.unknown_error'))) : ''}</td></tr>`; }
 }
 
@@ -3880,32 +3945,32 @@ function statsMatchRate(phone, rates) {
   return list.find((r) => digits.startsWith(String(r.prefix || '').replace(/\D/g, ''))) || null;
 }
 
-async function statsPaintDetail(logs, fid) {
+async function statsPaintDetail(pack, fid) {
   const host = document.getElementById('stats-detail');
   if (!host) return;
-  const rows = logs || [];
+  const rows = pack?.rows || [];
   const byOut = {};
   const hours = Array.from({ length: 24 }, () => ({ n: 0, appt: 0 }));
   const byRole = {};
-  rows.forEach((l) => {
-    const key = statsOutcomeKey(l.outcome) || 'other';
+  rows.forEach((r) => {
+    const key = r.o || 'other';
     if (!byOut[key]) byOut[key] = { n: 0, sec: 0 };
-    byOut[key].n += 1;
-    byOut[key].sec += Number(l.duration_sec) || 0;
-    if (l.started_at) {
-      const h = statsBerlinHour(l.started_at);
-      if (h >= 0 && h <= 23) {
-        hours[h].n += 1;
-        if (key === 'appointment') hours[h].appt += 1;
-      }
-    }
-    const role = l.users?.role || 'agent';
+    byOut[key].n += r.n;
+    byOut[key].sec += r.sec;
+    const role = r.role || (r.ai ? 'ai' : 'agent');
     if (!byRole[role]) byRole[role] = { n: 0, appt: 0, sec: 0 };
-    byRole[role].n += 1;
-    byRole[role].sec += Number(l.duration_sec) || 0;
-    if (key === 'appointment') byRole[role].appt += 1;
+    byRole[role].n += r.n;
+    byRole[role].sec += r.sec;
+    if (key === 'appointment') byRole[role].appt += r.n;
   });
-  const total = rows.length || 1;
+  (pack?.hours || []).forEach((row) => {
+    const h = Number(row.h);
+    if (h >= 0 && h <= 23) {
+      hours[h].n += Number(row.n) || 0;
+      hours[h].appt += Number(row.appt) || 0;
+    }
+  });
+  const total = Number(pack?.n) || 1;
   const outRows = Object.keys(byOut).sort((a, b) => byOut[b].n - byOut[a].n).map((key) => {
     let label = (typeof chOutcomeText === 'function' ? chOutcomeText(key, window._statsLabelMap) : '') || key;
     if (label === key) label = statsBuiltinLabel(key) || key;
@@ -3929,16 +3994,26 @@ async function statsPaintDetail(logs, fid) {
     const cur = typeof normalizeCurrency === 'function' ? normalizeCurrency(firm.currency) : (firm.currency || 'EUR');
     if (Array.isArray(rates) && rates.length) {
       const bag = {};
-      rows.forEach((l) => {
-        const rate = statsMatchRate(l.phone, rates);
-        if (!rate) return;
+      const slot = (pre) => {
+        const rate = statsMatchRate(pre, rates);
+        if (!rate) return null;
         const id = `${rate.prefix}|${rate.name || ''}`;
         if (!bag[id]) bag[id] = { name: rate.name || rate.prefix, prefix: rate.prefix, price: Number(rate.price) || 0, sec: 0, eur: 0 };
-        bag[id].sec += Number(l.duration_sec) || 0;
-        const settled = l.cost_settled === true || (l.cost_usd != null && l.cost_usd !== '' && Number(l.cost_usd) > 0);
-        bag[id].eur += settled
-          ? (Number(l.cost_usd) || 0)
-          : (typeof mbCallEuros === 'function' ? (Number(mbCallEuros(l.phone, l.duration_sec, rates)) || 0) : 0);
+        return bag[id];
+      };
+      (pack?.paid || []).forEach((row) => {
+        const line = slot(row.p);
+        if (!line) return;
+        line.sec += Number(row.sec) || 0;
+        line.eur += Number(row.eur) || 0;
+      });
+      (pack?.open || []).forEach((row) => {
+        const line = slot(row.p);
+        if (!line) return;
+        const n = Number(row.n) || 0;
+        const sec = Number(row.sec) || 0;
+        line.sec += sec * n;
+        line.eur += n * (typeof mbCallEuros === 'function' ? (Number(mbCallEuros(row.p, sec, rates)) || 0) : 0);
       });
       const lines = Object.values(bag);
       if (lines.length) {
