@@ -158,6 +158,7 @@ function mbAtSetSeat(seat, state, extra) {
   mbAtPaintSoon();
   const poolSt = state === 'ready' ? 'ready' : (state === 'wrapping' ? 'wrapping' : (state === 'stopped' ? 'offline' : 'on_call'));
   if (['ready', 'on_call', 'wrapping', 'stopped'].includes(state)) {
+    seat.beatAt = Date.now();
     void mbAtTouch(seat, poolSt);
     const body = { status: state === 'stopped' ? 'offline' : state, last_seen: new Date().toISOString(), updated_at: new Date().toISOString() };
     if (state === 'on_call') {
@@ -707,13 +708,18 @@ async function mbAutoTestStart() {
       body: JSON.stringify({ agent_id: seat.id, agent_name: seat.name, firm_id: seat.firmId, status: 'online', last_seen: new Date().toISOString() }),
     }).catch(() => {});
   });
+  // Gerçek ekranla aynı: 3 sn'lik tik; hazır/sarmalamada her tikte, görüşmede ~6 sn'de bir (js/dialer-session.js beatGap).
+  // Durum değişimi mbAtSetSeat içinde hemen gider.
   MB_AT.beatTimer = setInterval(() => {
+    const now = Date.now();
     MB_AT.seats.forEach((seat) => {
-      if (seat.state === 'ready') void mbAtTouch(seat, 'ready');
-      else if (['ringing', 'on_call'].includes(seat.state)) void mbAtTouch(seat, 'on_call');
-      else if (seat.state === 'wrapping') void mbAtTouch(seat, 'wrapping');
+      const onCall = ['ringing', 'on_call'].includes(seat.state);
+      if (!onCall && seat.state !== 'ready' && seat.state !== 'wrapping') return;
+      if (onCall && now - (seat.beatAt || 0) < 5500) return;
+      seat.beatAt = now;
+      void mbAtTouch(seat, seat.state === 'ready' ? 'ready' : (onCall ? 'on_call' : 'wrapping'));
     });
-  }, 5000);
+  }, 3000);
   MB_AT.presenceTimer = setInterval(() => {
     MB_AT.seats.forEach((seat) => {
       if (['stopped', 'error', 'connecting', 'away'].includes(seat.state)) return;
