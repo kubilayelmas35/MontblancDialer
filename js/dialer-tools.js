@@ -178,6 +178,13 @@ function toggleDialerFold(which) {
   }
 }
 
+function mbRevealCampsPanel() {
+  const el = document.getElementById('agent-camps-panel');
+  if (!el) return;
+  if (el.classList.contains('is-collapsed')) toggleDialerFold('camps');
+  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 window.addEventListener('resize', () => {
   if (mbDialerFoldSaved('mb_fold_camps')) return;
   const camps = document.getElementById('agent-camps-panel');

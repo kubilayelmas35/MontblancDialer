@@ -3252,6 +3252,7 @@ async function loadDashboard() {
 const eomP = typeof loadDashCompetitionCard === 'function' ? loadDashCompetitionCard().catch((e) => console.warn('comp', e)) : null;
 const storedRange = typeof mbEntryReportRange === 'function' ? mbEntryReportRange() : null;
 if (storedRange && ['today', 'week', 'month', 'all'].includes(storedRange.mode)) mbPaintReportRange(storedRange);
+mbSyncLiveRefreshControl();
 mbInitDashRows();
 mbApplyDashRowOrder();
 const dashRole = typeof mbDashRole === 'function' ? mbDashRole() : 'agent';

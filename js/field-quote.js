@@ -663,6 +663,7 @@ function fieldPaintRoute(stops, line) {
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (!stops?.length) return;
   const pts = (line && line.length ? line : stops).filter((point) => Number.isFinite(point.lat));
   if (pts.length < 1) {
     ctx.fillStyle = getComputedStyle(document.body).color || '#666';

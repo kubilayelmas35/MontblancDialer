@@ -767,11 +767,11 @@ function mbApplyCampWarning() {
   const bad = !active;
   if (span) {
     if (!selected) {
-      span.setAttribute('data-tr', 'Aramaya başlamadan önce sağdan bir kampanya seçin');
-      span.setAttribute('data-de', 'Wählen Sie rechts eine Kampagne, bevor Sie starten');
+      span.setAttribute('data-tr', 'Aramaya başlamadan önce Kampanyalarım listesinden bir kampanya seçin');
+      span.setAttribute('data-de', 'Wählen Sie vor dem Start eine Kampagne unter „Meine Kampagnen“');
     } else if (!active) {
-      span.setAttribute('data-tr', 'Kampanya seçili ama aktif değil. Sağdaki anahtarı açın.');
-      span.setAttribute('data-de', 'Kampagne ist gewählt, aber nicht aktiv. Schalter rechts einschalten.');
+      span.setAttribute('data-tr', 'Kampanya seçili ama aktif değil. Kampanyalarım listesindeki anahtarı açın.');
+      span.setAttribute('data-de', 'Kampagne ist gewählt, aber nicht aktiv. Schalter unter „Meine Kampagnen“ einschalten.');
     }
     const de = typeof currentLang !== 'undefined' && currentLang === 'de';
     span.textContent = de ? span.getAttribute('data-de') : span.getAttribute('data-tr');

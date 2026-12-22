@@ -2113,9 +2113,9 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
 <div id="dialer-health-checks"></div>
 <div id="hotkey-hints"></div>
 </div>
-<div id="camp-required-notice">
+<div id="camp-required-notice" role="button" tabindex="0" style="cursor:pointer;" onclick="mbRevealCampsPanel()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();mbRevealCampsPanel();}">
 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-<span data-tr="Aramaya başlamadan önce sağdan bir kampanya seçin" data-de="Wählen Sie rechts eine Kampagne bevor Sie starten">Aramaya başlamadan önce sağdan bir kampanya seçin</span>
+<span data-tr="Aramaya başlamadan önce Kampanyalarım listesinden bir kampanya seçin" data-de="Wählen Sie vor dem Start eine Kampagne unter „Meine Kampagnen“">Aramaya başlamadan önce Kampanyalarım listesinden bir kampanya seçin</span>
 </div>
 <button class="btn-ready-big ready" id="btn-ready" onclick="toggleReady()" disabled title="Önce kampanya seçin">
 <span id="ready-icon">
