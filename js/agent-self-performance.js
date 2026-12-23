@@ -65,7 +65,7 @@ function _aspStatusHtml(raw, de) {
     if (row) label = mbResultLabel(row.key, row.label, row.label_de);
   }
   const cls = k === 'basarili' ? 'badge-green' : k === 'beklemede' ? 'badge-yellow' : k === 'qc_bekleniyor' ? '' : 'badge-red';
-  const stl = k === 'qc_bekleniyor' ? 'background:var(--accent-soft);color:var(--accent);' : '';
+  const stl = k === 'qc_bekleniyor' ? 'background:var(--accent-soft);color:var(--accent-text);' : '';
   return `<span class="badge ${cls}" style="${stl}">${_uiEsc(label || raw || '—')}</span>`;
 }
 

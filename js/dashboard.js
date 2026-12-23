@@ -1620,10 +1620,11 @@ async function mbPaintResTeam() {
     const key = /^[a-z0-9_]*$/i.test(String(def.key || '')) ? String(def.key) : '';
     if (!key) return null;
     const color = safeColor(def.color);
-    const ink = mbChipInk(color) === '#fff' ? color : color.replace(/[0-9a-f]{2}/gi, (pair) => {
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const ink = dark && typeof mbTextInk === 'function' ? mbTextInk(color) : (mbChipInk(color) === '#fff' ? color : color.replace(/[0-9a-f]{2}/gi, (pair) => {
       const n = Math.max(0, Math.round(parseInt(pair, 16) * 0.62));
       return n.toString(16).padStart(2, '0');
-    });
+    }));
     return { key, color, ink, n: rows.filter((row) => norm(row.durum) === key).length, label: def.label };
   }).filter((item) => item && item.key !== 'ai_sales' && item.key !== 'callback');
   const extra = {};
@@ -1636,7 +1637,7 @@ async function mbPaintResTeam() {
     const color = '#64748b';
     const pretty = key === 'onaylandi' ? t('rep.sale_ok') : key.replace(/_/g, ' ').replace(/^./, (ch) => ch.toUpperCase());
     const label = typeof mbResultLabel === 'function' ? mbResultLabel(key, pretty) : pretty;
-    const ink = color.replace(/[0-9a-f]{2}/gi, (pair) => {
+    const ink = document.documentElement.getAttribute('data-theme') === 'dark' && typeof mbTextInk === 'function' ? mbTextInk(color) : color.replace(/[0-9a-f]{2}/gi, (pair) => {
       const n = Math.max(0, Math.round(parseInt(pair, 16) * 0.62));
       return n.toString(16).padStart(2, '0');
     });
@@ -1700,10 +1701,11 @@ async function mbPaintTodayResults() {
     const key = /^[a-z0-9_]*$/i.test(String(def.key || '')) ? String(def.key) : '';
     if (!key) return '';
     const color = safeColor(def.color);
-    const ink = mbChipInk(color) === '#fff' ? color : color.replace(/[0-9a-f]{2}/gi, (pair) => {
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const ink = dark && typeof mbTextInk === 'function' ? mbTextInk(color) : (mbChipInk(color) === '#fff' ? color : color.replace(/[0-9a-f]{2}/gi, (pair) => {
       const n = Math.max(0, Math.round(parseInt(pair, 16) * 0.62));
       return n.toString(16).padStart(2, '0');
-    });
+    }));
     return { key, color, ink, n: countOf(key), label: def.label };
   };
   const pieces = list.map(piece).filter((item) => item.key && item.key !== 'ai_sales' && item.key !== 'callback');
@@ -2438,12 +2440,12 @@ function mbAgentBoardHtml(rows, selectedId) {
   const body = list.length ? list.map((row) => {
     const cells = spec.map((col) => {
       const n = row.item[col.key] || 0;
-      return `<td class="${n ? '' : 'is-zero'}" style="${n ? `color:${col.color}` : ''}">${n}</td>`;
+      return `<td class="${n ? '' : 'is-zero'}" style="${n ? `color:${typeof mbTextInk === 'function' ? mbTextInk(col.color) : col.color}` : ''}">${n}</td>`;
     }).join('');
     const initial = esc(String(row.name || '?').trim().charAt(0).toUpperCase() || '?');
     return `<tr class="${row.id === sel ? 'is-on' : ''}" onclick="mbPickWatchAgent('${row.id}')"><td><span class="agent-board-who"><b class="agent-board-av">${initial}</b><span>${esc(row.name)}</span></span></td>${cells}<td class="is-sum">${row.total}</td></tr>`;
   }).join('') : `<tr><td class="agent-board-empty" colspan="${spec.length + 2}">${de ? 'Keine Termine in diesem Zeitraum' : 'Bu aralıkta randevu yok'}</td></tr>`;
-  const foot = list.length ? `<tfoot><tr><td>${de ? 'Gesamt' : 'Toplam'}</td>${spec.map((col) => `<td style="color:${col.color}">${sums[col.key] || 0}</td>`).join('')}<td class="is-sum">${sumAll}</td></tr></tfoot>` : '';
+  const foot = list.length ? `<tfoot><tr><td>${de ? 'Gesamt' : 'Toplam'}</td>${spec.map((col) => `<td style="color:${typeof mbTextInk === 'function' ? mbTextInk(col.color) : col.color}">${sums[col.key] || 0}</td>`).join('')}<td class="is-sum">${sumAll}</td></tr></tfoot>` : '';
   return `<section class="agent-board">
 <div class="agent-board-head">
 <div><div class="agent-board-title">${de ? 'Mitarbeiter' : 'Temsilciler'}</div><div class="agent-board-sub">${de ? 'Termine nach Status' : 'Randevu durumuna göre'}</div></div>
@@ -3776,7 +3778,7 @@ ${_statsExtras.map((col) => num(row.extra[col.key] || 0)).join('')}
 <td><span class="badge badge-red">${tot.dnc}</span></td>
 ${_statsExtras.map((col) => `<td class="td-mono">${tot.extra[col.key] || 0}</td>`).join('')}
 <td class="td-mono">${statsClock(avgAll)}</td>
-<td><span style="font-weight:800;color:var(--accent);">${convAll}%</span></td>
+<td><span style="font-weight:800;color:var(--accent-text);">${convAll}%</span></td>
 </tr>`;
   setSum('stats-sum-calls', String(tot.calls));
   setSum('stats-sum-appt', String(tot.appointment));

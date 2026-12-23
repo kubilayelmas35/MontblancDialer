@@ -243,7 +243,7 @@
     margin-left: auto;
     font-size: 11px;
     font-weight: 800;
-    color: var(--accent);
+    color: var(--accent-text);
   }
   #page-dialer.page.active {
     padding: 8px 8px 8px;
@@ -763,7 +763,7 @@
   }
 }
 
-/* Mobil: parkta duran maskot içeriðin son satýrlarýný kapatmasýn */
+/* Mobil: parkta duran maskot iï¿½eriï¿½in son satï¿½rlarï¿½nï¿½ kapatmasï¿½n */
 @media (max-width: 768px) {
   .global-mascot.global-mascot--mobile-off.global-mascot--placed:not(.global-mascot--dragging) .cust-empty-mascot { opacity: .72; }
   .page.active:not(#page-dialer) { padding-bottom: calc(var(--mb-page-pad-b, 0px) + 84px); }

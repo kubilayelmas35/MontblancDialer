@@ -293,7 +293,7 @@
 .jm-lock-bar { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--accent-2, #e8f0ff); color: var(--text); font-size: 13px; font-weight: 650; }
 .jm-slot-picked { outline: 3px solid var(--accent); outline-offset: -3px; }
 .jm-job-cal-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; background: var(--accent); color: #fff; font-size: 13px; font-weight: 650; }
-.jm-job-cal-bar .btn { background: #fff; color: var(--accent); }
+.jm-job-cal-bar .btn { background: #fff; color: var(--accent-text); }
 #jm-open-real-cal { width: 100%; justify-content: center; }
 .jm-camp-locked #cd-edit-name,
 .jm-camp-locked #cd-edit-display,
@@ -459,7 +459,7 @@ button.sup-pill.inactive { opacity: 0.42; }
 
 /* â”€â”€ Ã‡aÄŸrÄ± Transfer Butonu â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .call-action-btn--transfer {
-  color: var(--accent);
+  color: var(--accent-text);
   border-color: var(--accent);
 }
 .call-action-btn--transfer:hover {
@@ -1328,7 +1328,7 @@ i.ph {
 .qc-review-form-title {
   font-size: 10px;
   font-weight: 800;
-  color: var(--accent);
+  color: var(--accent-text);
   letter-spacing: 1px;
   text-transform: uppercase;
   margin-bottom: 8px;
@@ -1366,7 +1366,7 @@ i.ph {
 .field-stop:hover { border-color: var(--accent); }
 .field-stop-no { width: 28px; height: 28px; border-radius: 50%; background: #111827; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; }
 .field-stop-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.field-stop-time { font-size: 12px; font-weight: 800; color: var(--accent); }
+.field-stop-time { font-size: 12px; font-weight: 800; color: var(--accent-text); }
 .field-stop-name { font-size: 14px; font-weight: 800; }
 .field-stop-addr, .field-stop-meta, .field-stop-hop { font-size: 12px; color: var(--text-3); }
 .field-stop-status { font-size: 11px; font-weight: 800; color: var(--text-2); }
@@ -1625,7 +1625,7 @@ button.firm-bal:hover { border-color: var(--green); }
 .firm-user-mail { font-size: 11px; color: var(--text-3); overflow-wrap: anywhere; }
 .firm-user-actions { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
 .firm-role, .firm-cat { font-size: 10px; padding: 2px 7px; border-radius: 10px; font-weight: 700; white-space: nowrap; }
-.firm-role { background: var(--accent-soft); color: var(--accent); }
+.firm-role { background: var(--accent-soft); color: var(--accent-text); }
 .firm-cat { background: var(--bg-2); color: var(--text-2); border: 1px solid var(--border); }
 .firm-mini { padding: 2px 6px; font-size: 11px; }
 .firm-mini.is-off { color: var(--red); }
@@ -1970,19 +1970,19 @@ button.firm-bal:hover { border-color: var(--green); }
     var(--bg-2);
 }
 
-/* Çaðrý geçmiþi: filtreler baþlýðýn altýnda tek düzgün blok; sütun baþlýklarý kesilmesin */
+/* ï¿½aï¿½rï¿½ geï¿½miï¿½i: filtreler baï¿½lï¿½ï¿½ï¿½n altï¿½nda tek dï¿½zgï¿½n blok; sï¿½tun baï¿½lï¿½klarï¿½ kesilmesin */
 #page-callhistory .page-hdr > div:nth-child(2) { flex: 1 1 100%; margin-left: 0 !important; }
 #page-callhistory .tbl-wrap th { white-space: nowrap; }
 #page-callhistory .tbl-wrap td.td-mono { white-space: nowrap; }
 
-/* Geçmiþim: gün özeti */
+/* Geï¿½miï¿½im: gï¿½n ï¿½zeti */
 .mh-summary { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:10px; margin:0 0 12px; }
 .mh-summary[hidden] { display:none; }
 .mh-sum-card { border:1px solid var(--border); border-radius:12px; background:var(--bg-2); padding:8px 12px; display:flex; flex-direction:column; gap:2px; }
 .mh-sum-card span { font-size:11px; font-weight:700; color:var(--text-3); }
 .mh-sum-card b { font-size:20px; font-weight:800; color:var(--text); }
 
-/* Saha operasyon: filtreler baþlýðýn altýnda tek sýra, ayný yükseklik */
+/* Saha operasyon: filtreler baï¿½lï¿½ï¿½ï¿½n altï¿½nda tek sï¿½ra, aynï¿½ yï¿½kseklik */
 #page-fieldops .page-hdr > #fieldops-tools { flex: 1 1 100%; justify-content: flex-start; }
 #page-fieldops #fieldops-tools > * { flex: 0 0 auto; }
 #page-fieldops #fieldops-tools .form-input { width: auto; min-width: 150px; height: 34px; }
@@ -1991,7 +1991,7 @@ button.firm-bal:hover { border-color: var(--green); }
 #meet-leave-btn[hidden] { display: none !important; }
 #mail-send-btn:disabled { opacity: .5; cursor: not-allowed; }
 
-/* Kalite kontrol: boþ tabloda gereksiz uzama olmasýn (içerik kadar, taþarsa kaydýr) */
+/* Kalite kontrol: boï¿½ tabloda gereksiz uzama olmasï¿½n (iï¿½erik kadar, taï¿½arsa kaydï¿½r) */
 #page-qc .qc-table-card { flex: 0 1 auto; min-height: 0; }
 
 .firm-bal-chip { display:inline-block; margin-top:2px; font-size:11px; font-weight:700; color:var(--text-2); }

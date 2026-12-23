@@ -120,7 +120,7 @@ function agentStatusLabel(status) {
 function agentStatusColor(status) {
   return ({
     ready: 'var(--green)',
-    on_call: 'var(--accent)',
+    on_call: 'var(--accent-text)',
     wrapping: 'var(--yellow)',
     break: 'var(--yellow)',
     offline: 'var(--text-3)',
@@ -296,7 +296,7 @@ ${user.role === 'qc' ? `<div class="agent-qc-scope">${agentEsc(t('qc.scope.short
 </div>
 <div class="agent-card-side">
 ${agentGoalRing(user)}
-<span style="font-size:10px;padding:2px 7px;border-radius:10px;background:var(--accent-soft);color:var(--accent);font-weight:700;">${agentEsc(text.role)}</span>
+<span style="font-size:10px;padding:2px 7px;border-radius:10px;background:var(--accent-soft);color:var(--accent-text);font-weight:700;">${agentEsc(text.role)}</span>
 ${typeof agentPayCatName === 'function' && agentPayCatName(user) ? `<div style="font-size:10px;color:var(--text-3);">${agentEsc(t('muh.cat.col'))}: ${agentEsc(agentPayCatName(user))}</div>` : ''}
 <div style="display:flex;align-items:center;gap:4px;font-size:11px;color:${color};">
 <div style="width:7px;height:7px;border-radius:50%;background:${color};"></div>

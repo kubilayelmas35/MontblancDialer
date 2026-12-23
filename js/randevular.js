@@ -539,7 +539,7 @@ ${extras}
 <td class="rd-agent-cell" onclick="event.stopPropagation()">${_rdAgentSelect(r)}</td>
 <td title="${_rdEsc(r.note)}">${_rdEsc(r.note || '—')}</td>
 <td>${_rdEsc(r.customer || '—')}</td>
-<td><span class="rd-status" style="background:${color}22;color:${color};border-color:${color}55">${_rdEsc(r.durumLabel)}</span></td>
+<td><span class="rd-status" style="background:${color}22;color:${typeof mbTextInk === 'function' ? mbTextInk(color) : color};border-color:${color}55">${_rdEsc(r.durumLabel)}</span></td>
 <td class="rd-actions mc-actions" onclick="event.stopPropagation()">
 ${typeof mbCallBtn === 'function' ? mbCallBtn(r.phone, r.contactId) : ''}
 ${typeof mbRouteBtn === 'function' ? mbRouteBtn([r.street, r.plz, r.city].filter(Boolean).join(', ')) : ''}

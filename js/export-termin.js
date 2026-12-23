@@ -392,7 +392,7 @@ async function _etBuildShortcuts() {
   host.innerHTML = `<div style="font-size:11px;color:var(--text-3);margin-bottom:8px;">${t('export.et_shortcut_caption')}</div>
 <div style="display:flex;flex-wrap:wrap;gap:8px;">${customers.map((c) => {
   const lab = c.code ? `${c.code} · ${c.name || ''}` : (c.name || c.id);
-  return `<button type="button" class="btn btn-ghost btn-sm" style="border-color:var(--accent);color:var(--accent);" onclick="exportTerminShortcutWeekSuccess('${c.id}')">${_uiEsc(lab)}</button>`;
+  return `<button type="button" class="btn btn-ghost btn-sm" style="border-color:var(--accent);color:var(--accent-text);" onclick="exportTerminShortcutWeekSuccess('${c.id}')">${_uiEsc(lab)}</button>`;
 }).join('')}</div>`;
 }
 
@@ -821,7 +821,7 @@ function _etCellHtml(row, col) {
   const text = String(_etCellText(row, col) || '');
   const shown = text || '—';
   if (col.key === 'when') {
-    return `<div style="font-weight:700;color:var(--accent);">${_uiEsc(row.whenTime || '—')}</div><div style="font-size:11px;color:var(--text-3);">${_uiEsc(row.whenDay || '')}</div>`;
+    return `<div style="font-weight:700;color:var(--accent-text);">${_uiEsc(row.whenTime || '—')}</div><div style="font-size:11px;color:var(--text-3);">${_uiEsc(row.whenDay || '')}</div>`;
   }
   if (col.key === 'name') {
     const flag = row.movedDown ? `<span class="et-down">! ${_uiEsc(t('export.moved_short'))}</span>` : '';

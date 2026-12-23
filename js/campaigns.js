@@ -547,7 +547,7 @@ const pauseLabel = c.status==='active'
 const sel = detailOpen && currentCampId === c.id ? ' sel' : '';
 const displayName = String(mbCampSettings(c).display_name || '').trim();
 const displayLine = displayName && displayName !== String(c.name || '') ? `<div class="queue-sub">${esc(displayName)}</div>` : '';
-const jobBadge = c._jobListing ? `<span class="badge" style="background:var(--accent-2,#dbeafe);color:var(--accent);">${esc(campT('camp.job', 'İş ilanı'))}</span>` : '';
+const jobBadge = c._jobListing ? `<span class="badge" style="background:var(--accent-2,#dbeafe);color:var(--accent-text);">${esc(campT('camp.job', 'İş ilanı'))}</span>` : '';
 const ownerTools = c._jobListing ? '' : `<button class="icon-btn" onclick="openCampFieldSettings('${c.id}')" title="${esc(campT('camp.field.title','Alan Ayarları'))}" aria-label="${esc(campT('camp.field.title','Alan Ayarları'))}"><i class="ph ph-gear" aria-hidden="true"></i></button>
 <button class="icon-btn" onclick="deleteCampaign('${c.id}')" style="border-color:var(--red);color:var(--red);margin-left:4px;" title="${esc(campT('camp.delete','Sil'))}" aria-label="${esc(campT('camp.delete','Sil'))}"><i class="ph ph-trash" aria-hidden="true"></i></button>`;
 return `<div class="camp-card${sel}${empty ? ' is-empty' : ''}" data-camp-id="${esc(c.id)}" onclick="openCampDetail('${c.id}')">
@@ -560,7 +560,7 @@ ${ownerTools}
 </div>
 <div class="camp-kpi">
 <div class="camp-kpi-item"><div class="camp-kpi-val">${tot.toLocaleString()}</div><div class="camp-kpi-lbl">${esc(campT('camp.kpi.total','Toplam'))}</div></div>
-<div class="camp-kpi-item"><div class="camp-kpi-val" style="color:var(--accent);">${dia.toLocaleString()}</div><div class="camp-kpi-lbl">${esc(campT('camp.kpi.dialed','Aranan'))}</div></div>
+<div class="camp-kpi-item"><div class="camp-kpi-val" style="color:var(--accent-text);">${dia.toLocaleString()}</div><div class="camp-kpi-lbl">${esc(campT('camp.kpi.dialed','Aranan'))}</div></div>
 <div class="camp-kpi-item" title="${esc(campLeftWhere(c))}"><div class="camp-kpi-val${empty ? ' is-hot' : ''}">${campCountText(c._left)}</div><div class="camp-kpi-lbl">${esc(campT('camp.kpi.left','Kalan'))}${campLeftLabel(c) ? ` · ${esc(campLeftLabel(c))}` : ''}</div></div>
 <div class="camp-kpi-item"><div class="camp-kpi-val">${qs.length}</div><div class="camp-kpi-lbl">${esc(campT('camp.kpi.queues','Kuyruk'))}</div></div>
 <div class="camp-kpi-item"><div class="camp-kpi-val" style="color:var(--text-2);">${ags}</div><div class="camp-kpi-lbl">${esc(campT('camp.kpi.agent','Temsilci'))}</div></div>
@@ -568,12 +568,12 @@ ${ownerTools}
 </div>
 <div>
 <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-3);margin-bottom:4px;">
-<span>${esc(campT('camp.kpi.progress','İlerleme'))}</span><span style="color:var(--accent);font-weight:700;font-family:var(--mono);">${pct}%</span>
+<span>${esc(campT('camp.kpi.progress','İlerleme'))}</span><span style="color:var(--accent-text);font-weight:700;font-family:var(--mono);">${pct}%</span>
 </div>
 <div class="prog-wrap"><div class="prog-fill" style="width:${pct}%;"></div></div>
 </div>
 <div style="display:flex;align-items:center;justify-content:space-between;">
-<span style="font-size:12px;color:var(--text-3);">${esc(campT('camp.speed','Hız'))}: <strong style="color:var(--accent);font-family:var(--mono);">${esc(c.dial_speed)} ${esc(campT('camp.speed.unit','hat'))}</strong></span>
+<span style="font-size:12px;color:var(--text-3);">${esc(campT('camp.speed','Hız'))}: <strong style="color:var(--accent-text);font-family:var(--mono);">${esc(c.dial_speed)} ${esc(campT('camp.speed.unit','hat'))}</strong></span>
 ${c._jobListing ? '' : `<button class="btn btn-ghost btn-xs" onclick="event.stopPropagation();toggleCampStatus('${c.id}','${c.status}')">
 ${pauseLabel}
 </button>`}

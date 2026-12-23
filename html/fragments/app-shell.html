@@ -868,7 +868,7 @@
 </div>
 </div>
 <div style="display:flex;gap:0;margin:-4px 0 16px;border-bottom:2px solid var(--border);overflow-x:auto;">
-<button class="cd-tab active" data-tab="genel" onclick="switchCampTab('genel')" style="padding:8px 16px;font-size:12px;font-weight:700;border:none;background:transparent;cursor:pointer;border-bottom:2px solid var(--accent);color:var(--accent);white-space:nowrap;" data-tr="Genel" data-de="Allgemein">Genel</button>
+<button class="cd-tab active" data-tab="genel" onclick="switchCampTab('genel')" style="padding:8px 16px;font-size:12px;font-weight:700;border:none;background:transparent;cursor:pointer;border-bottom:2px solid var(--accent);color:var(--accent-text);white-space:nowrap;" data-tr="Genel" data-de="Allgemein">Genel</button>
 <button class="cd-tab" data-tab="alanlar" onclick="switchCampTab('alanlar')" style="padding:8px 16px;font-size:12px;font-weight:700;border:none;background:transparent;cursor:pointer;border-bottom:2px solid transparent;color:var(--text-2);white-space:nowrap;" data-tr="Alanlar" data-de="Felder">Alanlar</button>
 <button class="cd-tab" data-tab="termin-form" onclick="switchCampTab('termin-form')" style="padding:8px 16px;font-size:12px;font-weight:700;border:none;background:transparent;cursor:pointer;border-bottom:2px solid transparent;color:var(--text-2);white-space:nowrap;" data-tr="Randevu Formu" data-de="Terminformular">Randevu Formu</button>
 <button class="cd-tab" data-tab="script" onclick="switchCampTab('script')" style="padding:8px 16px;font-size:12px;font-weight:700;border:none;background:transparent;cursor:pointer;border-bottom:2px solid transparent;color:var(--text-2);white-space:nowrap;" data-tr="Konuşma metni" data-de="Gesprächsleitfaden">Konuşma metni</button>
@@ -1384,7 +1384,7 @@
 <div class="et-layout">
 <div class="et-side">
 <div class="card">
-<div style="font-weight:700;font-size:13px;margin-bottom:12px;color:var(--accent);"><i class="ph ph-funnel"></i> <span data-tr="Filtreler" data-de="Filter">Filtreler</span></div>
+<div style="font-weight:700;font-size:13px;margin-bottom:12px;color:var(--accent-text);"><i class="ph ph-funnel"></i> <span data-tr="Filtreler" data-de="Filter">Filtreler</span></div>
 <div class="et-dates">
 <div class="et-date-field"><label class="form-label" style="font-size:10px;" data-tr="Başlangıç" data-de="Beginn">Başlangıç</label><input type="date" class="form-input" id="et-date-from" onchange="mbExportRangeChanged()"/></div>
 <div class="et-date-field"><label class="form-label" style="font-size:10px;" data-tr="Bitiş" data-de="Ende">Bitiş</label><input type="date" class="form-input" id="et-date-to" onchange="mbExportRangeChanged()"/></div>
@@ -1409,7 +1409,7 @@
 <button type="button" class="btn btn-ghost btn-sm" onclick="etResetFilters(true)"><i class="ph ph-arrow-counter-clockwise"></i> <span data-tr="Sıfırla" data-de="Zurücksetzen">Sıfırla</span></button>
 </div>
 <div style="margin-top:20px;padding-top:14px;border-top:1px solid var(--border);">
-<div style="font-weight:700;font-size:13px;margin-bottom:8px;color:var(--accent);"><i class="ph ph-file-arrow-down"></i> <span data-tr="Hızlı liste (hafta · başarılı)" data-de="Schnellliste (Woche · erfolgreich)">Hızlı liste (hafta · başarılı)</span></div>
+<div style="font-weight:700;font-size:13px;margin-bottom:8px;color:var(--accent-text);"><i class="ph ph-file-arrow-down"></i> <span data-tr="Hızlı liste (hafta · başarılı)" data-de="Schnellliste (Woche · erfolgreich)">Hızlı liste (hafta · başarılı)</span></div>
 <div id="et-shortcuts"></div>
 </div>
 </div>
@@ -1829,7 +1829,7 @@
 </div>
 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
 <span style="font-size:11px;font-weight:700;color:var(--text-2);" id="goal-tab-label">Günlük Hedef</span>
-<span id="daily-progress-label" style="font-size:11px;font-weight:800;color:var(--accent);">0/5 Randevu</span>
+<span id="daily-progress-label" style="font-size:11px;font-weight:800;color:var(--accent-text);">0/5 Randevu</span>
 </div>
 <div style="background:var(--bg-2);border-radius:4px;height:6px;overflow:hidden;">
 <div id="daily-progress-bar" style="height:100%;width:0%;background:var(--accent);border-radius:4px;transition:width .5s;"></div>
@@ -1975,7 +1975,7 @@ Son randevu bilgileri indirilebilir.
 <div class="outcome-form">
 <div id="outcome-open-left" hidden></div>
 <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
-<i class="ph ph-phone-x" style="font-size:16px;color:var(--accent);"></i>
+<i class="ph ph-phone-x" style="font-size:16px;color:var(--accent-text);"></i>
 <div class="outcome-form-title" data-tr="Çağrı Sonucu" data-de="Anrufergebnis" style="font-size:13px;color:var(--text);">ÇAĞRI SONUCU</div>
 </div>
 <div class="outcome-grid" id="outcome-grid"></div>
@@ -2651,7 +2651,7 @@ onkeydown="if(event.key==='Enter'){event.preventDefault();runManualDialSearch();
   cursor:pointer;font-weight:700;white-space:nowrap;
 }
 #page-qc .qc-tool-btn:hover{border-color:var(--accent);color:var(--text);}
-#page-qc .qc-tool-btn.is-on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);}
+#page-qc .qc-tool-btn.is-on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-text);}
 #page-qc .qc-tool-btn.icon-only{width:36px;padding:0;flex:0 0 36px;}
 #page-qc .qc-toolbar-actions{display:inline-flex;align-items:center;gap:6px;margin-left:auto;}
 #page-qc #qc-firm-selector .form-input{height:36px;min-height:36px;padding:0 10px;font-size:12px;border-radius:8px;}

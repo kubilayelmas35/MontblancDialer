@@ -1233,13 +1233,14 @@ function repLiveCard(row, camp) {
     : wrap
       ? 'background:#e0f7fa;color:#0e7490;border-color:#00bcd4'
       : 'background:#dcfce7;color:#166534;border-color:#16a34a';
+  const toneClass = ringing ? 'is-ring' : wrap ? 'is-wrap' : 'is-open';
   const state = ringing ? t('rep.live.ring') : wrap ? t('rep.live.wrap') : t('rep.live.open');
   const who = statsEsc(row.agent_name || '—');
   const phone = statsEsc(row.current_contact_phone || '—');
   const name = statsEsc(row.current_contact_name || '—');
   const campName = statsEsc(camp || '—');
   const dur = statsEsc(repLiveClock(row.call_started_at || row.call_start || row.updated_at));
-  return `<article style="display:grid;grid-template-columns:1.1fr .8fr 1fr 1fr .6fr;gap:8px;align-items:center;padding:10px 12px;border-radius:10px;border:1px solid;${tone}">
+  return `<article class="rep-live-card ${toneClass}" style="display:grid;grid-template-columns:1.1fr .8fr 1fr 1fr .6fr;gap:8px;align-items:center;padding:10px 12px;border-radius:10px;border:1px solid;${tone}">
 <div style="font-weight:800;">${who}</div>
 <div style="font-weight:800;">${statsEsc(state)}</div>
 <div style="font-family:var(--font);font-weight:800;letter-spacing:.02em;">${phone}</div>

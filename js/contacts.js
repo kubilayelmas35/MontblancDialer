@@ -458,10 +458,10 @@ function showCustomerCard(c) {
       : uqSay('dial.call3', '3. numarayı ara');
     const quickCallBtn = dialKey
       ? `<button type="button" onclick="callStoredPhone('${dialKey}')"
-style="flex-shrink:0;background:var(--accent-soft);border:1px solid var(--accent);cursor:pointer;color:var(--accent);padding:4px 7px;border-radius:6px;transition:.15s;font-size:11px;font-weight:700;"
+style="flex-shrink:0;background:var(--accent-soft);border:1px solid var(--accent);cursor:pointer;color:var(--accent-text);padding:4px 7px;border-radius:6px;transition:.15s;font-size:11px;font-weight:700;"
 title="${typeof _escHtml === 'function' ? _escHtml(callTitle) : callTitle}"
 onmouseover="this.style.background='var(--accent)';this.style.color='#fff'"
-onmouseout="this.style.background='var(--accent-soft)';this.style.color='var(--accent)'">
+onmouseout="this.style.background='var(--accent-soft)';this.style.color='var(--accent-text)'">
 <i class="ph ph-phone-call" style="font-size:12px;vertical-align:-1px;"></i>
 </button>`
       : '';
@@ -477,7 +477,7 @@ ${quickCallBtn}
 ${canEditFields ? `<button onclick="startFieldEdit('${f.key}','${f.l}',this)"
 style="flex-shrink:0;background:transparent;border:none;cursor:pointer;color:var(--text-3);padding:2px;border-radius:4px;opacity:.6;transition:.15s;"
 title="${_escHtml(t('cal.detail.edit'))}"
-onmouseover="this.style.opacity='1';this.style.color='var(--accent)'"
+onmouseover="this.style.opacity='1';this.style.color='var(--accent-text)'"
 onmouseout="this.style.opacity='.6';this.style.color='var(--text-3)'">
 <i class="ph ph-pencil-simple" style="font-size:14px;"></i>
 </button>` : ''}
@@ -495,7 +495,7 @@ onmouseout="this.style.opacity='.6';this.style.color='var(--text-3)'">
   if (!window._selectedBookingSlot) terminContainer.style.display = 'none';
   terminContainer.innerHTML = `
 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-<div style="font-size:10px;font-weight:800;color:var(--accent);text-transform:uppercase;letter-spacing:1px;display:flex;align-items:center;gap:5px;" class="termin-slot-hdr">
+<div style="font-size:10px;font-weight:800;color:var(--accent-text);text-transform:uppercase;letter-spacing:1px;display:flex;align-items:center;gap:5px;" class="termin-slot-hdr">
 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg> <span id="termin-slot-title">${_escHtml(typeof t === 'function' ? t('dial.termin_info') : 'Randevu Bilgileri')}</span>
 </div>
 <span id="termin-slot-badge" style="font-size:9px;color:var(--text-3);background:var(--bg-3);border:1px solid var(--border);border-radius:4px;padding:2px 6px;">${_escHtml(typeof t === 'function' ? t('dial.slot_none') : 'Slot seçilmedi')}</span>

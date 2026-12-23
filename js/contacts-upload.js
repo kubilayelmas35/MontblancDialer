@@ -299,7 +299,7 @@ function updateUploadPreview() {
     delete view.extra;
     Object.entries(mapped.extra || {}).forEach(([key, value]) => { view[labels[key] || key] = value; });
     return `<div style="background:var(--bg-2);border-radius:4px;padding:5px 8px;margin-bottom:4px;font-size:10px;display:flex;gap:8px;flex-wrap:wrap;">
-${Object.entries(view).filter(([,v]) => v && typeof v !== 'object').map(([k,v]) => `<span><b style="color:var(--accent)">${esc(k)}:</b> ${esc(v)}</span>`).join(' · ')}
+${Object.entries(view).filter(([,v]) => v && typeof v !== 'object').map(([k,v]) => `<span><b style="color:var(--accent-text)">${esc(k)}:</b> ${esc(v)}</span>`).join(' · ')}
 </div>`;
   }).join('');
 }

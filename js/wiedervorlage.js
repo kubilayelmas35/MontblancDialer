@@ -344,7 +344,7 @@ function renderWvNearTable(tbody) {
     return `<tr>
 <td style="font-family:var(--mono);font-size:11px;${w.past ? 'color:var(--text-3);' : 'font-weight:700;'}">${wvEsc(w.when || '—')}</td>
 <td style="font-weight:600;">${wvEsc(w.nachname || '—')}</td>
-<td>${tel ? `<a href="tel:${tel}" style="color:var(--accent);font-family:var(--mono);font-size:12px;">${tel}</a>` : '—'}
+<td>${tel ? `<a href="tel:${tel}" style="color:var(--accent-text);font-family:var(--mono);font-size:12px;">${tel}</a>` : '—'}
 ${tel2 ? `<br><a href="tel:${tel2}" style="color:var(--text-3);font-family:var(--mono);font-size:11px;">${tel2}</a>` : ''}
 </td>
 <td style="font-family:var(--mono);font-size:12px;">${wvEsc(`${w.plz || ''} ${w.ort || ''}`.trim() || '—')}</td>
@@ -352,7 +352,7 @@ ${agentCell}
 <td style="font-size:12px;">${wvEsc(wvCampName(w.campaign_id))}</td>
 <td style="font-size:11px;color:var(--text-2);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${wvEsc(w.notiz || '—')}</td>
 <td>
-<button class="icon-btn" style="border-color:var(--accent);color:var(--accent);" onclick="wvCallNear('${wvEsc(w.id)}')" title="${wvEsc(wvSay('wv.due.call', 'Ara'))}"><i class="ph ph-phone"></i></button>
+<button class="icon-btn" style="border-color:var(--accent);color:var(--accent-text);" onclick="wvCallNear('${wvEsc(w.id)}')" title="${wvEsc(wvSay('wv.due.call', 'Ara'))}"><i class="ph ph-phone"></i></button>
 </td>
 </tr>`;
   }).join('');
@@ -498,7 +498,7 @@ function renderWvTable() {
     return `<tr style="${rowStyle}">
 <td class="mc-sub" style="font-family:var(--mono);font-size:11px;${isOverdue?'color:var(--red);font-weight:700;':''}">${dtStr}${isOverdue ? `<div style="font-family:inherit;font-size:10px;font-weight:600;">${wvEsc(wvOverdueText(dt, now))}</div>` : ''}</td>
 <td class="mc-title" style="font-weight:600;">${w.nachname||'—'}</td>
-<td><a href="tel:${w.telefon||''}" style="color:var(--accent);font-family:var(--mono);font-size:12px;">${w.telefon||'—'}</a>
+<td><a href="tel:${w.telefon||''}" style="color:var(--accent-text);font-family:var(--mono);font-size:12px;">${w.telefon||'—'}</a>
 ${w.telefon2?`<br><a href="tel:${w.telefon2}" style="color:var(--text-3);font-family:var(--mono);font-size:11px;">${w.telefon2}</a>`:''}
 </td>
 <td style="font-family:var(--mono);font-size:12px;">${w.plz||''} ${w.ort||''}</td>
@@ -511,7 +511,7 @@ ${typeof mbRouteBtn === 'function' ? mbRouteBtn([w.plz, w.ort].filter(Boolean).j
 <button class="icon-btn" onclick="openWvEditModal('${w.id}')" title="${wvEsc(wvSay('cal.detail.edit', 'Düzenle'))}"><i class="ph ph-pencil-simple"></i></button>
 <button class="icon-btn" style="border-color:var(--green);color:var(--green);" onclick="wvMarkDone('${w.id}')" title="${wvEsc(wvSay('wv.called', 'Arandı'))}"><i class="ph ph-check"></i></button>
 <button class="icon-btn" style="border-color:var(--red);color:var(--red);" onclick="wvMarkOlumsuz('${w.id}')" title="${wvEsc(wvSay('ctx.wv.negative', 'Olumsuz işaretle'))}"><i class="ph ph-trash"></i></button>
-<button class="icon-btn" style="border-color:var(--accent);color:var(--accent);" onclick="wvCallNow('${w.id}')" title="${wvEsc(wvSay('wv.due.call', 'Ara'))}"><i class="ph ph-phone"></i></button>
+<button class="icon-btn" style="border-color:var(--accent);color:var(--accent-text);" onclick="wvCallNow('${w.id}')" title="${wvEsc(wvSay('wv.due.call', 'Ara'))}"><i class="ph ph-phone"></i></button>
 </div>
 </td>
 </tr>`;

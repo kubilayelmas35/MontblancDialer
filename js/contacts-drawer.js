@@ -313,7 +313,7 @@ function showCampRules(contact) {
   const esc = typeof escapeHtml === 'function' ? escapeHtml : (v) => String(v ?? '');
   const open = mbRulesOpen();
   el.style.display = '';
-  el.innerHTML = `<button type="button" id="camp-rules-toggle" aria-expanded="${open ? 'true' : 'false'}" onclick="toggleCampRules()" style="display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px;background:transparent;border:none;padding:0;cursor:pointer;color:var(--accent);font-size:11px;font-weight:800;">
+  el.innerHTML = `<button type="button" id="camp-rules-toggle" aria-expanded="${open ? 'true' : 'false'}" onclick="toggleCampRules()" style="display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px;background:transparent;border:none;padding:0;cursor:pointer;color:var(--accent-text);font-size:11px;font-weight:800;">
 <span>${esc(typeof uqSay === 'function' ? uqSay('dial.rules', 'Kurallar') : 'Kurallar')}</span>
 <i id="camp-rules-chev" class="ph ph-caret-down" style="font-size:14px;transition:transform .15s;${open ? '' : 'transform:rotate(-90deg);'}"></i>
 </button>
@@ -329,7 +329,7 @@ function showCampScript(contact) {
     const esc = typeof escapeHtml === 'function' ? escapeHtml : (v) => String(v ?? '');
     const open = mbScriptOpen();
     el.style.display = '';
-    el.innerHTML = `<button type="button" id="camp-script-toggle" aria-expanded="${open ? 'true' : 'false'}" onclick="toggleCampScript()" style="display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px;background:transparent;border:none;padding:0;cursor:pointer;color:var(--accent);font-size:11px;font-weight:800;">
+    el.innerHTML = `<button type="button" id="camp-script-toggle" aria-expanded="${open ? 'true' : 'false'}" onclick="toggleCampScript()" style="display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px;background:transparent;border:none;padding:0;cursor:pointer;color:var(--accent-text);font-size:11px;font-weight:800;">
 <span>${esc(uqSay('dial.script', 'Konuşma metni'))}</span>
 <i id="camp-script-chev" class="ph ph-caret-down" style="font-size:14px;transition:transform .15s;${open ? '' : 'transform:rotate(-90deg);'}"></i>
 </button>
@@ -581,7 +581,7 @@ function _renderCdrHistory() {
     return `<div class="cdr-log-row">
 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
   <div style="font-size:11px;font-family:var(--mono);color:var(--text-2);">${dt}</div>
-  <span style="font-size:11px;font-weight:700;color:${oc_color};background:${oc_color}18;padding:2px 8px;border-radius:10px;">${ocSafe}</span>
+  <span style="font-size:11px;font-weight:700;color:${typeof mbTextInk === 'function' ? mbTextInk(oc_color) : oc_color};background:${oc_color}18;padding:2px 8px;border-radius:10px;">${ocSafe}</span>
 </div>
 <div style="display:flex;gap:12px;font-size:11px;color:var(--text-3);">
   ${agent}

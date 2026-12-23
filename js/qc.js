@@ -852,7 +852,7 @@ function qcPaintBody() {
       ? `<button type="button" class="icon-btn qc-result-btn" title="${_uiEsc(t('qc.pick'))}" onclick="qcToggleResultMenu(this,'${_uiEsc(row.id)}')"><i class="ph ph-caret-down"></i></button>`
       : '';
     return `<tr>
-<td><div style="font-weight:700;color:var(--accent);">${_uiEsc(wall.time || '—')}</div><div style="font-size:11px;color:var(--text-3);margin-top:2px;">${_uiEsc(wall.day || '')}</div></td>
+<td><div style="font-weight:700;color:var(--accent-text);">${_uiEsc(wall.time || '—')}</div><div style="font-size:11px;color:var(--text-3);margin-top:2px;">${_uiEsc(wall.day || '')}</div></td>
 <td style="font-weight:600;cursor:pointer;" onclick="openQcDetail('${_uiEsc(row.id)}')">${_uiEsc(row.nachname || '—')}${moved}${typeof qcCallinLiveHtml === 'function' ? qcCallinLiveHtml(row) : ''}</td>
 <td style="font-family:var(--mono);font-size:12px;">${_uiEsc(row.telefonnummer || '—')}</td>
 <td style="font-family:var(--mono);font-size:12px;">${_uiEsc(row.plz || '—')}</td>
@@ -860,7 +860,7 @@ function qcPaintBody() {
 <td><span class="qc-camp" title="${_uiEsc(campName)}">${_uiEsc(campName)}</span></td>
 <td>${custCell}</td>
 <td>${recHtml}</td>
-<td><span style="font-size:11px;font-weight:700;color:${_uiEsc(color)};">${_uiEsc(_qcResultLabel(key))}</span></td>
+<td><span style="font-size:11px;font-weight:700;color:${_uiEsc(typeof mbTextInk === 'function' ? mbTextInk(color) : color)};">${_uiEsc(_qcResultLabel(key))}</span></td>
 <td><div style="display:flex;gap:3px;align-items:center;flex-wrap:wrap;">
 ${typeof qcCallinButton === 'function' ? qcCallinButton(row) : ''}
 <button type="button" class="icon-btn" onclick="qcOpenPersonCard('${_uiEsc(row.id)}')" title="${_uiEsc(t('qc.card'))}"><i class="ph ph-user"></i></button>

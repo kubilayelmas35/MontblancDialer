@@ -3972,8 +3972,9 @@ function qcCallinLiveHtml(row) {
   const text = line.replace('{name}', name).replace('{who}', who).replace('{result}', resultName);
   const tone = finished ? (phase === 'missed' || (cfg?.color && phase !== 'talked') ? 'is-miss' : 'is-talk') : (phase === 'talking' ? 'is-talk' : 'is-ring');
   const color = cfg?.color || (phase === 'missed' ? '#b91c1c' : '');
-  const paint = color ? ` style="color:${mbAiEsc(color)};border-left-color:${mbAiEsc(color)}"` : '';
-  const result = `<b${finished && color ? ` style="color:${mbAiEsc(color)}"` : ''}>${mbAiEsc(text)}</b>`;
+  const ink = color && typeof mbTextInk === 'function' ? mbTextInk(color) : color;
+  const paint = color ? ` style="color:${mbAiEsc(ink)};border-left-color:${mbAiEsc(color)}"` : '';
+  const result = `<b${finished && color ? ` style="color:${mbAiEsc(ink)}"` : ''}>${mbAiEsc(text)}</b>`;
   const note = String(row?.qc_notu || ek.callin_summary || '').trim();
   const script = String(ek.callin_transcript || '').trim();
   const noteHtml = note ? `<div class="qc-callin-note">${mbAiEsc(note)}</div>` : '';

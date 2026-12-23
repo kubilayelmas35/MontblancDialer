@@ -535,7 +535,7 @@ function refreshHangupFinalizeButton() {
     if (dock) dock.hidden = true;
   } else {
     lbl.textContent = typeof t === 'function' ? t('dial.hangup_finish') : 'Bitir';
-    btn.style.color = 'var(--accent)';
+    btn.style.color = 'var(--accent-text)';
     btn.title = typeof t === 'function' ? t('dial.hangup_finish_title') : '';
   }
 }

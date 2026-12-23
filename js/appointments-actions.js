@@ -304,7 +304,7 @@ function takvimWhenFace(slot, appt) {
 function takvimWhenBox(when, editable) {
   const esc = typeof escapeHtml === 'function' ? escapeHtml : (v) => String(v ?? '');
   const say = typeof t === 'function' ? t : (k) => k;
-  const hint = editable ? `<div style="font-size:10px;color:var(--accent);font-weight:650;margin-top:2px;">${esc(say('cal.when.edit'))}</div>` : '';
+  const hint = editable ? `<div style="font-size:10px;color:var(--accent-text);font-weight:650;margin-top:2px;">${esc(say('cal.when.edit'))}</div>` : '';
   const click = editable ? 'cursor:pointer;' : '';
   const act = editable ? 'onclick="openTakvimWhenEdit()"' : '';
   return `<div id="takvim-when-box" ${act} style="background:var(--bg-3);padding:8px;border-radius:6px;grid-column:1/-1;text-align:left;border:0;${click}"><div style="font-size:10px;color:var(--text-3);">${esc(say('appt.when.label'))}</div><div id="takvim-when-face" style="font-weight:700;">${esc(when || '—')}</div>${hint}</div>`;

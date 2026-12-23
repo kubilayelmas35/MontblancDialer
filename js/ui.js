@@ -1286,9 +1286,46 @@ function mbInkOn(hex) {
   return white < 3.1 ? '#111827' : '#ffffff';
 }
 
+function mbPaletteLum(hex) {
+  const h = mbNormPaletteHex(hex);
+  if (!h) return 0;
+  const lin = [1, 3, 5].map((i) => {
+    const s = parseInt(h.slice(i, i + 2), 16) / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+}
+
+// Koyu temada koyu vurgu (ör. lacivert/mor) yazı olarak okunmaz; yazı tonu beyaza karıştırılarak açılır.
+function mbAccentTextFor(hex, dark) {
+  const h = mbNormPaletteHex(hex);
+  if (!h || !dark) return '';
+  const surface = mbPaletteLum('#13161e');
+  const ratio = (c) => (mbPaletteLum(c) + 0.05) / (surface + 0.05);
+  if (ratio(h) >= 4.5) return '';
+  const rgb = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  for (let t = 0.1; t <= 1; t += 0.05) {
+    const mix = `#${rgb.map((v) => Math.round(v + (255 - v) * t).toString(16).padStart(2, '0')).join('')}`;
+    if (ratio(mix) >= 4.5) return mix;
+  }
+  return '#e5e7eb';
+}
+
+// Sonuç/durum renkleri yazı olarak basılırken: koyu temada koyu ton okunur hale getirilir, açık temada aynen kalır.
+function mbTextInk(color) {
+  const raw = String(color || '').trim();
+  if (!mbNormPaletteHex(raw)) return raw;
+  return mbAccentTextFor(raw, document.documentElement.getAttribute('data-theme') === 'dark') || raw;
+}
+
 function mbSyncOnAccent() {
-  const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
-  document.documentElement.style.setProperty('--on-accent', mbInkOn(accent));
+  const root = document.documentElement;
+  root.style.removeProperty('--accent-text');
+  const cs = getComputedStyle(root);
+  const accent = cs.getPropertyValue('--accent').trim();
+  root.style.setProperty('--on-accent', mbInkOn(accent));
+  const text = mbAccentTextFor(accent, root.getAttribute('data-theme') === 'dark');
+  if (text) root.style.setProperty('--accent-text', text);
 }
 
 function mbApplyCustomPalette(hex) {

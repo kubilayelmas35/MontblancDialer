@@ -1,8 +1,8 @@
 // Sayfa, rol ve menü görünürlüğü. Yeni bir ekran yalnızca buraya eklenir.
 const MB_ROLES = [
   { key: 'super_admin', label: 'Süper Admin', color: 'var(--red)' },
-  { key: 'admin', label: 'Admin', color: 'var(--accent)' },
-  { key: 'firm_admin', label: 'Firma Admin', color: 'var(--accent)' },
+  { key: 'admin', label: 'Admin', color: 'var(--accent-text)' },
+  { key: 'firm_admin', label: 'Firma Admin', color: 'var(--accent-text)' },
   { key: 'agent', label: 'Temsilci', color: 'var(--green)' },
   { key: 'qc', label: 'QC', color: 'var(--yellow)' },
   { key: 'field_agent', label: 'Saha Elemanı', color: 'var(--accent-2)' },

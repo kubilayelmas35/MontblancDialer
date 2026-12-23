@@ -1013,8 +1013,8 @@ function setApptBasis(basis) {
 }
 
 function mbStatInk(color, key) {
-  if (String(key || '') === 'ulasilamadi') return '#92400e';
-  return String(color || '').trim() || '#64748b';
+  const raw = String(key || '') === 'ulasilamadi' ? '#92400e' : (String(color || '').trim() || '#64748b');
+  return typeof mbTextInk === 'function' ? mbTextInk(raw) : raw;
 }
 
 function setPerfTab(tab) {

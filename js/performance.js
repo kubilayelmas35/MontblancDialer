@@ -487,7 +487,7 @@ function perfRenderMainTable(sortKey) {
 <td class="td-mono">${r.total}</td>
 <td><span class="badge badge-green">${r.ok}</span></td>
 <td><span class="badge badge-yellow">${r.pend}</span></td>
-<td><span class="badge" style="background:var(--accent-soft);color:var(--accent);">${r.qc}</span></td>
+<td><span class="badge" style="background:var(--accent-soft);color:var(--accent-text);">${r.qc}</span></td>
 <td><span class="badge badge-red">${r.fail}</span></td>
 <td style="font-weight:800;">${r.rate}%</td>
 <td class="td-mono">${r.calls}</td>
@@ -529,7 +529,7 @@ function perfRenderThisMonth() {
 <td class="td-mono">${r.total}</td>
 <td><span class="badge badge-green">${r.ok}</span></td>
 <td><span class="badge badge-yellow">${r.pend}</span></td>
-<td><span class="badge" style="background:var(--accent-soft);color:var(--accent);">${r.qc}</span></td>
+<td><span class="badge" style="background:var(--accent-soft);color:var(--accent-text);">${r.qc}</span></td>
 <td><span class="badge badge-red">${r.fail}</span></td>
 <td style="font-weight:800;">${rate}%</td>
 <td><button type="button" class="btn btn-ghost btn-sm" onclick="perfOpenAgentModal('${String(r.agent_id).replace(/'/g, '')}')"><i class="ph ph-list-magnifying-glass"></i></button></td>
@@ -549,7 +549,7 @@ function perfRenderRecent() {
       const st = perfApptBucket(a.durum);
       const cls = st === 'ok' ? 'badge-green' : st === 'pend' ? 'badge-yellow' : st === 'qc' ? '' : 'badge-red';
       const agent = _uiEsc(a.users?.name || perfAgentName(a.agent_id));
-      return `<tr><td class="td-mono" style="font-size:11px;">${ds}</td><td>${agent}</td><td>${_uiEsc(a.nachname || '—')}</td><td>${_uiEsc(a.campaigns?.name || '—')}</td><td><span class="badge ${cls}" style="${st === 'qc' ? 'background:var(--accent-soft);color:var(--accent);' : ''}">${_uiEsc(perfApptLabel(a))}</span></td></tr>`;
+      return `<tr><td class="td-mono" style="font-size:11px;">${ds}</td><td>${agent}</td><td>${_uiEsc(a.nachname || '—')}</td><td>${_uiEsc(a.campaigns?.name || '—')}</td><td><span class="badge ${cls}" style="${st === 'qc' ? 'background:var(--accent-soft);color:var(--accent-text);' : ''}">${_uiEsc(perfApptLabel(a))}</span></td></tr>`;
     }).join('') : `<tr><td colspan="5" style="text-align:center;color:var(--text-3);padding:20px;">—</td></tr>`;
   }
   if (tc) {
