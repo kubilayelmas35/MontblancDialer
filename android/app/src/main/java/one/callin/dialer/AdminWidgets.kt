@@ -104,7 +104,131 @@ object Board {
     fun has(ctx: Context, cls: Class<*>): Boolean =
         AppWidgetManager.getInstance(ctx).getAppWidgetIds(ComponentName(ctx, cls)).isNotEmpty()
 
-    fun any(ctx: Context): Boolean = has(ctx, WidgetCal::class.java) || has(ctx, WidgetWork::class.java) || has(ctx, WidgetFloor::class.java)
+    fun any(ctx: Context): Boolean =
+        has(ctx, WidgetCal::class.java) || has(ctx, WidgetWork::class.java) || has(ctx, WidgetFloor::class.java) || has(ctx, WidgetHub::class.java)
+
+    private const val HUB = "whub"
+
+    /** Sekmeli widget: yönetici ayardan seçtiği sekmeleri görür; temsilci yalnız kendi randevularını. */
+    fun hubTabs(ctx: Context): List<String> {
+        val session = Store.session(ctx) ?: return listOf("appts")
+        return if (session.isFloorAdmin()) Store.prefs(ctx).hub else listOf("appts")
+    }
+
+    fun hubTab(ctx: Context): String {
+        val tabs = hubTabs(ctx)
+        val cur = Store.str(ctx, HUB)
+        return if (cur in tabs) cur else tabs.first()
+    }
+
+    fun setHubTab(ctx: Context, tab: String) = Store.putStr(ctx, HUB, tab)
+
+    fun tabName(ctx: Context, key: String): String = when (key) {
+        "cal" -> tr(ctx, "Takvim", "Kalender")
+        "work" -> tr(ctx, "Kampanya", "Kampagne")
+        "floor" -> tr(ctx, "Canlı", "Live")
+        else -> tr(ctx, "Randevu", "Termine")
+    }
+
+    /** Sekmeli widget hangi veriyi istiyor: yalnız açık sekme çekilir. */
+    fun wantCal(ctx: Context): Boolean = has(ctx, WidgetCal::class.java) || (has(ctx, WidgetHub::class.java) && hubTab(ctx) == "cal")
+    fun wantFloor(ctx: Context): Boolean = has(ctx, WidgetFloor::class.java) || (has(ctx, WidgetHub::class.java) && hubTab(ctx) == "floor")
+
+    fun appts(ctx: Context): List<JSONObject> {
+        val arr = read(Store.widget(ctx).orEmpty()).optJSONArray("appts") ?: return emptyList()
+        return (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+    }
+
+    fun paintHub(ctx: Context) {
+        val manager = AppWidgetManager.getInstance(ctx)
+        val ids = manager.getAppWidgetIds(ComponentName(ctx, WidgetHub::class.java))
+        if (ids.isEmpty()) return
+        WidgetHub().paint(ctx, manager, ids)
+        manager.notifyAppWidgetViewDataChanged(ids, R.id.h_list)
+    }
+
+    /** Takvim kontrolleri (kampanya ‹ ›, gün ‹ Bugün ›); özet metnini döndürür. */
+    fun bindCal(ctx: Context, v: RemoteViews): Pair<String, String> {
+        val camp = camp(ctx)
+        val day = day(ctx)
+        val pool = pool(ctx)
+        val live = live(ctx)
+        val name = if (camp.isBlank()) tr(ctx, "Tüm kampanyalar", "Alle Kampagnen") else pool.firstOrNull { it.first == camp }?.second ?: "…"
+        v.setTextViewText(R.id.c_camp, name)
+        val state = when {
+            camp.isBlank() && live.isEmpty() -> tr(ctx, "Çalışılan kampanya seçilmedi", "Keine Kampagne vorgegeben")
+            camp.isBlank() -> tr(ctx, "● ${live.size} kampanya çalışılıyor", "● ${live.size} Kampagnen aktiv")
+            camp in live -> tr(ctx, "● Şu an çalışılıyor", "● Wird gerade bearbeitet")
+            else -> tr(ctx, "Beklemede", "Pausiert")
+        }
+        v.setTextViewText(R.id.c_state, state)
+        v.setTextColor(R.id.c_state, ctx.getColor(if (camp in live || (camp.isBlank() && live.isNotEmpty())) R.color.w_live else R.color.w_muted))
+        v.setTextViewText(R.id.c_day, dayLabel(ctx, day))
+        v.setTextViewText(R.id.c_today, tr(ctx, "Bugün", "Heute"))
+        v.setViewVisibility(R.id.c_today, if (day == today()) View.GONE else View.VISIBLE)
+        v.setOnClickPendingIntent(R.id.c_camp_prev, action(ctx, "camp_prev", 73))
+        v.setOnClickPendingIntent(R.id.c_camp_next, action(ctx, "camp_next", 74))
+        v.setOnClickPendingIntent(R.id.c_camp_box, action(ctx, "camp_next", 74))
+        v.setOnClickPendingIntent(R.id.c_prev, action(ctx, "day_prev", 75))
+        v.setOnClickPendingIntent(R.id.c_next, action(ctx, "day_next", 76))
+        v.setOnClickPendingIntent(R.id.c_today, action(ctx, "day_today", 77))
+        v.setOnClickPendingIntent(R.id.c_day, action(ctx, "reload", 78))
+        val cal = cal(ctx)
+        val fresh = cal.optString("camp") == camp && cal.optString("day") == day.toString()
+        val rows = if (fresh) cal.optJSONArray("rows") else null
+        if (rows == null) return tr(ctx, "Yükleniyor…", "Wird geladen…") to "…"
+        var bos = 0; var dolu = 0; var kilit = 0; var down = 0
+        for (i in 0 until rows.length()) {
+            val r = rows.optJSONObject(i) ?: continue
+            when (r.optString("k")) {
+                "bos" -> bos++
+                "kilit" -> kilit++
+                "head" -> {}
+                else -> if (r.optBoolean("down")) down++ else dolu++
+            }
+        }
+        val parts = ArrayList<String>()
+        parts.add(tr(ctx, "$dolu randevu", "$dolu Termine"))
+        if (camp.isNotBlank()) parts.add(tr(ctx, "$bos boş", "$bos frei"))
+        if (kilit > 0) parts.add(tr(ctx, "$kilit seçili", "$kilit gewählt"))
+        if (down > 0) parts.add(tr(ctx, "$down altta", "$down unten"))
+        return parts.joinToString(" · ") to cal.optString("at")
+    }
+
+    fun calEmpty(ctx: Context): String {
+        val cal = cal(ctx)
+        val fresh = cal.optString("camp") == camp(ctx) && cal.optString("day") == day(ctx).toString()
+        if (!fresh) return ""
+        return if (camp(ctx).isBlank()) tr(ctx, "Bu gün randevu yok", "Keine Termine an diesem Tag") else tr(ctx, "Bu gün slot yok", "Keine Slots an diesem Tag")
+    }
+
+    /** Kampanya değiştir araçları; "Şu an: …" metnini döndürür. */
+    fun bindWork(ctx: Context, v: RemoteViews): Pair<String, Boolean> {
+        val work = work(ctx)
+        val pool = pool(ctx)
+        val live = live(ctx)
+        val (pick, auto) = draft(ctx)
+        v.setTextViewText(R.id.k_auto, tr(ctx, if (auto) "Otomatik: Açık" else "Otomatik: Kapalı", if (auto) "Auto: An" else "Auto: Aus"))
+        v.setTextColor(R.id.k_auto, ctx.getColor(if (auto) R.color.w_live else R.color.w_muted))
+        v.setTextViewText(R.id.k_all, tr(ctx, "Tümü", "Alle"))
+        v.setTextViewText(R.id.k_clear, tr(ctx, "Temizle", "Leeren"))
+        val changed = dirty(ctx) && (pick != live || auto != work.optBoolean("auto"))
+        v.setTextViewText(R.id.k_send, tr(ctx, "Bildir (${pick.size})", "Senden (${pick.size})"))
+        v.setInt(R.id.k_send, "setBackgroundResource", if (changed) R.drawable.widget_btn else R.drawable.widget_chip)
+        v.setOnClickPendingIntent(R.id.k_auto, action(ctx, "auto", 83))
+        v.setOnClickPendingIntent(R.id.k_all, action(ctx, "all", 84))
+        v.setOnClickPendingIntent(R.id.k_clear, action(ctx, "clear", 85))
+        v.setOnClickPendingIntent(R.id.k_send, action(ctx, "send", 86))
+        val names = live.mapNotNull { idv -> pool.firstOrNull { it.first == idv }?.second }
+        val text = if (names.isEmpty()) tr(ctx, "Şu an: seçili kampanya yok", "Jetzt: keine Vorgabe") else tr(ctx, "Şu an: ", "Jetzt: ") + names.joinToString(", ")
+        return text to names.isNotEmpty()
+    }
+
+    fun toggleTemplate(ctx: Context, code: Int): PendingIntent {
+        val intent = Intent(ctx, BoardAction::class.java).setAction("$ACTION.toggle")
+        val mutable = if (android.os.Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
+        return PendingIntent.getBroadcast(ctx, code, intent, PendingIntent.FLAG_UPDATE_CURRENT or mutable)
+    }
 
     fun floor(ctx: Context): JSONObject = read(Store.str(ctx, FLOOR))
 
@@ -117,8 +241,8 @@ object Board {
     fun sync(ctx: Context, poller: FloorPoller = FloorPoller(), work: Boolean = true) {
         val session = admin(ctx) ?: return
         if (work || pool(ctx).isEmpty()) poller.pollWork(session)?.let { saveWork(ctx, it) }
-        if (has(ctx, WidgetCal::class.java)) loadCal(ctx, session, poller)
-        if (has(ctx, WidgetFloor::class.java)) loadFloor(ctx, session, poller)
+        if (wantCal(ctx)) loadCal(ctx, session, poller)
+        if (wantFloor(ctx)) loadFloor(ctx, session, poller)
         paint(ctx)
     }
 
@@ -141,6 +265,7 @@ object Board {
             (cls.getDeclaredConstructor().newInstance() as AdminWidget).paint(ctx, manager, ids)
             manager.notifyAppWidgetViewDataChanged(ids, list)
         }
+        paintHub(ctx)
     }
 
     fun dayLabel(ctx: Context, day: LocalDate): String {
@@ -153,6 +278,19 @@ object Board {
         var d = from.plusDays(1)
         while (d.dayOfWeek == DayOfWeek.SATURDAY || d.dayOfWeek == DayOfWeek.SUNDAY) d = d.plusDays(1)
         return d
+    }
+
+    fun color(hex: String, fallback: Int = 0xFF2563EB.toInt()): Int = try {
+        if (hex.isBlank()) fallback else android.graphics.Color.parseColor(hex)
+    } catch (_: Exception) {
+        fallback
+    }
+
+    /** Web takvimindeki gibi: açık zeminde koyu, koyu zeminde beyaz yazı. */
+    fun ink(color: Int): Int {
+        fun lin(c: Int): Double = (c / 255.0).let { if (it <= 0.03928) it / 12.92 else Math.pow((it + 0.055) / 1.055, 2.4) }
+        val lum = 0.2126 * lin(android.graphics.Color.red(color)) + 0.7152 * lin(android.graphics.Color.green(color)) + 0.0722 * lin(android.graphics.Color.blue(color))
+        return if (1.05 / (lum + 0.05) < 3.1) 0xFF111827.toInt() else android.graphics.Color.WHITE
     }
 
     private fun stamp(): String = java.time.LocalTime.now(zone).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
@@ -188,6 +326,109 @@ object Board {
             putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widget)
             data = Uri.parse("callin://board/$kind/$widget")
         }
+
+    /** Takvim satırı: dolu slot web takvimi gibi sonuç rengiyle dolu; alta alınanlar başlığın altında. */
+    fun calRow(ctx: Context, row: JSONObject, camp: String, day: String): RemoteViews {
+        val v = RemoteViews(ctx.packageName, R.layout.widget_cal_row)
+        val k = row.optString("k")
+        val head = k == "head"
+        v.setViewVisibility(R.id.cr_head, if (head) View.VISIBLE else View.GONE)
+        v.setViewVisibility(R.id.cr_time, if (head) View.GONE else View.VISIBLE)
+        v.setViewVisibility(R.id.cr_box, if (head) View.GONE else View.VISIBLE)
+        if (head) {
+            v.setTextViewText(R.id.cr_head, tr(ctx, "↓ Alta alınanlar (${row.optInt("n")})", "↓ Nach unten verschoben (${row.optInt("n")})"))
+            v.setOnClickFillInIntent(R.id.cr_root, Intent().putExtra(MainActivity.EXTRA_CAMP, camp).putExtra(MainActivity.EXTRA_DAY, day))
+            return v
+        }
+        v.setTextViewText(R.id.cr_time, row.optString("t"))
+        val who = row.optString("who")
+        val agent = row.optString("agent")
+        val campName = row.optString("camp")
+        val muted = ctx.getColor(R.color.w_muted)
+        when (k) {
+            "bos" -> {
+                v.setImageViewResource(R.id.cr_bg, R.drawable.wslot_bos)
+                v.setInt(R.id.cr_bg, "setColorFilter", 0)
+                v.setTextViewText(R.id.cr_name, tr(ctx, "Boş", "Frei"))
+                v.setTextColor(R.id.cr_name, ctx.getColor(R.color.w_live))
+                v.setTextViewText(R.id.cr_sub, "")
+                v.setViewVisibility(R.id.cr_sub, View.GONE)
+            }
+            "kilit" -> {
+                v.setImageViewResource(R.id.cr_bg, R.drawable.wslot_kilit)
+                v.setInt(R.id.cr_bg, "setColorFilter", 0)
+                v.setTextViewText(R.id.cr_name, tr(ctx, "Seçildi", "Gewählt"))
+                v.setTextColor(R.id.cr_name, ctx.getColor(R.color.w_accent))
+                v.setTextViewText(R.id.cr_sub, listOf(agent, campName).filter { it.isNotBlank() }.joinToString(" · "))
+                v.setTextColor(R.id.cr_sub, muted)
+                v.setViewVisibility(R.id.cr_sub, if (agent.isBlank() && campName.isBlank()) View.GONE else View.VISIBLE)
+            }
+            else -> {
+                val fill = color(row.optString("col"))
+                val ink = ink(fill)
+                v.setImageViewResource(R.id.cr_bg, R.drawable.wslot_fill)
+                v.setInt(R.id.cr_bg, "setColorFilter", fill)
+                v.setTextViewText(R.id.cr_name, who.ifBlank { tr(ctx, "Randevu", "Termin") })
+                v.setTextColor(R.id.cr_name, ink)
+                val sub = listOf(row.optString("res"), campName, agent).filter { it.isNotBlank() }
+                v.setTextViewText(R.id.cr_sub, sub.joinToString(" · "))
+                v.setTextColor(R.id.cr_sub, (ink and 0x00FFFFFF) or 0xD0000000.toInt())
+                v.setViewVisibility(R.id.cr_sub, if (sub.isEmpty()) View.GONE else View.VISIBLE)
+            }
+        }
+        v.setOnClickFillInIntent(R.id.cr_root, Intent().putExtra(MainActivity.EXTRA_CAMP, camp).putExtra(MainActivity.EXTRA_DAY, day))
+        return v
+    }
+
+    fun workRow(ctx: Context, row: JSONObject, pick: Set<String>, live: Set<String>): RemoteViews {
+        val v = RemoteViews(ctx.packageName, R.layout.widget_work_row)
+        val id = row.optString("id")
+        val on = id in pick
+        val isLive = id in live
+        v.setTextViewText(R.id.kr_mark, if (on) "✓" else "")
+        v.setInt(R.id.kr_mark, "setBackgroundResource", if (on) R.drawable.wmark_on else R.drawable.wmark_off)
+        v.setInt(R.id.kr_root, "setBackgroundResource", if (on) R.drawable.wrow_on else R.drawable.wrow_off)
+        v.setTextViewText(R.id.kr_name, row.optString("name"))
+        val bits = ArrayList<String>()
+        if (!row.isNull("left")) bits.add(tr(ctx, "%,d veri", "%,d Daten").format(row.optInt("left")).replace(',', '.'))
+        val agents = row.optInt("agents")
+        if (agents > 0) bits.add(tr(ctx, "$agents kişi", "$agents Pers."))
+        if (isLive) bits.add(tr(ctx, "çalışılıyor", "aktiv"))
+        v.setTextViewText(R.id.kr_sub, bits.joinToString(" · ").ifBlank { tr(ctx, "Açık", "Offen") })
+        v.setTextColor(R.id.kr_sub, ctx.getColor(if (isLive) R.color.w_live else R.color.w_muted))
+        v.setOnClickFillInIntent(R.id.kr_root, Intent().putExtra("id", id))
+        return v
+    }
+
+    fun floorRow(ctx: Context, row: JSONObject): RemoteViews {
+        val v = RemoteViews(ctx.packageName, R.layout.widget_floor_row)
+        val status = row.optString("status")
+        val (label, color) = when (status) {
+            "on_call" -> tr(ctx, "Görüşmede", "Im Gespräch") to R.color.w_talk
+            "calling" -> tr(ctx, "Arıyor", "Wählt") to R.color.w_ring
+            "wrapping" -> tr(ctx, "Sonuç yazıyor", "Nachbearbeitung") to R.color.w_warn
+            "break" -> tr(ctx, "Mola", "Pause") to R.color.w_pause
+            "ready" -> tr(ctx, "Hazır", "Bereit") to R.color.w_ready
+            else -> status to R.color.w_muted
+        }
+        v.setTextViewText(R.id.fr_dot, "●")
+        v.setTextColor(R.id.fr_dot, ctx.getColor(color))
+        v.setTextViewText(R.id.fr_name, row.optString("name").ifBlank { "—" })
+        val brk = row.optString("brk")
+        v.setTextViewText(R.id.fr_sub, listOf(if (status == "break" && brk.isNotBlank()) "$label · $brk" else label, row.optString("camp")).filter { it.isNotBlank() }.joinToString(" · "))
+        v.setTextColor(R.id.fr_sub, ctx.getColor(color))
+        val since = row.optLong("since")
+        if (since > 0L) {
+            val base = android.os.SystemClock.elapsedRealtime() - (System.currentTimeMillis() - since).coerceAtLeast(0L)
+            v.setChronometer(R.id.fr_time, base, null, true)
+            v.setViewVisibility(R.id.fr_time, View.VISIBLE)
+        } else {
+            v.setViewVisibility(R.id.fr_time, View.GONE)
+        }
+        v.setTextColor(R.id.fr_time, ctx.getColor(color))
+        v.setOnClickFillInIntent(R.id.fr_root, Intent())
+        return v
+    }
 
     const val ACTION = "one.callin.dialer.board"
 }
@@ -234,69 +475,113 @@ class WidgetCal : AdminWidget() {
             v.setOnClickPendingIntent(R.id.w_root, Board.openApp(ctx, 71, "takvim"))
             return v
         }
-        val camp = Board.camp(ctx)
-        val day = Board.day(ctx)
-        val pool = Board.pool(ctx)
-        val live = Board.live(ctx)
-        val name = if (camp.isBlank()) Board.tr(ctx, "Tüm kampanyalar", "Alle Kampagnen") else pool.firstOrNull { it.first == camp }?.second ?: "…"
-        v.setTextViewText(R.id.c_camp, name)
-        val state = when {
-            camp.isBlank() && live.isEmpty() -> Board.tr(ctx, "Çalışılan kampanya seçilmedi", "Keine Kampagne vorgegeben")
-            camp.isBlank() -> Board.tr(ctx, "● ${live.size} kampanya çalışılıyor", "● ${live.size} Kampagnen aktiv")
-            camp in live -> Board.tr(ctx, "● Şu an çalışılıyor", "● Wird gerade bearbeitet")
-            else -> Board.tr(ctx, "Beklemede", "Pausiert")
-        }
-        v.setTextViewText(R.id.c_state, state)
-        v.setTextColor(R.id.c_state, ctx.getColor(if (camp in live || (camp.isBlank() && live.isNotEmpty())) R.color.w_live else R.color.w_muted))
-        v.setTextViewText(R.id.c_day, Board.dayLabel(ctx, day))
-        v.setTextViewText(R.id.c_today, Board.tr(ctx, "Bugün", "Heute"))
-        v.setViewVisibility(R.id.c_today, if (day == Board.today()) View.GONE else View.VISIBLE)
-
-        val cal = Board.cal(ctx)
-        val fresh = cal.optString("camp") == camp && cal.optString("day") == day.toString()
-        val rows = if (fresh) cal.optJSONArray("rows") else null
-        v.setTextViewText(R.id.w_at, if (fresh) cal.optString("at") else "…")
-        if (rows != null) {
-            var bos = 0; var dolu = 0; var kilit = 0
-            for (i in 0 until rows.length()) when (rows.optJSONObject(i)?.optString("k")) {
-                "bos" -> bos++
-                "kilit" -> kilit++
-                else -> dolu++
-            }
-            val parts = ArrayList<String>()
-            parts.add(Board.tr(ctx, "$dolu randevu", "$dolu Termine"))
-            if (camp.isNotBlank()) parts.add(Board.tr(ctx, "$bos boş", "$bos frei"))
-            if (kilit > 0) parts.add(Board.tr(ctx, "$kilit seçili", "$kilit gewählt"))
-            v.setTextViewText(R.id.c_sum, parts.joinToString(" · "))
-        } else {
-            v.setTextViewText(R.id.c_sum, Board.tr(ctx, "Yükleniyor…", "Wird geladen…"))
-        }
+        val (sum, at) = Board.bindCal(ctx, v)
+        v.setTextViewText(R.id.c_sum, sum)
+        v.setTextViewText(R.id.w_at, at)
         v.setRemoteAdapter(R.id.c_list, Board.rows(ctx, "cal", id))
         v.setEmptyView(R.id.c_list, R.id.c_empty)
-        v.setTextViewText(
-            R.id.c_empty,
-            if (rows == null) "" else if (camp.isBlank()) Board.tr(ctx, "Bu gün randevu yok", "Keine Termine an diesem Tag")
-            else Board.tr(ctx, "Bu gün slot yok", "Keine Slots an diesem Tag"),
-        )
-        v.setPendingIntentTemplate(R.id.c_list, rowOpen(ctx))
-        v.setOnClickPendingIntent(R.id.c_head, Board.openApp(ctx, 72, "takvim", camp, day.toString()))
-        v.setOnClickPendingIntent(R.id.c_camp_prev, Board.action(ctx, "camp_prev", 73))
-        v.setOnClickPendingIntent(R.id.c_camp_next, Board.action(ctx, "camp_next", 74))
-        v.setOnClickPendingIntent(R.id.c_camp_box, Board.action(ctx, "camp_next", 74))
-        v.setOnClickPendingIntent(R.id.c_prev, Board.action(ctx, "day_prev", 75))
-        v.setOnClickPendingIntent(R.id.c_next, Board.action(ctx, "day_next", 76))
-        v.setOnClickPendingIntent(R.id.c_today, Board.action(ctx, "day_today", 77))
-        v.setOnClickPendingIntent(R.id.c_day, Board.action(ctx, "reload", 78))
+        v.setTextViewText(R.id.c_empty, Board.calEmpty(ctx))
+        v.setPendingIntentTemplate(R.id.c_list, Board.template(ctx, 79, "takvim"))
+        v.setOnClickPendingIntent(R.id.c_head, Board.openApp(ctx, 72, "takvim", Board.camp(ctx), Board.day(ctx).toString()))
         return v
     }
+}
 
-    private fun rowOpen(ctx: Context): PendingIntent {
-        val intent = Intent(ctx, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            putExtra(MainActivity.EXTRA_PAGE, "takvim")
+/** Hepsi bir arada 4x4: sekmeler (takvim, kampanya, canlı, randevular) uygulama ayarlarından seçilir. */
+class WidgetHub : AdminWidget() {
+    override fun onUpdate(ctx: Context, manager: AppWidgetManager, ids: IntArray) {
+        paint(ctx, manager, ids)
+        if (Board.admin(ctx) == null) return
+        val pending = goAsync()
+        Thread {
+            try { Board.sync(ctx, work = false) } catch (_: Exception) {} finally { pending.finish() }
+        }.start()
+    }
+
+    override fun build(ctx: Context, id: Int): RemoteViews {
+        val v = RemoteViews(ctx.packageName, R.layout.widget_hub)
+        val session = Store.session(ctx)
+        v.setTextViewText(R.id.h_title, session?.firmName?.ifBlank { null } ?: "callin.one")
+        val tabs = Board.hubTabs(ctx)
+        val tab = Board.hubTab(ctx)
+        listOf(R.id.h_t0, R.id.h_t1, R.id.h_t2, R.id.h_t3).forEachIndexed { i, tid ->
+            val key = tabs.getOrNull(i)
+            if (key == null) {
+                v.setViewVisibility(tid, View.GONE)
+                return@forEachIndexed
+            }
+            v.setViewVisibility(tid, View.VISIBLE)
+            v.setTextViewText(tid, Board.tabName(ctx, key))
+            v.setInt(tid, "setBackgroundResource", if (key == tab) R.drawable.widget_btn else R.drawable.widget_chip)
+            v.setTextColor(tid, ctx.getColor(if (key == tab) R.color.w_text else R.color.w_accent))
+            v.setOnClickPendingIntent(tid, Board.action(ctx, "tab_$key", 120 + i))
         }
-        val mutable = if (android.os.Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
-        return PendingIntent.getActivity(ctx, 79, intent, PendingIntent.FLAG_UPDATE_CURRENT or mutable)
+        v.setViewVisibility(R.id.h_tabs, if (tabs.size > 1) View.VISIBLE else View.GONE)
+        v.setViewVisibility(R.id.h_cal, if (tab == "cal") View.VISIBLE else View.GONE)
+        v.setViewVisibility(R.id.k_tools, if (tab == "work") View.VISIBLE else View.GONE)
+        v.setOnClickPendingIntent(R.id.h_reload, Board.action(ctx, "hub_reload", 125))
+        v.setRemoteAdapter(R.id.h_list, Board.rows(ctx, "hub", id))
+        v.setEmptyView(R.id.h_list, R.id.h_empty)
+        v.setTextColor(R.id.h_sum, ctx.getColor(R.color.w_muted))
+        if (session == null) {
+            v.setTextViewText(R.id.h_sum, "")
+            v.setTextViewText(R.id.h_empty, Board.tr(ctx, "Uygulamayı açıp giriş yapın", "App öffnen und anmelden"))
+            v.setTextViewText(R.id.w_at, "")
+            v.setOnClickPendingIntent(R.id.h_head, Board.openApp(ctx, 126, "dashboard"))
+            return v
+        }
+        when (tab) {
+            "cal" -> {
+                val (sum, at) = Board.bindCal(ctx, v)
+                v.setTextViewText(R.id.h_sum, sum)
+                v.setTextViewText(R.id.w_at, at)
+                v.setTextViewText(R.id.h_empty, Board.calEmpty(ctx))
+                v.setPendingIntentTemplate(R.id.h_list, Board.template(ctx, 127, "takvim"))
+                v.setOnClickPendingIntent(R.id.h_head, Board.openApp(ctx, 128, "takvim", Board.camp(ctx), Board.day(ctx).toString()))
+            }
+            "work" -> {
+                val (text, on) = Board.bindWork(ctx, v)
+                val work = Board.work(ctx)
+                v.setTextViewText(R.id.h_sum, text)
+                v.setTextColor(R.id.h_sum, ctx.getColor(if (on) R.color.w_live else R.color.w_muted))
+                v.setTextViewText(R.id.w_at, work.optString("at"))
+                v.setTextViewText(R.id.h_empty, if (work.has("camps")) Board.tr(ctx, "Açık kampanya yok", "Keine offene Kampagne") else Board.tr(ctx, "Yükleniyor…", "Wird geladen…"))
+                v.setPendingIntentTemplate(R.id.h_list, Board.toggleTemplate(ctx, 129))
+                v.setOnClickPendingIntent(R.id.h_head, Board.openApp(ctx, 130, "supervisor"))
+            }
+            "floor" -> {
+                val f = Board.floor(ctx)
+                fun num(key: String): String = if (!f.has(key) || f.isNull(key)) "–" else "%,d".format(f.optInt(key)).replace(',', '.')
+                val agents = f.optJSONArray("agents")?.length() ?: 0
+                v.setTextViewText(
+                    R.id.h_sum,
+                    if (!f.has("open")) Board.tr(ctx, "Yükleniyor…", "Wird geladen…")
+                    else Board.tr(
+                        ctx,
+                        "${num("oncall")} hatta · ${num("ready")} hazır · $agents canlı\n${num("open")} açık kampanya · ${num("pool")} kalan numara · ${num("ring")} çalıyor",
+                        "${num("oncall")} im Gespräch · ${num("ready")} bereit · $agents live\n${num("open")} Kampagnen · ${num("pool")} offene Nummern · ${num("ring")} klingeln",
+                    ),
+                )
+                v.setTextViewText(R.id.w_at, f.optString("at").ifBlank { "…" })
+                v.setTextViewText(R.id.h_empty, if (f.has("open")) Board.tr(ctx, "Aktif temsilci yok", "Keine aktiven Agenten") else "")
+                v.setPendingIntentTemplate(R.id.h_list, Board.template(ctx, 131, "supervisor"))
+                v.setOnClickPendingIntent(R.id.h_head, Board.openApp(ctx, 132, "dashboard"))
+            }
+            else -> {
+                val list = Board.appts(ctx)
+                val data = Widgets.data(ctx)
+                v.setTextViewText(
+                    R.id.h_sum,
+                    if (!data.has) Board.tr(ctx, "Yükleniyor…", "Wird geladen…")
+                    else Board.tr(ctx, "Bugün ${data.num("today")} · Bu saat ${data.num("hour")} · Sırada ${list.size}", "Heute ${data.num("today")} · Diese Std. ${data.num("hour")} · Offen ${list.size}"),
+                )
+                v.setTextViewText(R.id.w_at, data.at)
+                v.setTextViewText(R.id.h_empty, if (data.has) Board.tr(ctx, "Sırada randevu yok", "Kein Termin in der Reihe") else "")
+                v.setPendingIntentTemplate(R.id.h_list, Board.template(ctx, 133, "takvim"))
+                v.setOnClickPendingIntent(R.id.h_head, Board.openApp(ctx, 134, "takvim"))
+            }
+        }
+        return v
     }
 }
 
@@ -391,6 +676,34 @@ class WidgetFloor : AdminWidget() {
 class BoardAction : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val op = intent.action?.substringAfterLast('.') ?: return
+        if (op.startsWith("tab_") || op == "hub_reload") {
+            if (op.startsWith("tab_")) {
+                Board.setHubTab(ctx, op.removePrefix("tab_"))
+                Board.paintHub(ctx)
+            }
+            val pending = goAsync()
+            Thread {
+                try {
+                    val session = Board.admin(ctx)
+                    if (session == null) {
+                        LiveNotifService.poke(ctx)
+                    } else {
+                        val poller = FloorPoller()
+                        when (Board.hubTab(ctx)) {
+                            "cal" -> Board.loadCal(ctx, session, poller)
+                            "floor" -> Board.loadFloor(ctx, session, poller)
+                            "work" -> poller.pollWork(session)?.let { Board.saveWork(ctx, it) }
+                            else -> LiveNotifService.poke(ctx)
+                        }
+                    }
+                    Board.paintHub(ctx)
+                } catch (_: Exception) {
+                } finally {
+                    pending.finish()
+                }
+            }.start()
+            return
+        }
         Board.admin(ctx) ?: return
         var fetchCal = false
         var send = false
@@ -475,129 +788,64 @@ class BoardRows : RemoteViewsService() {
         private var live: Set<String> = emptySet()
         private var camp = ""
         private var day = ""
+        private var shown = kind
 
         override fun onCreate() {}
         override fun onDestroy() {}
         override fun getLoadingView(): RemoteViews? = null
-        override fun getViewTypeCount(): Int = 1
+        override fun getViewTypeCount(): Int = 3
         override fun getItemId(position: Int): Long = position.toLong()
         override fun hasStableIds(): Boolean = false
         override fun getCount(): Int = rows.size
 
+        private fun list(arr: JSONArray?): List<JSONObject> = if (arr == null) emptyList() else (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+
         override fun onDataSetChanged() {
-            if (Board.admin(ctx) == null) {
+            shown = if (kind == "hub") Board.hubTab(ctx) else kind
+            if (shown != "appts" && Board.admin(ctx) == null) {
                 rows = emptyList()
                 return
             }
-            if (kind == "floor") {
-                val arr = Board.floor(ctx).optJSONArray("agents")
-                rows = if (arr == null) emptyList() else (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
-            } else if (kind == "cal") {
-                val cal = Board.cal(ctx)
-                camp = Board.camp(ctx)
-                day = Board.day(ctx).toString()
-                val fresh = cal.optString("camp") == camp && cal.optString("day") == day
-                val arr = if (fresh) cal.optJSONArray("rows") else null
-                rows = if (arr == null) emptyList() else (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
-            } else {
-                val arr = Board.work(ctx).optJSONArray("camps")
-                rows = if (arr == null) emptyList() else (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
-                pick = Board.draft(ctx).first
-                live = Board.live(ctx)
+            when (shown) {
+                "floor" -> rows = list(Board.floor(ctx).optJSONArray("agents"))
+                "cal" -> {
+                    val cal = Board.cal(ctx)
+                    camp = Board.camp(ctx)
+                    day = Board.day(ctx).toString()
+                    val fresh = cal.optString("camp") == camp && cal.optString("day") == day
+                    rows = if (fresh) list(cal.optJSONArray("rows")) else emptyList()
+                }
+                "appts" -> {
+                    val arr = Board.appts(ctx)
+                    val down = arr.count { it.optBoolean("down") }
+                    val out = ArrayList<JSONObject>()
+                    arr.forEach { a ->
+                        if (a.optBoolean("down") && out.none { it.optString("k") == "head" }) out.add(JSONObject().put("k", "head").put("n", down))
+                        out.add(
+                            JSONObject().put("k", "dolu").put("t", a.optString("when")).put("who", a.optString("who"))
+                                .put("camp", a.optString("camp")).put("res", a.optString("res")).put("col", a.optString("col")),
+                        )
+                    }
+                    rows = out
+                    camp = ""
+                    day = ""
+                }
+                else -> {
+                    rows = list(Board.work(ctx).optJSONArray("camps"))
+                    pick = Board.draft(ctx).first
+                    live = Board.live(ctx)
+                }
             }
         }
 
         override fun getViewAt(position: Int): RemoteViews {
             val row = rows.getOrNull(position) ?: return RemoteViews(ctx.packageName, R.layout.widget_cal_row)
-            return when (kind) {
-                "cal" -> calRow(row)
-                "floor" -> floorRow(row)
-                else -> workRow(row)
+            return when (shown) {
+                "cal", "appts" -> Board.calRow(ctx, row, camp, day)
+                "floor" -> Board.floorRow(ctx, row)
+                else -> Board.workRow(ctx, row, pick, live)
             }
-        }
-
-        private fun floorRow(row: JSONObject): RemoteViews {
-            val v = RemoteViews(ctx.packageName, R.layout.widget_floor_row)
-            val status = row.optString("status")
-            val (label, color) = when (status) {
-                "on_call" -> Board.tr(ctx, "Görüşmede", "Im Gespräch") to R.color.w_talk
-                "calling" -> Board.tr(ctx, "Arıyor", "Wählt") to R.color.w_ring
-                "wrapping" -> Board.tr(ctx, "Sonuç yazıyor", "Nachbearbeitung") to R.color.w_warn
-                "break" -> Board.tr(ctx, "Mola", "Pause") to R.color.w_pause
-                "ready" -> Board.tr(ctx, "Hazır", "Bereit") to R.color.w_ready
-                else -> status to R.color.w_muted
-            }
-            v.setTextViewText(R.id.fr_dot, "●")
-            v.setTextColor(R.id.fr_dot, ctx.getColor(color))
-            v.setTextViewText(R.id.fr_name, row.optString("name").ifBlank { "—" })
-            val brk = row.optString("brk")
-            v.setTextViewText(R.id.fr_sub, listOf(if (status == "break" && brk.isNotBlank()) "$label · $brk" else label, row.optString("camp")).filter { it.isNotBlank() }.joinToString(" · "))
-            v.setTextColor(R.id.fr_sub, ctx.getColor(color))
-            val since = row.optLong("since")
-            if (since > 0L) {
-                val base = android.os.SystemClock.elapsedRealtime() - (System.currentTimeMillis() - since).coerceAtLeast(0L)
-                v.setChronometer(R.id.fr_time, base, null, true)
-                v.setViewVisibility(R.id.fr_time, View.VISIBLE)
-            } else {
-                v.setViewVisibility(R.id.fr_time, View.GONE)
-            }
-            v.setTextColor(R.id.fr_time, ctx.getColor(color))
-            v.setOnClickFillInIntent(R.id.fr_root, Intent())
-            return v
-        }
-
-        private fun calRow(row: JSONObject): RemoteViews {
-            val v = RemoteViews(ctx.packageName, R.layout.widget_cal_row)
-            val k = row.optString("k")
-            v.setTextViewText(R.id.cr_time, row.optString("t"))
-            val who = row.optString("who")
-            val agent = row.optString("agent")
-            val campName = row.optString("camp")
-            when (k) {
-                "bos" -> {
-                    v.setTextViewText(R.id.cr_name, Board.tr(ctx, "Boş", "Frei"))
-                    v.setTextColor(R.id.cr_name, ctx.getColor(R.color.w_live))
-                    v.setTextViewText(R.id.cr_sub, "")
-                    v.setViewVisibility(R.id.cr_sub, View.GONE)
-                    v.setInt(R.id.cr_box, "setBackgroundResource", R.drawable.wslot_bos)
-                }
-                "kilit" -> {
-                    v.setTextViewText(R.id.cr_name, Board.tr(ctx, "Seçildi", "Gewählt"))
-                    v.setTextColor(R.id.cr_name, ctx.getColor(R.color.w_accent))
-                    v.setTextViewText(R.id.cr_sub, listOf(agent, campName).filter { it.isNotBlank() }.joinToString(" · "))
-                    v.setViewVisibility(R.id.cr_sub, if (agent.isBlank() && campName.isBlank()) View.GONE else View.VISIBLE)
-                    v.setInt(R.id.cr_box, "setBackgroundResource", R.drawable.wslot_kilit)
-                }
-                else -> {
-                    v.setTextViewText(R.id.cr_name, who.ifBlank { Board.tr(ctx, "Randevu", "Termin") })
-                    v.setTextColor(R.id.cr_name, ctx.getColor(R.color.w_text))
-                    v.setTextViewText(R.id.cr_sub, listOf(campName, agent).filter { it.isNotBlank() }.joinToString(" · "))
-                    v.setViewVisibility(R.id.cr_sub, if (agent.isBlank() && campName.isBlank()) View.GONE else View.VISIBLE)
-                    v.setInt(R.id.cr_box, "setBackgroundResource", R.drawable.wslot_dolu)
-                }
-            }
-            v.setOnClickFillInIntent(R.id.cr_root, Intent().putExtra(MainActivity.EXTRA_CAMP, camp).putExtra(MainActivity.EXTRA_DAY, day))
-            return v
-        }
-
-        private fun workRow(row: JSONObject): RemoteViews {
-            val v = RemoteViews(ctx.packageName, R.layout.widget_work_row)
-            val id = row.optString("id")
-            val on = id in pick
-            val isLive = id in live
-            v.setTextViewText(R.id.kr_mark, if (on) "✓" else "")
-            v.setInt(R.id.kr_mark, "setBackgroundResource", if (on) R.drawable.wmark_on else R.drawable.wmark_off)
-            v.setInt(R.id.kr_root, "setBackgroundResource", if (on) R.drawable.wrow_on else R.drawable.wrow_off)
-            v.setTextViewText(R.id.kr_name, row.optString("name"))
-            val bits = ArrayList<String>()
-            if (!row.isNull("left")) bits.add(Board.tr(ctx, "%,d veri", "%,d Daten").format(row.optInt("left")).replace(',', '.'))
-            val agents = row.optInt("agents")
-            if (agents > 0) bits.add(Board.tr(ctx, "$agents kişi", "$agents Pers."))
-            if (isLive) bits.add(Board.tr(ctx, "çalışılıyor", "aktiv"))
-            v.setTextViewText(R.id.kr_sub, bits.joinToString(" · ").ifBlank { Board.tr(ctx, "Açık", "Offen") })
-            v.setTextColor(R.id.kr_sub, ctx.getColor(if (isLive) R.color.w_live else R.color.w_muted))
-            v.setOnClickFillInIntent(R.id.kr_root, Intent().putExtra("id", id))
-            return v
         }
     }
 }
+

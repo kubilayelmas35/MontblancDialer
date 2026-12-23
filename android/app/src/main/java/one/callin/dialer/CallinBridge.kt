@@ -14,7 +14,9 @@ class CallinBridge(private val activity: MainActivity) {
 
     @JavascriptInterface
     fun setPrefs(json: String) {
+        val before = Store.prefs(activity).hub
         Store.savePrefs(activity, json)
+        if (Store.prefs(activity).hub != before) Board.paintHub(activity)
         activity.runOnUiThread { activity.ensureNotifPermission() }
         LiveNotifService.poke(activity)
     }

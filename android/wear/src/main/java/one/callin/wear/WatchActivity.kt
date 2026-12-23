@@ -43,6 +43,25 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener, MessageClien
     private var draft: MutableSet<String>? = null
     private var draftAuto: Boolean? = null
     private var calDay: java.time.LocalDate? = null
+    private var shown = false
+    private val pinger = android.os.Handler(android.os.Looper.getMainLooper())
+
+    // Canlı sayfa açıkken telefona 30 sn'de bir "bakıyorum" der; telefon yalnız bu sürede canlı veriyi çeker.
+    private val ping = object : Runnable {
+        override fun run() {
+            if (!shown || page != "live") return
+            sendToPhone("/callin/live", "1")
+            pinger.postDelayed(this, 30_000L)
+        }
+    }
+
+    private fun livePing() {
+        if (page != "live" || !shown) {
+            pinger.removeCallbacks(ping)
+            return
+        }
+        if (!pinger.hasCallbacks(ping)) pinger.post(ping)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -118,7 +137,9 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener, MessageClien
 
     override fun onResume() {
         super.onResume()
+        shown = true
         scroll.requestFocus()
+        livePing()
         val demo = intent?.getStringExtra("demo")
         if (!demo.isNullOrBlank() && (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             raw = demo
@@ -144,6 +165,8 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener, MessageClien
     }
 
     override fun onPause() {
+        shown = false
+        pinger.removeCallbacks(ping)
         Wearable.getDataClient(this).removeListener(this)
         Wearable.getMessageClient(this).removeListener(this)
         super.onPause()
@@ -170,18 +193,20 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener, MessageClien
         val data = parse()
         de = data.optBoolean("de")
         val floor = data.optBoolean("floor")
-        if (!floor && page == "settings") page = "home"
+        if (!floor && (page == "settings" || page == "live")) page = "home"
+        livePing()
         root.removeAllViews()
         root.addView(header(data))
         if (raw.isBlank()) {
             root.addView(muted(if (de) "Wartet auf das Telefon" else "Telefon bağlanınca hesap burada"))
             return
         }
-        val home = page != "appts" && page != "news" && page != "camps" && page != "cal" && !(floor && page == "settings")
+        val home = page != "appts" && page != "news" && page != "camps" && page != "cal" && !(floor && (page == "settings" || page == "live"))
         if (!home) root.addView(nav(floor))
         when (page) {
             "appts" -> paintAppts(data)
             "cal" -> paintCal(data)
+            "live" -> paintLive(data)
             "news" -> paintNews(data)
             "camps" -> paintCamps(data)
             "settings" -> if (floor) paintSettings(data) else paintHome(data, false)
@@ -225,7 +250,7 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener, MessageClien
                 root.addView(muted(if (de) "Kein Termin in der Reihe" else "Sırada randevu yok"))
             } else {
                 root.addView(section(if (de) "Nächster Termin" else "Sıradaki randevu"))
-                root.addView(apptCard(next.optString("when"), next.optString("who"), next.optString("camp")))
+                root.addView(apptCard(next))
                 val more = (list.length() - 1).coerceAtLeast(0)
                 if (more > 0) {
                     root.addView(campRow(if (de) "+$more weitere Termine" else "+$more randevu daha", false) { go("appts") })
@@ -257,9 +282,15 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener, MessageClien
             root.addView(muted(if (de) "Kein Termin in der Reihe" else "Sırada randevu yok"))
             return
         }
+        val down = (0 until list.length()).count { list.optJSONObject(it)?.optBoolean("down") == true }
+        var headed = false
         for (i in 0 until list.length()) {
             val row = list.optJSONObject(i) ?: continue
-            root.addView(apptCard(row.optString("when"), row.optString("who"), row.optString("camp")))
+            if (row.optBoolean("down") && !headed) {
+                headed = true
+                root.addView(downHead(down))
+            }
+            root.addView(apptCard(row))
         }
     }
 
@@ -316,10 +347,17 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener, MessageClien
         if (n == 0) {
             root.addView(muted(if (de) "Keine Termine an diesem Tag" else "Bu gün randevu yok"))
         } else {
+            val down = (0 until n).count { list?.optJSONObject(it)?.optBoolean("x") == true }
             root.addView(section(if (de) "$n Termine" else "$n randevu"))
+            var headed = false
             for (i in 0 until n) {
                 val r = list?.optJSONObject(i) ?: continue
-                root.addView(calRow(r.optString("t"), r.optString("w"), listOf(r.optString("c"), r.optString("a")).filter { it.isNotBlank() }.joinToString(" · ")))
+                if (r.optBoolean("x") && !headed) {
+                    headed = true
+                    root.addView(downHead(down))
+                }
+                val sub = listOf(r.optString("r"), r.optString("c"), r.optString("a")).filter { it.isNotBlank() }.joinToString(" · ")
+                root.addView(calRow(r.optString("t"), r.optString("w"), sub, r.optString("k")))
             }
         }
         root.addView(chip(if (de) "Jetzt aktualisieren" else "Şimdi güncelle", true) {
@@ -346,14 +384,18 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener, MessageClien
         return d
     }
 
-    private fun calRow(time: String, who: String, sub: String): LinearLayout {
+    // Web takvimi gibi: kart, randevu sonucunun rengiyle dolu; yazı zemine göre koyu ya da beyaz.
+    private fun calRow(time: String, who: String, sub: String, fill: String = ""): LinearLayout {
+        val bg = hex(fill)
+        val ink = if (bg == null) Color.WHITE else ink(bg)
         val row = card(false).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            if (bg != null) (background as GradientDrawable).setColor(bg)
         }
         row.addView(TextView(this).apply {
             text = time
-            setTextColor(ACCENT)
+            setTextColor(if (bg == null) ACCENT else ink)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             typeface = Typeface.DEFAULT_BOLD
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(8) }
@@ -364,7 +406,7 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener, MessageClien
         }
         text.addView(TextView(this).apply {
             this.text = who.ifBlank { if (de) "Termin" else "Randevu" }
-            setTextColor(Color.WHITE)
+            setTextColor(ink)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             typeface = Typeface.DEFAULT_BOLD
             maxLines = 1
@@ -373,13 +415,109 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener, MessageClien
         if (sub.isNotBlank()) {
             text.addView(TextView(this).apply {
                 this.text = sub
-                setTextColor(MUTED)
+                setTextColor(if (bg == null) MUTED else (ink and 0x00FFFFFF) or 0xD0000000.toInt())
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
             })
         }
         row.addView(text)
+        return row
+    }
+
+    private fun hex(raw: String): Int? = try {
+        if (raw.matches(Regex("#[0-9a-fA-F]{6}"))) Color.parseColor(raw) else null
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun ink(color: Int): Int {
+        fun lin(c: Int): Double = (c / 255.0).let { if (it <= 0.03928) it / 12.92 else Math.pow((it + 0.055) / 1.055, 2.4) }
+        val lum = 0.2126 * lin(Color.red(color)) + 0.7152 * lin(Color.green(color)) + 0.0722 * lin(Color.blue(color))
+        return if (1.05 / (lum + 0.05) < 3.1) Color.parseColor("#111827") else Color.WHITE
+    }
+
+    private fun downHead(n: Int): TextView =
+        section(if (de) "↓ Nach unten verschoben ($n)" else "↓ Alta alınanlar ($n)")
+
+    private fun paintLive(data: JSONObject) {
+        val board = data.optJSONObject("board")
+        val age = System.currentTimeMillis() - (board?.optLong("now") ?: 0L)
+        if (board == null || age > 120_000L) {
+            root.addView(muted(if (de) "Live-Daten werden geladen…" else "Canlı veri yükleniyor…"))
+            if (board == null) return
+        }
+        fun num(key: String): String = if (board.isNull(key) || !board.has(key)) "—" else board.optInt(key).toString()
+        val tiles = listOf(
+            Triple(if (de) "Kamp." else "Kamp.", num("open"), ACCENT),
+            Triple(if (de) "Klingelt" else "Çalan", num("ring"), Color.parseColor("#fbbf24")),
+            Triple(if (de) "Ziel" else "Hedef", num("target"), Color.parseColor("#a78bfa")),
+            Triple(if (de) "Gespräch" else "Görüşme", num("oncall"), GREEN),
+            Triple(if (de) "Pool" else "Havuz", num("pool"), Color.WHITE),
+            Triple(if (de) "Abbruch" else "Düşen", num("abandon"), Color.parseColor("#f87171")),
+        )
+        tiles.chunked(3).forEach { group ->
+            val row = row()
+            group.forEach { (name, value, tint) -> row.addView(tile(name, value, tint, 1, true)) }
+            root.addView(row)
+        }
+        val agents = board.optJSONArray("agents")
+        val n = agents?.length() ?: 0
+        root.addView(section(if (de) "$n Agenten online" else "$n temsilci çevrimiçi"))
+        for (i in 0 until n) agents?.optJSONObject(i)?.let { root.addView(agentRow(it)) }
+    }
+
+    private fun agentRow(a: JSONObject): LinearLayout {
+        val status = a.optString("status")
+        val (label, tint) = when (status) {
+            "on_call" -> (if (de) "Im Gespräch" else "Görüşmede") to GREEN
+            "calling" -> (if (de) "Wählt" else "Arıyor") to Color.parseColor("#fbbf24")
+            "wrapping" -> (if (de) "Nachbearbeitung" else "Sonuç yazıyor") to Color.parseColor("#fb923c")
+            "break" -> (if (de) "Pause" else "Mola") to Color.parseColor("#f87171")
+            "ready" -> (if (de) "Bereit" else "Hazır") to ACCENT
+            else -> status to MUTED
+        }
+        val row = card(false).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        row.addView(TextView(this).apply {
+            text = "●"
+            setTextColor(tint)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(6) }
+        })
+        val text = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        text.addView(TextView(this).apply {
+            this.text = a.optString("name").ifBlank { "—" }
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            typeface = Typeface.DEFAULT_BOLD
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        })
+        val brk = a.optString("brk")
+        val sub = listOf(if (status == "break" && brk.isNotBlank()) "$label · $brk" else label, a.optString("camp")).filter { it.isNotBlank() }.joinToString(" · ")
+        text.addView(TextView(this).apply {
+            this.text = sub
+            setTextColor(tint)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        })
+        row.addView(text)
+        val since = a.optLong("since")
+        if (since > 0L) {
+            row.addView(android.widget.Chronometer(this).apply {
+                base = android.os.SystemClock.elapsedRealtime() - (System.currentTimeMillis() - since).coerceAtLeast(0L)
+                setTextColor(tint)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                start()
+            })
+        }
         return row
     }
 
@@ -488,6 +626,7 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener, MessageClien
         items.add((if (floor) if (de) "Zahlen" else "Sayılar" else if (de) "Ich" else "Ben") to "home")
         items.add((if (de) "Termine" else "Randevu") to "appts")
         items.add((if (de) "Kalender" else "Takvim") to "cal")
+        if (floor) items.add((if (de) "Live" else "Canlı") to "live")
         items.add((if (de) "Hinweise" else "Olay") to "news")
         items.add((if (de) "Kampagne" else "Kampanya") to "camps")
         if (floor) items.add((if (de) "Einst." else "Ayar") to "settings")
@@ -793,12 +932,20 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener, MessageClien
         return box
     }
 
-    private fun apptCard(whenText: String, who: String, camp: String): LinearLayout {
+    private fun apptCard(row: JSONObject): LinearLayout {
+        val sub = listOf(row.optString("res"), row.optString("camp")).filter { it.isNotBlank() }.joinToString(" · ")
+        return apptCard(row.optString("when"), row.optString("who"), sub, row.optString("col"))
+    }
+
+    private fun apptCard(whenText: String, who: String, camp: String, fill: String = ""): LinearLayout {
+        val bg = hex(fill)
+        val ink = if (bg == null) Color.WHITE else ink(bg)
         val card = card(false)
+        if (bg != null) (card.background as GradientDrawable).setColor(bg)
         if (whenText.isNotBlank()) {
             card.addView(TextView(this).apply {
                 text = whenText
-                setTextColor(ACCENT)
+                setTextColor(if (bg == null) ACCENT else ink)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                 typeface = Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER_HORIZONTAL
@@ -806,7 +953,7 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener, MessageClien
         }
         card.addView(TextView(this).apply {
             text = who.ifBlank { if (de) "Termin" else "Randevu" }
-            setTextColor(Color.WHITE)
+            setTextColor(ink)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER_HORIZONTAL
@@ -814,7 +961,7 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener, MessageClien
         if (camp.isNotBlank()) {
             card.addView(TextView(this).apply {
                 text = camp
-                setTextColor(MUTED)
+                setTextColor(if (bg == null) MUTED else (ink and 0x00FFFFFF) or 0xD0000000.toInt())
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
                 gravity = Gravity.CENTER_HORIZONTAL
                 maxLines = 1

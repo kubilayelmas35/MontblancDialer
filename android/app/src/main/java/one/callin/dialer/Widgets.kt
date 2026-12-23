@@ -29,6 +29,11 @@ class WData(private val o: JSONObject, private val t: JSONObject) {
         return Triple(row.optString("when"), row.optString("who"), row.optString("camp"))
     }
 
+    fun res(i: Int): Pair<String, String> {
+        val row = o.optJSONArray("appts")?.optJSONObject(i) ?: return "" to ""
+        return row.optString("res") to row.optString("col")
+    }
+
     fun tr(tr: String, de: String): String = if (this.de) de else tr
     fun num(key: String): String = n(key).let { if (it < 0) "–" else it.toString() }
 }
@@ -58,6 +63,7 @@ object Widgets {
             val ids = manager.getAppWidgetIds(ComponentName(ctx, cls))
             if (ids.isNotEmpty()) (cls.getDeclaredConstructor().newInstance() as BaseWidget).paint(ctx, manager, ids)
         }
+        if (Store.session(ctx)?.isFloorAdmin() != true) Board.paintHub(ctx)
     }
 
     // Yönetici widget'ları temsilcinin widget listesinde hiç görünmez. Oturum kapanınca dokunulmaz: yöneticinin yerleşik widget'ı silinmesin.
@@ -161,8 +167,11 @@ class CallinWidget : BaseWidget() {
             put("ready", view.ready); put("wrap", view.wrap); put("pause", view.pause); put("busy", view.busy)
             put("today", view.today); put("hour", view.hour)
             val rows = org.json.JSONArray()
-            view.appts.take(4).forEach { a ->
-                rows.put(JSONObject().put("when", a.whenText).put("who", a.who).put("camp", a.camp))
+            view.appts.take(6).forEach { a ->
+                rows.put(
+                    JSONObject().put("when", a.whenText).put("who", a.who).put("camp", a.camp)
+                        .put("res", a.res).put("col", a.color).put("down", a.down),
+                )
             }
             o.put("appts", rows)
             view.appts.firstOrNull()?.let { next ->
@@ -260,9 +269,12 @@ class WidgetList : BaseWidget() {
             } else {
                 shown++
                 v.setViewVisibility(row, View.VISIBLE)
+                val (res, col) = d.res(i)
                 v.setTextViewText(t, a.first)
+                v.setTextColor(t, if (col.isBlank()) ctx.getColor(R.color.w_accent) else Board.color(col))
                 v.setTextViewText(nc.first, a.second.ifBlank { d.tr("İsimsiz", "Ohne Name") })
-                v.setTextViewText(nc.second, a.third)
+                v.setTextViewText(nc.second, listOf(res, a.third).filter { it.isNotBlank() }.joinToString(" · "))
+                v.setTextColor(nc.second, if (col.isBlank()) ctx.getColor(R.color.w_muted) else Board.color(col))
             }
         }
         v.setViewVisibility(R.id.r_empty, if (shown == 0) View.VISIBLE else View.GONE)

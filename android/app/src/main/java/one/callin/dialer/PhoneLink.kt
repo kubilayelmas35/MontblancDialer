@@ -15,6 +15,7 @@ class PhoneLink : WearableListenerService() {
             }
             "/callin/work" -> work(event)
             "/callin/cal" -> LiveNotifService.refreshCal(this)
+            "/callin/live" -> LiveNotifService.wantLive(this)
         }
     }
 

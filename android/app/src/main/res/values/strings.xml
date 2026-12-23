@@ -15,6 +15,7 @@
     <string name="wl_cal">Takvim (yönetici) / Kalender (Admin)</string>
     <string name="wl_work">Kampanya değiştir (yönetici) / Kampagne wechseln (Admin)</string>
     <string name="wl_floor">Canlı ekran (yönetici) / Live-Ansicht (Admin)</string>
+    <string name="wl_hub">callin.one hepsi bir arada / Alles in einem</string>
 
     <string name="wd_live">Canlı temsilci sayısı, görüşmede ve hazır olanlar / Live-Agenten, im Gespräch und bereit</string>
     <string name="wd_today">Bugünkü randevu sayısı / Anzahl der Termine heute</string>
@@ -25,6 +26,7 @@
     <string name="wd_tasks">Kalite kontrol, izin talebi ve sistem uyarıları / Qualitätskontrolle, Urlaubsanträge und Systemhinweise</string>
     <string name="wd_quick">Dialer, takvim, randevular ve hatırlatmalara tek dokunuş / Ein Tipp zu Dialer, Kalender, Terminen und Wiedervorlagen</string>
     <string name="wd_cal">Günün slotları ve randevuları; kampanya ve gün seçilir, çalışılan kampanya görünür / Slots und Termine des Tages; Kampagne und Tag wählbar, aktive Kampagne sichtbar</string>
+    <string name="wd_hub">Sekmeli tek widget: takvim, kampanya, canlı ekran, randevular. Sekmeler uygulama ayarlarından seçilir / Ein Widget mit Reitern: Kalender, Kampagne, Live, Termine. Reiter in den App-Einstellungen wählbar</string>
     <string name="wd_floor">Özet\'teki canlı panel: açık kampanya, çalıyor, hedef hat, hatta, kalan numara, bağlanamadan kapanan ve süresiyle canlı temsilciler / Live-Panel der Übersicht mit Agenten und Laufzeit</string>
     <string name="wd_work">Çalışılacak kampanyaları seç, otomatik geçir, personele bildir / Kampagnen wählen, automatisch wechseln, Team benachrichtigen</string>
 </resources>

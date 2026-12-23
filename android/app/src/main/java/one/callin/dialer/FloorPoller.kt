@@ -23,6 +23,9 @@ data class DeskAppt(
     val who: String,
     val whenText: String,
     val camp: String,
+    val res: String = "",
+    val color: String = "",
+    val down: Boolean = false,
 )
 
 data class DeskTask(
@@ -76,6 +79,9 @@ class FloorPoller {
     private val camps = HashMap<String, String>()
     private val people = HashMap<String, String>()
     private val agents = HashMap<String, String>()
+    private val downIds = HashSet<String>()
+    private var downKey = ""
+    private var downAt = 0L
 
     fun accountPrefs(session: Session): MobilePrefs? {
         val rows = getArray(session, "users?id=eq.${enc(session.userId)}&select=ui_prefs&limit=1").rows ?: return null
@@ -125,17 +131,31 @@ class FloorPoller {
         val who = if (mine) "&agent_id=eq.${enc(session.userId)}" else ""
         val rows = getArray(
             session,
-            "appointments?firm_id=eq.${enc(session.firmId)}&termin_tarih=gte.${from}T00:00:00&select=id,nachname,termin_tarih,campaign_id&order=termin_tarih.asc&limit=6$who",
+            "appointments?firm_id=eq.${enc(session.firmId)}&termin_tarih=gte.${from}T00:00:00&select=id,nachname,termin_tarih,campaign_id,durum&order=termin_tarih.asc&limit=6$who",
         ).rows ?: return emptyList()
         rememberCamps(session, JSONArray(), rows)
+        loadResults(session)
+        val ids = (0 until rows.length()).mapNotNull { rows.optJSONObject(it)?.optString("id")?.takeIf { id -> id.isNotBlank() } }
+        val key = ids.joinToString(",")
+        val now = System.currentTimeMillis()
+        if (ids.isNotEmpty() && (key != downKey || now - downAt > 60_000L)) {
+            getArray(session, "takvim_slots?appointment_id=in.(${ids.joinToString(",") { enc(it) }})&alta_tasindi=is.true&select=appointment_id").rows?.let { arr ->
+                downIds.clear()
+                for (i in 0 until arr.length()) arr.optJSONObject(i)?.optString("appointment_id")?.let(downIds::add)
+                downKey = key
+                downAt = now
+            }
+        }
+        val down = downIds
         val out = ArrayList<DeskAppt>()
         for (i in 0 until rows.length()) {
             val row = rows.optJSONObject(i) ?: continue
             val id = row.optString("id")
             if (id.isBlank()) continue
-            out.add(DeskAppt(id, row.optString("nachname").trim(), isoWhen(row.optString("termin_tarih")), campName(row.optString("campaign_id"))))
+            val (label, color) = result(session, row.optString("durum"))
+            out.add(DeskAppt(id, row.optString("nachname").trim(), isoWhen(row.optString("termin_tarih")), campName(row.optString("campaign_id")), label, color, id in down))
         }
-        return out
+        return out.sortedBy { if (it.down) 1 else 0 }
     }
 
     private fun ownNews(session: Session, list: List<DeskAppt>): List<FloorEvent> {
@@ -691,10 +711,59 @@ class FloorPoller {
             .put("agents", agentsArr)
     }
 
+    private class Result(val label: String, val labelDe: String, val color: String)
+
+    private val results = HashMap<String, Result>()
+    private var resultsAt = 0L
+
+    // Web takvimiyle aynı: firmanın randevu sonuçları (ayarlar), yoksa varsayılan liste, o da yoksa sabit kural.
+    private fun loadResults(session: Session) {
+        val now = System.currentTimeMillis()
+        if (now - resultsAt < 10 * 60_000L && results.isNotEmpty()) return
+        val firm = getArray(session, "firms?id=eq.${enc(session.firmId)}&select=settings:settings_public&limit=1").rows ?: return
+        val raw = firm.optJSONObject(0)?.optJSONObject("settings")?.optJSONArray("appointment_results")
+        results.clear()
+        if (raw != null && raw.length() > 0) {
+            for (i in 0 until raw.length()) {
+                val r = raw.optJSONObject(i) ?: continue
+                val key = resultKey(r.optString("key"))
+                if (key.isBlank()) continue
+                val label = r.optString("label").trim().ifBlank { r.optString("key") }
+                val color = r.optString("color").trim().takeIf { it.matches(HEX) } ?: "#64748b"
+                results[key] = Result(label, r.optString("label_de").trim().ifBlank { label }, color)
+            }
+        }
+        if (results.isEmpty()) DEFAULT_RESULTS.forEach { (key, r) -> results[key] = r }
+        resultsAt = now
+    }
+
+    /** Sonuç etiketi + rengi; durum boşsa "". */
+    private fun result(session: Session, durum: String?): Pair<String, String> {
+        val raw = durum.orEmpty().trim()
+        if (raw.isBlank() || raw == "null") return "" to "#2563eb"
+        val key = resultKey(raw)
+        results[key]?.let { return (if (session.lang == "de") it.labelDe else it.label) to it.color }
+        val color = when {
+            key == "basarili" -> "#16a34a"
+            key.contains("basarisiz") || key.contains("iptal") -> "#b91c1c"
+            key == "beklemede" -> "#f97316"
+            key == "ulasilamadi" -> "#ca8a04"
+            else -> "#2563eb"
+        }
+        return raw.replace('_', ' ') to color
+    }
+
+    private fun resultKey(v: String): String =
+        v.lowercase(java.util.Locale.ROOT)
+            .replace('ğ', 'g').replace('ü', 'u').replace('ş', 's').replace('ı', 'i').replace('ö', 'o').replace('ç', 'c')
+            .replace(Regex("[^a-z0-9_]+"), "_").trim('_')
+
+    private fun flag(v: Any?): Boolean = v == true || v == "true" || v == "t"
+
     // Takvim widget'ı: bir günün slotları (kampanya boşsa tüm kampanyaların dolu slotları), web takvimiyle aynı durumlar.
     fun dayBoard(session: Session, camp: String, day: String): JSONArray? {
         if (session.firmId.isBlank()) return null
-        val cols = "select=id,durum,baslangic_saat,appointment_id,kilitli_agent_id,campaign_id&order=baslangic_saat.asc,id.asc&limit=200"
+        val cols = "select=id,durum,baslangic_saat,appointment_id,kilitli_agent_id,campaign_id,alta_tasindi&order=baslangic_saat.asc,id.asc&limit=200"
         val path = if (camp.isBlank()) {
             "takvim_slots?firm_id=eq.${enc(session.firmId)}&tarih=eq.$day&gun_kapali=eq.false&appointment_id=not.is.null&$cols"
         } else {
@@ -707,12 +776,14 @@ class FloorPoller {
         }
         val found = HashMap<String, org.json.JSONObject>()
         ids.chunked(80).forEach { part ->
-            val rows = getArray(session, "appointments?id=in.(${part.joinToString(",") { enc(it) }})&select=id,nachname,agent_id,campaign_id").rows ?: return@forEach
+            val rows = getArray(session, "appointments?id=in.(${part.joinToString(",") { enc(it) }})&select=id,nachname,agent_id,campaign_id,durum").rows ?: return@forEach
             for (i in 0 until rows.length()) rows.optJSONObject(i)?.let { found[it.optString("id")] = it }
         }
         if (people.isEmpty()) loadNames(session)
         rememberCamps(session, slotRows, JSONArray())
-        val out = JSONArray()
+        loadResults(session)
+        val top = ArrayList<org.json.JSONObject>()
+        val down = ArrayList<org.json.JSONObject>()
         for (i in 0 until slotRows.length()) {
             val row = slotRows.optJSONObject(i) ?: continue
             val appt = found[row.optString("appointment_id")]
@@ -724,14 +795,22 @@ class FloorPoller {
                 else -> "dolu"
             }
             val agent = people[appt?.optString("agent_id") ?: row.optString("kilitli_agent_id")].orEmpty()
-            out.put(
-                org.json.JSONObject()
-                    .put("t", row.optString("baslangic_saat").take(5))
-                    .put("k", kind)
-                    .put("who", appt?.optString("nachname")?.trim().orEmpty())
-                    .put("agent", agent)
-                    .put("camp", if (camp.isBlank()) campName(row.optString("campaign_id")) else ""),
-            )
+            val (label, color) = if (kind == "dolu") result(session, appt?.optString("durum")) else "" to ""
+            val item = org.json.JSONObject()
+                .put("t", row.optString("baslangic_saat").take(5))
+                .put("k", kind)
+                .put("who", appt?.optString("nachname")?.trim().orEmpty())
+                .put("agent", agent)
+                .put("camp", if (camp.isBlank()) campName(row.optString("campaign_id")) else "")
+                .put("res", label)
+                .put("col", color)
+            if (flag(row.opt("alta_tasindi"))) down.add(item.put("down", true)) else top.add(item)
+        }
+        val out = JSONArray()
+        top.forEach { out.put(it) }
+        if (down.isNotEmpty()) {
+            out.put(org.json.JSONObject().put("k", "head").put("n", down.size))
+            down.forEach { out.put(it) }
         }
         return out
     }
@@ -745,7 +824,7 @@ class FloorPoller {
         val slotRows = getArray(
             session,
             "takvim_slots?firm_id=eq.${enc(session.firmId)}&tarih=gte.$from&tarih=lt.$to&gun_kapali=eq.false&appointment_id=not.is.null" +
-                "&select=tarih,baslangic_saat,appointment_id,campaign_id&order=tarih.asc,baslangic_saat.asc&limit=1500",
+                "&select=tarih,baslangic_saat,appointment_id,campaign_id,alta_tasindi&order=tarih.asc,baslangic_saat.asc&limit=1500",
         ).rows ?: return null
         val ids = ArrayList<String>()
         for (i in 0 until slotRows.length()) {
@@ -753,29 +832,37 @@ class FloorPoller {
         }
         val found = HashMap<String, org.json.JSONObject>()
         ids.chunked(80).forEach { part ->
-            val rows = getArray(session, "appointments?id=in.(${part.joinToString(",") { enc(it) }})&select=id,nachname,agent_id").rows ?: return@forEach
+            val rows = getArray(session, "appointments?id=in.(${part.joinToString(",") { enc(it) }})&select=id,nachname,agent_id,durum").rows ?: return@forEach
             for (i in 0 until rows.length()) rows.optJSONObject(i)?.let { found[it.optString("id")] = it }
         }
         val mine = session.role == "agent" || session.role == "field_agent"
         if (!mine && people.isEmpty()) loadNames(session)
         rememberCamps(session, slotRows, JSONArray())
-        val byDay = LinkedHashMap<String, JSONArray>()
+        loadResults(session)
+        val byDay = LinkedHashMap<String, ArrayList<org.json.JSONObject>>()
         for (i in 0 until slotRows.length()) {
             val row = slotRows.optJSONObject(i) ?: continue
             val appt = found[row.optString("appointment_id")] ?: continue
             if (mine && appt.optString("agent_id") != session.userId) continue
-            val list = byDay.getOrPut(row.optString("tarih")) { JSONArray() }
-            if (list.length() >= 40) continue
-            list.put(
-                org.json.JSONObject()
-                    .put("t", row.optString("baslangic_saat").take(5))
-                    .put("w", appt.optString("nachname").trim())
-                    .put("c", campName(row.optString("campaign_id")))
-                    .put("a", if (mine) "" else people[appt.optString("agent_id")].orEmpty()),
-            )
+            val list = byDay.getOrPut(row.optString("tarih")) { ArrayList() }
+            if (list.size >= 40) continue
+            val (label, color) = result(session, appt.optString("durum"))
+            val item = org.json.JSONObject()
+                .put("t", row.optString("baslangic_saat").take(5))
+                .put("w", appt.optString("nachname").trim())
+                .put("c", campName(row.optString("campaign_id")))
+                .put("a", if (mine) "" else people[appt.optString("agent_id")].orEmpty())
+                .put("r", label)
+                .put("k", color)
+            if (flag(row.opt("alta_tasindi"))) item.put("x", true)
+            list.add(item)
         }
         val out = JSONArray()
-        byDay.forEach { (day, list) -> out.put(org.json.JSONObject().put("d", day).put("rows", list)) }
+        byDay.forEach { (day, list) ->
+            val sorted = JSONArray()
+            list.sortedBy { if (it.optBoolean("x")) 1 else 0 }.forEach { sorted.put(it) }
+            out.put(org.json.JSONObject().put("d", day).put("rows", sorted))
+        }
         return out
     }
 
@@ -936,6 +1023,15 @@ class FloorPoller {
     )
 
     companion object {
+        private val HEX = Regex("#[0-9a-fA-F]{6}")
+        private val DEFAULT_RESULTS = listOf(
+            "qc_bekleniyor" to Result("Kalite kontrol bekliyor", "QC ausstehend", "#2563eb"),
+            "basarili" to Result("Başarılı", "Erfolgreich", "#16a34a"),
+            "basarisiz" to Result("Başarısız", "Nicht erfolgreich", "#dc2626"),
+            "beklemede" to Result("Beklemede", "Wartend", "#f59e0b"),
+            "ulasilamadi" to Result("Ulaşılamadı", "Nicht erreicht", "#64748b"),
+            "iptal" to Result("İptal", "Storniert", "#b91c1c"),
+        )
         const val SB_URL = "https://gsvvhzyhdhkbozjnlyrn.supabase.co"
         const val SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdzdnZoenloZGhrYm96am5seXJuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU3NjYwMTIsImV4cCI6MjA5MTM0MjAxMn0.PzpCpIO_aIg6JxiwRd7PuqGW9tn3qCKfyT31RpSF1go"
     }

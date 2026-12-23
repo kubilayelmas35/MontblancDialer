@@ -3913,6 +3913,14 @@ Firma Ekle
 <label class="mb-metric"><input type="checkbox" id="mb-m-today" checked onchange="mbMobileSave()"><span data-tr="Bugünkü randevu" data-de="Heutige Termine">Bugünkü randevu</span><input type="color" id="mb-c-today" value="#60a5fa" onchange="mbMobileSave()" aria-label="Randevu rengi" data-tr-aria="Randevu rengi" data-de-aria="Farbe Termin"></label>
 <label class="mb-metric"><input type="checkbox" id="mb-m-hour" checked onchange="mbMobileSave()"><span data-tr="Bu saat" data-de="Diese Stunde">Bu saat</span><input type="color" id="mb-c-hour" value="#2dd4bf" onchange="mbMobileSave()" aria-label="Saat rengi" data-tr-aria="Saat rengi" data-de-aria="Farbe Uhrzeit"></label>
 </div>
+<div class="form-label" data-tr="Sekmeli widget" data-de="Widget mit Reitern">Sekmeli widget</div>
+<p class="ops-camp-hint" data-tr="Ana ekrandaki “callin.one hepsi bir arada” widget’ında hangi sekmeler olsun? Widget yalnız açık sekmenin verisini çeker." data-de="Welche Reiter zeigt das Widget „callin.one Alles in einem“? Es lädt nur die Daten des offenen Reiters.">Ana ekrandaki “callin.one hepsi bir arada” widget’ında hangi sekmeler olsun? Widget yalnız açık sekmenin verisini çeker.</p>
+<div class="mb-metrics">
+<label class="mb-metric"><input type="checkbox" class="mb-hub" data-hub="cal" checked onchange="mbMobileSave()"><span data-tr="Takvim" data-de="Kalender">Takvim</span></label>
+<label class="mb-metric"><input type="checkbox" class="mb-hub" data-hub="work" checked onchange="mbMobileSave()"><span data-tr="Kampanya değişimi" data-de="Kampagnenwechsel">Kampanya değişimi</span></label>
+<label class="mb-metric"><input type="checkbox" class="mb-hub" data-hub="floor" checked onchange="mbMobileSave()"><span data-tr="Canlı ekran" data-de="Live-Ansicht">Canlı ekran</span></label>
+<label class="mb-metric"><input type="checkbox" class="mb-hub" data-hub="appts" checked onchange="mbMobileSave()"><span data-tr="Randevular" data-de="Termine">Randevular</span></label>
+</div>
 <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">
 <button type="button" class="btn btn-ghost btn-sm" id="mb-m-test" hidden onclick="mbMobileTest()" data-tr="Deneme bildirimi" data-de="Testmitteilung">Deneme bildirimi</button>
 <button type="button" class="btn btn-ghost btn-sm" id="mb-m-battery" hidden onclick="mbMobileBattery()" data-tr="Pil kısıtını aç" data-de="Akku-Limit öffnen">Pil kısıtını aç</button>

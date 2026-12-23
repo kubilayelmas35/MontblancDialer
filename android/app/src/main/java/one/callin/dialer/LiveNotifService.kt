@@ -135,15 +135,17 @@ class LiveNotifService : Service() {
                                     .put("days", days)
                             }
                         }
-                        WatchSync.push(this, session, prefs, view, recent.toList(), work, cal)
-                        fresh.forEach { WatchSync.pushEvent(this, it) }
-                        CallinWidget.push(this, session, view)
+                        val liveOn = session.isFloorAdmin() && System.currentTimeMillis() - liveAt < 75_000L
+                        if (liveOn && !Board.wantFloor(this)) Board.loadFloor(this, session, poller)
                         if (work != null) Board.saveWork(this, work)
+                        CallinWidget.push(this, session, view)
                         if (session.isFloorAdmin() && Board.any(this)) {
-                            if (slow && Board.has(this, WidgetCal::class.java)) Board.loadCal(this, session, poller)
-                            if (Board.has(this, WidgetFloor::class.java)) Board.loadFloor(this, session, poller)
+                            if (slow && Board.wantCal(this)) Board.loadCal(this, session, poller)
+                            if (Board.wantFloor(this)) Board.loadFloor(this, session, poller)
                             Board.paint(this)
                         }
+                        WatchSync.push(this, session, prefs, view, recent.toList(), work, cal, if (liveOn) Board.floor(this) else null)
+                        fresh.forEach { WatchSync.pushEvent(this, it) }
                         if (tick++ % 3 == 0) tasks(session)
                         if (!isForeground() && (view.floor || !session.isFloorAdmin())) view.events.forEach { Notifier.event(this, it) }
                     }
@@ -293,6 +295,16 @@ class LiveNotifService : Service() {
         }
 
         private val calAsk = java.util.concurrent.atomic.AtomicBoolean(false)
+
+        @Volatile
+        private var liveAt = 0L
+
+        /** Saatte Canlı sayfası açık: yalnız bu sürede canlı ekran verisi çekilir. */
+        fun wantLive(ctx: Context) {
+            val fresh = System.currentTimeMillis() - liveAt > 75_000L
+            liveAt = System.currentTimeMillis()
+            if (fresh) start(ctx)
+        }
 
         fun refreshCal(ctx: Context) {
             calAsk.set(true)

@@ -23,7 +23,7 @@ object WatchSync {
         }
     }
 
-    fun push(ctx: Context, session: Session, prefs: MobilePrefs, view: FloorView, recent: List<FloorEvent>, work: WorkView? = null, cal: JSONObject? = null) {
+    fun push(ctx: Context, session: Session, prefs: MobilePrefs, view: FloorView, recent: List<FloorEvent>, work: WorkView? = null, cal: JSONObject? = null, board: JSONObject? = null) {
         val de = session.lang == "de"
         val root = JSONObject()
         root.put("floor", view.floor && session.isFloorAdmin())
@@ -70,10 +70,14 @@ object WatchSync {
         }
         val appts = JSONArray()
         view.appts.take(6).forEach { appt ->
-            appts.put(JSONObject().put("who", appt.who).put("when", appt.whenText).put("camp", appt.camp))
+            appts.put(
+                JSONObject().put("who", appt.who).put("when", appt.whenText).put("camp", appt.camp)
+                    .put("res", appt.res).put("col", appt.color).put("down", appt.down),
+            )
         }
         root.put("appts", appts)
         if (cal != null) root.put("cal", cal)
+        if (board != null && board.has("open")) root.put("board", JSONObject(board.toString()).put("now", System.currentTimeMillis()))
         val on = JSONObject()
         MobilePrefs.METRICS.forEach { key -> on.put(key, prefs.enabled(key)) }
         root.put("on", on)

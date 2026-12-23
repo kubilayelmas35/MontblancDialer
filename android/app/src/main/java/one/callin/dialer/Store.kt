@@ -43,6 +43,7 @@ data class MobilePrefs(
     val slots: List<String>,
     val colors: Map<String, String>,
     val textSize: Int = 2,
+    val hub: List<String> = HUB_TABS,
 ) {
     val chipLeft: String get() = slots.getOrElse(0) { "live" }
     val chipCenter: String get() = slots.getOrElse(1) { "calling" }
@@ -94,11 +95,12 @@ data class MobilePrefs(
         }
         val slotJson = slots.joinToString(",") { "\"$it\"" }
         return "{\"live\":$live,\"ring\":$ring,\"talk\":$talk,\"calling\":$calling,\"ready\":$ready,\"wrap\":$wrap,\"pause\":$pause,\"busy\":$busy,\"today\":$today,\"hour\":$hour," +
-            "\"textSize\":$textSize,\"slots\":[$slotJson],\"chipLeft\":\"$chipLeft\",\"chipCenter\":\"$chipCenter\",\"chipRight\":\"$chipRight\",\"colors\":{$cols},\"events\":{$ev}}"
+            "\"textSize\":$textSize,\"hub\":[${hub.joinToString(",") { "\"$it\"" }}],\"slots\":[$slotJson],\"chipLeft\":\"$chipLeft\",\"chipCenter\":\"$chipCenter\",\"chipRight\":\"$chipRight\",\"colors\":{$cols},\"events\":{$ev}}"
     }
 
     companion object {
         val METRICS = listOf("live", "ring", "talk", "calling", "ready", "wrap", "pause", "busy", "today", "hour")
+        val HUB_TABS = listOf("cal", "work", "floor", "appts")
         const val SLOT_COUNT = 10
         private val SIDES = METRICS.toSet() + "off"
         private val KEYS = listOf("pick", "book", "drop", "clear", "move", "online", "offline", "talk")
@@ -141,7 +143,15 @@ data class MobilePrefs(
                 readSlots(raw),
                 colors,
                 textSizeOf(raw),
+                hubOf(raw),
             )
+        }
+
+        /** Sekmeli widget: seçili sekmeler, ayardaki sırayla; hiç seçilmezse hepsi. */
+        fun hubOf(raw: JSONObject?): List<String> {
+            val arr = raw?.optJSONArray("hub") ?: return HUB_TABS
+            val out = (0 until arr.length()).map { arr.optString(it) }.filter { it in HUB_TABS }.distinct()
+            return out.ifEmpty { HUB_TABS }
         }
 
         fun textSizeOf(raw: JSONObject?): Int {

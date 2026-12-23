@@ -3,6 +3,7 @@ const MB_MOBILE_KEY = 'mb-mobile-notif';
 const MB_MOBILE_EVENTS = ['pick', 'book', 'drop', 'clear', 'move', 'online', 'offline', 'talk'];
 const MB_MOBILE_METRICS = ['live', 'ring', 'talk', 'calling', 'ready', 'wrap', 'pause', 'busy', 'today', 'hour'];
 const MB_MOBILE_SLOT_COUNT = 10;
+const MB_MOBILE_HUB = ['cal', 'work', 'floor', 'appts'];
 const MB_MOBILE_SIDE_LABEL = {
   live: ['Canlı', 'Live'],
   ring: ['Çalıyor', 'Klingelt'],
@@ -41,6 +42,7 @@ const MB_MOBILE_DEFAULT = {
   hour: true,
   slots: MB_MOBILE_METRICS.slice(),
   textSize: 2,
+  hub: MB_MOBILE_HUB.slice(),
   colors: Object.assign({}, MB_MOBILE_COLORS),
   events: {
     pick: { on: true, sound: true, vibrate: true, names: true },
@@ -100,11 +102,17 @@ function mbMobileTextSize(value) {
   return n === 1 || n === 3 ? n : 2;
 }
 
+function mbMobileHub(value) {
+  if (!Array.isArray(value)) return MB_MOBILE_HUB.slice();
+  return MB_MOBILE_HUB.filter((key) => value.indexOf(key) >= 0);
+}
+
 function mbMobileNormalize(raw) {
   const src = raw && typeof raw === 'object' ? raw : {};
   const out = {
     slots: mbMobileSlots(src),
     textSize: mbMobileTextSize(src.textSize),
+    hub: mbMobileHub(src.hub),
     colors: {},
     events: {},
   };
@@ -156,6 +164,12 @@ function mbMobileRead() {
   });
   const sizeBtn = document.querySelector('#mb-size button.is-on');
   prefs.textSize = sizeBtn ? mbMobileTextSize(sizeBtn.getAttribute('data-size')) : mbMobileTextSize(prefs.textSize);
+  const hubBoxes = document.querySelectorAll('.mb-hub[data-hub]');
+  if (hubBoxes.length) {
+    const on = [];
+    hubBoxes.forEach((el) => { if (el.checked) on.push(el.getAttribute('data-hub')); });
+    prefs.hub = mbMobileHub(on);
+  }
   document.querySelectorAll('.mb-evt[data-evt]').forEach((row) => {
     const key = row.getAttribute('data-evt');
     if (MB_MOBILE_EVENTS.indexOf(key) < 0) return;
@@ -241,6 +255,9 @@ function mbMobilePaint(prefs) {
   mbMobileEnsureSlots(next);
   document.querySelectorAll('#mb-size button').forEach((btn) => {
     btn.classList.toggle('is-on', mbMobileTextSize(btn.getAttribute('data-size')) === mbMobileTextSize(next.textSize));
+  });
+  document.querySelectorAll('.mb-hub[data-hub]').forEach((el) => {
+    el.checked = next.hub.indexOf(el.getAttribute('data-hub')) >= 0;
   });
   document.querySelectorAll('.mb-evt[data-evt]').forEach((row) => {
     const key = row.getAttribute('data-evt');
