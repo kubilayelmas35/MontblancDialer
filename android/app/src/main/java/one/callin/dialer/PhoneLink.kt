@@ -14,6 +14,7 @@ class PhoneLink : WearableListenerService() {
                 ack(event.sourceNodeId, "camp", CallinRuntime.selectCamp(id))
             }
             "/callin/work" -> work(event)
+            "/callin/cal" -> LiveNotifService.refreshCal(this)
         }
     }
 

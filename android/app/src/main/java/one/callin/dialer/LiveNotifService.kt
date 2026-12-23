@@ -18,7 +18,7 @@ class LiveNotifService : Service() {
     private val wake = java.util.concurrent.atomic.AtomicBoolean(false)
     private var thread: Thread? = null
     private var tick = 0
-    private var cal: org.json.JSONArray? = null
+    private var cal: org.json.JSONObject? = null
 
     // Saat takvimi yalnız eşli saat varken çekilir; temsilci telefonlarının çoğunda saat yok.
     private var watchAt = 0L
@@ -120,7 +120,21 @@ class LiveNotifService : Service() {
                         if (view.floor) showChip(session, prefs, view) else showPersonal(session, view)
                         val slow = tick % 3 == 0
                         val work = if (view.floor) poller.pollWork(session) else null
-                        if (slow && watchNear()) poller.calDays(session, 10)?.let { cal = it }
+                        val calNow = calAsk.getAndSet(false)
+                        if (calNow) {
+                            watchOn = true
+                            watchAt = System.currentTimeMillis()
+                        }
+                        if ((slow && watchNear()) || calNow) {
+                            poller.calDays(session, 10, 14)?.let { days ->
+                                val today = java.time.LocalDate.now(java.time.ZoneId.of("Europe/Berlin"))
+                                cal = org.json.JSONObject()
+                                    .put("from", today.toString())
+                                    .put("back", today.minusDays(14).toString())
+                                    .put("at", System.currentTimeMillis())
+                                    .put("days", days)
+                            }
+                        }
                         WatchSync.push(this, session, prefs, view, recent.toList(), work, cal)
                         fresh.forEach { WatchSync.pushEvent(this, it) }
                         CallinWidget.push(this, session, view)
@@ -275,6 +289,13 @@ class LiveNotifService : Service() {
         }
 
         fun poke(ctx: Context) {
+            start(ctx)
+        }
+
+        private val calAsk = java.util.concurrent.atomic.AtomicBoolean(false)
+
+        fun refreshCal(ctx: Context) {
+            calAsk.set(true)
             start(ctx)
         }
 

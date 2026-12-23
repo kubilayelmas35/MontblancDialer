@@ -270,15 +270,17 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener, MessageClien
             root.addView(muted(if (de) "Kalender kommt vom Telefon…" else "Takvim telefondan geliyor…"))
             return
         }
-        val first = try { java.time.LocalDate.parse(cal.optString("from")) } catch (_: Exception) { java.time.LocalDate.now() }
-        val last = first.plusDays(9)
-        val day = (calDay ?: workday(first, 1)).let { if (it.isAfter(last)) last else if (it.isBefore(first)) first else it }
+        val today = try { java.time.LocalDate.parse(cal.optString("from")) } catch (_: Exception) { java.time.LocalDate.now() }
+        val first = try { java.time.LocalDate.parse(cal.optString("back")) } catch (_: Exception) { today }
+        val last = today.plusDays(9)
+        val day = (calDay ?: workday(today, 1)).let { if (it.isAfter(last)) last else if (it.isBefore(first)) first else it }
         calDay = day
         val loc = if (de) java.util.Locale.GERMAN else java.util.Locale("tr")
         val name = day.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, loc).replaceFirstChar { it.titlecase(loc) }
         val tag = when (day) {
-            first -> if (de) "Heute" else "Bugün"
-            first.plusDays(1) -> if (de) "Morgen" else "Yarın"
+            today -> if (de) "Heute" else "Bugün"
+            today.plusDays(1) -> if (de) "Morgen" else "Yarın"
+            today.minusDays(1) -> if (de) "Gestern" else "Dün"
             else -> ""
         }
 
@@ -291,6 +293,10 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener, MessageClien
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            setOnClickListener {
+                calDay = null
+                paint()
+            }
             addView(centerText(name, 14f, Color.WHITE, true))
             addView(centerText(listOf("%02d.%02d".format(day.dayOfMonth, day.monthValue), tag).filter { it.isNotBlank() }.joinToString(" · "), 11f, ACCENT, false))
         })
@@ -309,12 +315,28 @@ class WatchActivity : Activity(), DataClient.OnDataChangedListener, MessageClien
         val n = list?.length() ?: 0
         if (n == 0) {
             root.addView(muted(if (de) "Keine Termine an diesem Tag" else "Bu gün randevu yok"))
-            return
+        } else {
+            root.addView(section(if (de) "$n Termine" else "$n randevu"))
+            for (i in 0 until n) {
+                val r = list?.optJSONObject(i) ?: continue
+                root.addView(calRow(r.optString("t"), r.optString("w"), listOf(r.optString("c"), r.optString("a")).filter { it.isNotBlank() }.joinToString(" · ")))
+            }
         }
-        root.addView(section(if (de) "$n Termine" else "$n randevu"))
-        for (i in 0 until n) {
-            val r = list?.optJSONObject(i) ?: continue
-            root.addView(calRow(r.optString("t"), r.optString("w"), listOf(r.optString("c"), r.optString("a")).filter { it.isNotBlank() }.joinToString(" · ")))
+        root.addView(chip(if (de) "Jetzt aktualisieren" else "Şimdi güncelle", true) {
+            if (sendToPhone("/callin/cal", "1")) {
+                say(if (de) "Wird aktualisiert…" else "Güncelleniyor…")
+                scroll.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+            } else {
+                say(if (de) "Telefon nicht verbunden" else "Telefon bağlı değil")
+            }
+        }.apply {
+            minHeight = dp(40)
+            layoutParams = wide().apply { topMargin = dp(10) }
+        })
+        val at = cal.optLong("at", 0L)
+        if (at > 0) {
+            val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(java.util.Date(at))
+            root.addView(centerText((if (de) "Stand: " else "Güncellendi: ") + time, 10f, MUTED, false).apply { setPadding(0, dp(4), 0, 0) })
         }
     }
 

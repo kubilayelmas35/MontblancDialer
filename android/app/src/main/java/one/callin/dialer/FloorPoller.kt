@@ -738,14 +738,14 @@ class FloorPoller {
 
     // Saat takvimi: bugünden itibaren günlere göre randevular (temsilcide yalnız kendi randevuları).
     // Saat, slottan okunur: termin_tarih her kayıtta yerel saat değil.
-    fun calDays(session: Session, days: Int): JSONArray? {
+    fun calDays(session: Session, days: Int, back: Int = 0): JSONArray? {
         if (session.firmId.isBlank()) return null
-        val from = LocalDate.now(zone)
-        val to = from.plusDays(days.toLong())
+        val from = LocalDate.now(zone).minusDays(back.toLong())
+        val to = LocalDate.now(zone).plusDays(days.toLong())
         val slotRows = getArray(
             session,
             "takvim_slots?firm_id=eq.${enc(session.firmId)}&tarih=gte.$from&tarih=lt.$to&gun_kapali=eq.false&appointment_id=not.is.null" +
-                "&select=tarih,baslangic_saat,appointment_id,campaign_id&order=tarih.asc,baslangic_saat.asc&limit=600",
+                "&select=tarih,baslangic_saat,appointment_id,campaign_id&order=tarih.asc,baslangic_saat.asc&limit=1500",
         ).rows ?: return null
         val ids = ArrayList<String>()
         for (i in 0 until slotRows.length()) {

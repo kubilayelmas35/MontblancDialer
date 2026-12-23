@@ -934,7 +934,6 @@ function syncTakvimViewButtonStyles() {
 }
 
 function setTakvimView(v) {
-  takvimClearMovePickMode();
   takvimView = v;
   syncTakvimViewButtonStyles();
   if (takvimCampId) loadTakvimSlots();
@@ -942,7 +941,6 @@ function setTakvimView(v) {
 
 function takvimPrev() {
   _takvimHoldWeek = true;
-  takvimClearMovePickMode();
   if (takvimView==='day') takvimDate.setDate(takvimDate.getDate()-1);
   else if (takvimView==='week') takvimDate.setDate(takvimDate.getDate()-7);
   else takvimDate.setMonth(takvimDate.getMonth()-1);
@@ -951,7 +949,6 @@ function takvimPrev() {
 
 function takvimNext() {
   _takvimHoldWeek = true;
-  takvimClearMovePickMode();
   if (takvimView==='day') takvimDate.setDate(takvimDate.getDate()+1);
   else if (takvimView==='week') takvimDate.setDate(takvimDate.getDate()+7);
   else takvimDate.setMonth(takvimDate.getMonth()+1);
@@ -960,7 +957,6 @@ function takvimNext() {
 
 function takvimGoToday() {
   _takvimHoldWeek = false;
-  takvimClearMovePickMode();
   takvimDate = takvimDateForOpenWeek(takvimBerlinDate());
   if (takvimCampId) loadTakvimSlots();
 }
@@ -1561,6 +1557,10 @@ function makeTakvimSlotEl(slot, appt, isAdmin, colCount) {
         toast('Randevu taşındı ✓', 'ok');
         return;
       }
+      if (pick && slot.id !== pick.fromSlotId) {
+        toast(t('cal.move.samecamp'), 'warn');
+        return;
+      }
       if (isAdmin) openTakvimSlotDetail(slot, null);
       else lockAndBookSlot(slot);
     };
@@ -2052,6 +2052,10 @@ function takvimCellClick(ds, hh, e) {
   const pick = window._takvimMovePick;
   if (pick && String(pick.campaignId || '') === String(takvimCampId || '')) {
     void takvimCellClickMovePick(ds, hh);
+    return;
+  }
+  if (pick) {
+    toast(t('cal.move.samecamp'), 'warn');
     return;
   }
   if (!takvimCampId) { toast('Önce kampanya seçin','err'); return; }
