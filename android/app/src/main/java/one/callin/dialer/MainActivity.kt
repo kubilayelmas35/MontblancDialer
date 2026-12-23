@@ -102,7 +102,7 @@ class MainActivity : AppCompatActivity() {
         frame.addView(web, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         frame.addView(shade, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         setContentView(frame)
-        hideStatusBar()
+        showStatusBar()
         // Katlanabilir/tablette görev çubuğu navigationBars'ta değil tappableElement'te gelir; dört kenar da sayılır.
         ViewCompat.setOnApplyWindowInsetsListener(frame) { view, insets ->
             val statusHidden = !insets.isVisible(WindowInsetsCompat.Type.statusBars())
@@ -274,7 +274,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        hideStatusBar()
+        showStatusBar()
         routeAudio()
     }
 
@@ -431,10 +431,11 @@ class MainActivity : AppCompatActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) hideStatusBar()
+        if (hasFocus) showStatusBar()
     }
 
-    private fun hideStatusBar() {
+    // Çentik payı zaten boş kalıyor; status bar o şeridi doldurur (koyu zemin, açık ikonlar).
+    private fun showStatusBar() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             window.attributes = window.attributes.apply {
@@ -442,8 +443,8 @@ class MainActivity : AppCompatActivity() {
             }
         }
         val controller = WindowInsetsControllerCompat(window, window.decorView)
-        controller.hide(WindowInsetsCompat.Type.statusBars())
-        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.show(WindowInsetsCompat.Type.statusBars())
+        controller.isAppearanceLightStatusBars = false
     }
 
     override fun onDestroy() {
