@@ -20,6 +20,26 @@ class LiveNotifService : Service() {
     private var tick = 0
     private var cal: org.json.JSONArray? = null
 
+    // Saat takvimi yalnız eşli saat varken çekilir; temsilci telefonlarının çoğunda saat yok.
+    private var watchAt = 0L
+    private var watchOn = false
+
+    private fun watchNear(): Boolean {
+        val now = System.currentTimeMillis()
+        if (now - watchAt < 5 * 60_000L) return watchOn
+        watchAt = now
+        watchOn = try {
+            com.google.android.gms.tasks.Tasks.await(
+                com.google.android.gms.wearable.Wearable.getNodeClient(this).connectedNodes,
+                5, java.util.concurrent.TimeUnit.SECONDS,
+            ).isNotEmpty()
+        } catch (_: Exception) {
+            false
+        }
+        if (!watchOn) cal = null
+        return watchOn
+    }
+
     private fun tasks(session: Session) {
         if (!session.isFloorAdmin() && session.role != "qc") return
         val de = session.lang == "de"
@@ -100,7 +120,7 @@ class LiveNotifService : Service() {
                         if (view.floor) showChip(session, prefs, view) else showPersonal(session, view)
                         val slow = tick % 3 == 0
                         val work = if (view.floor) poller.pollWork(session) else null
-                        if (slow) poller.calDays(session, 10)?.let { cal = it }
+                        if (slow && watchNear()) poller.calDays(session, 10)?.let { cal = it }
                         WatchSync.push(this, session, prefs, view, recent.toList(), work, cal)
                         fresh.forEach { WatchSync.pushEvent(this, it) }
                         CallinWidget.push(this, session, view)
