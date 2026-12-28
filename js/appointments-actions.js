@@ -1175,7 +1175,16 @@ async function submitTakvimBook(slotId) {
       agent_id:currentUser.id, campaign_id:takvimCampId||selectedCampId, firm_id:currentUser.firm_id,
       ...body,
       nachname: body.nachname || `${currentContact?.first_name || ''} ${currentContact?.last_name || ''}`.trim() || currentContact?.phone || '—',
-      telefonnummer: body.telefonnummer || currentContact?.phone || '',
+      telefonnummer: (() => {
+        const raw = body.telefonnummer || currentContact?.phone || '';
+        const glued = typeof mbSplitGluedPhones === 'function' ? mbSplitGluedPhones(raw) : { phone: raw, phone2: '' };
+        return glued.phone || raw;
+      })(),
+      telefon2: body.telefon2 || (() => {
+        const raw = body.telefonnummer || currentContact?.phone || '';
+        const glued = typeof mbSplitGluedPhones === 'function' ? mbSplitGluedPhones(raw) : { phone2: '' };
+        return glued.phone2 || currentContact?.phone2 || null;
+      })(),
       form_ek: ek,
       agent_notu:(document.getElementById('tf-note')?.value || '').trim() || null, durum:'qc_bekleniyor',
       customer_id: mbResolveApptCustomerId('tf-customer', takvimCampId||selectedCampId||currentContact?.campaign_id, slot?.tarih),

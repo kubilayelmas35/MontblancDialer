@@ -26,6 +26,14 @@ function _rdPhoneShown(raw) {
   return p;
 }
 
+function _rdPhoneParts(primary, secondary) {
+  const split = typeof mbSplitGluedPhones === 'function' ? mbSplitGluedPhones(primary) : { phone: primary, phone2: '' };
+  const phone = _rdPhoneShown(split.phone || secondary);
+  const extra = _rdPhoneShown(split.phone2 || (split.phone ? secondary : ''));
+  const label = extra && extra !== phone ? `${phone} · ${extra}` : (phone || extra);
+  return { phone: phone || extra, label: label || '' };
+}
+
 const _RD_CORE_SKIP = new Set(['name', 'phone', 'phone2', 'address', 'plz', 'city', 'attempt', 'notes']);
 
 const _RD_STD_FIELDS = [
@@ -391,7 +399,8 @@ async function _rdFetchRows(from, to) {
       id: r.id,
       contactId: r.contact_id || '',
       name: r.nachname || '—',
-      phone: _rdPhoneShown(r.telefonnummer || r.telefon2),
+      phone: _rdPhoneParts(r.telefonnummer, r.telefon2).phone,
+      phoneLabel: _rdPhoneParts(r.telefonnummer, r.telefon2).label,
       street: r.strasse || '',
       plz: r.plz || '',
       city: r.ortschaft || '',
@@ -456,7 +465,7 @@ function rdApplyFilter() {
   if (_rdQ) {
     list = list.filter((r) => {
       const extras = _rdExtraCols.map((c) => _rdFieldValue(r.raw, c.key)).join(' ');
-      const blob = [r.name, r.phone, r.street, r.plz, r.city, r.camp, r.agent, r.customer, r.note, r.durumLabel, r.id, extras]
+      const blob = [r.name, r.phoneLabel || r.phone, r.street, r.plz, r.city, r.camp, r.agent, r.customer, r.note, r.durumLabel, r.id, extras]
         .join(' ').toLocaleLowerCase('tr-TR');
       return blob.includes(_rdQ);
     });
@@ -534,7 +543,7 @@ function _rdPaintTable() {
 <td title="${_rdEsc(r.street)}">${_rdEsc(r.street || '—')}</td>
 <td class="td-mono">${_rdEsc(r.plz || '—')}</td>
 <td>${_rdEsc(r.city || '—')}</td>
-<td class="td-mono">${_rdEsc(r.phone || '—')}</td>
+<td class="td-mono">${_rdEsc(r.phoneLabel || r.phone || '—')}</td>
 ${extras}
 <td class="rd-agent-cell" onclick="event.stopPropagation()">${_rdAgentSelect(r)}</td>
 <td title="${_rdEsc(r.note)}">${_rdEsc(r.note || '—')}</td>
@@ -627,7 +636,7 @@ function _rdExportCells(r) {
     r.street,
     r.plz,
     r.city,
-    r.phone,
+    r.phoneLabel || r.phone,
     ..._rdExtraCols.map((c) => _rdFieldValue(r.raw, c.key)),
     r.agent,
     r.note,

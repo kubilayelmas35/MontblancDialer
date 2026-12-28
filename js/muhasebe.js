@@ -195,15 +195,23 @@ function _mEsc(s) {
     .replace(/"/g, '&quot;');
 }
 
+function _mPeriodOk(ym) {
+  const hit = String(ym || '').match(/^(\d{4})-(\d{2})$/);
+  if (!hit) return false;
+  const month = Number(hit[2]);
+  return month >= 1 && month <= 12;
+}
+
 function _mMonthBounds(ym) {
-  const [y, m] = String(ym || '').split('-').map(Number);
-  if (!y || !m) {
+  if (!_mPeriodOk(ym)) {
     const now = new Date();
     const cur = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
     return _mMonthBounds(cur);
   }
-  const s = `${y}-${String(m).padStart(2, '0')}-01`;
-  const e = `${y}-${String(m).padStart(2, '0')}-${new Date(y, m, 0).getDate()}`;
+  const [y, m] = String(ym).split('-').map(Number);
+  const yy = String(y).padStart(4, '0');
+  const s = `${yy}-${String(m).padStart(2, '0')}-01`;
+  const e = `${yy}-${String(m).padStart(2, '0')}-${new Date(y, m, 0).getDate()}`;
   return { start: s, end: e, year: y };
 }
 
@@ -267,7 +275,7 @@ function _mGetPeriod() {
   const ids = ['muhasebe-period', 'maasim-period', 'performansim-period'];
   for (const id of ids) {
     const el = document.getElementById(id);
-    if (el?.value) {
+    if (_mPeriodOk(el?.value)) {
       _mbPaintMonthFaces();
       return el.value;
     }
@@ -284,7 +292,7 @@ function _mGetPeriod() {
 
 function _mSyncPayrollPeriodInputs(changedEl) {
   const v = changedEl?.value;
-  if (!v) return;
+  if (!_mPeriodOk(v)) return;
   ['muhasebe-period', 'maasim-period', 'performansim-period'].forEach((id) => {
     const el = document.getElementById(id);
     if (el && el !== changedEl) el.value = v;
@@ -398,6 +406,7 @@ async function loadMuhasebePage() {
   }
 
   const period = _mGetPeriod();
+  if (!_mPeriodOk(period)) return;
   const rules = await loadFirmPayrollRules(fid);
   const liveRate = await _getMonthFxRate(fid, period, Number(rules.exchange_rate || 1), rules);
   rules.exchange_rate = liveRate;
@@ -409,7 +418,7 @@ async function loadMuhasebePage() {
   if (isMuhasebeAdmin()) renderCustomerRateTable(rules);
   if (typeof loadPayrollLedger === 'function') await loadPayrollLedger(fid);
   await renderMuhasebePayrollTable(fid, period, rules);
-  if (typeof renderMuhasebeYear === 'function' && isMuhasebeAdmin()) renderMuhasebeYear(fid, rules);
+  if (typeof renderMuhasebeYear === 'function' && isMuhasebeAdmin()) await renderMuhasebeYear(fid, rules);
 }
 
 async function testFxRateNow() {
@@ -476,6 +485,7 @@ async function loadMaasimPage() {
     sub.dataset.base = line;
   }
   const period = _mGetPeriod();
+  if (!_mPeriodOk(period)) return;
   const table = document.getElementById('maasim-table-wrap');
   if (table) table.innerHTML = `<div class="mb-empty-hint">${typeof t === 'function' ? t('ui.loading') : 'Yükleniyor…'}</div>`;
   try {
@@ -511,6 +521,7 @@ async function loadPerformansimPage() {
     if (main) main.style.display = 'flex';
     if (sub) sub.textContent = t('muhx.perf_sub');
     const period = _mGetPeriod();
+    if (!_mPeriodOk(period)) return;
     const rules = await loadFirmPayrollRules(fid);
     const liveRate = await _getMonthFxRate(fid, period, Number(rules.exchange_rate || 1), rules);
     rules.exchange_rate = liveRate;
@@ -939,6 +950,7 @@ async function _fetchFxRateByRules(dateStr, rules) {
 
 async function _getMonthFxRate(fid, ym, fallbackRate, rules) {
   const quoteDate = _mFxQuoteDate(ym);
+  if (!_mPeriodOk(ym) || !/^\d{4}-\d{2}-\d{2}$/.test(quoteDate)) return Number(fallbackRate || 1) || 1;
   let cached = null;
   try {
     const ex = await sb(`payroll_fx_rates?firm_id=eq.${fid}&rate_date=eq.${quoteDate}&base_currency=eq.EUR&quote_currency=eq.TRY&select=rate,source&limit=1`);
@@ -1071,6 +1083,36 @@ async function _mFetchMonthlyData(fid, ym, year, monthBounds) {
   return { ovr: ovr || [], adj: adj || [], monthly: monthly || [], appts: appts || [], leaveReqs: leaveReqs || [], ents: ents || [], lates: lates || [], hr };
 }
 
+async function _mFetchYearPack(fid, year) {
+  const start = `${year}-01-01`;
+  const end = `${year}-12-31`;
+  const pull = typeof mbFetchAll === 'function' ? mbFetchAll : sb;
+  let appts = null;
+  try {
+    const raw = await sb('rpc/mb_muh_year_pack', {
+      method: 'POST',
+      timeoutMs: 12000,
+      body: JSON.stringify({ p_firm: fid, p_year: Number(year) }),
+    });
+    const pack = Array.isArray(raw) ? raw[0] : raw;
+    if (pack && Array.isArray(pack.appts)) appts = pack.appts;
+  } catch (e) {}
+  if (!appts) {
+    appts = await pull(`appointments?firm_id=eq.${fid}&termin_tarih=gte.${start}T00:00:00&termin_tarih=lte.${end}T23:59:59&select=agent_id,durum,customer_id,termin_tarih`).catch(() => []);
+  }
+  const [ovr, adj, monthly, leaveReqs, ents, lates, firmRows] = await Promise.all([
+    sb(`payroll_employee_overrides?firm_id=eq.${fid}&select=*`).catch(() => []),
+    pull(`payroll_adjustments?firm_id=eq.${fid}&period_ym=like.${year}-*&select=*`).catch(() => []),
+    pull(`payroll_monthly?firm_id=eq.${fid}&period_ym=like.${year}-*&select=*`).catch(() => []),
+    pull(`leave_requests?firm_id=eq.${fid}&status=eq.approved&date_from=lte.${end}&date_to=gte.${start}&select=user_id,days_used,kind,date_from,date_to`).catch(() => []),
+    sb(`user_leave_entitlements?year=eq.${year}&select=user_id,extra_days_granted`).catch(() => []),
+    pull(`late_arrivals?firm_id=eq.${fid}&day_date=gte.${start}&day_date=lte.${end}&select=user_id,day_date,minutes_late`).catch(() => []),
+    sb(`firms?id=eq.${fid}&select=settings:settings_public`).catch(() => []),
+  ]);
+  const hr = mergeHr?.(firmRows?.[0]?.settings?.hr) || defaultHrSettings();
+  return { appts: appts || [], ovr: ovr || [], adj: adj || [], monthly: monthly || [], leaveReqs: leaveReqs || [], ents: ents || [], lates: lates || [], hr };
+}
+
 function _mLeaveDaysInMonth(row, monthStart, monthEnd) {
   const from = String(row?.date_from || '').slice(0, 10);
   const to = String(row?.date_to || '').slice(0, 10);
@@ -1094,7 +1136,7 @@ function _mBuildStatsByUser(appts, leaveReqs, ents, lates, monthStart, monthEnd)
     if (!a.agent_id) return;
     const st = ensure(a.agent_id);
     const d = String(a.durum || '').toLowerCase();
-    if (d === 'basarili') st.success += 1;
+    if (d === 'basarili' || d === 'başarılı') st.success += Number(a.n) > 0 ? Number(a.n) : 1;
     else if (d === 'basarisiz') st.fail += 1;
     else if (d === 'beklemede') st.pending += 1;
     else if (d === 'qc_bekleniyor') st.qc += 1;
@@ -1129,17 +1171,8 @@ function _mCollectAdjustments(adj, uid, rules) {
   return { add, ded };
 }
 
-async function renderMuhasebePayrollTable(fid, ym, rules, opts = {}) {
-  window._muhPayrollUi = opts.ui || 'admin';
-  let users = await _mFetchUsers(fid);
-  const selfRole = String(currentUser?.role || '');
-  const selfView = window._muhPayrollUi === 'maasim' || ['agent', 'qc', 'field_agent'].includes(selfRole);
-  if (selfView && currentUser?.id && !users.some((u) => u.id === currentUser.id)) {
-    users = [...users, { id: currentUser.id, name: currentUser.name || '—', role: selfRole }];
-  }
+function _mBuildPayrollRows(users, rules, ym, monthRate, data) {
   const b = _mMonthBounds(ym);
-  const monthRate = await _getMonthFxRate(fid, ym, Number(rules.exchange_rate || 1), rules);
-  const data = await _mFetchMonthlyData(fid, ym, b.year, b);
   const statsByUser = _mBuildStatsByUser(data.appts, data.leaveReqs, data.ents, data.lates, b.start, b.end);
   const overMap = {};
   const monthlyMap = {};
@@ -1231,8 +1264,26 @@ async function renderMuhasebePayrollTable(fid, ym, rules, opts = {}) {
     const rv = customerRate
       ? _mConvertCurrency(Number(customerRate.amount || 0), customerRate.currency || rules.currency, rules.currency, monthRate)
       : Number(rules.revenue_per_success || 0);
-    byUser[uid].totalRevenue += Number(rv || 0);
+    const times = Number(a.n) > 0 ? Number(a.n) : 1;
+    byUser[uid].totalRevenue += Number(rv || 0) * times;
   });
+  return { rows, overMap };
+}
+
+async function renderMuhasebePayrollTable(fid, ym, rules, opts = {}) {
+  window._muhPayrollUi = opts.ui || 'admin';
+  let users = await _mFetchUsers(fid);
+  const selfRole = String(currentUser?.role || '');
+  const selfView = window._muhPayrollUi === 'maasim' || ['agent', 'qc', 'field_agent'].includes(selfRole);
+  if (selfView && currentUser?.id && !users.some((u) => u.id === currentUser.id)) {
+    users = [...users, { id: currentUser.id, name: currentUser.name || '—', role: selfRole }];
+  }
+  const b = _mMonthBounds(ym);
+  const monthRate = await _getMonthFxRate(fid, ym, Number(rules.exchange_rate || 1), rules);
+  const data = await _mFetchMonthlyData(fid, ym, b.year, b);
+  const built = _mBuildPayrollRows(users, rules, ym, monthRate, data);
+  const rows = built.rows;
+  const overMap = built.overMap;
 
   let filtered = rows;
   if (window._muhPayrollUi === 'maasim') filtered = rows.filter(r => r.user_id === currentUser.id);

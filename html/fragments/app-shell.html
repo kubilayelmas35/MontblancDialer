@@ -3321,7 +3321,7 @@ Firma Ekle
 </div>
 <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
 <div id="muhasebe-firm-selector"></div>
-<input type="month" class="form-input" id="muhasebe-period" style="width:160px;" onchange="_mSyncPayrollPeriodInputs(this);loadMuhasebePage()">
+<input type="month" class="form-input" id="muhasebe-period" style="width:160px;" onchange="if(typeof _mPeriodOk==='function'&&!_mPeriodOk(this.value))return;_mSyncPayrollPeriodInputs(this);loadMuhasebePage()">
 <button class="btn btn-ghost btn-sm" onclick="loadMuhasebePage()"><i class="ph ph-arrow-clockwise"></i> <span data-tr="Yenile" data-de="Aktualisieren">Yenile</span></button>
 </div>
 </div>
@@ -3524,7 +3524,7 @@ Firma Ekle
 </div>
 <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
 <div id="maasim-firm-selector"></div>
-<input type="month" class="form-input" id="maasim-period" style="width:160px;" onchange="_mSyncPayrollPeriodInputs(this);loadMaasimPage()">
+<input type="month" class="form-input" id="maasim-period" style="width:160px;" onchange="if(typeof _mPeriodOk==='function'&&!_mPeriodOk(this.value))return;_mSyncPayrollPeriodInputs(this);loadMaasimPage()">
 <button class="btn btn-ghost btn-sm" onclick="loadMaasimPage()"><i class="ph ph-arrow-clockwise"></i> <span data-tr="Yenile" data-de="Aktualisieren">Yenile</span></button>
 </div>
 </div>
@@ -3549,7 +3549,7 @@ Firma Ekle
 <option value="" data-tr="Tüm temsilciler" data-de="Alle Mitarbeiter">Tüm temsilciler</option>
 </select>
 </label>
-<input type="month" class="form-input" id="performansim-period" style="width:160px;" onchange="_mSyncPayrollPeriodInputs(this);loadPerformansimPage()">
+<input type="month" class="form-input" id="performansim-period" style="width:160px;" onchange="if(typeof _mPeriodOk==='function'&&!_mPeriodOk(this.value))return;_mSyncPayrollPeriodInputs(this);loadPerformansimPage()">
 <button class="btn btn-ghost btn-sm" onclick="loadPerformansimPage()"><i class="ph ph-arrow-clockwise"></i> <span data-tr="Yenile" data-de="Aktualisieren">Yenile</span></button>
 </div>
 </div>

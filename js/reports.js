@@ -366,6 +366,49 @@ async function repLoadBundle(range) {
   return { logs, appts, allAppts, capped: pulled.capped };
 }
 
+function repOutcomeParts(pack) {
+  const bag = {};
+  (pack?.rows || []).forEach((row) => {
+    const key = (typeof statsOutcomeKey === 'function' ? statsOutcomeKey(row.o) : row.o) || 'other';
+    if (!bag[key]) bag[key] = { key, n: 0, sec: 0 };
+    bag[key].n += Number(row.n) || 0;
+    bag[key].sec += Number(row.sec) || 0;
+  });
+  const parts = Object.values(bag).sort((a, b) => b.n - a.n);
+  return parts.length ? parts : null;
+}
+
+async function repLoadPerfPack(range) {
+  const [pulled, apptRows] = await Promise.all([
+    typeof statsPullPack === 'function'
+      ? statsPullPack(range.ff, range.gte, range.lte, range.camp, range.agent)
+      : statsPullLogs(range.ff, range.gte, range.lte, range.camp, range.agent).then((got) => ({ pack: statsFoldLogs(got.rows || []), capped: got.capped })),
+    repFetchRangeAppts(range),
+  ]);
+  const logs = (pulled?.pack?.rows || []).map((row) => ({
+    agent_id: row.a,
+    n: Number(row.n) || 0,
+    sec: Number(row.sec) || 0,
+    duration_sec: Number(row.sec) || 0,
+    outcome: row.o,
+    operator_name: row.nm || '',
+  }));
+  let appts = apptRows;
+  const allAppts = appts;
+  if (range.agent) appts = appts.filter((a) => String(a.agent_id) === String(range.agent));
+  let statusSpan = null;
+  try {
+    const raw = await sb('rpc/mb_rep_status_span', {
+      method: 'POST',
+      timeoutMs: 12000,
+      body: JSON.stringify({ p_from: range.gte, p_to: range.lte, p_firm: range.fid || null }),
+    });
+    const pack = Array.isArray(raw) ? raw[0] : raw;
+    if (pack && Array.isArray(pack.rows)) statusSpan = pack.rows;
+  } catch (e) {}
+  return { logs, appts, allAppts, capped: !!pulled?.capped, statusSpan, statusLogs: [] };
+}
+
 function repByOutcome(logs) {
   const bag = {};
   logs.forEach((l) => {
@@ -406,8 +449,9 @@ async function loadStatsReport() {
     const range = statsCurrentRange();
     if (typeof statsFillFilters === 'function') await statsFillFilters(range.fid);
     const fresh = statsCurrentRange();
-    if (view === 'calls' && typeof statsOutcomeAgg === 'function') {
-      const parts = await statsOutcomeAgg(fresh.ff, fresh.gte, fresh.lte, fresh.camp, fresh.agent).catch(() => null);
+    if (view === 'calls' && typeof statsPullPack === 'function') {
+      const pulled = await statsPullPack(fresh.ff, fresh.gte, fresh.lte, fresh.camp, fresh.agent).catch(() => null);
+      const parts = pulled?.pack ? (repOutcomeParts(pulled.pack) || []) : null;
       if (parts) {
         const total = parts.reduce((sum, row) => sum + row.n, 0);
         host.innerHTML = repCard(t('stats.out_title'), repTable(
@@ -420,7 +464,9 @@ async function loadStatsReport() {
         return;
       }
     }
-    const pack = await repLoadBundle(fresh);
+    const pack = (view === 'perf' || view === 'group')
+      ? await repLoadPerfPack(fresh)
+      : await repLoadBundle(fresh);
     if (view === 'appt') pack.appts = await repFetchHourAppts(fresh);
     const firmQ = fresh.fid ? `&firm_id=eq.${fresh.fid}` : '';
     const users = (await sb(`users?select=id,name,role,firm_id,is_active${firmQ}&order=name.asc&limit=400`).catch(() => [])) || [];
@@ -432,7 +478,7 @@ async function loadStatsReport() {
     const sessById = {};
     sessions.forEach((s) => { sessById[s.agent_id] = s; });
     if (view === 'operator') await repLoadOperatorExtra(pack, fresh);
-    if (view === 'perf' || view === 'group') {
+    if ((view === 'perf' || view === 'group') && !pack.statusSpan) {
       const logQ = fresh.fid ? `&firm_id=eq.${fresh.fid}` : '';
       pack.statusLogs = (await mbFetchAll(`agent_status_log?select=id,agent_id,status,started_at,ended_at,duration_sec${logQ}&started_at=gte.${fresh.gte}&started_at=lte.${fresh.lte}&order=started_at.desc,id.asc`).catch(() => [])) || [];
     }
@@ -763,24 +809,35 @@ function repPersonRows(logs, appts, userById, sessById, pack, range) {
     if ((!row.name || row.name === '—') && named) row.name = named;
     if (!row.role) row.role = log.users?.role || (log.ai_staff_id || log.work_type?.startsWith?.('ai_') ? 'ai' : '');
     if (row.role === 'ai' && row.name && !/^🤖/.test(row.name)) row.name = `🤖 ${row.name}`;
-    row.calls += 1;
-    row.talk += Number(log.duration_sec) || 0;
+    const grouped = Number(log.n);
+    row.calls += grouped > 0 ? grouped : 1;
+    row.talk += grouped > 0 ? (Number(log.sec) || 0) : (Number(log.duration_sec) || 0);
   });
   (appts || []).forEach((appt) => {
     const row = rowOf(appt.agent_id);
     row.sale += 1;
     if (['basarili', 'onaylandi', 'onay'].includes(String(appt.durum || ''))) row.ok += 1;
   });
-  (pack.statusLogs || []).forEach((row) => {
-    const person = rowOf(row.agent_id);
-    const sec = repLogSpan(row, sessById[row.agent_id]);
-    if (row.status === 'break') person.brk += sec;
-    else if (row.status === 'ready' || row.status === 'wrapping') person.wait += sec;
-  });
+  if (Array.isArray(pack.statusSpan)) {
+    pack.statusSpan.forEach((row) => {
+      const person = rowOf(row.a);
+      person.wait += Number(row.wait) || 0;
+      person.brk += Number(row.brk) || 0;
+    });
+  } else {
+    (pack.statusLogs || []).forEach((row) => {
+      const person = rowOf(row.agent_id);
+      const sec = repLogSpan(row, sessById[row.agent_id]);
+      if (row.status === 'break') person.brk += sec;
+      else if (row.status === 'ready' || row.status === 'wrapping') person.wait += sec;
+    });
+  }
   if (liveNow) {
     Object.values(sessById || {}).forEach((sess) => {
       if (sess.status !== 'break' || !sess.break_start || !repIsOnline(sess)) return;
-      const logged = (pack.statusLogs || []).some((row) => String(row.agent_id) === String(sess.agent_id) && row.status === 'break' && !row.ended_at);
+      const logged = Array.isArray(pack.statusSpan)
+        ? pack.statusSpan.some((row) => String(row.a) === String(sess.agent_id) && row.open_break)
+        : (pack.statusLogs || []).some((row) => String(row.agent_id) === String(sess.agent_id) && row.status === 'break' && !row.ended_at);
       if (logged) return;
       const person = bag[sess.agent_id];
       if (!person) return;

@@ -88,6 +88,30 @@ function mbSplitPersonName(full) {
   return { first_name: parts.slice(0, -1).join(' '), last_name: parts[parts.length - 1] };
 }
 
+function mbSplitGluedPhones(raw) {
+  const original = String(raw == null ? '' : raw).trim();
+  const digits = original.replace(/\D/g, '');
+  if (digits.length <= 15) return { phone: original, phone2: '' };
+  let best = null;
+  for (let i = 10; i <= 15; i++) {
+    const left = digits.slice(0, i);
+    const right = digits.slice(i);
+    if (right.length < 10 || right.length > 15) continue;
+    let score = 0;
+    if (right.startsWith('49') || right.startsWith('90')) score += 4;
+    if (/^0[1-9]/.test(right) && right.length <= 12) score += 4;
+    if (/^1[5-7]/.test(right) && right.length >= 10 && right.length <= 11) score += 3;
+    if (left.startsWith('49') && left.length >= 11 && left.length <= 13) score += 3;
+    if (!best || score > best.score) best = { score, left, right };
+  }
+  if (!best) return { phone: original, phone2: '' };
+  const plus = original.startsWith('+') || original.startsWith('00');
+  return {
+    phone: plus ? `+${best.left}` : best.left,
+    phone2: best.right,
+  };
+}
+
 function mbNormalizeDialPhone(raw) {
   let s = String(raw == null ? '' : raw).trim();
   if (/^\d+\.0$/.test(s)) s = s.slice(0, -2);

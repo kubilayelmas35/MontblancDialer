@@ -2350,6 +2350,13 @@ async function startImportAppt() {
       const parts = phone.split(/\s+-\s+/).map((s) => s.trim()).filter(Boolean);
       if (parts.length >= 2) { phone = parts[0]; phone2 = parts.slice(1).join(' - '); }
     }
+    if (phone && typeof mbSplitGluedPhones === 'function') {
+      const glued = mbSplitGluedPhones(phone);
+      if (glued.phone2) {
+        phone = glued.phone;
+        if (!phone2) phone2 = glued.phone2;
+      }
+    }
     const rawDay = map.termin_tarih == null ? '' : row[map.termin_tarih];
     const rawSaat = map.termin_saat == null ? '' : row[map.termin_saat];
     const berlin = (map.termin_saat == null || iaCellText(rawSaat) === '') ? iaBerlinStamp(rawDay) : null;

@@ -402,41 +402,42 @@ function printMuhasebeBordro() {
   w.print();
 }
 
+let _muhYearGen = 0;
+
 async function renderMuhasebeYear(fid, rules) {
   const box = document.getElementById('muh-year-box');
   if (!box || !fid) return;
-  const year = _mMonthBounds(_mGetPeriod()).year;
+  const gen = ++_muhYearGen;
+  const period = _mGetPeriod();
+  if (!_mPeriodOk(period)) return;
+  const year = _mMonthBounds(period).year;
   const cur = rules.currency || 'EUR';
   const rate = Number(rules.exchange_rate || 1) || 1;
-  let monthly = [];
-  let appts = [];
-  try {
-    [monthly, appts] = await Promise.all([
-      sb(`payroll_monthly?firm_id=eq.${fid}&period_ym=like.${year}-*&select=period_ym,net_payable,paid_amount`).catch(() => []),
-      sb(`appointments?firm_id=eq.${fid}&durum=eq.basarili&termin_tarih=gte.${year}-01-01T00:00:00&termin_tarih=lte.${year}-12-31T23:59:59&select=termin_tarih,customer_id`).catch(() => []),
-    ]);
-  } catch (e) {}
-  const rateMap = {};
-  _mParseTiers(rules.customer_rates).forEach(r => { if (r?.customer_id) rateMap[r.customer_id] = r; });
+  const users = typeof _mFetchUsers === 'function' ? await _mFetchUsers(fid) : [];
+  const pack = typeof _mFetchYearPack === 'function' ? await _mFetchYearPack(fid, year) : { appts: [], ovr: [], adj: [], monthly: [], leaveReqs: [], ents: [], lates: [], hr: {} };
+  if (gen !== _muhYearGen) return;
   const byMonth = {};
   for (let m = 1; m <= 12; m++) {
     const ym = `${year}-${String(m).padStart(2, '0')}`;
-    byMonth[ym] = { rev: 0, pay: 0, gider: 0 };
+    const monthAppts = (pack.appts || []).filter((a) => String(a.ym || a.termin_tarih || '').slice(0, 7) === ym);
+    const data = {
+      ovr: pack.ovr,
+      adj: (pack.adj || []).filter((row) => row.period_ym === ym),
+      monthly: (pack.monthly || []).filter((row) => row.period_ym === ym),
+      appts: monthAppts,
+      leaveReqs: pack.leaveReqs,
+      ents: pack.ents,
+      lates: (pack.lates || []).filter((row) => String(row.day_date || '').slice(0, 7) === ym),
+      hr: pack.hr,
+    };
+    const rows = typeof _mBuildPayrollRows === 'function' ? _mBuildPayrollRows(users, rules, ym, rate, data).rows : [];
+    const live = ym === period && Array.isArray(window._muhasebeRows) ? window._muhasebeRows : rows;
+    byMonth[ym] = {
+      rev: live.reduce((sum, row) => sum + Number(row.totalRevenue || 0), 0),
+      pay: live.reduce((sum, row) => sum + Number(row.netPayable || 0), 0),
+      gider: _mLedgerMonth(_mLedgerRows(), ym, rate, cur).gider,
+    };
   }
-  (appts || []).forEach(a => {
-    const ym = String(a.termin_tarih || '').slice(0, 7);
-    if (!byMonth[ym]) return;
-    const customerRate = a.customer_id ? rateMap[a.customer_id] : null;
-    byMonth[ym].rev += customerRate
-      ? _mConvertCurrency(Number(customerRate.amount || 0), customerRate.currency || cur, cur, rate)
-      : Number(rules.revenue_per_success || 0);
-  });
-  (monthly || []).forEach(r => {
-    if (byMonth[r.period_ym]) byMonth[r.period_ym].pay += Number(r.net_payable || 0);
-  });
-  Object.keys(byMonth).forEach(ym => {
-    byMonth[ym].gider = _mLedgerMonth(_mLedgerRows(), ym, rate, cur).gider;
-  });
   const yKeys = Object.keys(byMonth);
   const yTot = yKeys.reduce((acc, ym) => ({ rev: acc.rev + byMonth[ym].rev, pay: acc.pay + byMonth[ym].pay, gider: acc.gider + byMonth[ym].gider }), { rev: 0, pay: 0, gider: 0 });
   const yNet = (row) => row.rev - row.pay - row.gider;
