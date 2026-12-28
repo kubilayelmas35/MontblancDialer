@@ -208,11 +208,33 @@ mbPlayLoginIntro();
 
 let _mbWhoamiAt = 0;
 
-function mbDropDeadSession() {
+function mbSingleSessionRole(role) {
+  return !['admin', 'firm_admin', 'super_admin'].includes(String(role || ''));
+}
+
+function mbDropDeadSession(reason) {
+  if (window.MB_PASSIVE_VIEW) return;
   _mbWhoamiAt = 0;
-  localStorage.removeItem('mb_session');
-  localStorage.removeItem('mb_base_session');
-  localStorage.removeItem('mb_impersonation');
+  if (window._mbPresenceBeat) {
+    clearInterval(window._mbPresenceBeat);
+    window._mbPresenceBeat = null;
+  }
+  if (window._mbSessionWatch) {
+    clearInterval(window._mbSessionWatch);
+    window._mbSessionWatch = null;
+  }
+  const elsewhere = reason === 'elsewhere';
+  // Yeni giriş localStorage'a yazılmış olabilir. Eski sekme yeni anahtarı silmesin.
+  let storedToken = '';
+  try {
+    storedToken = JSON.parse(localStorage.getItem('mb_session') || 'null')?.session_token || '';
+  } catch (_) {}
+  const mine = currentUser?.session_token || _baseUser?.session_token || '';
+  if (!storedToken || !mine || storedToken === mine) {
+    localStorage.removeItem('mb_session');
+    localStorage.removeItem('mb_base_session');
+    localStorage.removeItem('mb_impersonation');
+  }
   currentUser = null;
   _baseUser = null;
   _impersonation = null;
@@ -222,11 +244,59 @@ function mbDropDeadSession() {
   if (login) login.style.display = 'flex';
   const errEl = document.getElementById('login-err');
   if (errEl) {
-    errEl.textContent = (typeof t === 'function' ? t('login.err.session') : 'Oturum sona erdi. Tekrar giriş yapın.');
+    errEl.textContent = elsewhere
+      ? (typeof t === 'function' ? t('login.err.elsewhere') : 'Başka bir yerde oturum açıldı. Bu oturum kapatıldı.')
+      : (typeof t === 'function' ? t('login.err.session') : 'Oturum sona erdi. Tekrar giriş yapın.');
     errEl.style.display = 'block';
   }
   fillLoginRemember();
   mbPlayLoginIntro();
+}
+
+async function mbSessionReplaced() {
+  const token = currentUser?.session_token || _baseUser?.session_token || '';
+  if (!token || typeof SB_URL === 'undefined') return false;
+  try {
+    const res = await fetch(`${SB_URL}/rest/v1/rpc/mb_session_replaced`, {
+      method: 'POST',
+      headers: {
+        apikey: SB_KEY,
+        Authorization: `Bearer ${SB_KEY}`,
+        'Content-Type': 'application/json',
+        'x-mb-session': token,
+      },
+      body: '{}',
+    });
+    if (!res.ok) return false;
+    const data = await res.json();
+    return data === true;
+  } catch (_) {
+    return false;
+  }
+}
+
+function mbWatchSingleSession() {
+  if (window._mbSessionWatch || !currentUser || !mbSingleSessionRole(currentUser.role)) return;
+  window._mbSessionWatch = setInterval(() => {
+    if (!currentUser || !mbSingleSessionRole(currentUser.role)) return;
+    if (typeof mbEnsureSession === 'function') mbEnsureSession({ force: true }).catch(() => {});
+  }, 20000);
+}
+
+if (!window._mbSessionStorageBound) {
+  window._mbSessionStorageBound = true;
+  window.addEventListener('storage', (event) => {
+    if (event.key !== 'mb_session' || !currentUser || !mbSingleSessionRole(currentUser.role)) return;
+    let next = null;
+    try { next = event.newValue ? JSON.parse(event.newValue) : null; } catch (_) { next = null; }
+    if (!next || String(next.session_token || '') !== String(currentUser.session_token || '')) {
+      mbDropDeadSession('elsewhere');
+    }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || !currentUser || !mbSingleSessionRole(currentUser.role)) return;
+    if (typeof mbEnsureSession === 'function') mbEnsureSession({ force: true }).catch(() => {});
+  });
 }
 
 function mbApplyWhoami(me) {
@@ -288,7 +358,8 @@ async function mbEnsureSession(opts = {}) {
     }
   }
   if (!me?.user_id) {
-    mbDropDeadSession();
+    const replaced = mbSingleSessionRole(currentUser?.role) && await mbSessionReplaced();
+    mbDropDeadSession(replaced ? 'elsewhere' : '');
     return false;
   }
   mbApplyWhoami(me);
@@ -300,6 +371,7 @@ async function bootApp() {
 if (typeof mbApplyChartTheme === 'function') mbApplyChartTheme();
 if (!(await mbEnsureSession({ force: true }))) return;
 if (!currentUser) return;
+mbWatchSingleSession();
 if (!currentUser.initials) currentUser.initials = (currentUser.name||'?').charAt(0).toUpperCase();
 document.getElementById('tb-av').textContent = currentUser.initials.charAt(0);
 document.getElementById('tb-uname').textContent = currentUser.name;
