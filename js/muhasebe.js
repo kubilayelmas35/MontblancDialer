@@ -198,8 +198,9 @@ function _mEsc(s) {
 function _mPeriodOk(ym) {
   const hit = String(ym || '').match(/^(\d{4})-(\d{2})$/);
   if (!hit) return false;
+  const year = Number(hit[1]);
   const month = Number(hit[2]);
-  return month >= 1 && month <= 12;
+  return year >= 2000 && year <= 2100 && month >= 1 && month <= 12;
 }
 
 function _mMonthBounds(ym) {
@@ -894,8 +895,6 @@ async function _fetchFxRateByRules(dateStr, rules) {
   const frankfurter = async () => {
     const day = String(dateStr || '').slice(0, 10);
     const urls = [
-      `https://api.frankfurter.app/${day}?from=EUR&to=TRY`,
-      'https://api.frankfurter.app/latest?from=EUR&to=TRY',
       `https://api.frankfurter.dev/v1/${day}?from=EUR&to=TRY`,
       'https://api.frankfurter.dev/v1/latest?from=EUR&to=TRY',
     ];
@@ -905,15 +904,7 @@ async function _fetchFxRateByRules(dateStr, rules) {
         if (n) return { rate: n, source: 'frankfurter' };
       } catch (_) {}
     }
-    try {
-      const res = await fetch(`https://api.frankfurter.dev/v2/rate/EUR/TRY${day ? `/${day}` : ''}`, { signal: AbortSignal.timeout(4000) });
-      if (!res.ok) return null;
-      const json = await res.json();
-      const n = Number(json?.rate || 0);
-      return n > 0 ? { rate: n, source: 'frankfurter' } : null;
-    } catch (_) {
-      return null;
-    }
+    return null;
   };
   const openEr = async () => {
     const n = await _readFxJson('https://open.er-api.com/v6/latest/EUR');
@@ -960,24 +951,6 @@ async function _getMonthFxRate(fid, ym, fallbackRate, rules) {
   const rate = Number(fetched?.rate || cached?.rate || fallbackRate || 1) || 1;
   const source = fetched?.source || cached?.source || 'manuel';
   _muhPaintFxBanner(rate, source, quoteDate);
-  const fxRole = String(typeof currentUser !== 'undefined' ? currentUser?.role : '');
-  const canWriteFx = fxRole === 'super_admin' || fxRole === 'admin' || fxRole === 'firm_admin';
-  if (fetched?.rate && canWriteFx) {
-    const body = {
-      firm_id: fid,
-      period_ym: ym,
-      rate_date: quoteDate,
-      base_currency: 'EUR',
-      quote_currency: 'TRY',
-      rate: fetched.rate,
-      source: fetched.source,
-    };
-    await sb('payroll_fx_rates?on_conflict=firm_id,rate_date,base_currency,quote_currency', {
-      method: 'POST',
-      prefer: 'resolution=merge-duplicates,return=minimal',
-      body: JSON.stringify(body),
-    }).catch(() => {});
-  }
   return rate;
 }
 
