@@ -391,12 +391,20 @@ const shareKey = read ? mbShareKey(path) : '';
 let held = false;
 // Dialer urgent kısa bekler; diğerleri orta — 15 sn “her sekme dondu” hissi olmasın.
 const waitMs = urgent ? (read ? 8000 : 15000) : (read ? 5000 : 10000);
+const acquireAt = Date.now();
 try {
   await sbAcquire(waitMs, !!urgent);
   held = true;
 } catch (_) {
-  sbMarkBusy();
-  mbOpsNote('db_busy', waitMs, `sıra dolu ${_mbPathRoot(path)}`);
+  // Sekme uyuyunca sıra zamanlayıcısı geç uyanır; bu gerçek tıkanma değildir.
+  const lateLane = Date.now() - acquireAt > waitMs + 2500;
+  if (lateLane && read && !opts._mbLaneRetry) {
+    return sbRead(path, { ...opts, _mbLaneRetry: true }, method, read, timeoutMs, urgent);
+  }
+  if (!lateLane) {
+    sbMarkBusy();
+    mbOpsNote('db_busy', waitMs, `sıra dolu ${_mbPathRoot(path)}`);
+  }
   // optional: pill/istatistik. Diğerleri tagged busy — caller eski veriyi korusun.
   if (!urgent && read && opts.strict !== true) {
     if (opts.optional === true) return mbBusyEmpty();
@@ -424,12 +432,22 @@ try {
     }
   });
 } catch (e) {
+  const waited = Date.now() - sentAt;
   if (e?.name === 'AbortError') {
-    sbMarkBusy();
-    if (!opts.signal) mbOpsNote('api_fail', timeoutMs, `zaman aşımı ${_mbPathRoot(path)}`);
+    // Limit dolmadan sayfa durduysa iptal, sunucu gecikmesi değildir. Okumayı bir kez yinele.
+    const lateAbort = waited > timeoutMs + 2500;
+    if (lateAbort && read && !opts.signal && !opts._mbPauseRetry) {
+      clearTimeout(t);
+      if (held) { sbRelease(); held = false; }
+      return sbRead(path, { ...opts, _mbPauseRetry: true }, method, read, timeoutMs, urgent);
+    }
+    if (!lateAbort) {
+      sbMarkBusy();
+      if (!opts.signal) mbOpsNote('api_fail', waited, `zaman aşımı ${_mbPathRoot(path)}`);
+    }
     throw new Error(`İstek zaman aşımı (${timeoutMs}ms): ${path}`);
   }
-  mbOpsNote('api_fail', Date.now() - sentAt, `bağlantı ${_mbPathRoot(path)}`);
+  if (!mbOpsPauseNoise(waited)) mbOpsNote('api_fail', waited, `bağlantı ${_mbPathRoot(path)}`);
   throw e;
 } finally {
   clearTimeout(t);
@@ -438,7 +456,7 @@ try {
 sbMarkOk();
 mbNoteServerClock(r, sentAt);
 const tookMs = Date.now() - sentAt;
-if (tookMs >= MB_OPS_SLOW_MS) mbOpsNote('api_slow', tookMs, `${method} ${_mbPathRoot(path)}`);
+if (tookMs >= MB_OPS_SLOW_MS && !mbOpsPauseNoise(tookMs)) mbOpsNote('api_slow', tookMs, `${method} ${_mbPathRoot(path)}`);
 if (Number(r.status) >= 500 || Number(r.status) === 429) mbOpsNote('api_fail', tookMs, `${r.status} ${_mbPathRoot(path)}`);
 if (!r.ok) {
   let detail = '';
@@ -597,8 +615,31 @@ mbLogStatusChange(data, prev).catch(() => {});
 // Veritabanı tıkalıyken yazılamaz; olaylar localStorage'da bekler, DB açılınca gönderilir.
 const MB_OPS_KEY = 'mb_ops_buf';
 const MB_OPS_SLOW_MS = 3000;
+// 20 sn üzeri sayaç boşluğu donma değil: sekme veya makine durmuştur.
+const MB_OPS_PAUSE_MS = 20000;
+const MB_OPS_RESUME_MS = 20000;
 let _mbOpsFlushAt = 0;
 let _mbOpsFlushing = false;
+let _mbOpsResumeUntil = 0;
+let _mbOpsLeaving = false;
+let _mbOpsPaused = false;
+
+function mbOpsBeginResume() {
+  _mbOpsResumeUntil = Date.now() + MB_OPS_RESUME_MS;
+  _mbOpsPaused = false;
+  _mbOpsLeaving = false;
+}
+
+function mbOpsInResume() {
+  return Date.now() < _mbOpsResumeUntil;
+}
+
+function mbOpsPauseNoise(waitedMs) {
+  if (_mbOpsLeaving || _mbOpsPaused || mbOpsInResume()) return true;
+  if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return true;
+  // Yazma zaman aşımı 20 sn; ondan uzun süren istek sekme durmasıdır.
+  return Number(waitedMs) >= 30000;
+}
 
 function mbOpsLoad() {
   try {
@@ -615,6 +656,8 @@ function mbOpsSave(rows) {
 
 function mbOpsNote(kind, ms, detail) {
   if (typeof currentUser === 'undefined' || !currentUser?.id) return;
+  if (kind === 'page_gap' && Number(ms) >= MB_OPS_PAUSE_MS) return;
+  if ((kind === 'api_slow' || kind === 'api_fail' || kind === 'db_busy') && mbOpsPauseNoise(ms)) return;
   const now = Date.now();
   const text = String(detail || '').slice(0, 160);
   const rows = mbOpsLoad();
@@ -672,19 +715,46 @@ function mbOpsStart() {
     sessionStorage.removeItem('mb_ops_clean');
   } catch (_) {}
   let tickAt = Date.now();
-  let wasVisible = true;
+  let wasVisible = typeof document === 'undefined' || document.visibilityState !== 'hidden';
+  const syncTick = () => { tickAt = Date.now(); };
+  document.addEventListener('visibilitychange', () => {
+    const visible = document.visibilityState !== 'hidden';
+    if (!visible) _mbOpsPaused = true;
+    else mbOpsBeginResume();
+    syncTick();
+    wasVisible = visible;
+  });
+  document.addEventListener('freeze', () => {
+    _mbOpsPaused = true;
+    syncTick();
+  });
+  document.addEventListener('resume', () => {
+    mbOpsBeginResume();
+    syncTick();
+  });
+  window.addEventListener('pageshow', (ev) => {
+    if (ev && ev.persisted) mbOpsBeginResume();
+    syncTick();
+  });
   setInterval(() => {
     const now = Date.now();
     const gap = now - tickAt - 1000;
     tickAt = now;
     const visible = typeof document === 'undefined' || document.visibilityState !== 'hidden';
-    // Arka plandaki sekmeyi tarayıcı yavaşlatır; yalnız görünürken donanı say.
-    if (visible && wasVisible && gap >= 4000) mbOpsNote('page_gap', gap, 'sayfa donması');
+    // Uzun boşluk uyku/sekme durmasıdır; uyanıştaki kopuk istekler de günlüğe yazılmaz.
+    if (gap >= MB_OPS_PAUSE_MS) {
+      mbOpsBeginResume();
+    } else if (visible && wasVisible && !_mbOpsPaused && gap >= 4000) {
+      // Arka plandaki sekmeyi tarayıcı yavaşlatır; yalnız görünürken donanı say.
+      mbOpsNote('page_gap', gap, 'sayfa donması');
+    }
     wasVisible = visible;
+    if (visible) _mbOpsPaused = false;
     try { sessionStorage.setItem('mb_ops_alive', String(now)); } catch (_) {}
     if (now - _mbOpsFlushAt >= 30000) void mbOpsFlush(false);
   }, 1000);
   window.addEventListener('pagehide', () => {
+    _mbOpsLeaving = true;
     try { sessionStorage.setItem('mb_ops_clean', '1'); } catch (_) {}
   });
   window.addEventListener('online', () => { void mbOpsFlush(true); });

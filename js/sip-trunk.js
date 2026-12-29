@@ -306,15 +306,21 @@ function mbSipConnect(attempt) {
     };
     const lineDownSoon = (toastMsg) => {
       if (!mine() || downWait || !telnyxReady) return;
-      downWait = setTimeout(() => {
+      const settle = () => {
         downWait = null;
         if (!mine()) return;
+        // Sekme yeni uyandıysa soket kopması beklenen toparlanmadır; hat dönmezse sonra yaz.
+        if (typeof mbOpsInResume === 'function' && mbOpsInResume()) {
+          downWait = setTimeout(settle, 4000);
+          return;
+        }
         telnyxReady = false;
         if (typeof updateConnectionStatus === 'function') updateConnectionStatus('disconnected');
         if (typeof mbPoolNote === 'function') mbPoolNote('line_down', '', 'wss');
         if (typeof mbNotePoolLine === 'function') mbNotePoolLine(false);
         if (toastMsg && typeof toast === 'function') toast(toastMsg, 'err');
-      }, 6000);
+      };
+      downWait = setTimeout(settle, 6000);
     };
 
     ua.on('connected', () => {
@@ -342,7 +348,8 @@ function mbSipConnect(attempt) {
       if (!mine()) return;
       _sipConnecting = false;
       const cause = String(e?.cause || e?.response?.reason_phrase || 'failed').slice(0, 80);
-      if (typeof mbPoolNote === 'function') mbPoolNote('line_down', '', cause);
+      const wakeNoise = typeof mbOpsInResume === 'function' && mbOpsInResume();
+      if (!wakeNoise && typeof mbPoolNote === 'function') mbPoolNote('line_down', '', cause);
       const msg = '❌ SIP kayıt hatası: ' + cause;
       if (telnyxReady) lineDownSoon(msg);
       else if (typeof toast === 'function') toast(msg, 'err');

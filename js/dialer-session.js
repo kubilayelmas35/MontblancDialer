@@ -1899,7 +1899,8 @@ async function mbServerPoolBeat(status, campaigns) {
   if (!stopping && _mbPoolBeatAt > 0) {
     const gap = now - _mbPoolBeatAt;
     const visible = typeof document === 'undefined' || document.visibilityState !== 'hidden';
-    if (visible && gap >= 8000 && st !== 'on_call' && _mbPoolBeatKey.split('|')[0] !== 'on_call' && now - (_mbStallGapAt || 0) > 60000 && typeof mbPoolNote === 'function') {
+    const resumed = typeof mbOpsInResume === 'function' && mbOpsInResume();
+    if (visible && !resumed && gap >= 8000 && gap < 20000 && st !== 'on_call' && _mbPoolBeatKey.split('|')[0] !== 'on_call' && now - (_mbStallGapAt || 0) > 60000 && typeof mbPoolNote === 'function') {
       _mbStallGapAt = now;
       mbPoolNote('page_gap', '', `${gap}ms st=${st}`, gap);
     }
